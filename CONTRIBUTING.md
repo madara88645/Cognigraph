@@ -1,48 +1,35 @@
 # Contributing
 
+CogniGraph v2 is a static, client-side app: ES modules in `src/` are concatenated by `build.py` into one file, `dist/index.html`. No backend, no npm, no `.env`.
+
 ## Setup
 
-Same as the main [README](README.md): Python 3.10+, `pip install -r requirements.txt`, copy `.env.example` to `.env` if you use OpenRouter locally.
-
-Run the API:
+You need Python 3 (stdlib only) and Node 22 (for tests). Nothing to install.
 
 ```bash
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+python3 build.py                                   # src/ -> dist/index.html
+node --test 'tests/*.test.mjs'                     # unit tests
+python3 -m http.server 8765 --directory dist       # open http://localhost:8765
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+## Rules
+
+- Read [CONTRACTS.md](CONTRACTS.md) first. After the build all JS shares **one scope**: give top-level names a unique prefix, keep top-level side effects in `src/main.js` only, use only the allowed CDNs (three@0.170.0 from `cdn.jsdelivr.net`, Google Fonts), and add no dependencies.
+- **Commit the rebuilt `dist/index.html`** with every `src/` change. CI rebuilds it and fails if the committed file is stale.
+- Keep the honesty features (evidence tiers, "not evidence" badges, the educational disclaimer). UI copy is English.
+- `legacy/` is the retired v1 backend. Do not change it.
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| [backend/main.py](backend/main.py) | FastAPI app, `/simulate`, `run_snn`, static mount |
-| [backend/neuromodulation.py](backend/neuromodulation.py) | LLM payload validation, Brian2 params, VFX echo |
-| [frontend/index.html](frontend/index.html) | Page shell, import map, Tailwind + Tween scripts |
-| [frontend/styles.css](frontend/styles.css) | App-specific CSS |
-| [frontend/js/main.js](frontend/js/main.js) | App entry: Three.js scene, UI wiring, playback |
-| [frontend/js/constants.js](frontend/js/constants.js) | Lobe colors, glow constants, `REQUEST_TIMEOUT_MS` |
-| [frontend/js/brain.js](frontend/js/brain.js) | Brain.glb loading |
-| [frontend/js/simulation.js](frontend/js/simulation.js) | `POST /simulate`, validation, toasts on errors |
-| [frontend/js/timeline.js](frontend/js/timeline.js) | Timeline frame label helper |
-| [frontend/js/ui.js](frontend/js/ui.js) | VFX merge helpers, color utilities |
-| [frontend/js/apiSettings.js](frontend/js/apiSettings.js) | localStorage for API key/model |
-| [frontend/js/toast.js](frontend/js/toast.js) | Toast notifications |
-| [tests/](tests/) | `pytest` |
+| `src/head.html`, `src/body.html`, `src/styles/` | Page shell and CSS |
+| `src/main.js` | Entry point: scene, modes, wiring |
+| `src/brain/` | Three.js brain and parcellation |
+| `src/modes/` | Pathways, Atlas, Neurons, Scenario, Learn |
+| `src/data/` | Regions, pathways, glossary, neuromodulation content |
+| `src/llm/` | Local scenario heuristic and the optional OpenRouter client (key in browser localStorage) |
+| `src/learn/`, `src/lab/`, `src/ui/` | Quiz/Leitner, Stroop lab, shared panels |
+| `tests/` | `node --test` unit tests; `tests/smoke/` is a local-only browser smoke test |
 
-New JS modules load from `/static/js/...` (see `StaticFiles` mount in `backend/main.py`). Add an `import` in `main.js` or another module; keep the import map in `index.html` for `three` and `three/addons/`.
-
-## Tests and quality
-
-```bash
-pytest
-ruff check .
-black --check .
-mypy backend tests
-```
-
-Ruff and Black run in CI and via [pre-commit](.pre-commit-config.yaml) (`pre-commit install`, then `pre-commit run --all-files`).
-
-## Cursor Cloud
-
-For agent-specific VM quirks (`python3`, PATH, background shells), see [AGENTS.md](AGENTS.md).
+Agent-specific notes are in [AGENTS.md](AGENTS.md).

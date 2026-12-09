@@ -27,36 +27,40 @@ NOTION_MEMO_ID=373e0ffe8d22817ab715f3a9ebfdd1e3
 
 Before autonomous tasks, read [.jules/instructions.md](.jules/instructions.md). Files in `.jules/` named `bolt`, `palette`, and `sentinel` are learning journals only—not a refactor backlog.
 
-## Cursor Cloud specific instructions
+## Project instructions (CogniGraph v2)
 
 ### Overview
 
-CogniGraph is a single-app Python project (FastAPI backend + static HTML frontend). No Node.js, Docker, or build step required.
+CogniGraph v2 is a fully client-side 3D brain for learning cognitive neuroscience. There is **no backend**.
+Source is small ES modules in `src/`; `python3 build.py` (stdlib only) concatenates them into **one file**, `dist/index.html`, which is committed and served by Vercel (`vercel.json`: no build step, `outputDirectory: dist`).
+
+- Rules for the code (one shared scope after build, prefixed top-level names, no top-level side effects outside `src/main.js`, CDN allowlist, no new dependencies): **[CONTRACTS.md](CONTRACTS.md)** — read it before editing `src/`.
+- `legacy/` is the retired v1 FastAPI/Brian2 backend, kept for reference only. It is not built, tested or deployed.
 
 ### Commands
 
 | Task | Command |
 |------|---------|
-| Install deps | `pip install -r requirements.txt` |
-| Run tests | `pytest` (see `pytest.ini`; tests are in `tests/`) |
-| Start dev server | `python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload` |
-| Access UI | `http://localhost:8000` |
+| Build | `python3 build.py` |
+| Unit tests | `node --test 'tests/*.test.mjs'` (Node 22) |
+| Serve locally | `python3 -m http.server 8765 --directory dist` → `http://localhost:8765` |
+| Browser smoke (local only) | `node tests/smoke/smoke.mjs` |
 
 ### Gotchas
 
-- Use `python3` (not `python`) — the VM only has `python3` on PATH.
-- `pip install` puts scripts in `~/.local/bin`; ensure it is on `PATH` (`export PATH="$HOME/.local/bin:$PATH"`). This is pre-configured in `~/.bashrc`.
-- The `/simulate` endpoint requires `OPENROUTER_API_KEY`. Without it, the endpoint returns HTTP 503. Unit tests do **not** need the key.
-- Requests **without** `X-OpenRouter-Api-Key` use **`OPENROUTER_DEMO_MODEL`** (default `deepseek/deepseek-v4-flash`) and a neuroscientist-educator system prompt; BYOK requests use **`OPENROUTER_MODEL`**.
-- When starting the dev server in a background shell, pass the key explicitly: `OPENROUTER_API_KEY="$OPENROUTER_API_KEY" python3 -m uvicorn ...` — background shells may not inherit env vars. Alternatively, write a `.env` file (the app loads it via a custom `_load_dotenv_file()` at startup, but only sets vars **not** already in `os.environ`).
-- Brian2 SNN uses NumPy codegen (`b2.prefs.codegen.target = "numpy"`), so no C compiler is needed.
-- The frontend is static `frontend/index.html` with ES modules in `frontend/js/` (no bundler), served via FastAPI `/` and `/static`.
-- Simulation requests (`POST /simulate`) take ~15-20 seconds due to the LLM call + Brian2 SNN run.
+- **Always rebuild and commit `dist/index.html`** after changing `src/`. CI (`.github/workflows/v2-build-test.yml`) rebuilds and fails if the committed file differs.
+- `dist/index.html` is body-only (no `<html>/<head>`) on purpose; it still opens from `file://`.
+- No npm, no `package.json`, no bundler. Tests import the pure `src/` modules directly.
+- The OpenRouter key is optional and lives **only in the browser's localStorage** (`cg.openrouter.key`), entered in the app's Settings. No server, no env var, no `.env`. Without a key, Scenario uses the local keyword heuristic. Unit tests never call the network.
+- `tests/smoke/smoke.mjs` is not run in CI: it hard-codes the macOS Chrome path and needs the network (three.js + Google Fonts).
+- Use `python3`, not `python`.
 
 ## Proje Özel Subagent'ları (Subagents)
 
-Bu projede işlerin kalitesini artırmak ve paralel/odaklanmış geliştirme yapmak için 3 adet özel subagent tanımlanmıştır. Bu ajanlar `docs/subagents/` dizini altında belgelenmiştir:
+v2'de backend yok; aşağıdaki roller mevcut kod tabanına göre tanımlıdır (ayrı belge dosyaları yoktur, kurallar [CONTRACTS.md](CONTRACTS.md)'dedir):
 
-1. **`backend_engineer`**: FastAPI backend, Python kodları, Brian2 SNN simülasyon mantığı ve pytest birim testlerinden sorumludur.
-2. **`frontend_developer`**: HTML, CSS ve Three.js (ES modülleri) kullanan premium 3D beyin görselleştirme ve modern web arayüzlerinden sorumludur.
-3. **`qa_engineer`**: Kod kalitesi, test kapsama alanı, entegrasyon testleri ve API uç noktası doğrulamalarından sorumludur.
+1. **`brain_3d`**: Three.js sahnesi, parselasyon ve Atlas modu (`src/brain/`, `src/modes/atlas.js`, `src/styles/1*.css`).
+2. **`content_modes`**: Bilimsel içerik ve modlar — Pathways, Neurons, Scenario, Learn, Stroop lab, LLM istemcisi (`src/data/`, `src/modes/`, `src/llm/`, `src/learn/`, `src/lab/`).
+3. **`qa`**: `node --test` birim testleri, `tests/smoke/` tarayıcı testi, `dist/index.html` ile build'in tutarlılığı.
+
+Eski backend rollerinin (`backend_engineer`, `frontend_developer`, `qa_engineer`) belgeleri `legacy/docs/subagents/` altında yalnızca arşiv olarak durur.
