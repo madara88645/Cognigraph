@@ -271,9 +271,12 @@ async function runSuite(page, label) {
   await step('one pathway plays on its own clock', `(async () => {
     window.switchMode('pathways');
     await window.__smoke.frames(3);
-    // selecting a pathway starts playback by itself; the transport button is the pause here
+    // selecting a pathway opens it paused on step 1 (reader-paced); play starts the clock, and each
+    // step holds for at least its reading time (6 s minimum), so wait past one hold
     document.querySelector('#pw-list .pw-item').click();
-    await window.__smoke.sleep(5000);
+    await window.__smoke.frames(2);
+    document.getElementById('tl-play').click();
+    await window.__smoke.sleep(13000);
     const active = document.querySelector('#pw-steps .pw-step.active');
     const i = active ? parseInt(active.dataset.step, 10) : -1;
     document.getElementById('tl-play').click();

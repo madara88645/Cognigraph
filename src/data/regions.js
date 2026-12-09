@@ -1,4 +1,5 @@
-// 28 brain regions used by all modes. Fields: id, name, group, one_liner, functions[], key_connections[], lesion_effects, famous_case_or_evidence, approx_location.
+// 28 brain regions used by all modes. Fields: id, name, group, one_liner, plain (the same idea in
+// everyday words, shown first), lesion_plain (lesion_effects in everyday words), functions[], key_connections[], lesion_effects, famous_case_or_evidence, approx_location.
 // Source: research/research.json (mechanically transcribed 2026-09-06), then hand-edited.
 export const REGIONS = [
   {
@@ -6,6 +7,8 @@ export const REGIONS = [
     "name": "Primary Visual Cortex (V1)",
     "group": "occipital lobe",
     "one_liner": "First cortical stop for vision; maps edges, contrast and orientation.",
+    "plain": "The first stop for sight in the outer layer. It picks out edges and contrasts.",
+    "lesion_plain": "Damage leaves a blind patch in part of what you see. If both sides are destroyed, sight is lost, though some people still react to things they cannot consciously see.",
     "functions": [
       "Retinotopic mapping of the visual field",
       "Edge, contrast and orientation detection",
@@ -26,6 +29,8 @@ export const REGIONS = [
     "name": "Visual Area V4",
     "group": "occipito-temporal (ventral stream)",
     "one_liner": "Ventral-stream specialist for colour constancy and intermediate shape.",
+    "plain": "Helps you see colour and shape, keeping colours steady as the light changes.",
+    "lesion_plain": "Damage can take colour away: the world looks grey, while sharpness of sight stays normal.",
     "functions": [
       "Colour processing and colour constancy",
       "Curvature and intermediate shape coding",
@@ -44,6 +49,8 @@ export const REGIONS = [
     "name": "Middle Temporal Area (MT/V5)",
     "group": "occipito-temporal (dorsal stream)",
     "one_liner": "Dorsal-stream motion specialist: direction and speed of moving things.",
+    "plain": "Sees movement: which way something goes and how fast.",
+    "lesion_plain": "Damage on both sides can cause 'motion blindness': moving things look like a series of still snapshots.",
     "functions": [
       "Motion direction and speed detection",
       "Optic-flow processing for self-motion",
@@ -58,6 +65,8 @@ export const REGIONS = [
     "name": "Fusiform Face Area (FFA)",
     "group": "temporal lobe (ventral)",
     "one_liner": "Fast, holistic recognition of individual faces, and next door of word forms.",
+    "plain": "Recognises faces at a glance, as a whole. A neighbouring patch helps with written words.",
+    "lesion_plain": "Damage causes face blindness: familiar people cannot be recognised by their face, though often still by their voice.",
     "functions": [
       "Face detection and holistic structural encoding",
       "Telling individual identities apart",
@@ -72,6 +81,8 @@ export const REGIONS = [
     "name": "Primary Auditory Cortex (A1)",
     "group": "temporal lobe",
     "one_liner": "First cortical relay for sound, mapping frequency tonotopically.",
+    "plain": "The first stop for sound in the outer layer, laid out from low to high pitch.",
+    "lesion_plain": "Damage on one side causes only mild hearing loss, because both ears reach both sides. Damage on both sides can cause deafness.",
     "functions": [
       "Tonotopic mapping of sound frequency",
       "Basic pitch, loudness and timing coding",
@@ -85,6 +96,8 @@ export const REGIONS = [
     "name": "Wernicke's Area",
     "group": "temporal lobe (language-dominant hemisphere)",
     "one_liner": "Supports language comprehension: turning heard or read words into meaning.",
+    "plain": "Helps you understand language: turning heard or read words into meaning.",
+    "lesion_plain": "Speech stays fluent but turns into nonsense words, understanding is poor, and the person often does not notice the errors.",
     "functions": [
       "Auditory and lexical comprehension",
       "Semantic access for words and sentences",
@@ -103,6 +116,8 @@ export const REGIONS = [
     "name": "Broca's Area",
     "group": "frontal lobe (language-dominant hemisphere)",
     "one_liner": "Supports speech production and building grammatical sentences.",
+    "plain": "Helps you speak and put words together into sentences.",
+    "lesion_plain": "Speech becomes slow, effortful and short of small words, while understanding mostly stays and the person usually knows something is wrong.",
     "functions": [
       "Articulatory planning for speech",
       "Syntactic and grammatical processing",
@@ -121,6 +136,8 @@ export const REGIONS = [
     "name": "Primary Somatosensory Cortex (S1)",
     "group": "parietal lobe",
     "one_liner": "Maps touch, temperature and body position onto a distorted body map.",
+    "plain": "Feels touch, temperature and where your body is, on a stretched map of the body.",
+    "lesion_plain": "Fine touch and the sense of where the body is are lost on the other side, and objects cannot be recognised by touch alone.",
     "functions": [
       "Tactile and proprioceptive processing",
       "Somatotopic body mapping (the homunculus)",
@@ -134,6 +151,8 @@ export const REGIONS = [
     "name": "Primary Motor Cortex (M1)",
     "group": "frontal lobe",
     "one_liner": "Issues the direct commands for voluntary movement, via a motor homunculus.",
+    "plain": "Sends the direct commands that move your muscles when you choose to move.",
+    "lesion_plain": "Weakness or paralysis on the other side of the body, often after a stroke. Some recovery is possible as nearby areas adapt.",
     "functions": [
       "Voluntary movement execution",
       "Somatotopic control of muscle groups",
@@ -147,6 +166,8 @@ export const REGIONS = [
     "name": "Posterior Parietal Cortex (PPC)",
     "group": "parietal lobe",
     "one_liner": "Builds a spatial map of body and world, guiding attention and reaching.",
+    "plain": "Builds a map of where your body and things around you are, and guides attention and reaching.",
+    "lesion_plain": "Damage on the right side can make a person ignore the left side of the world, even though their eyes work.",
     "functions": [
       "Spatial attention allocation",
       "Sensorimotor integration for reaching and grasping",
@@ -161,6 +182,8 @@ export const REGIONS = [
     "name": "Dorsolateral Prefrontal Cortex (dlPFC)",
     "group": "frontal lobe",
     "one_liner": "Executive-control hub: holds things in mind, plans, and switches strategy.",
+    "plain": "The planning area: keeps things in mind, makes plans and switches approach.",
+    "lesion_plain": "Planning gets poor, the person gets stuck repeating the same approach, and holding things in mind gets hard. Personality mostly stays the same.",
     "functions": [
       "Working-memory maintenance and manipulation",
       "Cognitive flexibility and rule-switching",
@@ -174,6 +197,8 @@ export const REGIONS = [
     "name": "Ventromedial Prefrontal Cortex / Orbitofrontal Cortex (vmPFC/OFC)",
     "group": "frontal lobe",
     "one_liner": "Puts a subjective value on options and folds gut feeling into decisions.",
+    "plain": "Weighs how much options are worth to you and brings gut feelings into choices.",
+    "lesion_plain": "Everyday decisions and personality change: more impulsive, less foresight, poorer social judgement, even with normal intelligence.",
     "functions": [
       "Value-based decision making",
       "Bringing emotional signals into choice",
@@ -193,6 +218,8 @@ export const REGIONS = [
     "name": "Anterior Cingulate Cortex (ACC)",
     "group": "frontal lobe / limbic",
     "one_liner": "Monitors conflict and errors, and ties effort and pain to motivation.",
+    "plain": "Notices conflicts and mistakes, and links effort and pain to motivation.",
+    "lesion_plain": "Damage on both sides can leave a person barely moving or speaking from lack of drive, though they physically could. Smaller damage can dull the sense of errors and motivation.",
     "functions": [
       "Conflict monitoring, as in the Stroop task",
       "Error detection (error-related negativity)",
@@ -206,6 +233,8 @@ export const REGIONS = [
     "name": "Insula",
     "group": "frontal/temporal (folded cortex)",
     "one_liner": "The body's interoceptive hub: senses internal states and links them to feeling.",
+    "plain": "Senses what is going on inside your body and links it to feelings.",
+    "lesion_plain": "Linked to trouble recognising disgust and to changed risk-taking, as the 'gut feeling' warning weakens. A stroke here can also upset pain, temperature or heart control.",
     "functions": [
       "Interoception, such as sensing your heartbeat",
       "Disgust processing",
@@ -219,6 +248,8 @@ export const REGIONS = [
     "name": "Corpus Callosum",
     "group": "white matter / commissure",
     "one_liner": "The brain's largest fibre bridge, carrying traffic between the hemispheres.",
+    "plain": "The largest bundle of wiring, carrying messages between the left and right halves.",
+    "lesion_plain": "When it is cut or damaged, the two halves stop sharing: an object felt only with the left hand cannot be named, because the information never reaches the language areas on the left.",
     "functions": [
       "Interhemispheric transfer of sensory and cognitive information",
       "Coordinating bilateral movements",
@@ -233,6 +264,8 @@ export const REGIONS = [
     "name": "Thalamus",
     "group": "diencephalon",
     "one_liner": "Central relay and gatekeeper, routing almost all sensory signals to cortex.",
+    "plain": "The relay station: almost every sense passes through it on the way to the outer layer.",
+    "lesion_plain": "Can cause loss of feeling on the other side and a lasting burning pain. Damage to its central parts can lower alertness, even to the point of coma.",
     "functions": [
       "Sensory relay to cortex (LGN, MGN, VPL)",
       "Motor relay to primary motor cortex",
@@ -246,6 +279,8 @@ export const REGIONS = [
     "name": "Hypothalamus",
     "group": "diencephalon",
     "one_liner": "Homeostasis control centre: hunger, thirst, temperature, sleep and hormones.",
+    "plain": "Keeps the body in balance: hunger, thirst, temperature, sleep and hormones.",
+    "lesion_plain": "Old animal studies linked damage to overeating or undereating. In people, damage can cause weight gain, trouble controlling temperature or broken sleep. Appetite is now seen as a wider hormone network, not one 'hunger centre'.",
     "functions": [
       "Homeostatic regulation of hunger and temperature",
       "Control of the pituitary and HPA axis",
@@ -259,6 +294,8 @@ export const REGIONS = [
     "name": "Amygdala",
     "group": "limbic/subcortical (temporal lobe)",
     "one_liner": "Rapid threat and salience detector, central to fear learning.",
+    "plain": "Spots danger and what matters quickly, and helps you learn what to fear.",
+    "lesion_plain": "Damage on both sides makes it hard to read fear in other people's faces and dulls the feeling of fear, while other emotions mostly stay.",
     "functions": [
       "Fear conditioning and threat detection",
       "Tagging memories with emotional salience",
@@ -279,6 +316,8 @@ export const REGIONS = [
     "name": "Hippocampus",
     "group": "limbic/subcortical (temporal lobe)",
     "one_liner": "Forms new explicit memories and maps space, then teaches them to cortex.",
+    "plain": "Makes new memories of facts and events and maps places, then hands them to the outer layer.",
+    "lesion_plain": "Damage on both sides stops new memories of facts and events from forming. Learning skills and holding things in mind still work, and old memories often stay.",
     "functions": [
       "Encoding new episodic and declarative memories",
       "Spatial mapping with place cells",
@@ -293,6 +332,8 @@ export const REGIONS = [
     "name": "Striatum (Caudate + Putamen)",
     "group": "basal ganglia",
     "one_liner": "Input hub of the basal ganglia; learns which actions to pick from reward.",
+    "plain": "Learns from rewards which actions to pick. The way in to the movement-choice loop.",
+    "lesion_plain": "Its slow loss, especially of one part (the caudate), causes Huntington's disease: unwanted jerky movements, declining thinking and personality change.",
     "functions": [
       "Action-selection gating",
       "Habit and procedural learning",
@@ -306,6 +347,8 @@ export const REGIONS = [
     "name": "Globus Pallidus (GPe/GPi)",
     "group": "basal ganglia",
     "one_liner": "Output gate of the basal ganglia, holding movement back until released.",
+    "plain": "The way out of the movement-choice loop: it holds movement back until it is released.",
+    "lesion_plain": "Damage can make starting movements hard and cause odd postures. Doctors stimulate it with implanted electrodes to ease Parkinson's stiffness and dystonia.",
     "functions": [
       "GPe relays the indirect pathway onward",
       "GPi inhibits the thalamus as output",
@@ -319,6 +362,8 @@ export const REGIONS = [
     "name": "Subthalamic Nucleus (STN)",
     "group": "basal ganglia",
     "one_liner": "Small but powerful brake that suppresses competing movements.",
+    "plain": "A small but strong brake that stops competing movements.",
+    "lesion_plain": "Damage causes sudden, violent flinging of the limbs on the other side. It is also the most common target for implanted electrodes in Parkinson's, which helps movement but can make people more impulsive.",
     "functions": [
       "Excitatory driver of basal-ganglia output nuclei",
       "Braking premature or competing actions",
@@ -332,6 +377,8 @@ export const REGIONS = [
     "name": "Nucleus Accumbens",
     "group": "basal ganglia (ventral striatum) / limbic",
     "one_liner": "Core of the reward circuit, turning motivation into approach behaviour.",
+    "plain": "The core of the reward system, turning wanting into moving towards something.",
+    "lesion_plain": "Central to addiction: drugs take over this dopamine-driven circuit. In animal studies, switching it off lowers drive for both natural and drug rewards.",
     "functions": [
       "Reward processing and reinforcement learning",
       "Turning 'wanting' into action",
@@ -345,6 +392,8 @@ export const REGIONS = [
     "name": "Ventral Tegmental Area (VTA)",
     "group": "brainstem/midbrain",
     "one_liner": "Major dopamine source signalling reward prediction and driving motivation.",
+    "plain": "A main source of dopamine: signals when things go better than expected and drives motivation.",
+    "lesion_plain": "Problems here lower motivation and learning from reward, and are linked to addiction and to losing pleasure in things. Most of this evidence comes from animals.",
     "functions": [
       "Dopaminergic reward-prediction-error signalling",
       "Projecting to nucleus accumbens and prefrontal cortex",
@@ -358,6 +407,8 @@ export const REGIONS = [
     "name": "Substantia Nigra (pars compacta)",
     "group": "brainstem/midbrain (basal-ganglia associated)",
     "one_liner": "Dopamine source for the motor loop; its loss is the hallmark of Parkinson's.",
+    "plain": "Sends dopamine to the movement loop. Losing it is what causes Parkinson's.",
+    "lesion_plain": "Losing these dopamine cells causes Parkinson's disease (slow movement, stiffness, shaking at rest). Symptoms appear only after about half or more of them are gone.",
     "functions": [
       "Dopaminergic modulation of the striatum",
       "Enabling movement via the direct pathway",
@@ -371,6 +422,8 @@ export const REGIONS = [
     "name": "Cerebellum",
     "group": "cerebellum",
     "one_liner": "Fine-tunes movement timing and accuracy, and calibrates motor learning.",
+    "plain": "Fine-tunes the timing and accuracy of movement, and helps you learn new movements.",
+    "lesion_plain": "Movements become clumsy and miss their target, with shaking as the hand gets close, and adapting to new movements is poor. Muscle strength stays normal.",
     "functions": [
       "Motor coordination and timing",
       "Error-based motor learning from feedback",
@@ -384,6 +437,8 @@ export const REGIONS = [
     "name": "Locus Coeruleus",
     "group": "brainstem (pons)",
     "one_liner": "The brain's main noradrenaline source; drives arousal and vigilance.",
+    "plain": "The brain's main source of noradrenaline: keeps you alert and watchful.",
+    "lesion_plain": "Its cells are among the first to be lost in Alzheimer's and Parkinson's. The loss is linked to problems with alertness, attention and sleep.",
     "functions": [
       "Noradrenergic modulation of arousal and alertness",
       "Phasic firing on salient or novel events",
@@ -397,6 +452,8 @@ export const REGIONS = [
     "name": "Raphe Nuclei",
     "group": "brainstem (midline, midbrain to medulla)",
     "one_liner": "Midline brainstem chain and the brain's main serotonin source.",
+    "plain": "A chain of cells in the brainstem and the brain's main source of serotonin.",
+    "lesion_plain": "Problems here are strongly linked to depression and anxiety, and common antidepressants act on serotonin. Clean cases of damage only here are rare in people.",
     "functions": [
       "Serotonergic modulation of mood and anxiety",
       "Regulating sleep-wake architecture",

@@ -69,3 +69,4 @@
 /* The card is four options plus a source record, so Learn gets a taller Explain panel. */
 #app[data-mode="learn"] #explain-panel { max-height: 62vh; }
 @media (max-height: 700px) { #app[data-mode="learn"] #explain-panel { max-height: 56vh; } }
+@media (max-width: 760px) { #app[data-mode="learn"] #explain-panel { max-height: 52vh; } }

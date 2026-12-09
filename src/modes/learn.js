@@ -13,7 +13,7 @@ import { REGIONS } from '../data/regions.js';
 import { registerHowTabs } from '../data/howitworks.js';
 import { askRegionRecord } from '../llm/ask.js';
 import { askSetContext, askMount } from '../ui/ask.js';
-import { explain, setSidePanel, toast, hoverLabel } from '../ui/panels.js';
+import { explain, setSidePanel, toast, hoverLabel, uiPanelDone } from '../ui/panels.js';
 
 const LR_ACCENT = 0x7ed69a;
 /** Fixed, so an item you missed comes back as the same question rather than a fresh roll of the dice. */
@@ -103,7 +103,7 @@ function lrRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Quiz</div>
-    <div class="panel-sub">Questions built from the regions, pathways and glossary you have been reading.</div>
+    <div class="panel-sub">A quick check on what stuck.</div>
 
     <div class="lr-queue" id="lr-queue">
       <span class="lr-queue-n mono">${due}</span>
@@ -113,24 +113,22 @@ function lrRenderPanel() {
       <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? 'Skip to next' : 'Start'}</button>
     </div>
 
-    <h3>Boxes</h3>
-    <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
-    <p class="muted">Right moves an item up a box (box 2 comes back tomorrow, box 3 in four days). Wrong sends it to box 1.</p>
+    <details class="more">
+      <summary>How this works</summary>
+      <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
+      <p class="muted">Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.</p>
+      <label class="toggle-row lr-toggle">
+        <span>Terms you looked up first${seenN ? ' (' + seenN + ')' : ''}</span>
+        <input type="checkbox" id="lr-filter"${lrn.filter ? ' checked' : ''}${seenN ? '' : ' disabled'}>
+      </label>
+      <p class="muted">${seenN
+        ? 'Puts the glossary terms you opened at the front of the queue.'
+        : 'Click a dotted term anywhere in the app and it shows up here.'}</p>
+      <p class="muted">Kept in this browser only, under <span class="mono">${lrEsc(LT_STORAGE)}</span>.${lrn.saved ? '' : ' This browser refused to store it, so it will not survive a reload.'}</p>
+      <button class="text-btn" id="lr-reset" type="button">Reset progress</button>
+    </details>`);
 
-    <h3>Filter</h3>
-    <label class="toggle-row lr-toggle">
-      <span>Terms you looked up first${seenN ? ' (' + seenN + ')' : ''}</span>
-      <input type="checkbox" id="lr-filter"${lrn.filter ? ' checked' : ''}${seenN ? '' : ' disabled'}>
-    </label>
-    <p class="muted">${seenN
-      ? 'Puts the glossary terms you opened at the front of the queue.'
-      : 'Click a dotted term anywhere in the app and it shows up here.'}</p>
-
-    <h3>Progress</h3>
-    <p class="muted">Kept in this browser only, under <span class="mono">${lrEsc(LT_STORAGE)}</span>.${lrn.saved ? '' : ' This browser refused to store it, so it will not survive a reload.'}</p>
-    <button class="text-btn" id="lr-reset" type="button">Reset progress</button>`);
-
-  lrOn(lrEl('lr-start'), 'click', () => lrNextQuestion(), 'panel');
+  lrOn(lrEl('lr-start'), 'click', () => { uiPanelDone(); lrNextQuestion(); }, 'panel');
   lrOn(lrEl('lr-filter'), 'change', (e) => {
     lrn.filter = !!e.target.checked;
     lrRenderPanel();
@@ -164,13 +162,14 @@ function lrRefreshPanelNumbers() {
 
 function lrIntro() {
   explain({
-    title: 'Ask yourself, not the app',
+    title: 'Quick self-test',
     badge: 'Simplified',
     badgeClass: 'mid',
     html: `
-      <p>Four choices, built from the same region cards, pathways and glossary the rest of the app shows.
-      Every question names the record it came from once you have answered.</p>
-      <details class="lr-fold"><summary>How the boxes work</summary>
+      <p>Four-choice questions about the brain areas, moments and words in this app. Press <strong>Start</strong>
+      when you are ready.</p>
+      <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the quiz</button>
+      <details class="more"><summary>How the boxes work</summary>
         <p>Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to
         box 2 (tomorrow), then box 3 (four days).</p>
         <p>Get it wrong and it goes back to box 1, which means it comes back this session. That is the

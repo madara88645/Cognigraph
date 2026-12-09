@@ -48,7 +48,12 @@
 /* The Explain card is bottom-bound too, so it has to move up by however tall this panel is. */
 #app.ask-on #explain-panel { bottom: calc(var(--ask-h, 60px) + 26px); }
 #app.ask-on[data-mode="scenario"] #explain-panel,
-#app.ask-on[data-mode="learn"] #explain-panel { max-height: calc(62vh - var(--ask-h, 60px)); }
-/* Neurons also has the plot stack above the Explain card (bottom-bound at 36vh + 76px), so the card's
-   ceiling has to come down by exactly what this panel takes, or the two meet in the middle. */
-#app.ask-on[data-mode="neurons"] #explain-panel { max-height: calc(36vh + 40px - var(--ask-h, 60px)); }
+#app.ask-on[data-mode="learn"] #explain-panel { max-height: calc(58vh - var(--ask-h, 60px)); }
+/* Neurons also has the plot stack above the Explain card (it ends 36vh + 52px above the bottom), so the
+   card's ceiling has to come down by exactly what this panel takes, or the two meet in the middle. */
+#app.ask-on[data-mode="neurons"] #explain-panel { max-height: calc(36vh + 12px - var(--ask-h, 60px)); }
+/* Phones: the honesty line owns the bottom 34px, so the Ask box sits above it. */
+@media (max-width: 760px) {
+  #ask-panel { left: 12px; right: 12px; width: auto; bottom: 40px; }
+  #app.ask-on #explain-panel { bottom: calc(var(--ask-h, 60px) + 52px); max-height: calc(38vh - var(--ask-h, 60px)); }
+}

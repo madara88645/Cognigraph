@@ -2,16 +2,18 @@
 
 An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph). One HTML file, no backend; an LLM key is optional.
 
-- **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation) replayed hub by hub with the evidence behind each step.
-- **Atlas** — 28 regions (13 cortical patches + 15 modelled structures): function, connections, what breaks when damaged, famous cases. Lesion mode lets you knock regions out.
+- **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation), one step at a time: each step names the brain areas in everyday words ("Face area", "Memory hub") with one plain sentence, you press *Next step* when you are ready, and ▶ plays at reading pace. The science names, timings and evidence are one click away under "More".
+- **Atlas** — 28 regions (13 cortical patches + 15 modelled structures), each with a one-line everyday description; function, connections, what breaks when damaged and famous cases sit under "More". *Switch off regions* lets you knock regions out.
 - **Neurons** — 150 Izhikevich point neurons running live, with six neuromodulator sliders that say exactly what they change and how well-supported that mapping is.
-- **Scenario** — describe a moment ("I recognised a friend in a crowd") and watch it routed through the brain, step by step.
+- **Scenario** — describe a moment ("I recognised a friend in a crowd") and see which brain areas join in, in order, with a one-line "brain chemistry" summary; *Play it on the brain* replays it at reading pace.
 - **Plasticity** — pick a story ("Learning a new name", "Riding a bike") or say what you are learning, and step through it one page at a time: each page has one plain sentence, the connections it changes grow or fade in 3D, and you press Next when you are ready. The science words are one tap away under "More", an optional zoom shows one connection up close (sending cell, gap, receivers) step by step, and the end card asks "What if there's no good surprise?". A language model can write the story from your own words; the app's own soft-bounded weight model computes every number, and Atlas lesions or the dopamine/stress sliders in "Details for the curious" change the outcome.
 - **Quiz** — short questions drawn from the app's own data, with Leitner-box repetition stored in your browser.
 
-**Optional LLM key.** Scenario and Plasticity can use your own [OpenRouter](https://openrouter.ai) key, entered in the app's *LLM key* settings and kept only in this browser's localStorage; it is sent nowhere but `openrouter.ai`. Without a key, Scenario uses a local keyword heuristic and Plasticity offers its hand-written example stories (labelled "Simplified model", with how sure science is). Model output is always labelled as such ("LLM-generated, not evidence"; in Plasticity, "Written by an AI, not checked").
+**Optional LLM key.** Scenario and Plasticity can use your own [OpenRouter](https://openrouter.ai) key, entered in the app's *Settings* (gear icon) and kept only in this browser's localStorage; it is sent nowhere but `openrouter.ai`. Without a key, Scenario uses a local keyword heuristic and Plasticity offers its hand-written example stories (labelled "Simplified model", with how sure science is). Model output is always labelled as such ("Written by an AI, not evidence"; in Plasticity, "Written by an AI, not checked").
 
-Every technical term is clickable, and the **How this simulation works** drawer separates physiology from metaphor.
+First visit shows a skippable *Start here* card (remembered as `cg.welcome.v1`; About → "Show the start screen again"). Rendering quality and the see-through slider live under the eye button. On phones the six modes sit in one dropdown.
+
+Every technical term is clickable, and the **How it works** drawer (?) separates physiology from metaphor.
 
 > Educational simulation. Not medical software. Regions are simplified hubs, not the whole story.
 

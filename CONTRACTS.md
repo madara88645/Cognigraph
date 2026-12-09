@@ -25,7 +25,7 @@ The deliverable is ONE file: `dist/index.html`, produced by `python3 build.py` f
 | Worker B — content, pathways, neurons, scenario | `src/data/*.js`, `src/ui/glossary.js`, `src/modes/pathways.js`, `src/modes/neurons-core.js`, `src/modes/neurons-ui.js`, `src/modes/scenario.js`, `src/llm/*.js`, `src/data/howitworks.js`, `src/styles/20-pathways.css`, `src/styles/30-neurons.css`, `src/styles/40-scenario.css`, `tests/glossary.test.mjs`, `tests/neurons-core.test.mjs`, `tests/pathways-data.test.mjs`, `tests/classify-local.test.mjs`, `tests/openrouter.test.mjs` |
 
 Body DOM ids you may use (defined in `src/body.html`, do not add ids to the skeleton — create your own elements inside your containers):
-`#stage` (WebGL canvas) · `#side-panel-body` (mode controls, via `setSidePanel`) · `#explain-*` (via `explain`) · `#timeline`, `#timeline-track`, `#timeline-readout`, `#tl-prev/#tl-play/#tl-next` (Pathways) · `#neuron-plots`, `#plot-raster/#plot-trace/#plot-rate/#plot-phase` (Neurons) · `#glossary-popover`, `#gp-term/#gp-def/#gp-more` (glossary) · `#hover-label` (via `hoverLabel`) · `#cortex-opacity`, `#reset-view`, `#quality-toggle` (wired by panels.js → scene API).
+`#stage` (WebGL canvas) · `#side-panel-body` (mode controls, via `setSidePanel`) · `#explain-*` (via `explain`) · `#timeline`, `#timeline-track`, `#timeline-readout`, `#tl-prev/#tl-play/#tl-next` (Pathways) · `#neuron-plots`, `#plot-raster/#plot-trace/#plot-rate/#plot-phase` (Neurons) · `#glossary-popover`, `#gp-term/#gp-def/#gp-more` (glossary) · `#hover-label` (via `hoverLabel`) · `#cortex-opacity`, `#reset-view`, `#quality-toggle` (wired by panels.js → scene API; since Phase 5 they sit in the eye-button menu `#view-btn` → `#view-menu`, not the top bar) · `#settings-btn`, `#help-btn`, `#mode-menu-btn` (phones), `#welcome` (first-run card, `src/ui/welcome.js`).
 
 CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .dot, .search, .toggle-row, .slider-row, .badge(.ok/.mid/.low), .note, .muted, .kv, .text-btn(.primary/.active), .icon-btn, .mono, .term`. Mode accent is `var(--accent)` (switches with `#app[data-mode]`). Add only mode-specific rules in your own CSS file. Dark theme only; never use pure grey — tokens are in `:root`.
 
@@ -71,8 +71,8 @@ case-insensitive, never inside tags/attributes or an existing `.term`, idempoten
 to the popover `#glossary-popover` (position near the click, flip at viewport edges, close on outside click/Escape), and `#gp-more` opens the drawer glossary tab.
 
 ## Data (`src/data/*.js`, Worker B edits; shapes are fixed)
-`REGIONS[28]` `{id,name,group,one_liner,functions[],key_connections[],lesion_effects,famous_case_or_evidence?,approx_location}`
-`PATHWAYS[8]` `{id,title,scenario_sentence,steps[{region_ids[],approx_ms,what_happens,why_it_matters,evidence_or_method?}],accuracy_caveats?}`
+`REGIONS[28]` `{id,name,group,one_liner,plain,lesion_plain,functions[],key_connections[],lesion_effects,famous_case_or_evidence?,approx_location}` (`plain` / `lesion_plain`: the same content in everyday words, shown first; added in Phase 5)
+`PATHWAYS[8]` `{id,title,scenario_sentence,caveat_plain,steps[{region_ids[],approx_ms,what_happens,plain,why_it_matters,evidence_or_method?}],accuracy_caveats?}` (`plain` ≤ 150 chars and `caveat_plain`: everyday-words layer, Phase 5)
 `GLOSSARY[40+]` `{term,plain_definition}` · `NEUROMOD_DEFS[6]` `{modulator,parameter_effect,plain_explanation,confidence}` ·
 `NEURON_PRESETS{RS,IB,CH,FS,LTS,TC}` `{name,a,b,c,d,note}` · `ACCURACY_PITFALLS[13+]` · `NEURON_MODEL{...}`.
 Worker A may READ data files, never edit them. `tests/data-counts.test.mjs` asserts the counts.
@@ -120,6 +120,18 @@ Shared state: Plasticity reads `app.lesions` and **writes** `app.modulators.dopa
 Scene API additions: `flyTo(id, {…, ease:'inOutCubic'})` (default stays outCubic) and `flyToPose(pos, target, {duration, ease})` for the close-up camera.
 
 Gotcha: `tests/helpers/full-bundle.mjs` collapses only the FIRST multi-line `import {…}` per file, so keep imports single-line in new files.
+
+## Phase 5 — a calmer shell (2026-12)
+One primary action per screen, science words one click away, nothing important on a timer.
+- **Top bar**: brand, six pills (Quiz quiet and last), then `#settings-btn` (gear) and `#help-btn` (?). Quality moved out of the bar into the eye-button view menu (`#view-btn` → `#view-menu`: see-through slider, Quality, Reset view). At ≤ 760 px (`UI_NARROW_PX`) the pills collapse into one `#mode-menu-btn` dropdown with a one-line description per mode; the side panel is a closed overlay there, opened by ☰ or by a mode's `[data-open-panel]` button (delegated in panels.js), and closed again after a choice (`uiPanelDone()`).
+- **Settings** is its own drawer view: `uiOpenSettings()` / `openDrawer(UI_SETTINGS_TAB)` (`'scenario-settings'`) shows only that tab, titled "Settings". Every other tab shows under "How it works".
+- **Disclosure**: every mode uses `<details class="more">` (styled in 00-base.css) for the long text; the default card is a title, one plain sentence, the honesty note or badge, and the next action.
+- **First run** (`src/ui/welcome.js`, prefix `welcome`/`WELCOME_`): `#welcome` card with two choices (Watch a moment → Pathways `recognize_face`; Watch practice change the brain → Plasticity) and "Just let me look around". Dismissal is stored as `cg.welcome.v1 = 'done'`; storage errors count as seen. About → "Show the start screen again" (`[data-welcome-open]`).
+- **Plain words**: Pathways, Scenario and Atlas name regions with `PLX_PLAIN_NAMES` and lead with `plain` / `lesion_plain` / `caveat_plain`; evidence tiers read "Measured in people" / "Mostly animal studies" / "Educated guess" (the old tier names stay under "More"). Scenario shows a one-line `scChemLine(profile)` ("Brain chemistry: stress hormone higher than usual") and keeps the bars under "More".
+- **Pacing**: selecting a pathway opens it **paused** on step 1 (`pwOpen(id)` is exported for the welcome card). "Next step ›" moves by hand; ▶ plays with each step held `plpHoldSeconds(words)` = max(6 s, words / 2.5). Scenario never auto-plays; "Play it on the brain" uses the same reading-paced clock via `pwPlayExternal`.
+- **Keys**: Escape closes only the topmost thing (mode menu → view menu → welcome card → drawer/popover); it no longer re-opens the side panel. The Ask button is hidden until an OpenRouter key is saved.
+- **Disclaimer** `#disclaimer` is always visible (centred in the gap between the panels; full width in Plasticity; hidden on phones in Plasticity only, where the bottom sheet covers it and carries its own "Simplified model" badge).
+- **Motion**: `#app.reduced-motion` / `prefers-reduced-motion` turn off the micro-animations; a global `:focus-visible` ring is in 00-base.css.
 
 ## Verification rules (both workers)
 - `python3 build.py && node --test 'tests/*.test.mjs'` must pass before you report.

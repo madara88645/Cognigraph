@@ -134,3 +134,21 @@
   position: absolute; left: 14px; bottom: calc(100% + 6px);
   font-size: 11px; line-height: 1.2; white-space: nowrap; pointer-events: none;
 }
+
+/* reader-paced card (simplification pass) ------------------------------------------------------------ */
+.pw-stepline { color: var(--ink-3); font-size: var(--fs-sm); margin: 0 0 6px; }
+#app[data-mode="pathways"] #explain-body .pw-lede { color: var(--ink); font-size: 15.5px; line-height: 1.5; margin-bottom: 10px; }
+.pw-next { min-width: 120px; }
+.pw-picks { display: none; }
+/* Back / Next live in the card, so the timeline keeps only ▶ (autoplay) and the progress track */
+#app[data-mode="pathways"] #tl-prev, #app[data-mode="pathways"] #tl-next { display: none; }
+.pw-measure-fold .text-btn { margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pw-next { animation: pw-nudge 2.4s ease-in-out 2s 2; }
+}
+@keyframes pw-nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
+@media (max-width: 760px) {
+  .pw-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .pw-pick { font-size: var(--fs-sm); padding: 7px 12px; }
+  .explain-actions .text-btn { min-height: 40px; }
+}

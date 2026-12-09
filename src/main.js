@@ -3,6 +3,7 @@
 import { createScene } from './brain/scene.js';
 import { initUI, setModeChrome, explain, toast } from './ui/panels.js';
 import { initGlossary } from './ui/glossary.js';
+import { welcomeInit } from './ui/welcome.js';
 import { AtlasMode } from './modes/atlas.js';
 import { PathwaysMode } from './modes/pathways.js';
 import { NeuronsMode } from './modes/neurons-ui.js';
@@ -42,6 +43,7 @@ async function boot() {
   app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));
 
   switchMode('pathways'); // land on the narrating mode; Atlas assumes you already know what you want
+  try { welcomeInit(app, switchMode); } catch (e) { console.warn('welcome', e); }
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; app.time += dt;

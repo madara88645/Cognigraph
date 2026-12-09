@@ -449,6 +449,7 @@ export function classifyLocal(text, opts = {}) {
       region_ids: s.region_ids.slice(),
       approx_ms: p.timeline === 'ms' ? s.approx_ms : null,   // schematic pathways have no honest ms
       what_happens: s.what_happens,
+      plain: s.plain || '',            // the beginner line written for this step; '' for generated steps
       why_it_matters: s.why_it_matters,
     }));
   } else {

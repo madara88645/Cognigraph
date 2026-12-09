@@ -269,7 +269,9 @@ function askApply() {
   }
   const btn = askEl('explain-ask');
   if (btn) {
-    btn.hidden = false;
+    // Without a key the box can only say "add a key", so the button stays out of the way; Settings
+    // explains that Ask exists, and the button appears as soon as a key is saved.
+    btn.hidden = !askState.keyed && !open;
     btn.classList.toggle('active', open);
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.title = askState.keyed
@@ -296,7 +298,6 @@ function askWireButton() {
   const btn = askEl('explain-ask');
   if (!btn || askState.btnWired) return;
   askState.btnWired = true;
-  btn.hidden = false;
   btn.addEventListener('click', (e) => { e.preventDefault(); askTogglePanel(); });
 }
 

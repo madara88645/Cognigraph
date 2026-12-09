@@ -16,7 +16,6 @@ const NS_MAX_TICKS_PER_FRAME = 24;
 const NS_TICKS_PER_SEC = 120;     // at speed 1x: 120 simulated ms per real second (4 sub-steps/frame @60fps)
 const NS_KEEP_MS = NS_WINDOW_MS * 1.2;   // slack the rolling buffers keep beyond the drawn window
 const NS_SPIKES_PER_MS = 3;       // assumed population ceiling (150 cells at ~20 Hz mean) for the spike buffer
-const NS_TALL_VIEWPORT = 900;     // px of viewport height above which the secondary plots open by default
 
 /* The 3D population disc is an inset, not part of the anatomy: it is anchored in SCREEN space at the
    bottom left of the stage (clear of the side panel, and never over the brainstem) and drawn in front
@@ -131,6 +130,11 @@ function nsFold(summary, inner) {
   return `<details class="ns-why"><summary>${nsEsc(summary)}</summary><div class="ns-two">${inner}</div></details>`;
 }
 
+/** The calm disclosure every mode's Explain card uses (details.more). */
+function nsMore(summary, inner) {
+  return `<details class="more"><summary>${nsEsc(summary)}</summary>${inner}</details>`;
+}
+
 function nsModBlock(m) {
   const def = nsModDef(m.modulator);
   const badge = neuroConfidenceBadge(def.confidence);
@@ -158,40 +162,43 @@ function nsRenderPanel() {
   const R = NSIM_RANGES;
   const body = setSidePanel(`
     <div class="panel-title">Neurons</div>
-    <div class="panel-sub">150 spiking point neurons, live.</div>
-    <p class="note ns-disclaimer"><strong>A generic toy network, not a brain</strong> — nothing here is
-      thinking, feeling or remembering.</p>
+    <div class="panel-sub">150 simple model cells, firing live. Move a slider and watch the dots.</div>
+    <p class="note ns-disclaimer"><strong>A toy network, not a brain</strong>: nothing here thinks, feels or
+      remembers.</p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
 
     <div class="ns-status" id="ns-status">warming up…</div>
     <div class="ns-transport">
-      <button class="text-btn" id="ns-toggle">Pause</button>
-      <button class="text-btn" id="ns-reset">Reset network</button>
+      <button class="text-btn" id="ns-toggle" type="button">Pause</button>
+      <button class="text-btn" id="ns-reset" type="button">Reset network</button>
     </div>
 
-    <h3>Cell types</h3>
-    <div class="ns-selects">
-      <label>Excitatory (120)<select id="ns-presetE">${nsPresetOptions(p.presetE)}</select></label>
-      <label>Inhibitory (30)<select id="ns-presetI">${nsPresetOptions(p.presetI)}</select></label>
-    </div>
-    <p class="muted">Dale's law is enforced: a cell is excitatory or inhibitory to <em>every</em> target.</p>
-    ${nsFold('why 80/20', '<p>The 80/20 split is a common cortex-wide approximation, not a constant — real ratios vary by region, layer and species.</p>')}
-
-    <h3>Drive</h3>
-    ${nsSliderRow('ns-speed', 'Speed', p.speed, R.speed, '×')}
-    <p class="muted">Viewing speed only — it says nothing about how fast real neurons run.</p>
+    <h3>Try this</h3>
     ${nsSliderRow('ns-I_bg', 'Background drive', p.I_bg, R.I_bg, '')}
+    <p class="muted">A steady push into every cell. Turn it up and they fire more.</p>
     ${nsSliderRow('ns-noise', 'Noise', p.noise, R.noise, '')}
-    <p class="muted">The drive is an experimenter's electrode; the noise stands in for inputs we do not simulate.</p>
-    ${nsFold('why noise', '<p>A real cortical neuron receives thousands of synaptic inputs this model does not track one by one. The noise term stands in for them — it is not a claim that neurons contain a random-number generator.</p>')}
+    <p class="muted">Random input, standing in for everything this model leaves out.</p>
+    ${nsSliderRow('ns-speed', 'Speed', p.speed, R.speed, '×')}
+    <p class="muted">Viewing speed only, not how fast real cells run.</p>
 
-    <details class="ns-group" id="ns-mods" open>
-      <summary>Neuromodulators (6)</summary>
+    <details class="more ns-more-group">
+      <summary>Cell types</summary>
+      <div class="ns-selects">
+        <label>Excitatory (120)<select id="ns-presetE">${nsPresetOptions(p.presetE)}</select></label>
+        <label>Inhibitory (30)<select id="ns-presetI">${nsPresetOptions(p.presetI)}</select></label>
+      </div>
+      <p class="muted">Dale's law is enforced: a cell is excitatory or inhibitory to <em>every</em> target.</p>
+      ${nsFold('why 80/20', '<p>The 80/20 split is a common cortex-wide approximation, not a constant — real ratios vary by region, layer and species.</p>')}
+      ${nsFold('why noise', '<p>A real cortical neuron receives thousands of synaptic inputs this model does not track one by one. The noise term stands in for them — it is not a claim that neurons contain a random-number generator.</p>')}
+    </details>
+
+    <details class="more" id="ns-mods">
+      <summary>Brain chemicals (6 neuromodulators)</summary>
       <p class="muted ns-group-note">One line each. Open <em>why</em> for the real-circuit story.</p>
       ${NEUROMOD_UI.map(nsModBlock).join('')}
     </details>
 
-    <details class="ns-adv">
+    <details class="ns-adv more">
       <summary>Advanced: raw a, b, c, d</summary>
       <p class="muted">These override the excitatory preset; ranges are clamped to keep the maths stable.</p>
       ${nsSliderRow('ns-a', 'a — recovery speed', R.a.def, R.a, '')}
@@ -276,20 +283,22 @@ function nsWirePanel(body) {
 function nsExplainIntro() {
   ns.lastExplainKey = 'intro';
   explain({
-    title: 'A small spiking network',
+    title: 'A small network of model cells',
     badge: 'simplified model',
     badgeClass: 'mid',
     html: `
-      <p>150 point neurons — 120 excitatory, 30 inhibitory — wired at random and left to run on the
-      two-equation <strong>Izhikevich (2003)</strong> model. Nothing here is scripted.</p>
-      ${nsFold('How to read the plots', `
+      <p>150 simple model cells, wired at random: 120 excite their neighbours and 30 calm them down. Nothing
+      is scripted. Each dot in the spikes plot is one cell firing once.</p>
+      <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the sliders</button>
+      ${nsMore('How to read the plots', `
         <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
-        neurons, columns are time. Click a row to follow that neuron in the trace beside it, which shows the
-        same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>.</p>
-        <p>Move any slider for its own explanation, or open <strong>How this simulation works →
-        Neuron equations</strong> for the maths in plain English.</p>`)}
-      <div class="note">A generic population, not a model of any named circuit. It illustrates mechanisms;
-      it never <em>is</em> the thing they are named after.</div>`,
+        neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which
+        shows the same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>.</p>
+        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Move any slider for its
+        own explanation, or open <strong>How it works → Neuron equations</strong> for the maths in plain
+        English.</p>`)}
+      <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
+      together; it never thinks or remembers.</div>`,
   });
 }
 
@@ -383,7 +392,7 @@ function nsBuildPlotLayout() {
   det.classList.add('ns-more');
 
   const sum = det.querySelector(':scope > summary');
-  if (sum) sum.textContent = 'More plots: rate + phase portrait';
+  if (sum) sum.textContent = 'More plots: voltage, rate, phase portrait';
 
   const rate = nsEl('plot-rate');
   const rateBlock = rate && rate.closest ? rate.closest('.plot') : null;
@@ -392,7 +401,7 @@ function nsBuildPlotLayout() {
     else det.appendChild(rateBlock);
   }
   // Short labels only: each shares one row with its legend, so a long label pushes the legend out.
-  for (const [id, text] of [['plot-raster', 'Raster'], ['plot-trace', 'Membrane v, u'], ['plot-rate', 'Rate']]) {
+  for (const [id, text] of [['plot-raster', 'Spikes'], ['plot-trace', 'Membrane v, u'], ['plot-rate', 'Rate']]) {
     const cv = nsEl(id);
     const lab = cv && cv.parentNode ? cv.parentNode.querySelector('.plot-label') : null;
     if (lab) lab.textContent = text;
@@ -400,7 +409,7 @@ function nsBuildPlotLayout() {
 
   if (!det.dataset.nsInit) {                                   // first entry decides; a user toggle wins after
     det.dataset.nsInit = '1';
-    det.open = window.innerHeight >= NS_TALL_VIEWPORT;
+    det.open = false;   // the raster alone is the default view; the instruments are one click away
   }
   return det;
 }
@@ -1024,6 +1033,8 @@ export function nsApplyModulators(profile) {
     applied.push({ name, v, profile: Math.round(nsClamp(n, 0, 1) * 100) / 100 });
   }
   if (!applied.length) return false;
+  const modsFold = nsEl('ns-mods');
+  if (modsFold) modsFold.open = true;   // arriving from Scenario: show the sliders that just moved
 
   const keys = ['gainNE', 'achD', 'da', 'sero', 'gaba', 'cortisol'];
   const pick = (src) => keys.reduce((o, k) => { o[k] = src[k]; return o; }, {});

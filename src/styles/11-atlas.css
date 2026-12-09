@@ -44,3 +44,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-evidence { margin: 8px 0 2px; }
 .atlas-evidence summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .atlas-evidence[open] summary { color: var(--accent); }
+
+/* plain name in the row, the textbook abbreviation beside it in grey */
+.atlas-sci { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink-3); }
+.list-item.atlas-lesioned .atlas-sci { opacity: .6; }
+#explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }

@@ -162,7 +162,7 @@ function labKeyLegend() {
 function labShell(inner) {
   if (!lab.el) return;
   lab.el.innerHTML = `<div class="lab-card">
-    <button class="icon-btn lab-close" type="button" title="Close (Esc)">&times;</button>
+    <button class="icon-btn lab-close" type="button" title="Close (Esc)" aria-label="Close">&times;</button>
     ${inner}
   </div>`;
   const close = lab.el.querySelector('.lab-close');

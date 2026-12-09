@@ -1,26 +1,25 @@
-// Pathways mode (Worker B): pick a scenario, watch it play out region by region on the brain,
-// with the evidence for each step and the pathway's caveats always on screen.
+// Pathways mode (Worker B): pick an everyday moment and step through it region by region on the brain.
+// Reader-paced: picking a moment opens step 1 and waits; Next (→) moves on. ▶ is an opt-in autoplay that
+// holds each step long enough to read it (plpHoldSeconds). Plain words first; the science under "More".
 import { PATHWAYS } from '../data/pathways.js';
 import { REGIONS } from '../data/regions.js';
 import { MOD_BADGE_LABEL, modTiming, modWorstBadge } from '../data/modulation.js';
 import { registerHowTabs } from '../data/howitworks.js';
 import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
-import { explain, setSidePanel, showTimeline, hoverLabel, toast } from '../ui/panels.js';
+import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
+import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
+import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone } from '../ui/panels.js';
 
 const PW_ACCENT = 0x5ee1d6;
-const PW_MIN_STEP_S = 0.9;
-const PW_MAX_STEP_S = 2.5;
-const PW_SCHEMATIC_S = 1.8;
-const PW_LAST_STEP_S = 1.6;
-const PW_FLY_DISTANCE = 5.5;   // frame the step with its neighbourhood; the scene's own default is tight
+const PW_PULSE_S = 1.4;        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
 
-/** How each evidence tier is shown: badge class + the words on the badge. */
+/** How each evidence tier is shown: badge class, the plain words on the badge, and the science name. */
 const PW_TIER = {
-  human_direct: { cls: 'ok', label: 'Human recording' },
-  animal_inferred: { cls: 'mid', label: 'Animal model' },
-  estimated: { cls: 'low', label: 'Estimated' },
+  human_direct: { cls: 'ok', label: 'Measured in people', sci: 'Human recording' },
+  animal_inferred: { cls: 'mid', label: 'Mostly animal studies', sci: 'Animal model' },
+  estimated: { cls: 'low', label: 'Educated guess', sci: 'Estimated' },
 };
 
 /** Pathways whose steps are close enough to the Stroop task to sit beside a personal measurement. */
@@ -31,7 +30,7 @@ const pw = {
   index: 0,           // current step
   playing: false,
   elapsed: 0,         // seconds spent on the current step
-  duration: PW_SCHEMATIC_S,
+  duration: 6,
   marks: [],          // {el, pos} timeline markers
   pos: [],            // laid-out marker positions 0..1 (raw latency spacing, de-crowded)
   playhead: null,
@@ -85,6 +84,22 @@ function pwStepLabel(step) {
   return names.slice(0, 2).join(' + ') + ' +' + (names.length - 2);
 }
 
+/** Everyday name first ("Face area"); the science name lives in the tooltip and under "More". */
+function pwPlainName(id) { return PLX_PLAIN_NAMES[id] || pwShortName(id); }
+
+function pwPlainLabel(step) {
+  const names = step.region_ids.map(pwPlainName);
+  if (names.length <= 2) return names.join(' + ');
+  return names.slice(0, 2).join(' + ') + ' +' + (names.length - 2);
+}
+
+/** The beginner sentence for a step: its hand-written `plain` line, else the first sentence of the science text. */
+function pwPlainText(step) {
+  if (step && step.plain) return step.plain;
+  const first = pwSentences(step && step.what_happens)[0];
+  return first || '';
+}
+
 function pwIsSchematic(p) { return !p || p.timeline === 'schematic'; }
 
 /* ---------- modulator-weighted timing ---------- */
@@ -132,12 +147,25 @@ function pwMsText(p, step, i) {
   return '~' + ms + ' ms';
 }
 
-/** Seconds to hold one step on screen: derived from the (scaled) gap to the next step, clamped. */
+/** "about 0.17 s in": the same number as the ms readout, in words a beginner reads without converting. */
+function pwWhenText(p, i) {
+  if (pwIsSchematic(p)) return 'order only, not real time';
+  const ms = pwEffMs(p, i);
+  const sec = ms / 1000;
+  const shown = sec < 0.1 ? sec.toFixed(2) : (Math.round(sec * 100) / 100).toString();
+  return 'about ' + shown + ' s in (a rough average)';
+}
+
+/**
+ * Seconds to hold one step during autoplay: long enough to read what is on the card, never shorter than
+ * 6 s (plpHoldSeconds, the same rule Plasticity uses). The real latencies are milliseconds apart; the
+ * replay is a slowed-down picture of the order, which the step line says.
+ */
 function pwStepDuration(p, i) {
-  if (pwIsSchematic(p)) return PW_SCHEMATIC_S;
-  if (!p.steps[i + 1]) return PW_LAST_STEP_S;
-  const gap = Math.max(0, pwEffMs(p, i + 1) - pwEffMs(p, i));
-  return Math.min(PW_MAX_STEP_S, Math.max(PW_MIN_STEP_S, gap / 130));
+  const s = p && p.steps[i];
+  if (!s) return plpHoldSeconds(0);
+  const text = pw.external ? (s.what_happens || '') : pwPlainText(s);
+  return plpHoldSeconds(plpWords(text));
 }
 
 /* ---------- lesions: which steps the replay can no longer promise ---------- */
@@ -248,7 +276,7 @@ function pwResetLesions() {
   pwBuildTimeline();
   pwPaintPlayhead(pw.duration > 0 ? pw.elapsed / pw.duration : 0);
   if (pw.pathway && !pw.external) pwExplainStep();
-  toast('All lesions repaired');
+  toast('All regions switched back on');
 }
 
 /* ---------- evidence tier + personal measurement ---------- */
@@ -311,14 +339,18 @@ function pwPosAt(i) {
 
 function pwRenderPanel() {
   if (pw.external) return;   // Scenario mode owns the side panel while it is borrowing the engine
-  const items = PATHWAYS.map((p) => `
-    <div class="list-item pw-item${pw.pathway && pw.pathway.id === p.id ? ' active' : ''}" data-pw="${pwEsc(p.id)}" role="button" tabindex="0">
+  // Titles only: the active moment shows its one-line situation under the title, the rest stay short.
+  const items = PATHWAYS.map((p) => {
+    const on = pw.pathway && pw.pathway.id === p.id;
+    return `
+    <div class="list-item pw-item${on ? ' active' : ''}" data-pw="${pwEsc(p.id)}" role="button" tabindex="0" title="${pwEsc(p.scenario_sentence)}"${on ? ' aria-current="true"' : ''}>
       <span class="dot"></span>
       <span class="pw-item-text">
         <span class="pw-item-title">${pwEsc(p.title)}</span>
-        <span class="muted">${pwEsc(p.scenario_sentence)}</span>
+        ${on ? `<span class="muted">${pwEsc(p.scenario_sentence)}</span>` : ''}
       </span>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   let steps = '';
   if (pw.pathway) {
@@ -326,39 +358,33 @@ function pwRenderPanel() {
     const { broken, dimmed } = pwBreakMap(p);
     const n = pwLesionSet() ? pwLesionSet().size : 0;
     const chip = n ? `<div class="pw-lesion-chip">
-        <span class="badge danger">${n} region${n === 1 ? '' : 's'} lesioned in Atlas</span>
-        <span class="muted">·</span>
-        <button class="text-btn pw-lesion-reset" type="button">Reset</button>
+        <span class="badge danger">${n} region${n === 1 ? '' : 's'} switched off in Atlas</span>
+        <button class="text-btn pw-lesion-reset" type="button">Switch back on</button>
       </div>` : '';
     steps = `
-      <h3>Steps — ${pwEsc(p.title)}</h3>
+      <h3>Steps</h3>
       ${chip}
       <div class="list" id="pw-steps">${p.steps.map((s, i) => `
-        <div class="list-item pw-step${i === pw.index ? ' active' : ''}${broken.has(i) ? ' pw-step-broken' : ''}${dimmed.has(i) ? ' pw-step-dimmed' : ''}" data-step="${i}" role="button" tabindex="0">
+        <div class="list-item pw-step${i === pw.index ? ' active' : ''}${broken.has(i) ? ' pw-step-broken' : ''}${dimmed.has(i) ? ' pw-step-dimmed' : ''}" data-step="${i}" role="button" tabindex="0" title="${pwEsc(pwStepLabel(s) + ' · ' + pwMsText(p, s, i))}">
           <span class="pw-step-n mono">${i + 1}</span>
-          <span class="pw-item-text">
-            <span>${pwEsc(pwStepLabel(s))}</span>
-            <span class="muted mono">${pwEsc(pwMsText(p, s, i))}</span>
-          </span>
+          <span class="pw-item-text"><span>${pwEsc(pwPlainLabel(s))}</span></span>
         </div>`).join('')}
-      </div>
-      <p class="note pw-caveat">${pwIsSchematic(p)
-        ? 'The order is real; the numbers are not. This timeline is schematic.'
-        : 'Latencies are group averages, not constants. Each step names its evidence.'}</p>`;
+      </div>`;
   }
 
   const m = pwMeasurement();
   const measure = `
-    <h3>Your own timing</h3>
-    <button class="text-btn pw-measure" type="button">Measure yourself</button>
-    <p class="muted pw-measure-note">${m
-      ? `Last Stroop run: <span class="mono">${Math.round(m.interference)} ms</span> interference over ${m.n} trials.`
-      : 'A 24-trial Stroop task, about a minute. It runs and stays on this device.'}</p>`;
+    <details class="more pw-measure-fold"${m ? ' open' : ''}>
+      <summary>Try it on yourself: a one-minute reaction test</summary>
+      <p class="muted pw-measure-note">${m
+        ? `Last run: <span class="mono">${Math.round(m.interference)} ms</span> slower on mismatched colour words, over ${m.n} trials.`
+        : 'The Stroop test: name the ink colour, not the word. It runs and stays on this device.'}</p>
+      <button class="text-btn pw-measure" type="button">Start the test</button>
+    </details>`;
 
   const body = setSidePanel(`
     <div class="panel-title">Pathways</div>
-    <div class="panel-sub">Eight everyday moments, replayed hub by hub.</div>
-    <h3>Scenarios</h3>
+    <div class="panel-sub">Pick a moment, then step through it at your own pace.</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${measure}`);
@@ -372,12 +398,12 @@ function pwRenderPanel() {
   });
 
   body.querySelectorAll('.pw-item').forEach((el) => {
-    const go = () => pwSelect(el.dataset.pw);
+    const go = () => { uiPanelDone(); pwSelect(el.dataset.pw); };
     el.addEventListener('click', go);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
   body.querySelectorAll('.pw-step').forEach((el) => {
-    const go = () => { pw.playing = false; pwSyncTransport(); pwGoTo(parseInt(el.dataset.step, 10)); };
+    const go = () => { uiPanelDone(); pw.playing = false; pwSyncTransport(); pwGoTo(parseInt(el.dataset.step, 10)); };
     el.addEventListener('click', go);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
@@ -421,14 +447,14 @@ function pwBuildTimeline() {
     m.className = 'tl-marker tl-tier-' + tier + (broken.has(i) ? ' tl-broken' : '') + (dimmed.has(i) ? ' tl-dimmed' : '');
     m.type = 'button';
     m.style.left = (pos * 100) + '%';
-    m.title = `Step ${i + 1}: ${pwStepLabel(s)} (${pwMsText(pw.pathway, s, i)}) · ${PW_TIER[tier].label}`
+    m.title = `Step ${i + 1}: ${pwPlainLabel(s)} (${pwMsText(pw.pathway, s, i)}) · ${PW_TIER[tier].label}`
       + (s.tier_reason ? ' — ' + s.tier_reason : '')
-      + (broken.has(i) ? ' · lesioned, this step is broken' : (dimmed.has(i) ? ' · downstream of a lesion' : ''));
+      + (broken.has(i) ? ' · switched off, this step is broken' : (dimmed.has(i) ? ' · after a switched-off area' : ''));
     m.setAttribute('aria-label', m.title);
     if (withLabels) {
       const cap = document.createElement('span');
       cap.className = 'tl-cap';
-      cap.textContent = pwShortName(s.region_ids[0]).replace(/\s*\([^()]*\)\s*$/, '');
+      cap.textContent = String(i + 1);   // a step number, not an abbreviation: the names are on the card
       m.appendChild(cap);
     }
     m.addEventListener('click', (e) => {
@@ -475,7 +501,24 @@ function pwReadout(text) {
 
 function pwSyncTransport() {
   const play = pwEl('tl-play');
-  if (play) { play.textContent = pw.playing ? '⏸' : '▶'; play.title = pw.playing ? 'Pause (space)' : 'Play (space)'; }
+  if (play) {
+    play.textContent = pw.playing ? '⏸' : '▶';
+    play.title = pw.playing ? 'Pause (space)' : 'Play the steps by themselves, at reading pace (space)';
+    play.setAttribute('aria-label', pw.playing ? 'Pause' : 'Play the steps by themselves');
+  }
+  const auto = pwEl('pw-auto');
+  if (auto) auto.textContent = pw.playing ? 'Stop autoplay' : 'Play by itself';
+}
+
+/** Keep the slider semantics of the track in step with the current step (screen readers). */
+function pwSyncTrackAria() {
+  const track = pwEl('timeline-track');
+  if (!track || !pw.pathway) return;
+  const n = pw.pathway.steps.length;
+  track.setAttribute('aria-valuemin', '1');
+  track.setAttribute('aria-valuemax', String(n));
+  track.setAttribute('aria-valuenow', String(pw.index + 1));
+  track.setAttribute('aria-valuetext', `Step ${pw.index + 1} of ${n}: ${pwPlainLabel(pw.pathway.steps[pw.index])}`);
 }
 
 /* ---------- playback ---------- */
@@ -486,11 +529,24 @@ function pwSelect(id) {
   pw.pathway = p;
   pw.index = 0;
   pw.elapsed = 0;
-  pw.playing = true;
+  pw.playing = false;          // reader-paced: step 1 opens and waits for Next
+  if (!pw.external) showTimeline(true);
   pwRenderPanel();
   pwBuildTimeline();
   pwSyncTransport();
-  pwGoTo(0, { pulse: false });
+  // One steady view for the whole moment: the camera does not fly around between steps, and the idle
+  // drift stops so the lit regions stay where the reader found them.
+  if (pw.app && pw.app.scene) {
+    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); } catch (err) { /* ignore */ }
+  }
+  pwGoTo(0, { pulse: false, force: true });
+}
+
+/** Open one of the eight moments by id (the first-run card uses this). Returns false if unknown. */
+export function pwOpen(id) {
+  if (!PATHWAYS.some((x) => x.id === id)) return false;
+  pwSelect(id);
+  return true;
 }
 
 /** Playback colour: the borrowing mode's accent when the engine is on loan, otherwise Pathways' own. */
@@ -520,7 +576,7 @@ function pwPulseInto(i) {
     const from = prev[k % prev.length], to = cur[k % cur.length];
     if (!from || !to || from === to) continue;
     try {
-      const pr = app.scene.pulse(from, to, { color: pwColor(), duration: 0.85 });
+      const pr = app.scene.pulse(from, to, { color: pwColor(), duration: PW_PULSE_S });
       if (pr && typeof pr.catch === 'function') pr.catch(() => {});
     } catch (err) { /* a region missing from the 3D model must never break playback */ }
   }
@@ -531,29 +587,28 @@ function pwExplainStep() {
   if (!p) return;
   const i = pw.index;
   const s = p.steps[i];
-  const schematic = pwIsSchematic(p);
-  // The title names every region in the step (the side-panel list is where the label gets truncated),
-  // so the card does not need a separate "lit up" line under the prose.
-  const names = s.region_ids.map(pwShortName).join(' + ');
-  const title = `Step ${i + 1} of ${p.steps.length} · ${names} · ${pwMsText(p, s, i)}`;
+  const n = p.steps.length;
+  const last = i === n - 1;
+  // Everyday names in the title; the science names (V1, FFA…) sit under "More" and in the tooltips.
+  const title = s.region_ids.map(pwPlainName).join(' + ');
 
   /* --- lesioned? the step still plays, but it says what is missing --- */
   const brokenIds = pwBrokenIn(s);
   let brokenHtml = '';
   if (brokenIds.length) {
-    const brokenNames = brokenIds.map((id) => { const r = pwRegion(id); return r ? r.name : id; }).join(' and ');
+    const brokenNames = brokenIds.map((id) => pwPlainName(id)).join(' and ');
     // Two sentences on the card by default: the bold lead and the first thing the deficit does.
     // Everything else — the rest of the lesion text and what it costs downstream — folds away.
     const effects = [];
     for (const id of brokenIds) {
       const r = pwRegion(id);
-      if (r) for (const line of pwSentences(r.lesion_effects).slice(0, 2)) effects.push(line);
+      if (r) for (const line of pwSentences(r.lesion_plain || r.lesion_effects).slice(0, 2)) effects.push(line);
     }
     const lead = effects.length ? effects[0] : '';
     const rest = effects.slice(1);
     brokenHtml = `<div class="note pw-broken">
-      <strong>Broken here: ${pwEsc(brokenNames)}.</strong> ${pwEsc(lead)}
-      <details class="pw-more pw-broken-more">
+      <strong>Switched off: ${pwEsc(brokenNames)}.</strong> ${pwEsc(lead)}
+      <details class="more pw-broken-more">
         <summary>What it costs the rest of the sequence</summary>
         ${rest.map((line) => `<p>${pwEsc(line)}</p>`).join('')}
         <p>${pwEsc(pwDownstreamLine(p, i, brokenNames))}</p>
@@ -568,42 +623,82 @@ function pwExplainStep() {
   if (t && eff !== s.approx_ms) {
     const worst = modWorstBadge(t.active.map((a) => a.rule));
     const who = t.active.map((a) => `${a.rule.modulator} ${a.level}`).join(', ');
-    // The card carries two badges at most (the header one and the evidence tier), so the confidence
-    // of the scaling rule lives in this line's tooltip and, in full, in the disclosure under it.
     const tip = `${MOD_BADGE_LABEL[worst]} — direction only; the millisecond size of these effects is not established.`;
     timingHtml = `
       <div class="pw-timing" title="${pwEsc(tip)}">
         <span>Timing: <span class="mono">~${s.approx_ms} ms</span> → <span class="mono">~${eff} ms</span> · ${pwEsc(who)}</span>
         <span class="pw-timing-conf">${pwEsc(MOD_BADGE_LABEL[worst].toLowerCase())}</span>
       </div>
-      <details class="pw-more">
+      <details class="more">
         <summary>Why this moves</summary>
         ${t.active.map((a) => `<p class="muted">${pwEsc(a.rule.why)}</p>`).join('')}
         <p class="muted">Direction only. The sign of these effects is textbook; the millisecond size is not.</p>
       </details>`;
   }
 
+  const sciNames = s.region_ids.map((id) => { const r = pwRegion(id); return r ? r.name : id; }).join(', ');
+  const tier = PW_TIER[s.evidence_tier] || PW_TIER.estimated;
+  // The plain caveat opens and closes the walk; in between, the badge and "a rough average" carry it.
+  const caveatPlain = (i === 0 || last) && p.caveat_plain ? `<div class="note pw-caveat">${pwEsc(p.caveat_plain)}</div>` : '';
+  const actions = last
+    ? `<button class="text-btn" type="button" id="pw-back">‹ Back</button>
+       <button class="text-btn primary" type="button" id="pw-again">Start again</button>
+       <button class="link-btn pw-other" type="button" id="pw-other">Pick another moment</button>`
+    : `${i > 0 ? '<button class="text-btn" type="button" id="pw-back">‹ Back</button>' : ''}
+       <button class="text-btn primary pw-next" type="button" id="pw-next">Next step ›</button>`;
+
   explain({
     title,
-    badge: brokenIds.length ? 'Illustrative disconnection' : (schematic ? 'schematic timeline' : 'approximate timing'),
-    badgeClass: brokenIds.length ? 'danger' : (schematic ? 'mid' : ''),
+    badge: brokenIds.length ? 'Switched off in Atlas' : tier.label,
+    badgeClass: brokenIds.length ? 'danger' : tier.cls,
     html: `
-      <div class="pw-meta">${pwTierBadge(s)}<span class="mono pw-ms">${pwEsc(pwMsText(p, s, i))}</span></div>
-      <p class="pw-lede">${pwEsc(s.what_happens)}</p>
+      <p class="pw-stepline">Step ${i + 1} of ${n} · ${pwEsc(pwWhenText(p, i))}</p>
+      <p class="pw-lede">${pwEsc(pwPlainText(s))}</p>
       ${brokenHtml}
       ${timingHtml}
       ${pwMeasureHtml(p)}
-      ${s.why_it_matters ? `<details class="pw-more">
-        <summary>Why it matters</summary>
-        <p>${pwEsc(s.why_it_matters)}</p>
-      </details>` : ''}
-      ${s.evidence_or_method ? `<details class="pw-more">
-        <summary>How we know</summary>
+      ${caveatPlain}
+      <div class="explain-actions">${actions}</div>
+      <details class="more">
+        <summary>More: the science words</summary>
+        <p class="more-h">Science names</p>
+        <p>${pwEsc(sciNames)} · <span class="mono">${pwEsc(pwMsText(p, s, i))}</span></p>
+        <p class="more-h">What happens</p>
+        <p>${pwEsc(s.what_happens)}</p>
+        ${s.why_it_matters ? `<p class="more-h">Why it matters</p><p>${pwEsc(s.why_it_matters)}</p>` : ''}
+        ${s.evidence_or_method ? `<p class="more-h">How we know · ${pwEsc(tier.label)}</p>
         <p class="muted">${pwEsc(s.evidence_or_method)}</p>
-        <p class="muted"><strong>${PW_TIER[s.evidence_tier] ? PW_TIER[s.evidence_tier].label : 'Estimated'}:</strong> ${pwEsc(s.tier_reason || '')}</p>
-      </details>` : ''}
-      ${pwCaveatHtml(p.accuracy_caveats)}`,
+        <p class="muted"><strong>${pwEsc(tier.sci)}:</strong> ${pwEsc(s.tier_reason || '')}</p>` : ''}
+        <p class="more-h">How sure is this?</p>
+        <p class="muted">${pwEsc(p.accuracy_caveats)}</p>
+        <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step · <span class="mono">space</span> plays by itself.</p>
+      </details>`,
   });
+  pwWireCard();
+}
+
+/** The Back / Next / Start again buttons live in the Explain card, which is re-rendered on every step. */
+function pwWireCard() {
+  const stop = () => { if (pw.playing) { pw.playing = false; pwSyncTransport(); } };
+  const back = pwEl('pw-back'); if (back) back.addEventListener('click', () => { stop(); pwStepBy(-1); });
+  const next = pwEl('pw-next'); if (next) next.addEventListener('click', () => { stop(); pwStepBy(1); });
+  const again = pwEl('pw-again'); if (again) again.addEventListener('click', () => { stop(); pwGoTo(0, { pulse: false, force: true }); });
+  const other = pwEl('pw-other'); if (other) other.addEventListener('click', () => pwHome());
+}
+
+/** Back to the list of moments: nothing selected, the idle card, the brain at rest. */
+function pwHome() {
+  pw.playing = false;
+  pw.pathway = null;
+  pw.index = 0;
+  if (pw.app && pw.app.scene) {
+    pw.app.scene.clearHighlights();
+    if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(true);
+  }
+  showTimeline(false);
+  pwBuildTimeline();
+  pwRenderPanel();
+  pwIntro();
 }
 
 function pwGoTo(i, opts = {}) {
@@ -618,14 +713,12 @@ function pwGoTo(i, opts = {}) {
 
   pwHighlight();
   if (opts.pulse !== false && moved) pwPulseInto(next);
-  const first = p.steps[next].region_ids[0];
-  if (pw.app && pw.app.scene && first) {
-    try { pw.app.scene.flyTo(first, { duration: 0.9, distance: PW_FLY_DISTANCE }); } catch (err) { /* ignore */ }
-  }
+  // No camera flight per step: the view stays put and the lit region does the pointing.
   if (pw.external) { if (typeof pw.external.onStep === 'function') pw.external.onStep(next, p.steps[next], p); }
   else pwExplainStep();
   pwMarkPanelStep();
   pwPaintPlayhead(0);
+  pwSyncTrackAria();
   const scaled = !pwIsSchematic(p) && pwEffMs(p, next) !== p.steps[next].approx_ms;
   pwReadout(pwIsSchematic(p) ? 'schematic' : pwMsText(p, p.steps[next], next) + (scaled ? ' · scaled' : ''));
 }
@@ -639,35 +732,39 @@ function pwStepBy(delta) {
 }
 
 function pwTogglePlay() {
-  if (!pw.pathway) { toast('Pick a scenario first.'); return; }
+  if (!pw.pathway) { toast('Pick a moment first.'); return; }
   if (!pw.playing && pw.index >= pw.pathway.steps.length - 1) pwGoTo(0, { pulse: false, force: true });
   pw.playing = !pw.playing;
   pwSyncTransport();
 }
 
 function pwIntro() {
+  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop).
+  const picks = PATHWAYS.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
   explain({
-    title: 'Cognitive pathways',
+    title: 'Watch a moment, step by step',
     html: `
-      <p>Pick one of the eight everyday moments on the left. Its regions light up in order, and every
-      step opens with one sentence, with the reasoning and the evidence behind it.</p>
-      <p class="muted"><span class="mono">←</span> <span class="mono">→</span> step ·
-      <span class="mono">space</span> plays · click a timeline marker to jump.</p>
-      <details class="pw-more">
-        <summary>What the badges on each step mean</summary>
-        <p><span class="badge ok">Human recording</span> a named human ERP, MEG or intracranial result backs
-        the region and roughly the timing.</p>
-        <p><span class="badge mid">Animal model</span> the main support is monkey or rodent work, and the
-        human number is inferred from it.</p>
-        <p><span class="badge low">Estimated</span> the step is real but its millisecond value is
-        extrapolated, or the pathway is schematic.</p>
-      </details>
-      <p class="muted">Lesion a region in Atlas and the steps that use it are marked broken here. Move the
-      Neurons sliders and the step timings scale with them, direction only.</p>
-      ${pwCaveatHtml('Teaching sequences, not recordings: a lit region is a major hub, not the whole story, and '
-        + 'the millisecond values are group averages. Two of the eight are far too slow for milliseconds and are '
-        + 'marked schematic.')}`,
+      <p class="pw-lede">Pick an everyday moment. Each step lights up one part of the brain and says, in plain
+      words, what it does. You move on when you are ready.</p>
+      <div class="pw-picks">${picks}</div>
+      <div class="note pw-caveat">Teaching sequences, not recordings. A lit area is a major hub, not the whole
+      story, and the times are rough averages.</div>
+      <details class="more">
+        <summary>More: badges, keys, and links to other modes</summary>
+        <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
+        the timing.</p>
+        <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
+        the human number is inferred from it.</p>
+        <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
+        the whole sequence is order only.</p>
+        <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
+        <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
+        <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
+        Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
+        slow for milliseconds and are marked as order only.</p>
+      </details>`,
   });
+  document.querySelectorAll('#explain-body .pw-pick').forEach((b) => b.addEventListener('click', () => pwSelect(b.dataset.pw)));
 }
 
 /** Transport + track + resize wiring. Shared by PathwaysMode.enter() and pwPlayExternal(). */
@@ -785,12 +882,16 @@ export const PathwaysMode = {
     pw.stashed = null;         // pw.pathway is authoritative in this mode; a stash here would be stale
     registerHowTabs();
     labLoadMeasures(app);      // a Stroop result from an earlier visit belongs on the step cards
-    showTimeline(true);
+    pw.playing = false;        // coming back to a moment never resumes on its own
+    showTimeline(!!pw.pathway);   // no empty timeline before a moment is picked
     pwRenderPanel();
     pwSyncTransport();
     pwWireTimeline();
 
-    if (pw.pathway) { pwBuildTimeline(); pwGoTo(pw.index, { pulse: false, force: true }); } else { pwBuildTimeline(); pwIntro(); }
+    if (pw.pathway) {
+      if (app.scene && app.scene.setIdleRotate) app.scene.setIdleRotate(false);
+      pwBuildTimeline(); pwGoTo(pw.index, { pulse: false, force: true });
+    } else { pwBuildTimeline(); pwIntro(); }
   },
 
   exit(app) {
@@ -828,15 +929,15 @@ export const PathwaysMode = {
 
   onPick(id, app) {
     if (!id) return;
-    if (!pw.pathway) { const r = pwRegion(id); if (r) toast(`${r.name} — pick a scenario to see it in a sequence.`); return; }
+    if (!pw.pathway) { const r = pwRegion(id); if (r) toast(`${pwPlainName(id)} — pick a moment to see it in a sequence.`); return; }
     const i = pw.pathway.steps.findIndex((s) => s.region_ids.indexOf(id) >= 0);
     if (i >= 0) { pw.playing = false; pwSyncTransport(); pwGoTo(i, { force: true }); }
-    else toast(`${pwShortName(id)} is not part of ${pw.pathway.title}.`);
+    else toast(`${pwPlainName(id)} is not part of ${pw.pathway.title}.`);
   },
 
   onHover(id, app, pos) {
     const r = id ? pwRegion(id) : null;
-    hoverLabel(r ? r.name : null, pos);
+    hoverLabel(r ? (PLX_PLAIN_NAMES[id] ? PLX_PLAIN_NAMES[id] + ' · ' + r.name : r.name) : null, pos);
   },
 
   onKey(e) {

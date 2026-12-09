@@ -1,4 +1,5 @@
-// Shared UI chrome: mode switcher, explain panel, side panel, drawer, toast, keyboard, view controls.
+// Shared UI chrome: mode switcher (pills on desktop, one mode button + menu on phones), explain panel,
+// side panel, drawer ("How it works" and its own "Settings" view), the view menu, toast, keyboard.
 // Owned by the orchestrator. Modes call explain()/setSidePanel()/registerDrawerTab()/toast().
 
 const $ = (id) => document.getElementById(id);
@@ -6,29 +7,81 @@ const drawerTabs = []; // {id, label, html}
 let appRef = null;
 let switchModeFn = null;
 
+/** The drawer tab that holds the key and the model. Registered by scenario.js (SC_SETTINGS_TAB). */
+export const UI_SETTINGS_TAB = 'scenario-settings';
+/** Phones and narrow windows: one mode button instead of the pill row. Must match the CSS breakpoint. */
+export const UI_NARROW_PX = 760;
+/** "How it works" topic order. Unlisted tabs keep their registration order, in the middle. */
+const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
+
+export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
+
 export function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
-  document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => switchMode(b.dataset.mode)));
+  document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); switchMode(b.dataset.mode); }));
   $('side-panel-toggle').addEventListener('click', () => setPanelCollapsed(true));
   $('panel-open').addEventListener('click', () => setPanelCollapsed(false));
-  if (window.innerWidth < 760) setPanelCollapsed(true);
-  $('help-btn').addEventListener('click', () => (isDrawerOpen() ? closeDrawer() : openDrawer()));
+  if (uiNarrow()) setPanelCollapsed(true);
+  $('help-btn').addEventListener('click', () => (isDrawerOpen() && !uiDrawerIsSettings() ? closeDrawer() : openDrawer()));
   $('how-close').addEventListener('click', closeDrawer);
+  $('settings-btn').addEventListener('click', () => uiOpenSettings());
   $('quality-toggle').addEventListener('change', (e) => { app.quality = e.target.value; app.scene.setQuality(app.quality); });
   $('cortex-opacity').addEventListener('input', (e) => app.scene.setCortexOpacity(parseFloat(e.target.value)));
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
+  $('view-btn').addEventListener('click', () => uiToggleViewMenu());
+  $('mode-menu-btn').addEventListener('click', () => uiToggleModeMenu());
+  // outside clicks close the two small popovers (view menu, phone mode menu)
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (!$('view-menu').hidden && !t.closest('#view-controls')) uiToggleViewMenu(false);
+    if ($('app').classList.contains('mode-menu-open') && !t.closest('#mode-switcher') && !t.closest('#mode-menu-btn')) uiCloseModeMenu();
+  });
+  // on phones the side panel is a closed overlay; a mode's Explain card can carry a button that opens it
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-open-panel]') : null;
+    if (!b) return;
+    e.preventDefault();
+    setPanelCollapsed(false);
+  });
+  // "Show intro again" buttons live in drawer tabs that are re-rendered, so they are delegated
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-welcome-open]') : null;
+    if (!b) return;
+    e.preventDefault();
+    closeDrawer();
+    if (typeof welcomeOpen === 'function') welcomeOpen();
+  });
   window.addEventListener('keydown', onKey);
+  // phones stack the timeline right on top of the Explain card, whose height changes with its content
+  try {
+    if (typeof ResizeObserver === 'function') {
+      const ex = $('explain-panel');
+      new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
+    }
+  } catch (err) { /* old browser: the CSS fallback height is used */ }
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
+  } catch (err) { /* old browser */ }
   registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is an educational simulation that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own OpenRouter key for Scenario, Plasticity or Ask.</p>
-    <p>Six modes: <strong>Pathways</strong> replays textbook sequences, <strong>Atlas</strong> inspects regions and lesions, <strong>Neurons</strong> runs a small spiking network, <strong>Scenario</strong> turns a sentence into a sequence, <strong>Plasticity</strong> shows how practice strengthens or weakens connections, and <strong>Quiz</strong> checks what stuck.</p>
-    <p class="muted">Every labelled region is a simplified hub, and the millisecond values are group averages. The other tabs say what is physiology and what is metaphor.</p>`);
+    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own AI key (OpenRouter) in Settings.</p>
+    <p><strong>Pathways</strong> walks through everyday moments step by step. <strong>Atlas</strong> lets you explore regions and switch them off. <strong>Neurons</strong> is a small network of model cells. <strong>Scenario</strong> turns your own sentence into a sequence. <strong>Plasticity</strong> shows how practice makes connections stronger or weaker. <strong>Quiz</strong> checks what stuck.</p>
+    <p class="muted">Every region is a simplified hub and every time is an average. The other tabs say what is real physiology and what is a metaphor.</p>
+    <p><button class="text-btn" type="button" data-welcome-open>Show the start screen again</button></p>`);
 }
 
 function onKey(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
-  if (e.key === 'Escape') { closeDrawer(); hidePopover(); if (window.innerWidth >= 760) setPanelCollapsed(false); return; }
-  // the active mode gets first refusal (Learn uses 1-4 for answers, Pathways uses arrows/space)
+  if (e.key === 'Escape') {
+    // close the topmost thing only; Escape never opens anything
+    if ($('app').classList.contains('mode-menu-open')) { uiCloseModeMenu(true); return; }
+    if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
+    if (typeof welcomeClose === 'function' && welcomeClose()) return;
+    closeDrawer(); hidePopover();
+    return;
+  }
+  // the active mode gets first refusal (Quiz uses 1-4 for answers, Pathways uses arrows/space)
   if (appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) { e.preventDefault(); return; }
   // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
   if (/^[1-9]$/.test(e.key)) {
@@ -41,11 +94,19 @@ function onKey(e) {
 
 export function setModeChrome(id, mode) {
   $('app').dataset.mode = id;
-  document.querySelectorAll('.mode-pill').forEach((b) => b.classList.toggle('active', b.dataset.mode === id));
-  // on a phone the pill row scrolls: keep the current mode's name in view
-  const act = document.querySelector('.mode-pill.active');
-  if (act && act.scrollIntoView && window.innerWidth < 760) act.scrollIntoView({ block: 'nearest', inline: 'center' });
+  document.querySelectorAll('.mode-pill').forEach((b) => {
+    const on = b.dataset.mode === id;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  const name = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-name`);
+  const label = $('mode-menu-label');
+  if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
+  uiCloseModeMenu();
   showTimeline(false); showNeuronPlots(false);
+  // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
+  const app = $('app');
+  app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
 }
 
 /** Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked. */
@@ -63,7 +124,7 @@ export function setSidePanel(content) {
   const body = $('side-panel-body');
   body.innerHTML = '';
   if (typeof content === 'string') body.innerHTML = content; else if (content) body.appendChild(content);
-  if (window.innerWidth >= 760) setPanelCollapsed(false);
+  if (!uiNarrow() && !uiWelcomeOpen()) setPanelCollapsed(false);
   return body;
 }
 
@@ -73,7 +134,10 @@ export function setPanelCollapsed(on) {
   $('app').classList.toggle('panel-collapsed', on);
 }
 
-export function showTimeline(on) { $('timeline').hidden = !on; }
+/** After a choice made in the side panel: on phones close the overlay so the result is visible. */
+export function uiPanelDone() { if (uiNarrow()) setPanelCollapsed(true); }
+
+export function showTimeline(on) { $('timeline').hidden = !on; $('app').classList.toggle('tl-on', !!on); }
 export function showNeuronPlots(on) { $('neuron-plots').hidden = !on; }
 
 export function toast(msg, ms = 2200) {
@@ -81,26 +145,87 @@ export function toast(msg, ms = 2200) {
   clearTimeout(t._timer); t._timer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
+/* ---------- phone mode menu ---------- */
+
+function uiToggleModeMenu(force) {
+  const app = $('app');
+  const open = typeof force === 'boolean' ? force : !app.classList.contains('mode-menu-open');
+  app.classList.toggle('mode-menu-open', open);
+  $('mode-menu-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) { const a = document.querySelector('.mode-pill.active') || document.querySelector('.mode-pill'); if (a) a.focus(); }
+}
+function uiCloseModeMenu(returnFocus) {
+  const app = $('app');
+  if (!app || !app.classList.contains('mode-menu-open')) return;
+  uiToggleModeMenu(false);
+  if (returnFocus) $('mode-menu-btn').focus();
+}
+
+/* ---------- view menu (see-through, quality, reset) ---------- */
+
+function uiToggleViewMenu(force) {
+  const menu = $('view-menu');
+  const open = typeof force === 'boolean' ? force : menu.hidden;
+  if (open === !menu.hidden) return;
+  menu.hidden = !open;
+  $('view-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  $('view-btn').classList.toggle('active', open);
+}
+
+/** Open the Settings view of the drawer, re-rendered by Scenario so it shows the stored key state. */
+export function uiOpenSettings() {
+  if (typeof scOpenSettings === 'function') { scOpenSettings(); return; }
+  openDrawer(UI_SETTINGS_TAB);
+}
+
+/* ---------- drawer ---------- */
+
 export function registerDrawerTab(id, label, html) {
   const i = drawerTabs.findIndex((t) => t.id === id);
   if (i >= 0) drawerTabs[i] = { id, label, html }; else drawerTabs.push({ id, label, html });
 }
 export function isDrawerOpen() { return !$('how-drawer').hidden; }
+function uiDrawerIsSettings() { return $('how-drawer').dataset.view === 'settings'; }
+function uiHowTabs() {
+  const w = (t) => (t.id in UI_TAB_WEIGHT ? UI_TAB_WEIGHT[t.id] : 50);
+  return drawerTabs.filter((t) => t.id !== UI_SETTINGS_TAB)
+    .map((t, i) => ({ t, i })).sort((a, b) => (w(a.t) - w(b.t)) || (a.i - b.i)).map((x) => x.t);
+}
+/**
+ * Open the drawer. The Settings tab is its own view ("Settings", no topic row); every other tab shows
+ * under "How it works" with the topic row.
+ */
 export function openDrawer(tabId) {
-  const drawer = $('how-drawer'); drawer.hidden = false;
+  const drawer = $('how-drawer');
+  const wasOpen = !drawer.hidden;
+  drawer.hidden = false;
   const tabs = $('how-tabs'); tabs.innerHTML = '';
-  const active = tabId || (tabs.dataset.active) || (drawerTabs[0] && drawerTabs[0].id);
-  drawerTabs.forEach((t) => {
-    const b = document.createElement('button'); b.textContent = t.label; b.className = t.id === active ? 'active' : '';
-    b.addEventListener('click', () => openDrawer(t.id)); tabs.appendChild(b);
-  });
-  tabs.dataset.active = active;
+  const how = uiHowTabs();
+  const settings = tabId === UI_SETTINGS_TAB;
+  const prev = tabs.dataset.active && tabs.dataset.active !== UI_SETTINGS_TAB ? tabs.dataset.active : '';
+  const active = settings ? UI_SETTINGS_TAB : (tabId || prev || (how[0] && how[0].id));
+  drawer.dataset.view = settings ? 'settings' : 'how';
+  $('how-title').textContent = settings ? 'Settings' : 'How it works';
+  tabs.hidden = settings;
+  if (!settings) {
+    how.forEach((t) => {
+      const b = document.createElement('button'); b.textContent = t.label; b.className = t.id === active ? 'active' : '';
+      b.type = 'button';
+      if (t.id === active) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => openDrawer(t.id)); tabs.appendChild(b);
+    });
+    tabs.dataset.active = active;
+  }
   const t = drawerTabs.find((x) => x.id === active);
   const html = t ? t.html : '';
   $('how-body').innerHTML = (typeof linkTerms === 'function') ? linkTerms(html) : html;
+  $('how-body').scrollTop = 0;
+  if (!wasOpen) $('how-close').focus();
 }
 export function closeDrawer() { $('how-drawer').hidden = true; }
 export function hidePopover() { const p = $('glossary-popover'); if (p) p.hidden = true; }
+
+function uiWelcomeOpen() { const w = $('welcome'); return !!(w && !w.hidden); }
 
 /** Position the floating hover label near the cursor. Pass null to hide. */
 export function hoverLabel(text, pos) {

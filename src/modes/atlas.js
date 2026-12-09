@@ -2,7 +2,8 @@
 // No top-level side effects; all state lives on `app` or in module-level `let` slots that
 // are only written from enter()/exit().
 
-import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast } from '../ui/panels.js';
+import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone } from '../ui/panels.js';
+import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
 import { regionColor } from '../brain/geometry.js';
 
@@ -40,6 +41,9 @@ function atlasEsc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+/** Everyday name first ("Memory hub"); the science name stays one line below it. */
+function atlasPlain(r) { return (r && PLX_PLAIN_NAMES[r.id]) || atlasShortName(r ? r.name : ''); }
+
 function atlasCss(hex) { return '#' + (hex >>> 0).toString(16).padStart(6, '0'); }
 function atlasNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 
@@ -130,7 +134,7 @@ function atlasRenderList(app, query) {
   const q = atlasNorm(query || '');
   const matches = REGIONS.filter((r) => {
     if (!q) return true;
-    const hay = atlasNorm([r.name, r.id, r.group, r.one_liner, (r.functions || []).join(' ')].join(' '));
+    const hay = atlasNorm([r.name, PLX_PLAIN_NAMES[r.id] || '', r.id, r.group, r.one_liner, r.plain || '', (r.functions || []).join(' ')].join(' '));
     return hay.includes(q);
   });
   const byGroup = new Map();
@@ -149,14 +153,15 @@ function atlasRenderList(app, query) {
     for (const r of byGroup.get(g)) {
       atlasVisible.push(r.id);
       const les = app.lesions.has(r.id);
-      const short = atlasShortName(r.name);
-      // title = the FULL name. It used to be the one-liner, which meant a truncated row
-      // like "Ventromedial Prefrontal Cortex / Orbitofro…" had no way back to its own name.
+      const plain = atlasPlain(r);
+      // Everyday name in the row, the science abbreviation beside it in grey, the full name in the
+      // title (and for screen readers), so no row loses its way back to the textbook name.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
         + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}" title="${atlasEsc(r.name)}">`
-        + `<span class="dot"></span><span class="atlas-name">${atlasEsc(short)}</span>`
-        + (short !== r.name ? `<span class="atlas-full">${atlasEsc(r.name)}</span>` : '')
-        + (les ? '<span class="atlas-flag">lesioned</span>' : '') + '</div>';
+        + `<span class="dot"></span><span class="atlas-name">${atlasEsc(plain)}</span>`
+        + `<span class="atlas-sci">${atlasEsc(atlasShortName(r.name))}</span>`
+        + `<span class="atlas-full">${atlasEsc(r.name)}</span>`
+        + (les ? '<span class="atlas-flag">off</span>' : '') + '</div>';
     }
     html += '</div>';
   }
@@ -183,7 +188,7 @@ function atlasSyncActive(app) {
     const les = app.lesions.has(id);
     el.classList.toggle('atlas-lesioned', les);
     let flag = el.querySelector('.atlas-flag');
-    if (les && !flag) { flag = document.createElement('span'); flag.className = 'atlas-flag'; flag.textContent = 'lesioned'; el.appendChild(flag); }
+    if (les && !flag) { flag = document.createElement('span'); flag.className = 'atlas-flag'; flag.textContent = 'off'; el.appendChild(flag); }
     if (!les && flag) flag.remove();
   });
 }
@@ -203,49 +208,67 @@ function atlasConnectionChips(r) {
 
 function atlasRegionCard(r, app) {
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
+  // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
+  // off is on, or this one is off); the science wording, the functions, the location, the
+  // connections and the evidence wait under "More".
+  const damageOnCard = atlasLesionMode || app.lesions.has(r.id);
+  const damage = (r.lesion_plain || r.lesion_effects)
+    ? `<div class="note"><strong>If it is damaged: </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
   const html = [
-    `<p>${atlasEsc(r.one_liner || '')}</p>`,
-    fns ? `<h4 class="atlas-h">What it does</h4><ul>${fns}</ul>` : '',
+    `<p class="sci">${atlasEsc(r.name)}</p>`,
+    `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
+    damageOnCard ? damage : '',
+    `<details class="more"><summary>More: what it does, where it is${damageOnCard ? '' : ', if it is damaged'}</summary>`,
+    r.plain && r.one_liner ? `<p class="more-h">In science words</p><p>${atlasEsc(r.one_liner)}</p>` : '',
+    fns ? `<ul>${fns}</ul>` : '',
     `<dl class="kv"><dt>Location</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
       + `<dt>System</dt><dd>${atlasEsc(r.group || '')}</dd></dl>`,
     atlasConnectionChips(r),
-    r.lesion_effects ? `<div class="note"><strong>If it is damaged: </strong>${atlasEsc(r.lesion_effects)}</div>` : '',
-    r.famous_case_or_evidence ? `<details class="atlas-evidence"><summary>How we know</summary><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p></details>` : '',
+    damageOnCard ? '' : damage,
+    r.lesion_plain && r.lesion_effects ? `<p class="more-h">Damage, in science words</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
+    r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     r.id === 'insula'
       ? '<p class="muted">Drawing note: the insula is shown here as a small exposed patch. In a real brain it is completely buried inside the lateral sulcus, hidden by the frontal, parietal and temporal opercula.</p>'
       : '',
+    '</details>',
   ].join('');
   explain({
-    title: r.name,
+    title: atlasPlain(r),
     html,
-    badge: app.lesions.has(r.id) ? 'lesioned' : null,
+    badge: app.lesions.has(r.id) ? 'switched off' : null,
     badgeClass: app.lesions.has(r.id) ? 'low' : '',
   });
 }
 
 function atlasLesionCard(r, app) {
   explain({
-    title: 'Lesion: ' + r.name,
+    title: 'Switched off: ' + atlasPlain(r),
     html: [
-      `<p><strong>${atlasEsc(r.lesion_effects || 'No lesion description available.')}</strong></p>`,
-      `<p class="muted">${atlasEsc(r.one_liner || '')}</p>`,
-      r.famous_case_or_evidence ? `<details class="atlas-evidence"><summary>How we know</summary><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p></details>` : '',
-      '<div class="note">A real lesion is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
-      `<p class="muted">${app.lesions.size} region${app.lesions.size === 1 ? '' : 's'} currently lesioned. Click again to repair.</p>`,
+      `<p class="sci">${atlasEsc(r.name)}</p>`,
+      `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || 'No lesion description available.')}</p>`,
+      '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
+      `<p class="muted">${app.lesions.size} region${app.lesions.size === 1 ? '' : 's'} switched off. Click again to switch it back on.</p>`,
+      (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>More: the science words, how we know</summary>`
+        + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
+        + (r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
+        + '</details>' : '',
     ].join(''),
-    badge: 'lesioned',
+    badge: 'switched off',
     badgeClass: 'danger',
   });
 }
 
 function atlasIntroCard(app) {
   explain({
-    title: 'Atlas',
+    title: 'Explore the brain',
     html: [
-      '<p>Twenty-eight regions: thirteen cortical patches painted onto the hemispheres, fifteen structures modelled as their own meshes underneath.</p>',
-      '<p>Click a region in the brain or in the list. Drag the <strong>Cortex</strong> slider down to see the deep structures through the shell.</p>',
-      '<div class="note">Turn on <strong>Lesion mode</strong> (or press <code>L</code>) to knock regions out one at a time and read what tends to break.</div>',
+      '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
+      '<button class="text-btn only-narrow" type="button" data-open-panel>Pick from the list</button>',
+      '<div class="note">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
+      '<details class="more"><summary>More about this model</summary>',
+      '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
       '<p class="muted">Positions are proportionally plausible, not MNI coordinates. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
+      '</details>',
     ].join(''),
   });
 }
@@ -272,7 +295,7 @@ function atlasToggleLesion(id, app) {
   if (app.lesions.has(id)) {
     app.lesions.delete(id);
     app.scene.setLesion(id, false);
-    toast(r.name + ' repaired');
+    toast(atlasPlain(r) + ' switched back on');
   } else {
     app.lesions.add(id);
     app.scene.setLesion(id, true);
@@ -286,12 +309,13 @@ function atlasToggleLesion(id, app) {
 function atlasUpdateLesionChrome(app) {
   if (atlasLesionBtn) {
     atlasLesionBtn.textContent = atlasLesionMode ? 'On' : 'Off';
+    atlasLesionBtn.setAttribute('aria-pressed', atlasLesionMode ? 'true' : 'false');
     atlasLesionBtn.classList.toggle('active', atlasLesionMode);
   }
   if (atlasLesionBar) {
     atlasLesionBar.hidden = app.lesions.size === 0;
     const c = atlasLesionBar.querySelector('.atlas-lesion-count');
-    if (c) c.textContent = app.lesions.size + ' lesioned';
+    if (c) c.textContent = app.lesions.size + ' switched off';
   }
   if (atlasBody) atlasBody.classList.toggle('atlas-lesion-on', atlasLesionMode);
 }
@@ -299,7 +323,7 @@ function atlasUpdateLesionChrome(app) {
 function atlasSetLesionMode(on, app) {
   atlasLesionMode = !!on;
   atlasUpdateLesionChrome(app);
-  toast(atlasLesionMode ? 'Lesion mode on — click a region to knock it out' : 'Lesion mode off');
+  toast(atlasLesionMode ? 'Switching off is on: click a region to see what breaks' : 'Switching off is off');
 }
 
 /* ----------------------------------------------------------------- the mode */
@@ -313,14 +337,14 @@ export const AtlasMode = {
     atlasRegisterRenderingTab();
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
-      `<div class="panel-sub">${REGIONS.length} regions · click the brain or the list</div>`,
-      '<input class="search atlas-search" type="search" placeholder="Search regions and functions…" autocomplete="off" spellcheck="false">',
+      `<div class="panel-sub">${REGIONS.length} parts of the brain. Click one to see what it does.</div>`,
+      '<input class="search atlas-search" type="search" placeholder="Search, e.g. memory, faces, movement" aria-label="Search regions" autocomplete="off" spellcheck="false">',
       '<div class="toggle-row atlas-toggle">',
-      '  <span><span class="atlas-toggle-label">Lesion mode</span><span class="muted atlas-toggle-sub">Click regions to knock them out (L)</span></span>',
-      '  <button class="text-btn atlas-lesion-btn" type="button">Off</button>',
+      '  <span><span class="atlas-toggle-label">Switch off regions</span><span class="muted atlas-toggle-sub">Click a region to see what breaks (L)</span></span>',
+      '  <button class="text-btn atlas-lesion-btn" type="button" aria-pressed="false">Off</button>',
       '</div>',
-      '<div class="atlas-lesion-bar" hidden><span class="atlas-lesion-count">0 lesioned</span>',
-      '  <button class="text-btn atlas-lesion-reset" type="button">Reset lesions</button></div>',
+      '<div class="atlas-lesion-bar" hidden><span class="atlas-lesion-count">0 switched off</span>',
+      '  <button class="text-btn atlas-lesion-reset" type="button">Switch all back on</button></div>',
       '<div class="atlas-list"></div>',
     ].join(''));
 
@@ -336,13 +360,13 @@ export const AtlasMode = {
       app.scene.clearLesions();
       atlasSyncActive(app);
       atlasUpdateLesionChrome(app);
-      toast('All lesions repaired');
+      toast('All regions switched back on');
     });
     atlasListEl.addEventListener('click', (e) => {
       const el = e.target.closest('.list-item');
       if (!el) return;
       const id = el.dataset.region;
-      if (atlasLesionMode) atlasToggleLesion(id, app); else atlasSelect(id, app);
+      if (atlasLesionMode) atlasToggleLesion(id, app); else { uiPanelDone(); atlasSelect(id, app); }
     });
 
     // connection chips inside the Explain card select the connected region
@@ -396,7 +420,7 @@ export const AtlasMode = {
       atlasHovered = next;
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
-    hoverLabel(r ? (app.lesions.has(r.id) ? r.name + ' — lesioned' : r.name) : null, pos);
+    hoverLabel(r ? atlasPlain(r) + ' · ' + atlasShortName(r.name) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
   },
 
   onKey(e, app) {

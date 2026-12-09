@@ -141,8 +141,7 @@ textarea.sc-input {
 
 /* The result card is long (steps + bars + rationale), so Scenario gets a taller Explain panel than the
    52vh default. The timeline sits below it at bottom:14px/height:44px, which this must not reach. */
-#app[data-mode="scenario"] #explain-panel { max-height: 62vh; }
-@media (max-height: 700px) { #app[data-mode="scenario"] #explain-panel { max-height: 52vh; } }
+#app[data-mode="scenario"] #explain-panel { max-height: 52vh; }
 
 /* compact settings facts */
 .sc-facts { margin: 8px 0 4px; padding-left: 18px; font-size: 12.5px; }
@@ -159,3 +158,22 @@ textarea.sc-input {
   padding-left: 26px; margin-top: 1px;
 }
 #explain-body .note.sc-lesion-note { border-left-color: var(--danger); }
+
+/* ---- simplification pass: fewer chips on screen, a plain status line, cross-links ---- */
+.sc-more-ex { margin-top: 8px; }
+.sc-more-ex > summary { cursor: pointer; list-style: none; color: var(--ink-3); font-size: var(--fs-sm); padding: 2px 0; }
+.sc-more-ex > summary::-webkit-details-marker { display: none; }
+.sc-more-ex > summary::before { content: "+ "; }
+.sc-more-ex[open] > summary::before { content: "– "; }
+.sc-more-ex > summary:hover { color: var(--ink); }
+.sc-more-ex .sc-chips { margin-top: 6px; }
+#side-panel-body .cross-link { margin-top: 18px; }
+.sc-status .sc-connect { color: var(--accent); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+.sc-dot.sc-dot-on { background: #7ed69a; box-shadow: 0 0 8px rgba(126,214,154,.7); }
+.sc-learn-hint {
+  font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.4; margin: 0 0 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm); border: 1px dashed color-mix(in srgb, var(--accent-plasticity) 55%, transparent);
+}
+.sc-learn-hint a { color: var(--accent-plasticity); }
+#explain-body .more .sc-bars { margin-top: 4px; }
+.sc-chem { font-size: var(--fs-sm); color: var(--ink-2); margin: 10px 0 0; }
