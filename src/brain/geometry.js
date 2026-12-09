@@ -621,7 +621,7 @@ function brainPartGeometry(part) {
  */
 export const STRUCTURE_REST_EMISSIVE = 0.04;
 
-function brainStructureMaterial(hex) {
+export function brainStructureMaterial(hex) {
   const c = new THREE.Color(hex);
   return new THREE.MeshStandardMaterial({
     color: c.clone(),

@@ -244,6 +244,10 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 #view-controls label span { letter-spacing: 0.02em; }
 #view-controls input[type=range] { width: 96px; }
 
+/* atlas attribution (CC BY 4.0), on its own line under the disclaimer. Plain text: the bundle
+   links no host outside the CDN allowlist; the licence URL is in dist/brain-mesh.js's header. */
+#disclaimer .credits { display: block; margin-top: 2px; opacity: 0.85; }
+
 
 /* ==== 11-atlas.css ==== */
 /* 11-atlas.css — Atlas mode only. Everything generic lives in 00-base.css. */
@@ -1134,7 +1138,7 @@ textarea.sc-input {
 
   <div id="ask-panel" class="glass" hidden></div>
   <div id="lab-overlay" class="glass" hidden></div>
-  <div id="disclaimer">Educational simulation. Not medical software. Regions are simplified hubs, not the whole story.</div>
+  <div id="disclaimer">Educational simulation. Not medical software. Regions are simplified hubs, not the whole story. <span class="credits">Brain shape adapted from the Allen Human Reference Atlas and MASSP 2.0 (CC BY 4.0)</span></div>
   <div id="toast" hidden></div>
   <div id="webgl-lost" class="glass" hidden>WebGL context was lost. <button id="webgl-reload" class="text-btn">Reload</button></div>
 </div>
@@ -5767,6 +5771,209 @@ function lqSeenTermItems(store) {
   return out;
 }
 
+// ===================== brain/anatomy.js =====================
+// brain/anatomy.js — the ANATOMICAL brain: meshes baked from the Allen Human Reference Atlas 3D
+// 2020 and MASSP 2.0 (both CC BY 4.0, see ASSETS-LICENSE.md) by tools/bake_brain.py, shipped as
+// dist/brain-mesh.js (a plain script that sets window.CG_BRAIN_MESH to base64; a script element
+// works from file:// where fetch() does not). brainLoadAnatomy() returns the same descriptor as
+// geometry.js buildBrain(), or null when the asset is missing / broken / switched off, and the
+// scene then uses the procedural brain. No top-level side effects.
+
+
+const BANA_ASSET_FILE = 'brain-mesh.js';
+const BANA_GLOBAL = 'CG_BRAIN_MESH';
+const BANA_TIMEOUT_MS = 20000;
+
+/** Load the asset script once; resolves to the base64 string or null (never rejects). */
+function banaLoadScript(timeoutMs) {
+  return new Promise((resolve) => {
+    const have = () => (typeof window[BANA_GLOBAL] === 'string' && window[BANA_GLOBAL].length > 64 ? window[BANA_GLOBAL] : null);
+    if (have()) { resolve(have()); return; }
+    if (typeof document === 'undefined') { resolve(null); return; }
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
+    const el = document.createElement('script');
+    el.src = new URL(BANA_ASSET_FILE, document.baseURI).href;
+    el.async = true;
+    el.onload = () => finish(have());
+    el.onerror = () => finish(null);
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    document.head.appendChild(el);
+  });
+}
+
+/** Can this device draw the anatomical mesh? (32-bit indices; any WebGL2 context has them.) */
+function banaCapable(renderer) {
+  try {
+    const gl = renderer.getContext();
+    if (renderer.capabilities.isWebGL2) return true;
+    return !!gl.getExtension('OES_element_index_uint');
+  } catch (e) { return false; }
+}
+
+function banaGeometry(m) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+  g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Two hemisphere geometries sharing position/normal/index/shading, each with its own labels and state. */
+function banaHemispheres(m, header, material) {
+  const base = banaGeometry(m);
+  const pos = base.attributes.position, nrm = base.attributes.normal, index = base.index;
+  const n = m.nv;
+  const f01 = (a) => { const o = new Float32Array(n); if (a) for (let i = 0; i < n; i++) o[i] = a[i] / 255; return o; };
+  const depth = new THREE.BufferAttribute(f01(m.attrs.depth), 1);
+  const curv = new THREE.BufferAttribute(f01(m.attrs.curv), 1);
+  const border = f01(m.attrs.border);
+  const medial = new THREE.BufferAttribute(bmcMedialWeight(pos.array, nrm.array), 1);
+  const label = m.attrs.label || new Uint8Array(n);
+  const col = new THREE.Color();
+  const out = [];
+  for (const side of ['right', 'left']) {
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(index);
+    geo.setAttribute('position', pos);
+    geo.setAttribute('normal', nrm);
+    geo.setAttribute('depth', depth);
+    geo.setAttribute('curv', curv);
+    geo.setAttribute('medial', medial);
+    const ridx = bmcSideRegionIndex(label, header.cortical || [], header.leftOnly || [], side, CORTICAL_IDS);
+    const regionId = new Float32Array(n);
+    const tint = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const r = ridx[i];
+      regionId[i] = r;
+      if (r >= 0) {
+        col.setHex(regionColor(CORTICAL_IDS[r]));
+        tint[i * 4] = col.r; tint[i * 4 + 1] = col.g; tint[i * 4 + 2] = col.b;
+        // distance to the region border (baked, 1 = 3 mm in); the shader cuts the edge at 0.10
+        tint[i * 4 + 3] = border[i];
+      }
+    }
+    geo.setAttribute('regionId', new THREE.BufferAttribute(regionId, 1));
+    geo.setAttribute('tint', new THREE.BufferAttribute(tint, 4));
+    geo.setAttribute('highlight', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('lesion', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('hlColor', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.boundingSphere = base.boundingSphere.clone();
+    const patches = bmcPatches(ridx, pos.array, CORTICAL_IDS, m.attrs.depth, m.attrs.border);
+    const patchVerts = new Map(), patchCentroid = new Map();
+    for (const [id, p] of patches) {
+      patchVerts.set(id, p.verts);
+      patchCentroid.set(id, new THREE.Vector3(p.centroid[0], p.centroid[1], p.centroid[2]));
+    }
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = 'hemisphere-' + side;
+    mesh.userData.side = side;
+    mesh.renderOrder = 2;
+    // The asset holds the subject's LEFT hemisphere (+x lateral = world +x = subject left); the
+    // right one is the same surface mirrored — exact, because the Allen template is symmetric.
+    if (side === 'right') mesh.scale.x = -1;
+    out.push({ side, mesh, geometry: geo, patchVerts, patchCentroid });
+  }
+  return out;
+}
+
+/** Build the brain descriptor (same shape as buildBrain()) from a decoded asset. */
+function brainBuildAnatomy(decoded) {
+  const { header, meshes } = decoded;
+  const group = new THREE.Group();
+  group.name = 'brain';
+  group.userData.anatomy = 'atlas';
+
+  const cortexMaterial = new THREE.MeshStandardMaterial({
+    color: 0xa7acbd, roughness: 0.62, metalness: 0.0,
+    transparent: false, opacity: 1, depthWrite: true,
+    side: THREE.FrontSide, forceSinglePass: true,
+  });
+  const ctx = meshes.find((m) => m.kind === 'cortex');
+  if (!ctx) throw new Error('brain asset: no cortex');
+  const hemispheres = banaHemispheres(ctx, header, cortexMaterial);
+  for (const h of hemispheres) group.add(h.mesh);
+
+  const structures = new Map();
+  const pickables = [];
+  const brainstem = new THREE.Group();
+  brainstem.name = 'brainstem-group';
+  group.add(brainstem);
+  let stemMesh = null, cerebellum = null;
+
+  for (const m of meshes) {
+    if (m.kind === 'cortex') continue;
+    const geo = banaGeometry(m);
+    if (m.kind === 'context') {
+      stemMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        color: 0x7f8597, emissive: 0x1e2230, emissiveIntensity: 0.10, roughness: 0.78, metalness: 0.0,
+      }));
+      stemMesh.name = 'brainstem';
+      brainstem.add(stemMesh);
+      continue;
+    }
+    const id = m.region;
+    if (!id) continue;
+    let s = structures.get(id);
+    if (!s) {
+      const material = brainStructureMaterial(regionColor(id));
+      if (id === 'cerebellum') material.roughness = 0.74;
+      s = { id, meshes: [], material, baseColor: regionColor(id) };
+      structures.set(id, s);
+    }
+    const parts = [new THREE.Mesh(geo, s.material)];
+    parts[0].name = id;
+    if (m.mirror) {
+      const mm = new THREE.Mesh(geo, s.material);
+      mm.name = id + '-r';
+      mm.scale.x = -1;
+      parts.push(mm);
+    }
+    for (const p of parts) {
+      p.userData.regionId = id;
+      group.add(p);
+      s.meshes.push(p);
+      pickables.push(p);
+    }
+    if (id === 'cerebellum') cerebellum = parts[0];
+  }
+  if (!stemMesh) throw new Error('brain asset: no brainstem');
+  group.updateMatrixWorld(true);
+  return {
+    group, hemispheres, cortexMaterial, structures, pickables,
+    brainstem, brainstemMesh: stemMesh, cerebellum,
+    corticalIds: CORTICAL_IDS.slice(),
+    structureIds: Array.from(structures.keys()),
+    patches: CORTICAL_PATCHES,
+    anatomy: 'atlas',
+    credits: header.source || '',
+  };
+}
+
+/**
+ * Try the anatomical brain. Resolves to a descriptor, or null for the procedural fallback:
+ * `?brain=procedural`, no asset file, a broken asset, a device without 32-bit indices, or an
+ * asset that does not carry every region the procedural brain has. Never throws.
+ */
+async function brainLoadAnatomy(renderer, opts = {}) {
+  try {
+    const search = typeof location !== 'undefined' ? location.search : '';
+    if (opts.anatomy === 'procedural' || !bmcWantAnatomy(search)) return null;
+    if (!banaCapable(renderer)) return null;
+    const b64 = await banaLoadScript(opts.timeoutMs || BANA_TIMEOUT_MS);
+    if (!b64) return null;
+    const brain = brainBuildAnatomy(bmcDecode(bmcFromBase64(b64)));
+    const ids = new Set(CORTICAL_IDS.concat(brain.structureIds));
+    for (const h of brain.hemispheres) if (!h.patchVerts.size) return null;
+    if (ids.size < 28) return null;
+    return brain;
+  } catch (e) {
+    console.warn('[brain] anatomical mesh unavailable, using the procedural brain:', e && e.message);
+    return null;
+  }
+}
+
 // ===================== brain/geometry.js =====================
 // brain/geometry.js — the procedural brain: hemispheres, cerebellum, brainstem and every
 // discrete subcortical structure. No top-level side effects: nothing here runs until
@@ -6529,6 +6736,216 @@ function buildBrain() {
   };
 }
 
+// ===================== brain/meshcodec.js =====================
+// brain/meshcodec.js — decoder for the baked anatomical brain asset (tools/bake_brain.py).
+// PURE: no THREE, no DOM, no top-level side effects, so node --test can run it on the real asset.
+//
+// Container (little endian):  'CGBM' | u32 version | u32 jsonLength | JSON (space-padded to 4) | blob
+// Each mesh in JSON.meshes carries [offset, length] pairs into the blob:
+//   pos   : x/y/z quantised (14 bits by default) over the mesh box, each axis a run of zigzag-delta LEB128 varints (planar)
+//   idx   : per index, varint (highWater - index); vertices are numbered in first-use order
+//   attrs : label raw u8 (0 = none, k = cortical[k-1]); border/depth/curv u8 delta-coded mod 256
+
+const BMC_VERSION = 1;
+const BMC_MAGIC = 'CGBM';
+
+/** base64 -> Uint8Array, in the browser (atob) and in node (Buffer). */
+function bmcFromBase64(b64) {
+  if (typeof atob === 'function') {
+    const s = atob(b64);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  // eslint-disable-next-line no-undef
+  return new Uint8Array(Buffer.from(b64, 'base64'));
+}
+
+/** Read `count` LEB128 varints starting at `bytes[pos]`; returns { values, pos }. */
+function bmcVarints(bytes, pos, end, count, out) {
+  let i = 0;
+  while (i < count) {
+    if (pos >= end) throw new Error('brain asset: varint stream ended early');
+    let v = 0, shift = 0, b;
+    do {
+      b = bytes[pos++];
+      v += (b & 0x7f) * Math.pow(2, shift);
+      shift += 7;
+    } while (b & 0x80);
+    out[i++] = v;
+  }
+  return pos;
+}
+
+function bmcSlice(blob, pair) {
+  if (!Array.isArray(pair) || pair.length !== 2) throw new Error('brain asset: bad block');
+  const [off, len] = pair;
+  if (off < 0 || len < 0 || off + len > blob.length) throw new Error('brain asset: block out of range');
+  return blob.subarray(off, off + len);
+}
+
+/** Positions as a Float32Array (nv*3), de-quantised into the app frame. */
+function bmcDecodePositions(bytes, nv, qmin, qstep) {
+  const out = new Float32Array(nv * 3);
+  const tmp = new Float64Array(nv);
+  let pos = 0;
+  for (let k = 0; k < 3; k++) {
+    pos = bmcVarints(bytes, pos, bytes.length, nv, tmp);
+    let q = 0;
+    for (let i = 0; i < nv; i++) {
+      const z = tmp[i];
+      q += (z % 2 === 0) ? z / 2 : -(z + 1) / 2;
+      out[i * 3 + k] = qmin[k] + q * qstep[k];
+    }
+  }
+  return out;
+}
+
+/** Triangle indices (Uint32Array, nt*3). */
+function bmcDecodeIndices(bytes, nt, nv) {
+  const n = nt * 3;
+  const codes = new Float64Array(n);
+  bmcVarints(bytes, 0, bytes.length, n, codes);
+  const out = new Uint32Array(n);
+  let hw = 0;
+  for (let i = 0; i < n; i++) {
+    const v = hw - codes[i];
+    if (v < 0 || v >= nv) throw new Error('brain asset: index out of range');
+    out[i] = v;
+    if (v === hw) hw++;
+  }
+  return out;
+}
+
+/** u8 attribute; every one except `label` is delta-coded mod 256. */
+function bmcDecodeAttr(bytes, name) {
+  const out = new Uint8Array(bytes.length);
+  if (name === 'label') { out.set(bytes); return out; }
+  let acc = 0;
+  for (let i = 0; i < bytes.length; i++) { acc = (acc + bytes[i]) & 255; out[i] = acc; }
+  return out;
+}
+
+/**
+ * Parse the whole container. Returns { header, meshes: [{ name, region, kind, mirror, nv, nt,
+ * positions: Float32Array, indices: Uint32Array, attrs: { label?, border?, depth?, curv? } }] }.
+ * Throws on anything malformed; the caller falls back to the procedural brain.
+ */
+function bmcDecode(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 12) throw new Error('brain asset: too short');
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (magic !== BMC_MAGIC) throw new Error('brain asset: bad magic');
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const version = dv.getUint32(4, true);
+  if (version !== BMC_VERSION) throw new Error('brain asset: unsupported version ' + version);
+  const jl = dv.getUint32(8, true);
+  if (12 + jl > bytes.length) throw new Error('brain asset: header out of range');
+  let json = '';
+  const hb = bytes.subarray(12, 12 + jl);
+  if (typeof TextDecoder === 'function') json = new TextDecoder('utf-8').decode(hb);
+  else for (let i = 0; i < hb.length; i++) json += String.fromCharCode(hb[i]);
+  const header = JSON.parse(json);
+  const blob = bytes.subarray(12 + jl);
+  const meshes = [];
+  for (const m of header.meshes || []) {
+    const nv = m.nv | 0, nt = m.nt | 0;
+    if (nv <= 0 || nt <= 0) throw new Error('brain asset: empty mesh ' + m.name);
+    const attrs = {};
+    for (const k of Object.keys(m.attrs || {})) {
+      const a = bmcDecodeAttr(bmcSlice(blob, m.attrs[k]), k);
+      if (a.length !== nv) throw new Error('brain asset: attribute length ' + m.name + '.' + k);
+      attrs[k] = a;
+    }
+    meshes.push({
+      name: m.name, region: m.region || null, kind: m.kind, mirror: !!m.mirror, nv, nt,
+      positions: bmcDecodePositions(bmcSlice(blob, m.pos), nv, m.qmin, m.qstep),
+      indices: bmcDecodeIndices(bmcSlice(blob, m.idx), nt, nv),
+      attrs,
+    });
+  }
+  return { header, meshes };
+}
+
+/* ------------------------------------------------------------ pure helpers for the loader */
+
+/**
+ * Should the page try the anatomical mesh at all? `?brain=procedural` (or `?brain=proc`)
+ * forces the procedural fallback — used by tests and as a manual escape hatch.
+ */
+function bmcWantAnatomy(search) {
+  const m = /[?&]brain=([^&#]*)/.exec(search || '');
+  if (!m) return true;
+  const v = decodeURIComponent(m[1]).toLowerCase();
+  return !(v === 'procedural' || v === 'proc' || v === 'fallback');
+}
+
+/**
+ * Per-vertex index into `corticalIds` (-1 = no region) for one hemisphere. The asset stores the
+ * LEFT hemisphere's labels; on the right the left-only regions (Broca, Wernicke) are dropped.
+ */
+function bmcSideRegionIndex(label, assetCortical, leftOnly, side, corticalIds) {
+  const map = assetCortical.map((id) => {
+    if (side !== 'left' && leftOnly.includes(id)) return -1;
+    return corticalIds.indexOf(id);
+  });
+  const out = new Int16Array(label.length);
+  for (let i = 0; i < label.length; i++) {
+    const k = label[i];
+    out[i] = k > 0 && k <= map.length ? map[k - 1] : -1;
+  }
+  return out;
+}
+
+/**
+ * Vertex lists and centroids per cortical patch. The centroid is the mean of the patch's
+ * vertices SNAPPED to the patch vertex nearest to it, so it sits on the surface (a plain mean of
+ * a curved patch floats inside the brain). With `crown` (and `border`) (u8 sulcal depth, 255 = gyral crown) the
+ * snap only considers vertices on the crowns, so the centroid is not at the bottom of a sulcus
+ * where a neighbouring gyrus hides it. Returns Map id -> { verts: Uint32Array, centroid: [x,y,z] }.
+ */
+function bmcPatches(regionIdx, positions, corticalIds, crown, border) {
+  const lists = new Map();
+  for (let i = 0; i < regionIdx.length; i++) {
+    const r = regionIdx[i];
+    if (r < 0) continue;
+    const id = corticalIds[r];
+    let l = lists.get(id); if (!l) { l = []; lists.set(id, l); }
+    l.push(i);
+  }
+  const out = new Map();
+  for (const [id, l] of lists) {
+    const verts = Uint32Array.from(l);
+    let cx = 0, cy = 0, cz = 0;
+    for (const i of verts) { cx += positions[3 * i]; cy += positions[3 * i + 1]; cz += positions[3 * i + 2]; }
+    cx /= verts.length; cy /= verts.length; cz /= verts.length;
+    let cand = verts;
+    if (crown) {
+      // on a crown, and (with `border`, u8, 255 = 3 mm or more inside) away from the patch edge
+      const top = verts.filter((i) => crown[i] >= 150 && (!border || border[i] >= 150));
+      if (top.length >= Math.max(3, verts.length * 0.05)) cand = top;
+    }
+    let best = cand[0], bd = Infinity;
+    for (const i of cand) {
+      const dx = positions[3 * i] - cx, dy = positions[3 * i + 1] - cy, dz = positions[3 * i + 2] - cz;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < bd) { bd = d; best = i; }
+    }
+    out.set(id, { verts, centroid: [positions[3 * best], positions[3 * best + 1], positions[3 * best + 2]] });
+  }
+  return out;
+}
+
+/** Medial-wall weight per vertex (hemisphere-local frame, +x lateral): 1 on the flat inner face. */
+function bmcMedialWeight(positions, normals) {
+  const n = positions.length / 3;
+  const out = new Float32Array(n);
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < n; i++) {
+    out[i] = ss(0.15, 0.65, -normals[3 * i]) * (1 - ss(0.06, 0.26, positions[3 * i]));
+  }
+  return out;
+}
+
 // ===================== brain/parcellation.js =====================
 // brain/parcellation.js — where the 13 cortical regions live on a hemisphere.
 // PURE: no THREE import, no DOM, no top-level side effects. Testable in node.
@@ -6702,6 +7119,8 @@ const BRAIN_LESION_GREY = 0x5a5f6e;
 const BRAIN_LESION_INK = 0xc2475a;
 // Every structure except the cerebellum lies under the cortex and needs glass to be seen.
 const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
+// Mean medial-wall weight above which a cortical patch counts as hidden (needs glass to be seen).
+const BRAIN_MEDIAL_PATCH = 0.5;
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 function brainEaseInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
@@ -6881,11 +7300,25 @@ async function createScene(canvas, opts = {}) {
   scene.add(groundGlow);
 
   /* ---------------------------------------------------------------- the brain */
-  const brain = buildBrain();
+  // The anatomical (atlas-derived) brain when its asset loads; the procedural one otherwise.
+  // Both descriptors have the same shape, so everything below is the same code path.
+  const brain = (await brainLoadAnatomy(renderer, opts)) || buildBrain();
+  const anatomy = brain.anatomy === 'atlas' ? 'atlas' : 'procedural';
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
   const deepIds = new Set(brain.structureIds.filter((id) => !BRAIN_SURFACE_STRUCTURES.includes(id)));
+  // A cortical patch that lies on the MEDIAL wall (the ACC) is hidden by the other hemisphere
+  // from every outside view, so it gets the glass treatment too.
+  for (const h of brain.hemispheres) {
+    const med = h.geometry.attributes.medial;
+    if (!med) continue;
+    for (const [id, list] of h.patchVerts) {
+      let sum = 0;
+      for (let k = 0; k < list.length; k++) sum += med.getX(list[k]);
+      if (list.length && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+    }
+  }
 
   // Depth pre-pass for the glass shell: the shell's own nearest layer writes depth first, so
   // the blended pass draws ONE layer of glass instead of every fold stacked behind it. It is
@@ -6901,6 +7334,43 @@ async function createScene(canvas, opts = {}) {
     p.raycast = () => {};
     m.add(p);
     return p;
+  });
+
+  // Hidden part of a highlighted cortical patch, seen through the glass shell. A patch on the
+  // medial wall (the ACC) faces the other hemisphere, so in glass mode the nearest glass layer
+  // (pre-pass depth) covers it. GreaterDepth draws only where something nearer covers the patch,
+  // so the visible part is not drawn twice. Off on the surface style (uAlpha follows the glass).
+  const brainPatchXrayMat = new THREE.ShaderMaterial({
+    uniforms: { uAlpha: { value: 0 } },
+    vertexShader: [
+      'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'void main() {',
+      '  vHi = highlight; vHlCol = hlColor; vIn = tint.a;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float uAlpha;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'void main() {',
+      '  if (vHi < 0.02 || vIn < 0.10) discard;',
+      '  vec3 c = mix(vHlCol / max(vHi, 1e-4), vec3(1.0), 0.2);',
+      '  gl_FragColor = vec4(c, uAlpha * 0.55 * clamp(vHi * 1.8, 0.0, 1.0));',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+    transparent: true, depthTest: true, depthFunc: THREE.GreaterDepth, depthWrite: false,
+  });
+  const patchXrays = hemiMeshes.map((m) => {
+    const x = new THREE.Mesh(m.geometry, brainPatchXrayMat);
+    x.name = m.name + '-patch-xray';
+    x.renderOrder = 3;
+    x.visible = false;
+    x.raycast = () => {};
+    m.add(x);
+    return x;
   });
 
   /* ------------------------------------- cortex shader: shade, tint, select, lesion, glass */
@@ -7267,6 +7737,8 @@ async function createScene(canvas, opts = {}) {
       m.needsUpdate = true;
     }
     for (const p of prepasses) p.visible = transparent && fade > 0.5;
+    brainPatchXrayMat.uniforms.uAlpha.value = g * fade;
+    for (const x of patchXrays) x.visible = g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
     const stemClear = g > 0.003;
@@ -7488,6 +7960,8 @@ async function createScene(canvas, opts = {}) {
     THREE, renderer, camera, scene, controls,
     brain,
     regionIds,
+    /** 'atlas' (meshes baked from the Allen HRA 3D 2020 + MASSP 2.0) or 'procedural' (the fallback). */
+    anatomy,
 
     /**
      * World-space centre of a region. `side` is 'left' | 'right' | 'mid' (both-sides mean);

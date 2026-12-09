@@ -37,4 +37,13 @@ Browser smoke test (local only, needs a real Chrome — not part of `node --test
 
 ## Credits
 
-Built with [three.js](https://threejs.org/) (r170). Brain geometry is procedural (no scanned asset); positions are proportional, not MNI coordinates. Colours are chosen for distinguishability, not realism.
+Built with [three.js](https://threejs.org/) (r170). Colours are chosen for distinguishability, not realism.
+
+The brain's shape comes from two open atlases, both licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+
+- **Allen Human Reference Atlas – 3D, 2020**, © 2019 Allen Institute for Brain Science (Ding et al. 2020, RRID:SCR_017764): the cortex, its regions, and most deep structures.
+- **MASSP 2.0** (Bazin, Forstmann, Alkemade, Miletic 2024, doi:10.21942/uva.27291579.v2): the VTA and the raphe nuclei.
+
+The meshes were extracted, smoothed, simplified and relabelled by `tools/bake_brain.py`. Some regions are approximations: V4, MT/V5 and the FFA are coordinate-based, and the locus coeruleus is a hand-placed marker. Full notices and the list of changes are in [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
+
+If the mesh cannot load, the app falls back to a procedural brain. Its positions are proportional, not MNI coordinates. To force it, add `?brain=procedural` to the URL.

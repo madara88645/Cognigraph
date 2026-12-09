@@ -13,3 +13,7 @@
 /* the cortex slider is the main way to see through the shell: give it room to read */
 #view-controls label span { letter-spacing: 0.02em; }
 #view-controls input[type=range] { width: 96px; }
+
+/* atlas attribution (CC BY 4.0), on its own line under the disclaimer. Plain text: the bundle
+   links no host outside the CDN allowlist; the licence URL is in dist/brain-mesh.js's header. */
+#disclaimer .credits { display: block; margin-top: 2px; opacity: 0.85; }

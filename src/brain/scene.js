@@ -10,6 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE } from './geometry.js';
+import { brainLoadAnatomy } from './anatomy.js';
 import { CORTICAL_IDS } from './parcellation.js';
 
 // Default pose: a lateral three-quarter of the LEFT hemisphere, 15 degrees above the
@@ -96,6 +97,8 @@ const BRAIN_LESION_GREY = 0x5a5f6e;
 const BRAIN_LESION_INK = 0xc2475a;
 // Every structure except the cerebellum lies under the cortex and needs glass to be seen.
 const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
+// Mean medial-wall weight above which a cortical patch counts as hidden (needs glass to be seen).
+const BRAIN_MEDIAL_PATCH = 0.5;
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 function brainEaseInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
@@ -275,11 +278,25 @@ export async function createScene(canvas, opts = {}) {
   scene.add(groundGlow);
 
   /* ---------------------------------------------------------------- the brain */
-  const brain = buildBrain();
+  // The anatomical (atlas-derived) brain when its asset loads; the procedural one otherwise.
+  // Both descriptors have the same shape, so everything below is the same code path.
+  const brain = (await brainLoadAnatomy(renderer, opts)) || buildBrain();
+  const anatomy = brain.anatomy === 'atlas' ? 'atlas' : 'procedural';
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
   const deepIds = new Set(brain.structureIds.filter((id) => !BRAIN_SURFACE_STRUCTURES.includes(id)));
+  // A cortical patch that lies on the MEDIAL wall (the ACC) is hidden by the other hemisphere
+  // from every outside view, so it gets the glass treatment too.
+  for (const h of brain.hemispheres) {
+    const med = h.geometry.attributes.medial;
+    if (!med) continue;
+    for (const [id, list] of h.patchVerts) {
+      let sum = 0;
+      for (let k = 0; k < list.length; k++) sum += med.getX(list[k]);
+      if (list.length && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+    }
+  }
 
   // Depth pre-pass for the glass shell: the shell's own nearest layer writes depth first, so
   // the blended pass draws ONE layer of glass instead of every fold stacked behind it. It is
@@ -295,6 +312,43 @@ export async function createScene(canvas, opts = {}) {
     p.raycast = () => {};
     m.add(p);
     return p;
+  });
+
+  // Hidden part of a highlighted cortical patch, seen through the glass shell. A patch on the
+  // medial wall (the ACC) faces the other hemisphere, so in glass mode the nearest glass layer
+  // (pre-pass depth) covers it. GreaterDepth draws only where something nearer covers the patch,
+  // so the visible part is not drawn twice. Off on the surface style (uAlpha follows the glass).
+  const brainPatchXrayMat = new THREE.ShaderMaterial({
+    uniforms: { uAlpha: { value: 0 } },
+    vertexShader: [
+      'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'void main() {',
+      '  vHi = highlight; vHlCol = hlColor; vIn = tint.a;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float uAlpha;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'void main() {',
+      '  if (vHi < 0.02 || vIn < 0.10) discard;',
+      '  vec3 c = mix(vHlCol / max(vHi, 1e-4), vec3(1.0), 0.2);',
+      '  gl_FragColor = vec4(c, uAlpha * 0.55 * clamp(vHi * 1.8, 0.0, 1.0));',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+    transparent: true, depthTest: true, depthFunc: THREE.GreaterDepth, depthWrite: false,
+  });
+  const patchXrays = hemiMeshes.map((m) => {
+    const x = new THREE.Mesh(m.geometry, brainPatchXrayMat);
+    x.name = m.name + '-patch-xray';
+    x.renderOrder = 3;
+    x.visible = false;
+    x.raycast = () => {};
+    m.add(x);
+    return x;
   });
 
   /* ------------------------------------- cortex shader: shade, tint, select, lesion, glass */
@@ -661,6 +715,8 @@ export async function createScene(canvas, opts = {}) {
       m.needsUpdate = true;
     }
     for (const p of prepasses) p.visible = transparent && fade > 0.5;
+    brainPatchXrayMat.uniforms.uAlpha.value = g * fade;
+    for (const x of patchXrays) x.visible = g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
     const stemClear = g > 0.003;
@@ -882,6 +938,8 @@ export async function createScene(canvas, opts = {}) {
     THREE, renderer, camera, scene, controls,
     brain,
     regionIds,
+    /** 'atlas' (meshes baked from the Allen HRA 3D 2020 + MASSP 2.0) or 'procedural' (the fallback). */
+    anatomy,
 
     /**
      * World-space centre of a region. `side` is 'left' | 'right' | 'mid' (both-sides mean);

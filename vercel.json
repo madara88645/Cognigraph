@@ -5,5 +5,5 @@
   "buildCommand": "",
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!brain-mesh\\.js$).*)", "destination": "/index.html" }]
 }

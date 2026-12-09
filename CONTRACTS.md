@@ -15,6 +15,9 @@ The deliverable is ONE file: `dist/index.html`, produced by `python3 build.py` f
   `three/addons/...` — those imports are hoisted and de-duplicated.
 - CDN allowlist (Artifact sandbox CSP): scripts only from `cdn.jsdelivr.net/npm/` (three@0.170.0 core+addons, already in the importmap)
   and `cdnjs.cloudflare.com`; fonts from Google Fonts. **No other hosts, no external images/GLB/JSON/fetch.** Inline everything else.
+  **One exception:** the anatomical brain mesh, `dist/brain-mesh.js`. It is a same-origin sibling script that `build.py` writes
+  from `src/assets/brain-mesh.bin`, and it is loaded with a `<script>` element so it also works from `file://`.
+  Where it is missing or blocked (for example, inside an Artifact host), the app uses the procedural brain. See "Anatomical brain" below.
 - `dist/index.html` is body-only (no doctype/html/head/body) because the Artifact host wraps it. It still opens from `file://`.
 
 ## File ownership (hard rule — edit only your files; ask the orchestrator for skeleton changes)
@@ -53,8 +56,39 @@ scene.pulse(fromId, toId, {color, duration}) -> Promise   // one traveling parti
 scene.addOverlay(obj3d) / scene.removeOverlay(obj3d)      // modes may add custom objects (Neurons uses this)
 scene.setIdleRotate(on)                          // slow camera drift when idle (default on); Pathways turns it off while playing
 scene.update(dt) ; scene.render()               // called every frame by main.js
+scene.anatomy -> 'atlas'|'procedural'           // read-only: which brain geometry is on screen
 ```
 Cortical regions are patches on the hemisphere mesh (per-vertex regionId), not separate meshes; picking must still resolve to a REGIONS id. Regions that are not in the parcellation resolve to `null` (hover shows nothing).
+
+## Anatomical brain (Stage 2)
+
+**What is built.** `createScene` first tries the atlas-derived mesh:
+- the file is `dist/brain-mesh.js`, which sets `window.CG_BRAIN_MESH` to the base64 of `src/assets/brain-mesh.bin`;
+- `build.py` writes it deterministically;
+- `tools/bake_brain.py` bakes it offline from the Allen Human Reference Atlas 3D 2020 and MASSP 2.0, both CC BY 4.0. See `ASSETS-LICENSE.md` and `tools/README.md`.
+
+**When it falls back.** It uses the procedural `buildBrain()` when any of these is true:
+- the asset is missing, malformed or times out (20 s);
+- WebGL has no 32-bit indices;
+- the URL has `?brain=procedural` (`proc` and `fallback` also work);
+- `createScene(canvas, {anatomy:'procedural'})` is called.
+
+The fallback is silent: at most one `console.warn`, never a `console.error`.
+
+**What stays the same.** Both brains return the same descriptor, so the Scene API above, the 28 region ids, picking and highlighting are identical.
+- The atlas cortex is ONE baked left hemisphere. The right hemisphere is drawn as its mirror image (`scale.x = -1`).
+- Broca and Wernicke are left-only.
+- Paired deep structures are mirrored as `<id>-r`.
+
+| File | Prefix | Role |
+|---|---|---|
+| `src/brain/meshcodec.js` | `bmc` / `BMC_` | pure decoder for the `CGBM` container, plus pure loader helpers (node-tested) |
+| `src/brain/anatomy.js` | `bana` / `BANA_` | three.js: script loading, geometry, `brainLoadAnatomy()` / `brainBuildAnatomy()` |
+| `src/assets/brain-mesh.bin` | — | the baked binary (not JS; only `build.py` reads it) |
+
+**Credits.** `ASSETS-LICENSE.md` holds the notices. The header comment of `dist/brain-mesh.js` and the `#disclaimer` line in `src/body.html` carry the attribution. Keep all three in sync.
+
+**CI.** The diff check covers `dist/brain-mesh.js` as well as `dist/index.html`.
 
 ## Mode API (each `modes/*.js` exports one object; `main.js` registers `AtlasMode`, `PathwaysMode`, `NeuronsMode`)
 ```
