@@ -1,0 +1,109 @@
+/* Plasticity mode: input + transport + learning curve + stage list in the side panel, a caption chip on
+   the stage, DOM labels for the synapse close-up, and a fade overlay for reduced motion.
+   Accent is --accent-plasticity (orchid) via #app[data-mode="plasticity"]. */
+
+.plas-runrow { flex-wrap: wrap; }
+.plas-ghost { background: transparent; border-color: transparent; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.plas-ghost:hover { color: var(--ink); background: rgba(255,255,255,0.05); }
+.plas-go { min-width: 92px; }
+.plas-nokey { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; }
+.plas-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.plas-examples > .muted { font-size: 12px; margin-right: 2px; }
+.plas-cross { margin: 14px 0 0; font-size: 12px; }
+
+/* ---- player ---- */
+#plas-player { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.plas-transport { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.plas-transport-2 { margin-top: 6px; }
+.plas-tbtn { width: 40px; height: 40px; font-size: 14px; }
+.plas-play { background: var(--accent); color: #0b0c10; border-color: transparent; }
+.plas-play:hover { background: var(--accent); filter: brightness(1.08); }
+.plas-speeds { display: inline-flex; gap: 4px; margin-left: 4px; }
+.plas-speed { min-width: 40px; min-height: 32px; padding: 4px 8px; }
+.plas-transport-2 .text-btn { min-height: 32px; }
+.plas-readout { color: var(--ink-2); margin: 10px 0 6px; font-size: 11.5px; }
+.plas-chart { display: block; width: 100%; height: 96px; border-radius: 8px; background: rgba(0,0,0,0.28); }
+.plas-axes { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 11px; margin-top: 3px; }
+.plas-chart-note { font-size: 11.5px !important; margin: 4px 0 8px; }
+
+/* ---- stage list ---- */
+.plas-stages { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.plas-stage {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid transparent; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.plas-stage:hover { background: rgba(255,255,255,0.04); }
+.plas-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plas-stage.active { background: rgba(236,143,208,0.07); border-color: rgba(236,143,208,0.45); }
+.plas-stage-head { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 500; }
+.plas-stage-n { color: var(--ink-3); font-size: 11px; min-width: 12px; }
+.plas-moon { color: #c8beff; font-size: 12px; }
+.plas-stage-mechs { display: flex; gap: 4px; flex-wrap: wrap; }
+.plas-stage-text { color: var(--ink-3); font-size: 12px; line-height: 1.45; display: none; }
+.plas-stage.active .plas-stage-text { display: block; color: var(--ink-2); }
+.plas-new { animation: plas-in .5s ease-out both; }
+@keyframes plas-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* mechanism pills: one hue per mechanism, all tinted (no pure grey) */
+.plas-mech { display: inline-block; font: 500 10.5px var(--font); padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.plas-mech-hebbian_ltp { color: #ffd9a0; border-color: rgba(255,210,122,.45); background: rgba(255,210,122,.07); }
+.plas-mech-ltd { color: #b8c0dc; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
+.plas-mech-dopamine_gated { color: #d9c6ff; border-color: rgba(180,140,255,.5); background: rgba(180,140,255,.08); }
+.plas-mech-error_driven { color: #a7eee8; border-color: rgba(94,225,214,.45); background: rgba(94,225,214,.06); }
+.plas-mech-replay_consolidation { color: #c8beff; border-color: rgba(150,140,240,.5); background: rgba(120,110,220,.1); }
+
+/* ---- details ---- */
+.plas-details { margin-top: 12px; }
+.plas-details h3 { margin-top: 10px !important; }
+.plas-details .label .badge { margin-left: 4px; font-size: 10.5px; padding: 0 6px; }
+.plas-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.plas-table th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.plas-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.plas-table td .muted { font-size: 11px; }
+.plas-table .badge { font-size: 10px; padding: 0 5px; }
+
+/* ---- caption chip on the stage ---- */
+.plas-caption {
+  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 16;
+  max-width: min(560px, calc(100vw - var(--panel-w) - var(--explain-w) - 72px));
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px; border-radius: 999px;
+  font-size: 13px; color: var(--ink); animation: plas-cap-in .3s ease-out both;
+}
+@keyframes plas-cap-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.plas-cap-label { font-weight: 500; }
+.plas-cap-why { color: var(--ink-3); font-size: 12px; }
+.plas-cap-text { color: var(--ink-2); }
+.plas-back { padding: 4px 10px; min-height: 28px; }
+
+/* ---- close-up labels and reduced-motion fade ---- */
+#plas-labels { position: absolute; inset: 0; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .35s; }
+#plas-labels.on { opacity: 1; }
+.plas-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11.5px; color: var(--ink);
+  padding: 2px 8px; border-radius: 999px; background: rgba(10,11,18,0.7); border: 1px solid rgba(236,143,208,0.35);
+  margin: -11px 0 0 0; will-change: transform;
+}
+.plas-label-r { margin-left: 14px; }
+.plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(236,143,208,0.55); }
+.plas-label-r::before { right: 100%; }
+.plas-label-l { translate: calc(-100% - 14px) 0; }
+.plas-label-l::after { left: 100%; }
+#plas-fade { position: absolute; inset: 0; z-index: 12; background: #080910; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
+#plas-fade.on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plas-new, .plas-caption { animation: none; }
+}
+
+@media (max-width: 900px) {
+  .plas-caption { max-width: calc(100vw - 24px); }
+}
+@media (max-width: 760px) {
+  .plas-caption {
+    left: 12px; right: 12px; transform: none; bottom: auto; top: calc(var(--topbar-h) + 22px);
+    max-width: none; border-radius: var(--radius); padding: 7px 12px; font-size: 12.5px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .plas-caption .plas-mech { margin-left: 4px; }
+  @keyframes plas-cap-in { from { opacity: 0; } to { opacity: 1; } }
+}

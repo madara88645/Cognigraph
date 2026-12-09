@@ -8,6 +8,7 @@ import { PathwaysMode } from './modes/pathways.js';
 import { NeuronsMode } from './modes/neurons-ui.js';
 import { ScenarioMode } from './modes/scenario.js';
 import { LearnMode } from './modes/learn.js';
+import { PlasticityMode } from './modes/plasticity.js';
 
 const app = {
   scene: null,
@@ -27,7 +28,7 @@ async function boot() {
   window.CogniGraph = app; window.NeuroScope = app; // debug/verification handles (used by browser checks)
   const canvas = document.getElementById('stage');
   app.scene = await createScene(canvas, { quality: app.quality });
-  app.modes = { atlas: AtlasMode, pathways: PathwaysMode, neurons: NeuronsMode, scenario: ScenarioMode, learn: LearnMode };
+  app.modes = { atlas: AtlasMode, pathways: PathwaysMode, neurons: NeuronsMode, scenario: ScenarioMode, plasticity: PlasticityMode, learn: LearnMode };
   initUI(app, switchMode);
   if (typeof initGlossary === 'function') initGlossary(app);
   // drawer tabs are registered at boot so the ? button shows all of them before any mode has been visited
@@ -35,6 +36,7 @@ async function boot() {
   try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(); } catch (e) { console.warn('rendering tab', e); }
   try { if (typeof registerHowTabs === 'function') registerHowTabs(); } catch (e) { console.warn('how tabs', e); }
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
+  try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
 
   app.scene.onPick((id, pos) => app.mode && app.mode.onPick && app.mode.onPick(id, app, pos));
   app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));

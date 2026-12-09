@@ -22,7 +22,7 @@ const SC_ACCENT = 0xf28b74;
 const SC_TIMEOUT_MS = 20000;
 const SC_MAX_INPUT = 1200;
 const SC_SETTINGS_TAB = 'scenario-settings';
-const SC_SETTINGS_LABEL = 'Settings';   // the drawer has 8 tabs; a two-word label wraps them to 3 rows
+const SC_SETTINGS_LABEL = 'LLM key';    // shared by Scenario, Plasticity and Ask; kept short so the tab row does not wrap further
 const SC_MAX_STEPS = 6;                 // mirrors LLM_MAX_STEPS in openrouter.js, for the copy only
 
 /** The six preset moments the first CogniGraph shipped with, brought back as one-click examples. */
@@ -91,7 +91,7 @@ function scShortName(id) {
 }
 
 /** True when the page is running inside a sandbox we already know blocks outbound fetch. */
-function scSandboxed() {
+export function scSandboxed() {
   try {
     if (typeof location === 'undefined' || !location) return false;
     const h = String(location.hostname || '');
@@ -448,7 +448,7 @@ function scFailureMessage(res) {
 
 /* ---------- sensitive input ---------- */
 
-const SC_REFUSALS = {
+export const SC_REFUSALS = {
   crisis: {
     title: 'This isn’t something to simulate',
     body: 'This reads as being about your own wellbeing, and an educational simulation can’t help with '
@@ -538,7 +538,7 @@ function scSettingsHtml() {
   const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${scEsc(model)} (stored)</option>`;
   return `
     <h3>OpenRouter key</h3>
-    <p class="muted">Optional — without one, Scenario uses the built-in keyword heuristic.</p>
+    <p class="muted">Optional. Used by Scenario and Plasticity. Without a key both use small built-in heuristics.</p>
     <label class="sc-field">
       <span>API key</span>
       <input type="password" id="sc-key" class="search" autocomplete="off" spellcheck="false"
@@ -578,7 +578,7 @@ function scRegisterSettings() {
   try { if (typeof askMount === 'function') askMount(); } catch (err) { /* the panel is optional chrome */ }
 }
 
-function scOpenSettings() {
+export function scOpenSettings() {
   scRegisterSettings();
   openDrawer(SC_SETTINGS_TAB);
 }
@@ -604,6 +604,7 @@ function scWireSettingsOnce() {
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();   // the Ask box appears with the key
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));  // Plasticity repaints its panel
       return;
     }
     if (t.closest('#sc-key-clear')) {
@@ -613,6 +614,7 @@ function scWireSettingsOnce() {
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));
     }
   });
   document.addEventListener('change', (e) => {
@@ -620,6 +622,7 @@ function scWireSettingsOnce() {
     llmSetStoredModel(e.target.value);
     toast('Model set to ' + e.target.value + '.');
     scPaintStatus();
+    document.dispatchEvent(new CustomEvent('cg-llm-key'));
   });
 }
 

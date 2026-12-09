@@ -102,7 +102,7 @@ function lrRenderPanel() {
   const seenN = lqSeenTerms().length;
 
   const body = setSidePanel(`
-    <div class="panel-title">Learn</div>
+    <div class="panel-title">Quiz</div>
     <div class="panel-sub">Questions built from the regions, pathways and glossary you have been reading.</div>
 
     <div class="lr-queue" id="lr-queue">
@@ -336,7 +336,7 @@ function lrRemoveKeys() {
 
 export const LearnMode = {
   id: 'learn',
-  label: 'Learn',
+  label: 'Quiz',
   accent: LR_ACCENT,
 
   enter(app) {

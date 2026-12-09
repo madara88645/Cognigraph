@@ -20,8 +20,8 @@ export function initUI(app, switchMode) {
   $('webgl-reload').addEventListener('click', () => location.reload());
   window.addEventListener('keydown', onKey);
   registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is an educational simulation that runs entirely in your browser. Nothing is measured, stored or sent anywhere.</p>
-    <p>Four modes: <strong>Pathways</strong> replays textbook sequences, <strong>Atlas</strong> inspects regions and lesions, <strong>Neurons</strong> runs a small spiking network, <strong>Scenario</strong> turns a sentence into a sequence.</p>
+    <p><strong>CogniGraph</strong> is an educational simulation that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own OpenRouter key for Scenario, Plasticity or Ask.</p>
+    <p>Six modes: <strong>Pathways</strong> replays textbook sequences, <strong>Atlas</strong> inspects regions and lesions, <strong>Neurons</strong> runs a small spiking network, <strong>Scenario</strong> turns a sentence into a sequence, <strong>Plasticity</strong> shows how practice strengthens or weakens connections, and <strong>Quiz</strong> checks what stuck.</p>
     <p class="muted">Every labelled region is a simplified hub, and the millisecond values are group averages. The other tabs say what is physiology and what is metaphor.</p>`);
 }
 
@@ -30,11 +30,11 @@ function onKey(e) {
   if (e.key === 'Escape') { closeDrawer(); hidePopover(); if (window.innerWidth >= 760) setPanelCollapsed(false); return; }
   // the active mode gets first refusal (Learn uses 1-4 for answers, Pathways uses arrows/space)
   if (appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) { e.preventDefault(); return; }
-  if (e.key === '1') return switchModeFn('pathways');
-  if (e.key === '2') return switchModeFn('atlas');
-  if (e.key === '3') return switchModeFn('neurons');
-  if (e.key === '4') return switchModeFn('scenario');
-  if (e.key === '5') return switchModeFn('learn');
+  // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
+  if (/^[1-9]$/.test(e.key)) {
+    const pill = document.querySelectorAll('.mode-pill')[parseInt(e.key, 10) - 1];
+    if (pill && pill.dataset.mode) return switchModeFn(pill.dataset.mode);
+  }
   if (e.key === '?') return openDrawer();
   if (e.key === 'r' || e.key === 'R') return appRef.scene.resetView();
 }

@@ -329,3 +329,10 @@ test('the brain code adds no new CDN hosts', () => {
     }
   }
 });
+
+test('flyTo accepts an ease option (Plasticity), defaulting to the original ease-out; flyToPose exists', () => {
+  const src = read('src/brain/scene.js');
+  assert.ok(/p, duration, options\.ease\)/.test(src), 'flyTo must pass options.ease through');
+  assert.ok(/ease === 'inOutCubic' \? 'inOutCubic' : 'outCubic'/.test(src), 'default ease must stay outCubic');
+  assert.ok(/flyToPose\(pos, target, options = \{\}\)/.test(src), 'flyToPose(pos, target, options) missing');
+});

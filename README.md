@@ -1,10 +1,15 @@
 # CogniGraph
 
-An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph: no backend, no API keys needed). One HTML file, no backend, no API keys.
+An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph). One HTML file, no backend; an LLM key is optional.
 
 - **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation) replayed hub by hub with the evidence behind each step.
 - **Atlas** — 28 regions (13 cortical patches + 15 modelled structures): function, connections, what breaks when damaged, famous cases. Lesion mode lets you knock regions out.
 - **Neurons** — 150 Izhikevich point neurons running live, with six neuromodulator sliders that say exactly what they change and how well-supported that mapping is.
+- **Scenario** — describe a moment ("I recognised a friend in a crowd") and watch it routed through the brain, step by step.
+- **Plasticity** — say what you are learning ("riding a bike", "a friend's name") and watch practice rewire the connections between regions in 3D: links thicken or fade, signals pulse along them, and a synapse close-up shows vesicles and receptors at the moment a change happens. A language model writes the story live; the app's own soft-bounded weight model computes every number, and Atlas lesions or a dopamine/stress "what if" change the outcome.
+- **Quiz** — short questions drawn from the app's own data, with Leitner-box repetition stored in your browser.
+
+**Optional LLM key.** Scenario and Plasticity can use your own [OpenRouter](https://openrouter.ai) key, entered in the app's *LLM key* settings and kept only in this browser's localStorage; it is sent nowhere but `openrouter.ai`. Without a key, Scenario uses a local keyword heuristic and Plasticity plays one of two hand-written templates (clearly labelled as such). Model output is always labelled "LLM-generated, not evidence".
 
 Every technical term is clickable, and the **How this simulation works** drawer separates physiology from metaphor.
 

@@ -80,6 +80,7 @@ const BRAIN_PULSE_HZ = 0.55;                         // selection breathing, ~1.
 const BRAIN_PULSE_AMP = 0.10;                        // +/- 10 %
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function brainEaseInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 function brainClamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 /** smoothstep, JS side (geometry.js has its own; the bundle shares one scope). */
 function brainStep01(e0, e1, x) {
@@ -491,9 +492,9 @@ export async function createScene(canvas, opts = {}) {
   // itself, so listening to it would let the idle drift keep resetting its own timer.
   controls.addEventListener('start', () => { fly = null; brainNoteInteraction(); });
 
-  function brainStartFly(toPos, toTarget, duration) {
+  function brainStartFly(toPos, toTarget, duration, ease) {
     fly = {
-      t: 0, duration: Math.max(0.05, duration),
+      t: 0, duration: Math.max(0.05, duration), ease: ease === 'inOutCubic' ? 'inOutCubic' : 'outCubic',
       fromPos: camera.position.clone(), toPos,
       fromTgt: controls.target.clone(), toTgt: toTarget,
     };
@@ -646,7 +647,17 @@ export async function createScene(canvas, opts = {}) {
         camDir.normalize();
       }
       brainNoteInteraction();
-      brainStartFly(p.clone().add(camDir.multiplyScalar(dist)), p, duration);
+      brainStartFly(p.clone().add(camDir.multiplyScalar(dist)), p, duration, options.ease);
+    },
+
+    /**
+     * Fly to an exact camera position and orbit target (both Vector3). For modes that choreograph the
+     * camera and need to return to a stored pose; flyTo() re-aims toward the surface and cannot do that.
+     */
+    flyToPose(pos, target, options = {}) {
+      const duration = options.duration != null ? options.duration : 0.85;
+      brainNoteInteraction();
+      brainStartFly(pos.clone(), target.clone(), duration, options.ease);
     },
 
     resetView() {
@@ -772,7 +783,9 @@ export async function createScene(canvas, opts = {}) {
       // camera
       if (fly) {
         fly.t += dt;
-        const e = brainEaseOutCubic(Math.min(1, fly.t / fly.duration));
+        const ft = Math.min(1, fly.t / fly.duration);
+        // ease-out (default) for clicks; in-out for choreographed moves that start from rest (Plasticity)
+        const e = fly.ease === 'inOutCubic' ? brainEaseInOutCubic(ft) : brainEaseOutCubic(ft);
         camera.position.lerpVectors(fly.fromPos, fly.toPos, e);
         controls.target.lerpVectors(fly.fromTgt, fly.toTgt, e);
         if (fly.t >= fly.duration) fly = null;

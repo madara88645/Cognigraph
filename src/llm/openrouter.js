@@ -168,14 +168,14 @@ function llmNum(v, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function llmText(v, max) {
+export function llmText(v, max) {
   if (typeof v !== 'string') return '';
   const t = v.replace(/\s+/g, ' ').trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
 }
 
 /** Pull a JSON object out of a model reply: raw object, fenced block, or prose with an object in it. */
-function llmExtractJson(raw) {
+export function llmExtractJson(raw) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
   if (typeof raw !== 'string') return null;
   let s = raw.trim();
@@ -311,14 +311,14 @@ export function validateScenarioResult(raw, opts = {}) {
 
 /* ---------- request ---------- */
 
-function llmReferer() {
+export function llmReferer() {
   try {
     if (typeof location !== 'undefined' && location && location.origin && location.origin !== 'null') return location.origin;
   } catch (err) { /* file:// and sandboxes */ }
   return null;
 }
 
-function llmHttpReason(status) {
+export function llmHttpReason(status) {
   if (status === 401 || status === 403) return 'OpenRouter rejected the key (HTTP ' + status + '). Check it in Scenario settings.';
   if (status === 402) return 'OpenRouter says this account has no credit left (HTTP 402).';
   if (status === 404) return 'OpenRouter does not know that model id (HTTP 404). Pick another one in settings.';

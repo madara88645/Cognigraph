@@ -27,6 +27,7 @@
   --accent-neurons: #f5b74a;
   --accent-scenario: #f28b74;
   --accent-learn: #7ed69a;
+  --accent-plasticity: #ec8fd0;
   --accent: var(--accent-atlas);
   --danger: #ff6b7a;
   --danger-ink: #ffc2c8;
@@ -45,6 +46,7 @@
 #app[data-mode="neurons"]  { --accent: var(--accent-neurons); }
 #app[data-mode="scenario"] { --accent: var(--accent-scenario); }
 #app[data-mode="learn"]    { --accent: var(--accent-learn); }
+#app[data-mode="plasticity"] { --accent: var(--accent-plasticity); }
 
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
@@ -86,6 +88,9 @@ a { color: var(--accent); }
 .mode-pill { border: 0; background: transparent; color: var(--ink-2); font: 500 13px var(--font); padding: 6px 16px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
 .mode-pill:hover { color: var(--ink); }
 .mode-pill.active { background: var(--accent); color: #0b0c10; }
+.mode-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 4px; background: var(--line); }
+.mode-pill--quiet { color: var(--ink-3); font-weight: 400; }
+.mode-pill--quiet.active { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .quality { display: flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 12px; }
 select { background: rgba(255,255,255,0.06); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font: 500 12px var(--font); }
@@ -756,6 +761,118 @@ textarea.sc-input {
 #explain-body .note.sc-lesion-note { border-left-color: var(--danger); }
 
 
+/* ==== 45-plasticity.css ==== */
+/* Plasticity mode: input + transport + learning curve + stage list in the side panel, a caption chip on
+   the stage, DOM labels for the synapse close-up, and a fade overlay for reduced motion.
+   Accent is --accent-plasticity (orchid) via #app[data-mode="plasticity"]. */
+
+.plas-runrow { flex-wrap: wrap; }
+.plas-ghost { background: transparent; border-color: transparent; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.plas-ghost:hover { color: var(--ink); background: rgba(255,255,255,0.05); }
+.plas-go { min-width: 92px; }
+.plas-nokey { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; }
+.plas-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.plas-examples > .muted { font-size: 12px; margin-right: 2px; }
+.plas-cross { margin: 14px 0 0; font-size: 12px; }
+
+/* ---- player ---- */
+#plas-player { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.plas-transport { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.plas-transport-2 { margin-top: 6px; }
+.plas-tbtn { width: 40px; height: 40px; font-size: 14px; }
+.plas-play { background: var(--accent); color: #0b0c10; border-color: transparent; }
+.plas-play:hover { background: var(--accent); filter: brightness(1.08); }
+.plas-speeds { display: inline-flex; gap: 4px; margin-left: 4px; }
+.plas-speed { min-width: 40px; min-height: 32px; padding: 4px 8px; }
+.plas-transport-2 .text-btn { min-height: 32px; }
+.plas-readout { color: var(--ink-2); margin: 10px 0 6px; font-size: 11.5px; }
+.plas-chart { display: block; width: 100%; height: 96px; border-radius: 8px; background: rgba(0,0,0,0.28); }
+.plas-axes { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 11px; margin-top: 3px; }
+.plas-chart-note { font-size: 11.5px !important; margin: 4px 0 8px; }
+
+/* ---- stage list ---- */
+.plas-stages { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.plas-stage {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid transparent; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.plas-stage:hover { background: rgba(255,255,255,0.04); }
+.plas-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plas-stage.active { background: rgba(236,143,208,0.07); border-color: rgba(236,143,208,0.45); }
+.plas-stage-head { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 500; }
+.plas-stage-n { color: var(--ink-3); font-size: 11px; min-width: 12px; }
+.plas-moon { color: #c8beff; font-size: 12px; }
+.plas-stage-mechs { display: flex; gap: 4px; flex-wrap: wrap; }
+.plas-stage-text { color: var(--ink-3); font-size: 12px; line-height: 1.45; display: none; }
+.plas-stage.active .plas-stage-text { display: block; color: var(--ink-2); }
+.plas-new { animation: plas-in .5s ease-out both; }
+@keyframes plas-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* mechanism pills: one hue per mechanism, all tinted (no pure grey) */
+.plas-mech { display: inline-block; font: 500 10.5px var(--font); padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.plas-mech-hebbian_ltp { color: #ffd9a0; border-color: rgba(255,210,122,.45); background: rgba(255,210,122,.07); }
+.plas-mech-ltd { color: #b8c0dc; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
+.plas-mech-dopamine_gated { color: #d9c6ff; border-color: rgba(180,140,255,.5); background: rgba(180,140,255,.08); }
+.plas-mech-error_driven { color: #a7eee8; border-color: rgba(94,225,214,.45); background: rgba(94,225,214,.06); }
+.plas-mech-replay_consolidation { color: #c8beff; border-color: rgba(150,140,240,.5); background: rgba(120,110,220,.1); }
+
+/* ---- details ---- */
+.plas-details { margin-top: 12px; }
+.plas-details h3 { margin-top: 10px !important; }
+.plas-details .label .badge { margin-left: 4px; font-size: 10.5px; padding: 0 6px; }
+.plas-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.plas-table th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.plas-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.plas-table td .muted { font-size: 11px; }
+.plas-table .badge { font-size: 10px; padding: 0 5px; }
+
+/* ---- caption chip on the stage ---- */
+.plas-caption {
+  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 16;
+  max-width: min(560px, calc(100vw - var(--panel-w) - var(--explain-w) - 72px));
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px; border-radius: 999px;
+  font-size: 13px; color: var(--ink); animation: plas-cap-in .3s ease-out both;
+}
+@keyframes plas-cap-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.plas-cap-label { font-weight: 500; }
+.plas-cap-why { color: var(--ink-3); font-size: 12px; }
+.plas-cap-text { color: var(--ink-2); }
+.plas-back { padding: 4px 10px; min-height: 28px; }
+
+/* ---- close-up labels and reduced-motion fade ---- */
+#plas-labels { position: absolute; inset: 0; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .35s; }
+#plas-labels.on { opacity: 1; }
+.plas-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11.5px; color: var(--ink);
+  padding: 2px 8px; border-radius: 999px; background: rgba(10,11,18,0.7); border: 1px solid rgba(236,143,208,0.35);
+  margin: -11px 0 0 0; will-change: transform;
+}
+.plas-label-r { margin-left: 14px; }
+.plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(236,143,208,0.55); }
+.plas-label-r::before { right: 100%; }
+.plas-label-l { translate: calc(-100% - 14px) 0; }
+.plas-label-l::after { left: 100%; }
+#plas-fade { position: absolute; inset: 0; z-index: 12; background: #080910; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
+#plas-fade.on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plas-new, .plas-caption { animation: none; }
+}
+
+@media (max-width: 900px) {
+  .plas-caption { max-width: calc(100vw - 24px); }
+}
+@media (max-width: 760px) {
+  .plas-caption {
+    left: 12px; right: 12px; transform: none; bottom: auto; top: calc(var(--topbar-h) + 22px);
+    max-width: none; border-radius: var(--radius); padding: 7px 12px; font-size: 12.5px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .plas-caption .plas-mech { margin-left: 4px; }
+  @keyframes plas-cap-in { from { opacity: 0; } to { opacity: 1; } }
+}
+
+
 /* ==== 50-learn.css ==== */
 /* Learn mode (Worker Q): queue + boxes in the side panel, the question card inside #explain-body.
    Accent is --accent-learn (green) via #app[data-mode="learn"]. Nothing here counts down or keeps a
@@ -954,7 +1071,9 @@ textarea.sc-input {
       <button class="mode-pill" data-mode="atlas" title="Explore the atlas (2)">Atlas</button>
       <button class="mode-pill" data-mode="neurons" title="Parametric neuron simulation (3)">Neurons</button>
       <button class="mode-pill" data-mode="scenario" title="Describe a scenario, watch the brain respond (4)">Scenario</button>
-      <button class="mode-pill" data-mode="learn" title="Quiz yourself; missed items come back later (5)">Learn</button>
+      <button class="mode-pill" data-mode="plasticity" title="Watch practice rewire connections (5)">Plasticity</button>
+      <span class="mode-sep" aria-hidden="true"></span>
+      <button class="mode-pill mode-pill--quiet" data-mode="learn" title="Quick self-test; missed items come back later (6)">Quiz</button>
     </nav>
     <div class="topbar-right">
       <label class="quality" title="Rendering quality">
@@ -1308,6 +1427,50 @@ const GLOSSARY = [
   {
     "term": "HPA axis (stress axis)",
     "plain_definition": "The hypothalamus-pituitary-adrenal chain that releases stress hormones like cortisol in response to threat."
+  },
+  {
+    "term": "Long-term depression (LTD)",
+    "plain_definition": "A lasting weakening of a synapse, usually after weak or badly timed use. It prunes connections that are not helping."
+  },
+  {
+    "term": "Hebbian learning",
+    "plain_definition": "\"Cells that fire together wire together\": a connection strengthens when the sending cell helps make the receiving cell fire."
+  },
+  {
+    "term": "Synaptic weight",
+    "plain_definition": "A single number for how strongly one neuron (or route) affects the next. In this app it runs from about 0 to 1."
+  },
+  {
+    "term": "Dendritic spine",
+    "plain_definition": "A tiny bump on a dendrite where most excitatory synapses sit. Spines grow and gain receptors when a synapse is strengthened."
+  },
+  {
+    "term": "Synaptic vesicle",
+    "plain_definition": "A small bubble inside the sending terminal filled with neurotransmitter, released into the gap when a spike arrives."
+  },
+  {
+    "term": "Synaptic cleft",
+    "plain_definition": "The roughly 20-nanometre gap between the sending terminal and the receiving cell that neurotransmitter must cross."
+  },
+  {
+    "term": "AMPA receptor",
+    "plain_definition": "A glutamate receptor that opens a fast channel on the receiving cell. Adding more of them makes a synapse stronger."
+  },
+  {
+    "term": "NMDA receptor",
+    "plain_definition": "A glutamate receptor that opens only when the receiving cell is already active, letting calcium in: a coincidence detector for learning."
+  },
+  {
+    "term": "Three-factor learning rule",
+    "plain_definition": "Learning that needs pre- and post-synaptic activity plus a third signal, such as dopamine, arriving soon after for the change to stick."
+  },
+  {
+    "term": "Error-driven learning",
+    "plain_definition": "Learning in which an error signal (for example from climbing fibres in the cerebellum) adjusts the connections that caused a mistake."
+  },
+  {
+    "term": "Memory replay",
+    "plain_definition": "The hippocampus re-running recent experiences during sleep or rest, which helps the cortex slowly store them."
   }
 ];
 
@@ -2401,6 +2564,128 @@ const PATHWAYS = [
     "accuracy_caveats": "All values here are SCHEMATIC order and spacing, not elapsed time: consolidation runs across whole nights and further nights. REM's specific causal role is still debated and deliberately left out, and systems consolidation competes with multiple trace theory."
   }
 ];
+
+// ===================== data/plasticity-examples.js =====================
+// Plasticity mode's built-in stories: three hand-written archetypes in exactly the schema the language
+// model is asked for (so they go through the same validator and the same animation), plus the honesty
+// fields a template owes the reader. Only the first two are offered as example chips; the third exists
+// so the tiny no-key heuristic can cover "a cue predicts a reward". Deliberately small: generating a
+// story for the reader's own words is the main path, and it needs their OpenRouter key.
+
+const PLX_ARCHETYPES = [
+  { id: 'name', chip: 'Learning a new name', kind: 'fact',
+    title: 'Learning a new friend\'s name',
+    evidence_tier: 'human_direct',
+    tier_reason: 'That the hippocampus is needed is shown in patients (H.M., Scoville & Milner 1957); the synapse-level LTP picture comes from rodent slices (Bliss & Lømo 1973).',
+    caveat: 'Whether memories ever fully stop needing the hippocampus is still debated (standard consolidation vs multiple-trace theory).',
+    links: [
+      { id: 'L1', from: 'ffa', to: 'hippocampus', w0: 0.2, role: 'the face, into the memory index' },
+      { id: 'L2', from: 'wernicke', to: 'hippocampus', w0: 0.2, role: 'the spoken name, into the index' },
+      { id: 'L3', from: 'ffa', to: 'wernicke', w0: 0.1, role: 'face to name, cortex to cortex (via temporal relays)' }],
+    stages: [
+      { label: 'Hearing it once', repeats: 1, sleep: false,
+        changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.7 }, { link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.7 }],
+        text: 'Face and name arrive together, so the hippocampus links them: connections used at the same moment get stronger (LTP).' },
+      { label: 'Using the name', repeats: 2, sleep: false,
+        changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.4 }, { link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.4 }],
+        text: 'Saying the name back (retrieval practice) re-activates the same links and strengthens them further.' },
+      { label: 'That night, asleep', repeats: 2, sleep: true,
+        changes: [{ link: 'L3', dir: 'up', mech: 'replay_consolidation', amount: 0.6 }],
+        text: 'During deep sleep the hippocampus replays the pairing, and the direct cortical link slowly strengthens (systems consolidation).' },
+      { label: 'A week later', repeats: 1, sleep: false,
+        changes: [{ link: 'L3', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }, { link: 'L1', dir: 'down', mech: 'ltd', amount: 0.3 }],
+        text: 'The cortex can now recall the name more on its own; the hippocampal link is needed less and fades a little.' }],
+    takeaway: 'New facts are bound by the hippocampus first, then copied into cortex during sleep.',
+    rationale: 'Built-in template, written by hand for this app. It follows the textbook consolidation account.' },
+
+  { id: 'bike', chip: 'Riding a bike', kind: 'skill',
+    title: 'Learning to ride a bike',
+    evidence_tier: 'animal_inferred',
+    tier_reason: 'Cerebellar error-driven learning and dopamine-gated corticostriatal plasticity come mainly from animal studies of eye movements, reaching and lever pressing.',
+    caveat: 'Bike riding itself has never been studied synapse by synapse. Inside the cerebellum the change is mostly LTD at parallel-fibre synapses; here it is drawn on the input link.',
+    links: [
+      { id: 'L1', from: 's1', to: 'cerebellum', w0: 0.4, role: 'balance and touch feedback in (via brainstem)' },
+      { id: 'L2', from: 'cerebellum', to: 'm1', w0: 0.2, role: 'timing corrections out (via thalamus)' },
+      { id: 'L3', from: 'm1', to: 'striatum', w0: 0.2, role: 'which movement to pick' }],
+    stages: [
+      { label: 'Wobbly first tries', repeats: 3, sleep: false,
+        changes: [{ link: 'L1', dir: 'down', mech: 'error_driven', amount: 0.6 }, { link: 'L3', dir: 'up', mech: 'dopamine_gated', amount: 0.5 }],
+        text: 'Each wobble is an error signal; the cerebellum weakens the inputs that led to it. Staying up feels better than expected, so dopamine helps the good choices stick.' },
+      { label: 'Getting the hang of it', repeats: 3, sleep: false,
+        changes: [{ link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.5 }, { link: 'L3', dir: 'up', mech: 'dopamine_gated', amount: 0.4 }],
+        text: 'Corrections now arrive on time, and the routes that keep you balanced get stronger with every ride.' },
+      { label: 'Automatic', repeats: 2, sleep: false,
+        changes: [{ link: 'L3', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }],
+        text: 'With enough practice the movement becomes a habit: it runs without needing a reward or much attention.' }],
+    takeaway: 'Skills are tuned by errors (cerebellum) and rewards (striatum), not by the hippocampus.',
+    rationale: 'Built-in template, written by hand for this app. H.M. could still learn new motor skills (mirror drawing, Milner 1962), which is why this route avoids the hippocampus.' },
+
+  { id: 'bell', chip: null, kind: 'association',
+    title: 'Learning that a cue predicts a reward',
+    evidence_tier: 'animal_inferred',
+    tier_reason: 'Dopamine neurons shift their firing from reward to cue as learning proceeds in monkeys (Schultz et al. 1997); amygdala cue learning comes from rodent conditioning.',
+    caveat: 'Human imaging shows similar signals, but the synaptic story is inferred from animals.',
+    links: [
+      { id: 'L1', from: 'a1', to: 'amygdala', w0: 0.15, role: 'the sound, into the value system' },
+      { id: 'L2', from: 'amygdala', to: 'nucleus_accumbens', w0: 0.2, role: 'cue value to motivation' },
+      { id: 'L3', from: 'vta', to: 'nucleus_accumbens', w0: 0.3, role: 'dopamine "better than expected"' }],
+    stages: [
+      { label: 'Bell, then food', repeats: 3, sleep: false,
+        changes: [{ link: 'L1', dir: 'up', mech: 'dopamine_gated', amount: 0.6 }, { link: 'L2', dir: 'up', mech: 'dopamine_gated', amount: 0.5 }],
+        text: 'Food after the bell is a pleasant surprise; the dopamine burst lets the bell\'s connections strengthen.' },
+      { label: 'The bell alone', repeats: 2, sleep: false,
+        changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }, { link: 'L3', dir: 'down', mech: 'dopamine_gated', amount: 0.3 }],
+        text: 'Now the bell itself predicts food, so the food is no longer a surprise and the dopamine response to it shrinks.' }],
+    takeaway: 'Learning is driven by surprise: once a reward is predicted, it teaches less.',
+    rationale: 'Built-in template, written by hand for this app.' },
+];
+
+const PLX_SKILL_WORDS = ['ride', 'riding', 'bike', 'bicycle', 'swim', 'swimming', 'drive', 'driving', 'play', 'playing',
+  'piano', 'guitar', 'dance', 'dancing', 'type', 'typing', 'throw', 'kick', 'juggle', 'juggling', 'skate', 'skating',
+  'ski', 'skiing', 'balance', 'draw', 'drawing', 'write by hand'];
+const PLX_ASSOC_WORDS = ['bell', 'reward', 'treat', 'food', 'dog', 'cue', 'habit', 'notification', 'smell',
+  'conditioned', 'coffee'];
+
+/** Lower-case, Turkish dotted/dotless i mapped by hand, accents stripped — the llmFold approach. */
+function plxFold(s) {
+  return String(s == null ? '' : s)
+    .replace(/İ/g, 'I').replace(/ı/g, 'i')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function plxHits(text, words) {
+  let n = 0;
+  for (const w of words) {
+    const re = new RegExp('(^|[^a-z])' + w.replace(/ /g, '\\s+') + '([^a-z]|$)');
+    if (re.test(text)) n++;
+  }
+  return n;
+}
+
+/**
+ * The no-key fallback: count keyword hits and hand back the closest of the three templates. It never
+ * pretends to have analysed the reader's words — the title says "Template:".
+ * @returns {object} a deep copy of one archetype, with title 'Template: …', source 'local', matchedTo id
+ */
+function plxLocalPick(text) {
+  const t = plxFold(text);
+  const skill = plxHits(t, PLX_SKILL_WORDS);
+  const assoc = plxHits(t, PLX_ASSOC_WORDS);
+  let id = 'name';
+  if (skill > 0 && skill > assoc) id = 'bike';
+  else if (assoc > 0 && assoc > skill) id = 'bell';
+  return plxTemplate(id);
+}
+
+/** A deep copy of one archetype by id (falls back to the first), marked as a template. */
+function plxTemplate(id) {
+  const a = PLX_ARCHETYPES.find((x) => x.id === id) || PLX_ARCHETYPES[0];
+  const c = JSON.parse(JSON.stringify(a));
+  c.title = 'Template: ' + a.title;
+  c.source = 'local';
+  c.matchedTo = a.id;
+  return c;
+}
 
 // ===================== data/regions.js =====================
 // 28 brain regions used by all modes. Fields: id, name, group, one_liner, functions[], key_connections[], lesion_effects, famous_case_or_evidence, approx_location.
@@ -3992,6 +4277,555 @@ async function classifyWithOpenRouter(text, opts = {}) {
   return result;
 }
 
+// ===================== llm/plasticity-llm.js =====================
+// Plasticity mode's language-model client: a streamed request that asks a model for a short story of
+// how CONNECTIONS between brain regions change with practice, written as JSON Lines so every finished
+// line can be validated and animated the moment it arrives.
+//
+// Rules this file keeps (same as openrouter.js):
+//   * the key is passed in by the caller, used only in the Authorization header of one POST to
+//     openrouter.ai, and never logged or put anywhere else;
+//   * nothing here throws or rejects — every failure is `{ok:false, reason}` in plain English;
+//   * every byte the model sends is hostile: unknown region ids are dropped, numbers clamped, counts
+//     and text capped, objects rebuilt from named own keys only (so `__proto__` is inert). The CONTENT
+//     is not fact-checked — llmScreenText() only flags diagnostic wording so the UI can add a note.
+
+const PLL_MAX_PROMPT_CHARS = 600;
+const PLL_MAX_TOKENS = 1200;
+const PLL_TEMPERATURE = 0.4;
+const PLL_FIRST_MS = 12000;     // nothing at all arrived
+const PLL_IDLE_MS = 10000;      // gap between two chunks
+const PLL_TOTAL_MS = 40000;     // whole answer
+const PLL_MAX_LINKS = 6;
+const PLL_MAX_STAGES = 6;
+const PLL_MAX_CHANGES = 3;
+const PLL_MAX_ROUNDS = 16;
+const PLL_MAX_LINE = 2000;
+const PLL_MAX_CONTENT = 24000;
+const PLL_KINDS = ['fact', 'skill', 'habit', 'association', 'other'];
+
+/** The five mechanisms, with the direction a change of that kind must have (null = either). */
+const PLL_MECHS = Object.freeze({
+  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'Long-term potentiation',
+    line: 'Long-term potentiation: a connection used while its target is active gets stronger.' },
+  ltd: { dir: 'down', short: 'LTD', name: 'Long-term depression',
+    line: 'Long-term depression: a connection that isn’t helping gets weaker.' },
+  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'Three-factor learning rule',
+    line: 'The change only sticks if a dopamine “better than expected” signal arrives soon after.' },
+  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'Error-driven learning',
+    line: 'A mistake sends an error signal that weakens the connections behind it.' },
+  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'Memory replay',
+    line: 'While you sleep, the hippocampus replays the day and cortex slowly learns it.' },
+});
+
+const PLL_SYNONYMS = {
+  ltp: 'hebbian_ltp', stdp: 'hebbian_ltp', hebbian: 'hebbian_ltp', hebbian_ltp: 'hebbian_ltp',
+  ltd: 'ltd', depression: 'ltd',
+  three_factor: 'dopamine_gated', reward: 'dopamine_gated', dopamine: 'dopamine_gated', dopamine_gated: 'dopamine_gated',
+  cerebellar: 'error_driven', supervised: 'error_driven', error: 'error_driven', error_driven: 'error_driven',
+  replay: 'replay_consolidation', consolidation: 'replay_consolidation', sleep: 'replay_consolidation',
+  replay_consolidation: 'replay_consolidation',
+};
+
+/* ---------- prompt ---------- */
+
+function pllSystemPrompt(lesions) {
+  const ids = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
+  const lesionLine = ids.length
+    ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
+    : '';
+  return `You are a neuroscience educator writing for CogniGraph, an educational 3D brain. The reader describes something being learned. You reply with a short, plausible teaching story of HOW CONNECTIONS BETWEEN BRAIN REGIONS CHANGE with practice. The app animates your story and computes the numbers itself; you only choose the regions, the connections, the mechanisms and the words.
+
+ALLOWED REGION IDS — use only these, spelled exactly. Any other id is discarded by the app.
+${llmRegionCatalogue()}${lesionLine}
+
+ALLOWED MECHANISMS (use these exact names)
+  hebbian_ltp — long-term potentiation: a connection used while its target is active gets stronger ("cells that fire together wire together")
+  ltd — long-term depression: a connection that is unused or mistimed gets weaker
+  dopamine_gated — three-factor learning: a strengthening that only sticks if a dopamine "better than expected" signal arrives soon after
+  error_driven — an error signal (for example climbing fibres in the cerebellum) adjusts the connections that produced a mistake
+  replay_consolidation — during sleep or rest the hippocampus replays the episode and cortical connections slowly strengthen
+
+OUTPUT — JSON Lines: one complete JSON object per line, no markdown fences, no text before, between or after the lines. Write the lines in this order:
+{"t":"meta","title":"short name","kind":"fact","confidence":0.5}
+{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face into the memory index"}
+{"t":"stage","label":"First try","repeats":2,"sleep":false,"changes":[{"link":"L1","dir":"up","mech":"hebbian_ltp","amount":0.6}],"text":"One or two plain sentences."}
+{"t":"end","takeaway":"One sentence the reader should remember.","rationale":"Two hedged sentences on why these regions and mechanisms."}
+
+RULES
+1. kind is one of: fact, skill, habit, association, other.
+2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay you mention in role). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role is at most 8 words.
+3. Then 2 to 6 stage lines in the order they happen. Each stage has 1 to 3 changes; every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
+4. Use replay_consolidation only in a stage with "sleep":true. Use dopamine_gated only where a reward or a better-than-expected outcome actually occurs.
+5. text: at most 200 characters of plain English for a first-year student. Explain any technical term in the same sentence. label: at most 5 words.
+6. Hedge ("likely", "in most textbook accounts"). Do not invent numbers of synapses, percentages, concentrations or study results.
+7. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
+8. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+}
+
+/* ---------- validation ---------- */
+
+let pllIdCache = null;
+function pllKnownIds() {
+  if (!pllIdCache) pllIdCache = new Set(REGIONS.map((r) => r.id));
+  return pllIdCache;
+}
+
+function pllHas(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function pllGet(o, k) { return pllHas(o, k) ? o[k] : undefined; }
+
+function pllNum(v, fallback) {
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() ? Number(v) : NaN);
+  return Number.isFinite(n) ? n : fallback;
+}
+function pllClamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+function pllRound(x, d) { const m = Math.pow(10, d); return Math.round(x * m) / m; }
+
+/** Fresh validator state. Pure data; one per stream or per validated object. */
+function pllNewState(opts = {}) {
+  const lesions = new Set((opts.lesions instanceof Set ? Array.from(opts.lesions)
+    : (Array.isArray(opts.lesions) ? opts.lesions : [])).filter((x) => typeof x === 'string'));
+  return {
+    lesions,
+    meta: null,
+    links: [],
+    linkIndex: new Map(),
+    pairs: new Set(),
+    stages: [],
+    rounds: 0,
+    end: null,
+    accepted: 0,
+    dropped: { lines: 0, region_ids: 0, links: 0, changes: 0, stages: 0, capped: 0, coerced: 0 },
+  };
+}
+
+function pllType(o) {
+  const t = pllGet(o, 't');
+  if (typeof t === 'string') {
+    const k = t.trim().toLowerCase();
+    if (k === 'meta' || k === 'link' || k === 'stage' || k === 'end') return k;
+    return null;
+  }
+  if (pllHas(o, 'from') && pllHas(o, 'to')) return 'link';
+  if (pllHas(o, 'changes')) return 'stage';
+  if (pllHas(o, 'takeaway')) return 'end';
+  if (pllHas(o, 'title')) return 'meta';
+  return null;
+}
+
+function pllRegion(v, st) {
+  const id = typeof v === 'string' ? v.trim() : '';
+  if (!id || !pllKnownIds().has(id)) { st.dropped.region_ids++; return null; }
+  return id;
+}
+
+function pllAcceptMeta(o, st) {
+  if (st.meta) return null;
+  const kindRaw = pllGet(o, 'kind');
+  const kind = typeof kindRaw === 'string' && PLL_KINDS.indexOf(kindRaw.trim().toLowerCase()) >= 0
+    ? kindRaw.trim().toLowerCase() : 'other';
+  st.meta = {
+    title: llmText(pllGet(o, 'title'), 80) || 'Your learning story',
+    kind,
+    confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
+  };
+  return { type: 'meta', item: st.meta };
+}
+
+function pllAcceptLink(o, st) {
+  if (st.links.length >= PLL_MAX_LINKS) { st.dropped.capped++; return null; }
+  const from = pllRegion(pllGet(o, 'from'), st);
+  const to = pllRegion(pllGet(o, 'to'), st);
+  if (!from || !to || from === to) { st.dropped.links++; return null; }
+  const pair = from + '>' + to;
+  if (st.pairs.has(pair)) { st.dropped.links++; return null; }
+  const rawId = pllGet(o, 'id');
+  let id = (typeof rawId === 'string' && /^[A-Za-z0-9_-]{1,8}$/.test(rawId.trim())) ? rawId.trim() : '';
+  if (!id || st.linkIndex.has(id)) {
+    let n = st.links.length + 1;
+    while (st.linkIndex.has('L' + n)) n++;
+    id = 'L' + n;
+  }
+  const link = {
+    id, from, to,
+    w0: pllRound(pllClamp(pllNum(pllGet(o, 'w0'), 0.2), 0.05, 0.6), 3),
+    role: llmText(pllGet(o, 'role'), 60),
+    blocked: st.lesions.has(from) || st.lesions.has(to),
+  };
+  st.pairs.add(pair);
+  st.linkIndex.set(id, st.links.length);
+  st.links.push(link);
+  return { type: 'link', item: link };
+}
+
+function pllAcceptChange(c, st, stageCtx) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const linkRaw = pllGet(c, 'link');
+  const linkId = typeof linkRaw === 'string' ? linkRaw.trim() : '';
+  if (!linkId || !st.linkIndex.has(linkId)) return null;
+  const mRaw = pllGet(c, 'mech');
+  const mech = typeof mRaw === 'string' ? PLL_SYNONYMS[mRaw.trim().toLowerCase()] : undefined;
+  if (!mech) return null;
+  const info = PLL_MECHS[mech];
+  const dRaw = pllGet(c, 'dir');
+  const dIn = typeof dRaw === 'string' ? dRaw.trim().toLowerCase() : '';
+  let dir;
+  if (info.dir) {
+    dir = info.dir;
+    if (dIn && dIn !== info.dir) st.dropped.coerced++;
+  } else {
+    dir = (dIn === 'up' || dIn === 'down') ? dIn : info.def;
+  }
+  if (mech === 'replay_consolidation') stageCtx.needsSleep = true;
+  return {
+    link: linkId, dir, mech,
+    amount: pllRound(pllClamp(pllNum(pllGet(c, 'amount'), 0.5), 0.1, 1), 3),
+  };
+}
+
+function pllAcceptStage(o, st) {
+  if (st.stages.length >= PLL_MAX_STAGES) { st.dropped.capped++; return null; }
+  const rawChanges = pllGet(o, 'changes');
+  const list = Array.isArray(rawChanges) ? rawChanges : [];
+  const ctx = { needsSleep: false };
+  const changes = [];
+  for (const c of list) {
+    if (changes.length >= PLL_MAX_CHANGES) { st.dropped.changes++; continue; }
+    const ok = pllAcceptChange(c, st, ctx);
+    if (ok) changes.push(ok); else st.dropped.changes++;
+  }
+  if (!changes.length) { st.dropped.stages++; return null; }
+  let repeats = Math.round(pllClamp(pllNum(pllGet(o, 'repeats'), 2), 1, 4));
+  const room = PLL_MAX_ROUNDS - st.rounds;
+  if (repeats > room) repeats = room;
+  if (repeats <= 0) { st.dropped.capped++; return null; }
+  const n = st.stages.length + 1;
+  const stage = {
+    label: llmText(pllGet(o, 'label'), 40) || ('Stage ' + n),
+    repeats,
+    sleep: pllGet(o, 'sleep') === true || ctx.needsSleep,
+    text: llmText(pllGet(o, 'text'), 240),
+    changes,
+  };
+  st.rounds += repeats;
+  st.stages.push(stage);
+  return { type: 'stage', item: stage };
+}
+
+function pllAcceptEnd(o, st) {
+  if (st.end) return null;
+  st.end = {
+    takeaway: llmText(pllGet(o, 'takeaway'), 160),
+    rationale: llmText(pllGet(o, 'rationale'), 400),
+  };
+  return { type: 'end', item: st.end };
+}
+
+/** Accept one already-parsed object. Returns {type, item} or null (and counts why). Never throws. */
+function pllAcceptObject(o, st) {
+  try {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) { st.dropped.lines++; return null; }
+    const t = pllType(o);
+    let r = null;
+    if (t === 'meta') r = pllAcceptMeta(o, st);
+    else if (t === 'link') r = pllAcceptLink(o, st);
+    else if (t === 'stage') r = pllAcceptStage(o, st);
+    else if (t === 'end') r = pllAcceptEnd(o, st);
+    else st.dropped.lines++;
+    if (r) st.accepted++;
+    return r;
+  } catch (err) {
+    try { st.dropped.lines++; } catch (e2) { /* state itself is broken */ }
+    return null;
+  }
+}
+
+/** Parse one line of model content. Returns {type, item} or null. Pure; never throws. */
+function pllAcceptLine(line, st) {
+  try {
+    if (typeof line !== 'string') return pllAcceptObject(line, st);
+    let s = line.trim();
+    if (!s || s.startsWith('```')) return null;
+    if (s.length > PLL_MAX_LINE) { st.dropped.lines++; return null; }
+    s = s.replace(/^(?:[-*]\s+|data:\s*)/, '');
+    if (s[0] !== '{') { if (/[{}]/.test(s)) st.dropped.lines++; return null; }
+    s = s.replace(/,\s*$/, '');
+    let o;
+    try { o = JSON.parse(s); } catch (err) { st.dropped.lines++; return null; }
+    return pllAcceptObject(o, st);
+  } catch (err) {
+    try { st.dropped.lines++; } catch (e2) { /* ignore */ }
+    return null;
+  }
+}
+
+/** Shape the validator state into the result the mode renders. */
+function pllFinish(st, extra = {}) {
+  const fields = [];
+  const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
+  const meta = st.meta || { title: 'Your learning story', kind: 'other', confidence: 0.5 };
+  screen(meta.title, 'title');
+  st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));
+  st.stages.forEach((s, i) => { screen(s.label, 'stages[' + i + '].label'); screen(s.text, 'stages[' + i + '].text'); });
+  const end = st.end || { takeaway: '', rationale: '' };
+  screen(end.takeaway, 'takeaway');
+  screen(end.rationale, 'rationale');
+  const ok = st.links.length >= 1 && st.stages.length >= 1;
+  const out = {
+    ok,
+    partial: !!extra.partial && ok,
+    source: extra.source || 'llm',
+    model: extra.model || null,
+    title: meta.title,
+    kind: meta.kind,
+    confidence: meta.confidence,
+    links: st.links.map((l) => ({ id: l.id, from: l.from, to: l.to, w0: l.w0, role: l.role, blocked: l.blocked })),
+    stages: st.stages.map((s) => ({ label: s.label, repeats: s.repeats, sleep: s.sleep, text: s.text,
+      changes: s.changes.map((c) => ({ link: c.link, dir: c.dir, mech: c.mech, amount: c.amount })) })),
+    takeaway: end.takeaway,
+    rationale: end.rationale,
+    dropped: Object.assign({}, st.dropped),
+    screened: { flagged: fields.length > 0, fields },
+  };
+  if (!ok) out.reason = extra.reason || 'The model’s answer could not be used (no recognised regions or changes).';
+  else if (extra.reason) out.reason = extra.reason;
+  return out;
+}
+
+/** Feed a whole scenario object (built-in template or a model that ignored JSON Lines). */
+function pllFeedObject(obj, st, emit) {
+  const send = (r) => { if (r && emit) emit(r); };
+  if (Array.isArray(obj)) { for (const it of obj.slice(0, 64)) send(pllAcceptObject(it, st)); return; }
+  if (!obj || typeof obj !== 'object') return;
+  const meta = { t: 'meta' };
+  for (const k of ['title', 'kind', 'confidence']) if (pllHas(obj, k)) meta[k] = obj[k];
+  if (pllHas(obj, 'title') || pllHas(obj, 'kind')) send(pllAcceptObject(meta, st));
+  const links = pllGet(obj, 'links');
+  if (Array.isArray(links)) for (const l of links.slice(0, 32)) send(pllAcceptObject(Object.assign({}, l && typeof l === 'object' && !Array.isArray(l) ? l : {}, { t: 'link' }), st));
+  const stages = pllGet(obj, 'stages');
+  if (Array.isArray(stages)) for (const s of stages.slice(0, 32)) send(pllAcceptObject(Object.assign({}, s && typeof s === 'object' && !Array.isArray(s) ? s : {}, { t: 'stage' }), st));
+  if (pllHas(obj, 'takeaway') || pllHas(obj, 'rationale')) {
+    send(pllAcceptObject({ t: 'end', takeaway: pllGet(obj, 'takeaway'), rationale: pllGet(obj, 'rationale') }, st));
+  }
+}
+
+/** Validate a whole object through the same line rules. Never throws. */
+function pllValidateScenario(obj, opts = {}) {
+  const st = pllNewState(opts);
+  try { pllFeedObject(obj, st, null); } catch (err) { /* counted below as unusable */ }
+  return pllFinish(st, { source: opts.source || 'local', model: opts.model || null });
+}
+
+/** Rescue a reply that ignored JSON Lines: a single object with links/stages, or an array of lines. */
+function pllRescue(content, st, emit) {
+  let s = String(content || '').trim();
+  const fence = s.match(/```(?:json|jsonl|JSON)?\s*([\s\S]*?)```/);
+  if (fence) s = fence[1].trim();
+  let parsed = null;
+  try { parsed = JSON.parse(s); } catch (err) { parsed = llmExtractJson(s); }
+  if (parsed && typeof parsed === 'object') pllFeedObject(parsed, st, emit);
+}
+
+/* ---------- streaming request ---------- */
+
+function pllAbortError() { const e = new Error('aborted'); e.name = 'AbortError'; return e; }
+
+/** Resolve with the promise, or reject as soon as the signal aborts (mock readers ignore signals). */
+function pllRace(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(pllAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(pllAbortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then((v) => { signal.removeEventListener('abort', onAbort); resolve(v); },
+      (e) => { signal.removeEventListener('abort', onAbort); reject(e); });
+  });
+}
+
+/**
+ * Ask the model for a plasticity story and stream it. Resolves to a validated result; never rejects.
+ * @param {string} text
+ * @param {object} opts {key, model, lesions, fetchImpl, signal, onEvent, firstMs, idleMs, totalMs}
+ */
+async function pllStreamPlasticity(text, opts = {}) {
+  const key = String(opts.key == null ? '' : opts.key).trim();
+  const model = llmResolveModel(opts.model);
+  const content0 = String(text == null ? '' : text).trim().slice(0, PLL_MAX_PROMPT_CHARS);
+  const doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  const lesions = (opts.lesions instanceof Set ? Array.from(opts.lesions) : (Array.isArray(opts.lesions) ? opts.lesions : []))
+    .filter((id) => typeof id === 'string' && id);
+
+  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
+  if (!content0) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
+  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
+
+  const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : null;
+  const emit = (ev) => { if (!onEvent) return; try { onEvent(ev); } catch (err) { /* a broken listener never breaks the stream */ } };
+  const st = pllNewState({ lesions });
+  const emitAccepted = (r) => { if (r) emit({ type: r.type, item: r.item, sofar: { links: st.links.length, stages: st.stages.length } }); };
+
+  // One controller covers the caller's Stop, the first-byte, gap and total timeouts.
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const firstMs = opts.firstMs || PLL_FIRST_MS, idleMs = opts.idleMs || PLL_IDLE_MS, totalMs = opts.totalMs || PLL_TOTAL_MS;
+  let timedOut = '', gapTimer = 0, totalTimer = 0, userAborted = false;
+  const fire = (why) => { if (!timedOut) timedOut = why; if (ctl) { try { ctl.abort(); } catch (err) { /* ignore */ } } };
+  const arm = (ms, why) => { if (gapTimer) clearTimeout(gapTimer); gapTimer = setTimeout(() => fire(why), ms); };
+  const clearTimers = () => { if (gapTimer) clearTimeout(gapTimer); if (totalTimer) clearTimeout(totalTimer); gapTimer = totalTimer = 0; };
+  let onUserAbort = null;
+  if (opts.signal) {
+    onUserAbort = () => { userAborted = true; if (ctl) { try { ctl.abort(); } catch (err) { /* ignore */ } } };
+    if (opts.signal.aborted) onUserAbort(); else opts.signal.addEventListener('abort', onUserAbort, { once: true });
+  }
+  const signal = ctl ? ctl.signal : opts.signal;
+
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'X-Title': 'CogniGraph' };
+  const referer = llmReferer();
+  if (referer) headers['HTTP-Referer'] = referer;
+  const body = {
+    model,
+    messages: [
+      { role: 'system', content: pllSystemPrompt(lesions) },
+      { role: 'user', content: 'What is being learned: ' + content0 },
+    ],
+    stream: true,
+    ...llmSamplingParams(model, PLL_TEMPERATURE),
+    max_tokens: PLL_MAX_TOKENS,
+  };
+
+  let content = '', lineBuf = '', sawDone = false, apiError = '', tooLong = false, interrupted = false;
+  let lastProgress = 0;
+  const feedContent = (piece) => {
+    if (typeof piece !== 'string' || !piece || tooLong) return;
+    if (content.length + piece.length > PLL_MAX_CONTENT) { tooLong = true; fire(''); return; }
+    content += piece;
+    lineBuf += piece;
+    let nl;
+    while ((nl = lineBuf.indexOf('\n')) >= 0) {
+      const line = lineBuf.slice(0, nl);
+      lineBuf = lineBuf.slice(nl + 1);
+      emitAccepted(pllAcceptLine(line, st));
+    }
+    if (lineBuf.length > PLL_MAX_LINE * 2) { st.dropped.lines++; lineBuf = ''; }
+    const now = Date.now();
+    if (now - lastProgress >= 250) { lastProgress = now; emit({ type: 'progress', chars: content.length }); }
+  };
+  let sseBuf = '';
+  const feedSse = (chunk, final) => {
+    sseBuf += chunk;
+    let nl;
+    const lines = [];
+    while ((nl = sseBuf.indexOf('\n')) >= 0) { lines.push(sseBuf.slice(0, nl)); sseBuf = sseBuf.slice(nl + 1); }
+    if (final && sseBuf) { lines.push(sseBuf); sseBuf = ''; }
+    for (let raw of lines) {
+      if (sawDone || apiError) return;
+      raw = raw.replace(/\r$/, '');
+      if (!raw || raw[0] === ':') continue;
+      if (!raw.startsWith('data:')) continue;
+      const data = raw.slice(5).trim();
+      if (data === '[DONE]') { sawDone = true; return; }
+      let payload;
+      try { payload = JSON.parse(data); } catch (err) { continue; }
+      if (!payload || typeof payload !== 'object') continue;
+      if (payload.error) {
+        const msg = payload.error && typeof payload.error === 'object' ? payload.error.message : payload.error;
+        apiError = 'OpenRouter: ' + (llmText(typeof msg === 'string' ? msg : 'error', 200) || 'error');
+        return;
+      }
+      const ch = Array.isArray(payload.choices) ? payload.choices[0] : null;
+      const piece = ch && ch.delta && typeof ch.delta.content === 'string' ? ch.delta.content : '';
+      if (piece) feedContent(piece);
+    }
+  };
+
+  const finish = (extra) => {
+    clearTimers();
+    if (opts.signal && onUserAbort) { try { opts.signal.removeEventListener('abort', onUserAbort); } catch (err) { /* ignore */ } }
+    // flush the last line only if it is complete JSON — a cut-off line is discarded
+    if (lineBuf.trim()) {
+      const s = lineBuf.trim().replace(/,\s*$/, '');
+      let parses = false;
+      try { JSON.parse(s.replace(/^(?:[-*]\s+|data:\s*)/, '')); parses = true; } catch (err) { parses = false; }
+      if (parses) emitAccepted(pllAcceptLine(lineBuf, st)); else if (s.startsWith('{')) st.dropped.lines++;
+      lineBuf = '';
+    }
+    if (st.accepted === 0 && content) pllRescue(content, st, emitAccepted);
+    return pllFinish(st, Object.assign({ model, source: 'llm' }, extra));
+  };
+
+  totalTimer = setTimeout(() => fire('total'), totalMs);
+  arm(firstMs, 'first');
+
+  let res;
+  try {
+    res = await pllRace(Promise.resolve(doFetch(LLM_ENDPOINT, { method: 'POST', headers, body: JSON.stringify(body), signal })), signal);
+  } catch (err) {
+    clearTimers();
+    if (opts.signal && onUserAbort) { try { opts.signal.removeEventListener('abort', onUserAbort); } catch (e2) { /* ignore */ } }
+    if (timedOut) return { ok: false, timedOut, reason: 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.' };
+    if ((err && err.name === 'AbortError') || userAborted) return { ok: false, aborted: true, reason: 'The request was cancelled.' };
+    return { ok: false, blocked: true, reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.' };
+  }
+  if (!res || typeof res.status !== 'number') { clearTimers(); return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' }; }
+  if (!res.ok) { clearTimers(); return { ok: false, status: res.status, reason: llmHttpReason(res.status) }; }
+
+  let ctype = '';
+  try { ctype = res.headers && typeof res.headers.get === 'function' ? String(res.headers.get('content-type') || '') : ''; } catch (err) { ctype = ''; }
+  const jsonReply = /application\/json/i.test(ctype) && !/event-stream/i.test(ctype);
+
+  try {
+    if (!jsonReply && res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder('utf-8');
+      arm(firstMs, 'first');
+      let gotAny = false;
+      for (;;) {
+        const { value, done } = await pllRace(reader.read(), signal);
+        if (done) break;
+        if (!gotAny) gotAny = true;
+        arm(idleMs, 'idle');
+        const chunk = typeof value === 'string' ? value : dec.decode(value, { stream: true });
+        feedSse(chunk, false);
+        if (sawDone || apiError || tooLong) break;
+      }
+      if (!sawDone && !apiError && !tooLong) feedSse(dec.decode(), true);
+      try { if (sawDone || apiError || tooLong) reader.cancel && reader.cancel(); } catch (err) { /* ignore */ }
+    } else {
+      const txt = await pllRace(Promise.resolve(res.text()), signal);
+      let parsed = null;
+      try { parsed = JSON.parse(txt); } catch (err) { parsed = null; }
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.choices)) {
+        const ch = parsed.choices[0];
+        const c = ch && ch.message && typeof ch.message.content === 'string' ? ch.message.content : '';
+        feedContent(c.endsWith('\n') ? c : c + '\n');
+        sawDone = true;
+      } else if (parsed && typeof parsed === 'object' && parsed.error) {
+        const msg = typeof parsed.error === 'object' ? parsed.error.message : parsed.error;
+        apiError = 'OpenRouter: ' + (llmText(typeof msg === 'string' ? msg : 'error', 200) || 'error');
+      } else {
+        feedSse(String(txt || ''), true);
+        if (!sawDone && content) sawDone = true;   // a complete body that just lacks the [DONE] marker
+      }
+    }
+  } catch (err) {
+    interrupted = true;
+  }
+
+  if (tooLong) return finish({ partial: true, reason: 'The answer was too long.' });
+  if (apiError) return finish({ partial: true, reason: apiError });
+  if (interrupted || timedOut) {
+    const r = finish({ partial: true });
+    if (timedOut) r.timedOut = timedOut;
+    if (userAborted && !timedOut) r.aborted = true;
+    if (!r.ok) {
+      r.reason = userAborted && !timedOut ? 'The request was cancelled.'
+        : (timedOut === 'first' ? 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.'
+          : 'The answer stopped before anything usable arrived.');
+    }
+    return r;
+  }
+  return finish({ partial: !sawDone && !st.end });
+}
+
 // ===================== lab/stroop.js =====================
 // A 24-trial colour-word Stroop task, run inside #lab-overlay.
 //
@@ -4488,6 +5322,135 @@ function ltCounts(state, ids) {
     out[e ? ltClampBox(e.box) : 1]++;
   }
   return out;
+}
+
+// ===================== learn/plasticity-model.js =====================
+// Plasticity mode's weight model: pure, DOM-free, deterministic. The language model (or a template)
+// chooses WHICH connections change, by which mechanism and roughly how much; this file computes every
+// number the reader sees — the weights, the learning curve, and what a lesion or a dopamine change does.
+//
+// It is a textbook soft-bounded rule, not a fitted model:
+//   up:   Δw = +η · a · g · (wMax − w)      gains shrink near the ceiling
+//   down: Δw = −η · a · g · (w − wMin)      losses shrink near the floor
+// with a gate g per mechanism (lesions, dopamine, stress, error size, sleep). Updates inside one round
+// are simultaneous: every Δ is computed from the weights at the start of the round, then summed.
+
+const PLM_DEFAULTS = Object.freeze({
+  eta: 0.30,            // learning rate per round
+  wMin: 0.02,
+  wMax: 1,
+  daBaseline: 0.25,     // = MOD_BASELINE.dopamine
+  daMaxGain: 1.6,       // = MOD_MAX_FACTOR
+  stressThreshold: 0.5, // the Scenario cortisol regime line
+  stressGain: 0.6,      // chronic stress impairs hippocampal LTP (direction only)
+  errFloor: 0.15,
+});
+
+function plmNum(v, d) { return (typeof v === 'number' && Number.isFinite(v)) ? v : d; }
+function plmClamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+/** Mean progress toward each changed link's target direction, 0..1. */
+function plmPerformance(weights, w0, tdir, params = PLM_DEFAULTS) {
+  let sum = 0, n = 0;
+  for (let k = 0; k < weights.length; k++) {
+    if (!tdir[k]) continue;
+    n++;
+    if (tdir[k] === 'up') {
+      const span = params.wMax - w0[k];
+      sum += span > 1e-9 ? plmClamp((weights[k] - w0[k]) / span, 0, 1) : 1;
+    } else {
+      const span = w0[k] - params.wMin;
+      sum += span > 1e-9 ? plmClamp((w0[k] - weights[k]) / span, 0, 1) : 1;
+    }
+  }
+  return n ? sum / n : 0;
+}
+
+function plmEmpty(params) { return { rounds: [], final: [], blocked: [], w0: [], tdir: [], params }; }
+
+/**
+ * Run a validated scenario through the rule.
+ * @param {object} scenario {links:[{id,from,to,w0}], stages:[{repeats, sleep, changes:[{link,dir,mech,amount}]}]}
+ * @param {object} ctx {lesions: string[]|Set, modulators: {dopamine, cortisol, ...}, params}
+ * @returns {{rounds:object[], final:number[], blocked:number[], w0:number[], tdir:string[], params:object}}
+ */
+function plmSimulate(scenario, ctx = {}) {
+  let params = PLM_DEFAULTS;
+  try {
+    if (ctx && ctx.params && typeof ctx.params === 'object') params = Object.assign({}, PLM_DEFAULTS, ctx.params);
+    if (!scenario || typeof scenario !== 'object' || !Array.isArray(scenario.links) || !Array.isArray(scenario.stages)) return plmEmpty(params);
+    const L = new Set(ctx && ctx.lesions ? Array.from(ctx.lesions) : []);
+    const mods = (ctx && ctx.modulators) || {};
+    const dopamine = plmClamp(plmNum(mods.dopamine, params.daBaseline), 0, 1);
+    const cortisol = plmClamp(plmNum(mods.cortisol, 0.2), 0, 1);
+
+    const links = scenario.links.filter((l) => l && typeof l === 'object' && typeof l.id === 'string');
+    const K = links.length;
+    if (!K) return plmEmpty(params);
+    const index = new Map(links.map((l, k) => [l.id, k]));
+    const w0 = links.map((l) => plmClamp(plmNum(l.w0, 0.2), params.wMin, params.wMax));
+    const blockedFlag = links.map((l) => L.has(l.from) || L.has(l.to));
+    const hippo = links.map((l) => l.from === 'hippocampus' || l.to === 'hippocampus');
+    const daSrc = (L.has('vta') ? 0 : 1) + (L.has('substantia_nigra') ? 0 : 1);
+    const daEff = dopamine * (daSrc === 2 ? 1 : (daSrc === 1 ? 0.5 : 0));
+    const daGain = plmClamp(daEff / params.daBaseline, 0, params.daMaxGain);
+    const stressed = cortisol > params.stressThreshold;
+
+    const tdir = new Array(K).fill('');
+    for (const s of scenario.stages) {
+      if (!s || !Array.isArray(s.changes)) continue;
+      for (const c of s.changes) {
+        const k = c ? index.get(c.link) : undefined;
+        if (k !== undefined && !tdir[k] && (c.dir === 'up' || c.dir === 'down')) tdir[k] = c.dir;
+      }
+    }
+
+    const w = w0.slice();
+    const rounds = [];
+    let P = 0;
+    scenario.stages.forEach((s, si) => {
+      if (!s || !Array.isArray(s.changes)) return;
+      const reps = Math.max(0, Math.min(16, Math.round(plmNum(s.repeats, 1))));
+      for (let r = 0; r < reps; r++) {
+        if (rounds.length >= 64) return;
+        const deltas = new Array(K).fill(0);
+        const gates = new Array(K).fill(-1);
+        const changes = [];
+        for (const c of s.changes) {
+          const k = c ? index.get(c.link) : undefined;
+          if (k === undefined) continue;
+          const dir = c.dir === 'down' ? 'down' : 'up';
+          const a = plmClamp(plmNum(c.amount, 0.5), 0, 1);
+          let g;
+          if (blockedFlag[k]) g = 0;
+          else if (c.mech === 'hebbian_ltp') g = (stressed && hippo[k]) ? params.stressGain : 1;
+          else if (c.mech === 'ltd') g = 1;
+          else if (c.mech === 'dopamine_gated') g = daGain;
+          else if (c.mech === 'error_driven') g = Math.max(params.errFloor, 1 - P);
+          else if (c.mech === 'replay_consolidation') g = (s.sleep === true && !L.has('hippocampus')) ? 1 : 0;
+          else g = 0;
+          const d = dir === 'up'
+            ? params.eta * a * g * (params.wMax - w[k])
+            : -params.eta * a * g * (w[k] - params.wMin);
+          deltas[k] += d;
+          gates[k] = g;
+          changes.push({ k, dir, mech: c.mech, g });
+        }
+        for (let k = 0; k < K; k++) {
+          const nw = plmClamp(w[k] + deltas[k], params.wMin, params.wMax);
+          deltas[k] = nw - w[k];          // the change actually applied, after the clamp
+          w[k] = nw;
+        }
+        P = plmPerformance(w, w0, tdir, params);
+        rounds.push({ stage: si, repeat: r, weights: w.slice(), deltas, gates, changes, P });
+      }
+    });
+    const blocked = [];
+    blockedFlag.forEach((b, k) => { if (b) blocked.push(k); });
+    return { rounds, final: w.slice(), blocked, w0, tdir, params };
+  } catch (err) {
+    return plmEmpty(params);
+  }
 }
 
 // ===================== learn/quiz.js =====================
@@ -5676,6 +6639,7 @@ const BRAIN_PULSE_HZ = 0.55;                         // selection breathing, ~1.
 const BRAIN_PULSE_AMP = 0.10;                        // +/- 10 %
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function brainEaseInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 function brainClamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 /** smoothstep, JS side (geometry.js has its own; the bundle shares one scope). */
 function brainStep01(e0, e1, x) {
@@ -6087,9 +7051,9 @@ async function createScene(canvas, opts = {}) {
   // itself, so listening to it would let the idle drift keep resetting its own timer.
   controls.addEventListener('start', () => { fly = null; brainNoteInteraction(); });
 
-  function brainStartFly(toPos, toTarget, duration) {
+  function brainStartFly(toPos, toTarget, duration, ease) {
     fly = {
-      t: 0, duration: Math.max(0.05, duration),
+      t: 0, duration: Math.max(0.05, duration), ease: ease === 'inOutCubic' ? 'inOutCubic' : 'outCubic',
       fromPos: camera.position.clone(), toPos,
       fromTgt: controls.target.clone(), toTgt: toTarget,
     };
@@ -6242,7 +7206,17 @@ async function createScene(canvas, opts = {}) {
         camDir.normalize();
       }
       brainNoteInteraction();
-      brainStartFly(p.clone().add(camDir.multiplyScalar(dist)), p, duration);
+      brainStartFly(p.clone().add(camDir.multiplyScalar(dist)), p, duration, options.ease);
+    },
+
+    /**
+     * Fly to an exact camera position and orbit target (both Vector3). For modes that choreograph the
+     * camera and need to return to a stored pose; flyTo() re-aims toward the surface and cannot do that.
+     */
+    flyToPose(pos, target, options = {}) {
+      const duration = options.duration != null ? options.duration : 0.85;
+      brainNoteInteraction();
+      brainStartFly(pos.clone(), target.clone(), duration, options.ease);
     },
 
     resetView() {
@@ -6368,7 +7342,9 @@ async function createScene(canvas, opts = {}) {
       // camera
       if (fly) {
         fly.t += dt;
-        const e = brainEaseOutCubic(Math.min(1, fly.t / fly.duration));
+        const ft = Math.min(1, fly.t / fly.duration);
+        // ease-out (default) for clicks; in-out for choreographed moves that start from rest (Plasticity)
+        const e = fly.ease === 'inOutCubic' ? brainEaseInOutCubic(ft) : brainEaseOutCubic(ft);
         camera.position.lerpVectors(fly.fromPos, fly.toPos, e);
         controls.target.lerpVectors(fly.fromTgt, fly.toTgt, e);
         if (fly.t >= fly.duration) fly = null;
@@ -7102,8 +8078,8 @@ function initUI(app, switchMode) {
   $('webgl-reload').addEventListener('click', () => location.reload());
   window.addEventListener('keydown', onKey);
   registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is an educational simulation that runs entirely in your browser. Nothing is measured, stored or sent anywhere.</p>
-    <p>Four modes: <strong>Pathways</strong> replays textbook sequences, <strong>Atlas</strong> inspects regions and lesions, <strong>Neurons</strong> runs a small spiking network, <strong>Scenario</strong> turns a sentence into a sequence.</p>
+    <p><strong>CogniGraph</strong> is an educational simulation that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own OpenRouter key for Scenario, Plasticity or Ask.</p>
+    <p>Six modes: <strong>Pathways</strong> replays textbook sequences, <strong>Atlas</strong> inspects regions and lesions, <strong>Neurons</strong> runs a small spiking network, <strong>Scenario</strong> turns a sentence into a sequence, <strong>Plasticity</strong> shows how practice strengthens or weakens connections, and <strong>Quiz</strong> checks what stuck.</p>
     <p class="muted">Every labelled region is a simplified hub, and the millisecond values are group averages. The other tabs say what is physiology and what is metaphor.</p>`);
 }
 
@@ -7112,11 +8088,11 @@ function onKey(e) {
   if (e.key === 'Escape') { closeDrawer(); hidePopover(); if (window.innerWidth >= 760) setPanelCollapsed(false); return; }
   // the active mode gets first refusal (Learn uses 1-4 for answers, Pathways uses arrows/space)
   if (appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) { e.preventDefault(); return; }
-  if (e.key === '1') return switchModeFn('pathways');
-  if (e.key === '2') return switchModeFn('atlas');
-  if (e.key === '3') return switchModeFn('neurons');
-  if (e.key === '4') return switchModeFn('scenario');
-  if (e.key === '5') return switchModeFn('learn');
+  // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
+  if (/^[1-9]$/.test(e.key)) {
+    const pill = document.querySelectorAll('.mode-pill')[parseInt(e.key, 10) - 1];
+    if (pill && pill.dataset.mode) return switchModeFn(pill.dataset.mode);
+  }
   if (e.key === '?') return openDrawer();
   if (e.key === 'r' || e.key === 'R') return appRef.scene.resetView();
 }
@@ -7720,7 +8696,7 @@ function lrRenderPanel() {
   const seenN = lqSeenTerms().length;
 
   const body = setSidePanel(`
-    <div class="panel-title">Learn</div>
+    <div class="panel-title">Quiz</div>
     <div class="panel-sub">Questions built from the regions, pathways and glossary you have been reading.</div>
 
     <div class="lr-queue" id="lr-queue">
@@ -7954,7 +8930,7 @@ function lrRemoveKeys() {
 
 const LearnMode = {
   id: 'learn',
-  label: 'Learn',
+  label: 'Quiz',
   accent: LR_ACCENT,
 
   enter(app) {
@@ -10396,6 +11372,2189 @@ const PathwaysMode = {
   },
 };
 
+// ===================== modes/plasticity-3d.js =====================
+// Plasticity mode's 3D layer: glowing "synaptic highways" between regions whose width, colour and
+// signal traffic follow the model's weights, travelling pulses, potentiation sweeps, region sparkles,
+// and a magnifier-bubble close-up of ONE synapse (bouton, vesicles, transmitter, spine, AMPA/NMDA
+// receptors) that visibly changes as the weight rises or falls.
+//
+// Everything is created inside functions, parented to one root group added with scene.addOverlay(),
+// tracked in plv.bag and disposed in plvDispose(). Animation is driven only from plvUpdate(dt): no
+// timers, intervals or extra animation frames. No per-frame allocation in the hot loops.
+
+const PLV_COL = {
+  low: 0x6a7bb8, high: 0xec8fd0, hot: 0xffd27a, down: 0x56607e, blocked: 0x3b4254,
+  tx: 0x9fe8ff, ampa: 0x5ee1d6, nmda: 0xa98ef2, da: 0xb48cff,
+  pre: 0x2b3a5e, preRim: 0x7fd8ff, spine: 0x3a2f55, pulse: 0xf6e6ff,
+};
+const PLV_BRAIN_CENTRE = [0, -0.17, -0.06];
+const PLV_TRAILS = 3;
+const PLV_BUBBLE_R = 0.62;
+const PLV_PSD_Y = -0.02;          // top of the spine head (receiving side of the cleft)
+const PLV_PRE_Y = 0.05;           // bottom of the bouton (sending side); cleft = 0.07 units
+const PLV_HEAD_R = 0.11;
+const PLV_SHAFT_Y = -0.36;
+const PLV_MAX_AMPA = 24;
+const PLV_NMDA = 6;
+
+const plv = {
+  scene: null, T: null, root: null, bag: new Set(), tier: 'high', reduced: false,
+  links: [], pulse: null, rings: [], kit: null, cu: null, time: 0, rng: null, tmp: null,
+  labelsOn: false, lastLabelAt: 0,
+};
+
+/* ---------------------------------------------------------------- easing */
+
+const plvE = {
+  lin: (t) => t,
+  outCubic: (t) => 1 - Math.pow(1 - t, 3),
+  inCubic: (t) => t * t * t,
+  inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  outBack: (t, s = 1.25) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2),
+  outExpo: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+  inOutSine: (t) => -(Math.cos(Math.PI * t) - 1) / 2,
+  outSine: (t) => Math.sin((t * Math.PI) / 2),
+  inSine: (t) => 1 - Math.cos((t * Math.PI) / 2),
+};
+function plvC01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+/** Progress of a window [a, a+d] at time t, eased; 0 before, 1 after. */
+function plvWin(t, a, d, ease) { const u = plvC01((t - a) / d); return ease ? ease(u) : u; }
+
+/** Seeded LCG so spawn jitter and vesicle orbits are reproducible. */
+function plvRng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function plvTrack(x) { if (x) plv.bag.add(x); return x; }
+function plvTier() { return plv.scene && plv.scene.bloomEnabled ? 'high' : 'low'; }
+
+/* ---------------------------------------------------------------- shaders */
+
+const PLV_TONE = `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>`;
+
+const PLV_LINK_VS = `
+  attribute vec3 aCenter;
+  attribute float aU;
+  uniform float uWidth;
+  varying float vU;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vU = aU;
+    float taper = 0.55 + 0.45 * pow(sin(3.14159265 * aU), 0.6);
+    vec3 p = aCenter + normal * uWidth * taper;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vNormal = normalMatrix * normal;
+    vView = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+const PLV_LINK_FS = `
+  uniform float uWeight, uTime, uSweep, uSweepAmp, uFade, uBlocked, uReveal, uGain, uActive;
+  uniform vec3 uColLow, uColHigh, uColHot;
+  varying float vU;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    if (vU > uReveal) discard;
+    float facing = abs(dot(normalize(vNormal), normalize(vView)));
+    vec3 col = mix(uColLow, uColHigh, smoothstep(0.15, 0.7, uWeight));
+    col = mix(col, vec3(1.0, 0.93, 0.85), smoothstep(0.8, 1.0, uWeight) * 0.35);
+    float flow = 0.5 + 0.5 * sin(40.0 * vU - uTime * (2.0 + 4.0 * uWeight));
+    float bright = (0.28 + 1.05 * uWeight) * (0.85 + 0.15 * flow) * (0.75 + 0.25 * uActive) * uGain;
+    float sweep = uSweep < 0.0 ? 0.0 : exp(-pow((vU - uSweep) * 9.0, 2.0)) * uSweepAmp;
+    col = mix(col, uColHot, clamp(sweep, 0.0, 1.0));
+    bright += 1.2 * sweep;
+    float head = (uReveal < 1.0) ? exp(-pow((vU - uReveal) * 30.0, 2.0)) : 0.0;
+    bright += 1.5 * head;
+    if (uBlocked > 0.5) { col = vec3(0.23, 0.26, 0.33); bright = 0.30 * step(0.5, fract(vU * 24.0)) + 0.05; }
+    gl_FragColor = vec4(col * bright, (0.35 + 0.65 * pow(facing, 0.8)) * (1.0 - uFade * 0.7));
+    ${PLV_TONE}
+  }`;
+
+const PLV_HALO_FS = `
+  uniform float uWeight, uFade, uBlocked, uReveal, uActive;
+  uniform vec3 uColHigh;
+  varying float vU;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    if (vU > uReveal || uBlocked > 0.5) discard;
+    float facing = abs(dot(normalize(vNormal), normalize(vView)));
+    float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.7 + 0.3 * uActive);
+    gl_FragColor = vec4(uColHigh * (0.6 + 0.8 * uWeight), a);
+    ${PLV_TONE}
+  }`;
+
+const PLV_POINTS_VS = `
+  attribute float aSize;
+  attribute float aAlpha;
+  attribute float aTint;
+  uniform float uPx;
+  varying float vAlpha;
+  varying float vTint;
+  void main() {
+    vAlpha = aAlpha;
+    vTint = aTint;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp(aSize * uPx / max(0.05, -mv.z), 0.0, 96.0);
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+const PLV_POINTS_FS = `
+  uniform vec3 uCol, uCol2, uCol3;
+  varying float vAlpha;
+  varying float vTint;
+  void main() {
+    if (vAlpha <= 0.002) discard;
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    if (d > 1.0) discard;
+    float core = exp(-d * d * 7.0);
+    float soft = pow(1.0 - d, 1.6);
+    vec3 col = vTint < 0.5 ? uCol : (vTint < 1.5 ? uCol2 : uCol3);
+    gl_FragColor = vec4(col * (0.55 + 1.6 * core), vAlpha * (0.45 * soft + 0.55 * core));
+    ${PLV_TONE}
+  }`;
+
+const PLV_RING_VS = `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const PLV_RING_FS = `
+  uniform vec3 uColor;
+  uniform float uT;
+  varying vec2 vUv;
+  void main() {
+    float r = length(vUv - 0.5) * 2.0;
+    float ring = exp(-pow((r - 0.78) / 0.13, 2.0)) + 0.25 * exp(-r * r * 6.0) * (1.0 - uT);
+    float a = ring * 0.8 * (1.0 - uT);
+    if (a < 0.003) discard;
+    gl_FragColor = vec4(uColor * 1.4, a);
+    ${PLV_TONE}
+  }`;
+
+/** Lit membrane: fixed key light in view space, fresnel rim, a travelling bright band (spike), Ca glow. */
+const PLV_MEM_VS = `
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying float vLy;
+  void main() {
+    vLy = position.y;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vNormal = normalMatrix * normal;
+    vView = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const PLV_MEM_FS = `
+  uniform vec3 uColor, uRim, uBandCol, uCaCol;
+  uniform float uRimK, uBandY, uBandW, uCa, uOpacity, uEmis, uFlash, uAlphaCore;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying float vLy;
+  void main() {
+    vec3 N = normalize(vNormal);
+    vec3 V = normalize(vView);
+    vec3 L = normalize(vec3(0.45, 0.75, 0.55));
+    float diff = max(dot(N, L), 0.0);
+    float wrap = max(dot(N, L) * 0.5 + 0.5, 0.0);
+    vec3 col = uColor * (0.28 + 0.55 * diff + 0.35 * wrap + uEmis);
+    float fres = pow(1.0 - abs(dot(N, V)), 2.2);
+    col += uRim * fres * uRimK;
+    col += vec3(0.9, 0.95, 1.0) * pow(max(dot(reflect(-L, N), V), 0.0), 28.0) * 0.35;
+    float b = exp(-pow((vLy - uBandY) / uBandW, 2.0));
+    col += uBandCol * b * 1.8;
+    col += uCaCol * uCa * (0.55 + 0.9 * (1.0 - fres));
+    col += uRim * uFlash;
+    gl_FragColor = vec4(col, uOpacity * mix(uAlphaCore, 1.0, clamp(fres * 1.6, 0.0, 1.0)));
+    ${PLV_TONE}
+  }`;
+
+const PLV_BUBBLE_FS = `
+  uniform vec3 uCore, uRim;
+  uniform float uOpen, uFront;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying float vLy;
+  void main() {
+    float fres = 1.0 - abs(dot(normalize(vNormal), normalize(vView)));
+    if (uFront > 0.5) {
+      float a = (pow(fres, 3.5) * 0.4 + 0.05 * pow(max(dot(normalize(vNormal), normalize(vec3(-0.4, 0.6, 0.7))), 0.0), 18.0) * 6.0) * uOpen;
+      gl_FragColor = vec4(uRim * (0.8 + fres), a);
+    } else {
+      vec3 col = mix(uCore, uRim * 0.32, pow(fres, 4.0));
+      gl_FragColor = vec4(col, (0.86 + 0.1 * fres) * uOpen);
+    }
+    ${PLV_TONE}
+  }`;
+
+const PLV_LEADER_FS = `
+  uniform vec3 uColor;
+  uniform float uReveal, uTime;
+  varying float vU;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    if (vU > uReveal) discard;
+    float dash = step(0.45, fract(vU * 30.0 - uTime * 0.8));
+    gl_FragColor = vec4(uColor * 1.1, 0.55 * dash + 0.1);
+    ${PLV_TONE}
+  }`;
+
+/* ---------------------------------------------------------------- init / dispose */
+
+function plvInit(scene, opts = {}) {
+  plvDispose();
+  plv.scene = scene;
+  plv.T = scene.THREE;
+  const T = plv.T;
+  plv.tier = plvTier();
+  plv.reduced = !!opts.reduced;
+  plv.time = 0;
+  plv.rng = plvRng(20261209);
+  plv.tmp = {
+    a: new T.Vector3(), b: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(),
+    v2: new T.Vector2(), q: new T.Quaternion(), col: new T.Color(),
+    m: new T.Matrix4(), s: new T.Vector3(), p: new T.Vector3(),
+  };
+  plv.root = new T.Group();
+  plv.root.name = 'plasticity';
+  scene.addOverlay(plv.root);
+  plvBuildPulses();
+  plvBuildRings();
+}
+
+function plvDispose() {
+  if (plv.cu) plvCloseupAbort();
+  if (plv.root && plv.scene) plv.scene.removeOverlay(plv.root);
+  for (const x of plv.bag) { try { x.dispose(); } catch (err) { /* already gone */ } }
+  plv.bag.clear();
+  plv.root = null;
+  plv.links = [];
+  plv.pulse = null;
+  plv.rings = [];
+  plv.kit = null;
+  plv.cu = null;
+  plvRemoveDom();
+}
+
+function plvRemoveDom() {
+  for (const id of ['plas-labels', 'plas-fade']) {
+    const el = (typeof document !== 'undefined') ? document.getElementById(id) : null;
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+}
+
+/* ---------------------------------------------------------------- links */
+
+function plvLinkMaterialUniforms(w0) {
+  const T = plv.T;
+  return {
+    uWidth: { value: 0.007 + 0.032 * w0 }, uWeight: { value: w0 }, uTime: { value: 0 },
+    uSweep: { value: -1 }, uSweepAmp: { value: 1 }, uFade: { value: 0 }, uBlocked: { value: 0 },
+    uReveal: { value: 1 }, uGain: { value: plv.tier === 'high' ? 1 : 1.15 }, uActive: { value: 0 },
+    uColLow: { value: new T.Color(PLV_COL.low) }, uColHigh: { value: new T.Color(PLV_COL.high) },
+    uColHot: { value: new T.Color(PLV_COL.hot) },
+  };
+}
+
+/** Build the tube geometry with per-ring centre and arc-position attributes (radius set in the shader). */
+function plvTubeGeometry(curve, segs, radial) {
+  const T = plv.T;
+  const g = new T.TubeGeometry(curve, segs, 1, radial, false);
+  const n = g.attributes.position.count;
+  const centre = new Float32Array(n * 3);
+  const u = new Float32Array(n);
+  const p = new T.Vector3();
+  for (let i = 0; i <= segs; i++) {
+    curve.getPointAt(i / segs, p);
+    for (let j = 0; j <= radial; j++) {
+      const idx = i * (radial + 1) + j;
+      if (idx >= n) continue;
+      centre[idx * 3] = p.x; centre[idx * 3 + 1] = p.y; centre[idx * 3 + 2] = p.z;
+      u[idx] = i / segs;
+    }
+  }
+  g.setAttribute('aCenter', new T.BufferAttribute(centre, 3));
+  g.setAttribute('aU', new T.BufferAttribute(u, 1));
+  g.computeBoundingSphere();
+  if (g.boundingSphere) g.boundingSphere.radius += 0.2;
+  return g;
+}
+
+/** Add one link (streamed or loaded). Returns its index. `reveal` draws it on over 700 ms. */
+function plvAddLink(link, opts = {}) {
+  if (!plv.root) return -1;
+  const T = plv.T, sc = plv.scene;
+  const a = sc.centroid(link.from), b = sc.centroid(link.to);
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  mid.y += 0.18 + 0.30 * a.distanceTo(b);
+  const curve = new T.CatmullRomCurve3([a, mid, b]);
+  const lut = new Float32Array(65 * 3);
+  const p = new T.Vector3();
+  for (let i = 0; i <= 64; i++) { curve.getPointAt(i / 64, p); lut[i * 3] = p.x; lut[i * 3 + 1] = p.y; lut[i * 3 + 2] = p.z; }
+  const high = plv.tier === 'high';
+  const geo = plvTrack(plvTubeGeometry(curve, high ? 64 : 32, high ? 10 : 6));
+  const uniforms = plvLinkMaterialUniforms(link.w0);
+  uniforms.uBlocked.value = link.blocked ? 1 : 0;
+  uniforms.uReveal.value = opts.reveal && !plv.reduced ? 0 : 1;
+  const mat = plvTrack(new T.ShaderMaterial({
+    uniforms, vertexShader: PLV_LINK_VS, fragmentShader: PLV_LINK_FS,
+    // X-ray style: a route stays readable where it dives into an opaque deep structure
+    transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
+  }));
+  const mesh = new T.Mesh(geo, mat);
+  mesh.renderOrder = 3;
+  plv.root.add(mesh);
+  let halo = null, haloMat = null;
+  if (high && !link.blocked) {
+    const hu = {
+      uWidth: { value: uniforms.uWidth.value * 3.2 }, uWeight: uniforms.uWeight, uFade: uniforms.uFade,
+      uBlocked: uniforms.uBlocked, uReveal: uniforms.uReveal, uActive: uniforms.uActive, uColHigh: uniforms.uColHigh,
+    };
+    haloMat = plvTrack(new T.ShaderMaterial({
+      uniforms: hu, vertexShader: PLV_LINK_VS, fragmentShader: PLV_HALO_FS,
+      transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
+    }));
+    halo = new T.Mesh(geo, haloMat);
+    halo.renderOrder = 2;
+    plv.root.add(halo);
+  }
+  const L = {
+    id: link.id, from: link.from, to: link.to, blocked: !!link.blocked,
+    curve, lut, mesh, halo, mat, haloMat,
+    w: link.w0, wFrom: link.w0, wTo: link.w0, wT: 1, wDur: 0.7, wDelay: 0, wEase: plvE.outCubic,
+    sweep: null, fade: 0, fadeTo: 0, reveal: uniforms.uReveal.value, revealT: uniforms.uReveal.value >= 1 ? 1 : 0,
+    activity: 0, acc: 0,
+  };
+  plv.links.push(L);
+  return plv.links.length - 1;
+}
+
+/** Remove every link mesh (new scenario). Pulses on them are recycled. */
+function plvClearLinks() {
+  for (const L of plv.links) {
+    if (L.mesh && plv.root) plv.root.remove(L.mesh);
+    if (L.halo && plv.root) plv.root.remove(L.halo);
+    for (const x of [L.mesh && L.mesh.geometry, L.mat, L.haloMat]) {
+      if (x && plv.bag.has(x)) { try { x.dispose(); } catch (err) { /* ignore */ } plv.bag.delete(x); }
+    }
+  }
+  plv.links = [];
+  const P = plv.pulse;
+  if (P) { P.link.fill(-1); P.dirty = true; }
+}
+
+/** Animate a link's displayed weight. style: 'instant' | 'up' | 'down'. */
+function plvSetWeight(k, w, style = 'instant') {
+  const L = plv.links[k];
+  if (!L) return;
+  if (style === 'instant') { L.w = L.wFrom = L.wTo = w; L.wT = 1; L.fade = L.fadeTo = 0; return; }
+  L.wFrom = L.w; L.wTo = w; L.wT = 0;
+  if (plv.reduced) { L.wDur = 0.4; L.wDelay = 0; L.wEase = plvE.lin; return; }
+  if (style === 'up') { L.wDur = 0.7; L.wDelay = 0.15; L.wEase = (t) => plvE.outBack(t, 1.25); }
+  else { L.wDur = 0.9; L.wDelay = 0; L.wEase = plvE.inOutSine; L.fade = 0.0; L.fadeTo = 0.55; }
+}
+
+/** The gold potentiation front. stall: the change does not stick (gate ~0) — it stops and dissolves. */
+function plvSweep(k, stall) {
+  const L = plv.links[k];
+  if (!L || plv.reduced) return;
+  L.sweep = { t: 0, stall: !!stall };
+}
+
+function plvSetActivity(k, a) { const L = plv.links[k]; if (L) L.activity = a; }
+function plvSetAllActivity(a) { for (const L of plv.links) L.activity = a; }
+
+/** A few pulses detach and sink, for LTD. */
+function plvShed(k) {
+  const L = plv.links[k], P = plv.pulse;
+  if (!L || !P || plv.reduced) return;
+  const n = 3 + Math.floor(plv.rng() * 3);
+  for (let i = 0; i < n; i++) {
+    const s = plvFreeSlot();
+    if (s < 0) return;
+    const u = 0.2 + 0.6 * plv.rng();
+    const j = Math.min(63, Math.floor(u * 64)) * 3;
+    P.link[s] = k; P.kind[s] = 2; P.u[s] = u; P.life[s] = 0; P.speed[s] = 0;
+    P.px[s] = L.lut[j]; P.py[s] = L.lut[j + 1]; P.pz[s] = L.lut[j + 2];
+    P.vx[s] = (plv.rng() - 0.5) * 0.06; P.vy[s] = -0.08 - 0.08 * plv.rng(); P.vz[s] = (plv.rng() - 0.5) * 0.06;
+  }
+}
+
+/* ---------------------------------------------------------------- pulses */
+
+function plvBuildPulses() {
+  const T = plv.T;
+  const N = plv.tier === 'high' ? 256 : 96;
+  const S = plv.tier === 'high' ? 1 + PLV_TRAILS : 1;
+  const geo = plvTrack(new T.BufferGeometry());
+  const pos = new Float32Array(N * S * 3);
+  const size = new Float32Array(N * S);
+  const alpha = new Float32Array(N * S);
+  const tint = new Float32Array(N * S);
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('aSize', new T.BufferAttribute(size, 1).setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('aAlpha', new T.BufferAttribute(alpha, 1).setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('aTint', new T.BufferAttribute(tint, 1).setUsage(T.DynamicDrawUsage));
+  const mat = plvTrack(new T.ShaderMaterial({
+    uniforms: { uPx: { value: 600 }, uCol: { value: new T.Color(PLV_COL.pulse) }, uCol2: { value: new T.Color(0x5d6478) }, uCol3: { value: new T.Color(PLV_COL.down) } },
+    vertexShader: PLV_POINTS_VS, fragmentShader: PLV_POINTS_FS,
+    transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
+  }));
+  const points = new T.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 4;
+  plv.root.add(points);
+  plv.pulse = {
+    N, S, geo, mat, points, pos, size, alpha, tint, dirty: true,
+    link: new Int16Array(N).fill(-1), u: new Float32Array(N), speed: new Float32Array(N),
+    life: new Float32Array(N), kind: new Uint8Array(N),
+    px: new Float32Array(N), py: new Float32Array(N), pz: new Float32Array(N),
+    vx: new Float32Array(N), vy: new Float32Array(N), vz: new Float32Array(N),
+  };
+}
+
+function plvFreeSlot() {
+  const P = plv.pulse;
+  if (!P) return -1;
+  for (let i = 0; i < P.N; i++) if (P.link[i] < 0) return i;
+  return -1;
+}
+
+function plvSpawn(k) {
+  const P = plv.pulse, L = plv.links[k];
+  const s = plvFreeSlot();
+  if (s < 0 || !L) return;
+  P.link[s] = k; P.u[s] = 0; P.life[s] = 0;
+  P.kind[s] = L.blocked ? 1 : 0;
+  P.speed[s] = (0.45 + 0.9 * L.w) * (0.85 + 0.3 * plv.rng());
+}
+
+/** Sample a link's LUT at u (0..1) into out. */
+function plvLut(L, u, out) {
+  const f = plvC01(u) * 64;
+  const i = Math.min(63, Math.floor(f));
+  const t = f - i, j = i * 3;
+  out.set(L.lut[j] + (L.lut[j + 3] - L.lut[j]) * t, L.lut[j + 1] + (L.lut[j + 4] - L.lut[j + 1]) * t, L.lut[j + 2] + (L.lut[j + 5] - L.lut[j + 2]) * t);
+  return out;
+}
+
+function plvSmooth(u) { u = plvC01(u); return u * u * (3 - 2 * u); }
+
+function plvUpdatePulses(dt) {
+  const P = plv.pulse;
+  if (!P) return;
+  // spawn
+  if (!plv.reduced) {
+    for (let k = 0; k < plv.links.length; k++) {
+      const L = plv.links[k];
+      if (L.activity <= 0 || L.reveal < 0.95) continue;
+      L.acc += (1.0 + 5.0 * L.w) * L.activity * dt;
+      while (L.acc >= 1) { L.acc -= 1 + (plv.rng() - 0.5) * 0.4; plvSpawn(k); }
+    }
+  }
+  const tmp = plv.tmp.p;
+  const sizeBase = plv.tier === 'high' ? 0.055 : 0.065;
+  const trailSizes = [0.7, 0.45, 0.25];
+  for (let i = 0; i < P.N; i++) {
+    const k = P.link[i];
+    const base = i * P.S;
+    if (k < 0) {
+      if (P.alpha[base] !== 0) { for (let s = 0; s < P.S; s++) { P.alpha[base + s] = 0; P.size[base + s] = 0; } P.dirty = true; }
+      continue;
+    }
+    const L = plv.links[k];
+    if (!L) { P.link[i] = -1; continue; }
+    P.dirty = true;
+    P.life[i] += dt;
+    if (P.kind[i] === 2) {           // shed flake: drifts down and fades (LTD)
+      const t = P.life[i] / 1.1;
+      P.px[i] += P.vx[i] * dt; P.py[i] += P.vy[i] * dt; P.pz[i] += P.vz[i] * dt;
+      const j = base * 3;
+      P.pos[j] = P.px[i]; P.pos[j + 1] = P.py[i]; P.pos[j + 2] = P.pz[i];
+      P.size[base] = sizeBase * 0.9; P.alpha[base] = 0.7 * (1 - t); P.tint[base] = 2;
+      for (let s = 1; s < P.S; s++) P.alpha[base + s] = 0;
+      if (t >= 1) P.link[i] = -1;
+      continue;
+    }
+    if (P.kind[i] === 1 && P.u[i] >= 0.45) {   // blocked: stalls mid-way and fizzles out
+      const t = (P.life[i] - P.u[i] / P.speed[i]) / 0.2;
+      plvLut(L, plvSmooth(0.45), tmp);
+      const j = base * 3;
+      P.pos[j] = tmp.x; P.pos[j + 1] = tmp.y; P.pos[j + 2] = tmp.z;
+      P.size[base] = sizeBase * (1 + 1.2 * plvC01(t)) * (1 - plvC01(t)); P.alpha[base] = 0.6 * (1 - plvC01(t)); P.tint[base] = 1;
+      for (let s = 1; s < P.S; s++) P.alpha[base + s] = 0;
+      if (t >= 1) P.link[i] = -1;
+      continue;
+    }
+    P.u[i] += P.speed[i] * dt;
+    if (P.kind[i] === 1 && P.u[i] > 0.45) P.u[i] = 0.45;
+    const u = P.u[i];
+    if (u >= 1 + 0.08) { P.link[i] = -1; continue; }
+    for (let s = 0; s < P.S; s++) {
+      const uu = u - s * 0.025;
+      const j = (base + s) * 3;
+      if (uu < 0 || uu > 1) { P.alpha[base + s] = 0; continue; }
+      plvLut(L, plvSmooth(uu), tmp);
+      P.pos[j] = tmp.x; P.pos[j + 1] = tmp.y; P.pos[j + 2] = tmp.z;
+      const edge = Math.min(1, uu * 6, (1 - uu) * 6);
+      P.size[base + s] = sizeBase * (s === 0 ? 1 : trailSizes[s - 1]) * (0.8 + 0.5 * L.w);
+      P.alpha[base + s] = edge * (s === 0 ? 0.95 : 0.55 * trailSizes[s - 1]) * (L.blocked ? 0.6 : 1);
+      P.tint[base + s] = L.blocked ? 1 : 0;
+    }
+  }
+  if (P.dirty) {
+    P.geo.attributes.position.needsUpdate = true;
+    P.geo.attributes.aSize.needsUpdate = true;
+    P.geo.attributes.aAlpha.needsUpdate = true;
+    P.geo.attributes.aTint.needsUpdate = true;
+    P.dirty = false;
+  }
+}
+
+/* ---------------------------------------------------------------- rings */
+
+function plvBuildRings() {
+  const T = plv.T;
+  const geo = plvTrack(new T.PlaneGeometry(1, 1));
+  for (let i = 0; i < 6; i++) {
+    const mat = plvTrack(new T.ShaderMaterial({
+      uniforms: { uColor: { value: new T.Color(PLV_COL.hot) }, uT: { value: 1 } },
+      vertexShader: PLV_RING_VS, fragmentShader: PLV_RING_FS,
+      transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
+    }));
+    const mesh = new T.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.renderOrder = 6;
+    plv.root.add(mesh);
+    plv.rings.push({ mesh, mat, t: 1 });
+  }
+}
+
+/** Expanding sparkle at a region: gold for strengthening, slate for weakening. */
+function plvRing(regionId, dir) {
+  if (!plv.root) return;
+  const r = plv.rings.find((x) => x.t >= 1) || plv.rings[0];
+  if (!r) return;
+  r.t = 0;
+  r.mesh.position.copy(plv.scene.centroid(regionId));
+  r.mat.uniforms.uColor.value.setHex(dir === 'down' ? PLV_COL.down : PLV_COL.hot);
+  r.mesh.visible = true;
+}
+
+function plvUpdateRings(dt) {
+  const cam = plv.scene.camera;
+  for (const r of plv.rings) {
+    if (r.t >= 1) { r.mesh.visible = false; continue; }
+    r.t = Math.min(1, r.t + dt / 0.5);
+    const e = plvE.outExpo(r.t);
+    const rad = 0.05 + 0.30 * e;
+    r.mesh.scale.setScalar(rad * 2);
+    r.mesh.quaternion.copy(cam.quaternion);
+    r.mat.uniforms.uT.value = r.t;
+  }
+}
+
+/* ---------------------------------------------------------------- per-frame */
+
+function plvUpdate(dt) {
+  if (!plv.root) return;
+  plv.time += dt;
+  const sc = plv.scene;
+  // world size → pixels for the point sprites
+  try {
+    sc.renderer.getDrawingBufferSize(plv.tmp.v2);
+    const fov = (sc.camera.fov || 45) * Math.PI / 180;
+    const px = plv.tmp.v2.y / (2 * Math.tan(fov / 2));
+    if (plv.pulse) plv.pulse.mat.uniforms.uPx.value = px;
+    if (plv.kit) { plv.kit.txMat.uniforms.uPx.value = px; plv.kit.hazeMat.uniforms.uPx.value = px; }
+  } catch (err) { /* renderer not ready */ }
+
+  for (const L of plv.links) {
+    const u = L.mat.uniforms;
+    u.uTime.value = plv.time;
+    if (L.wT < 1) {
+      if (L.wDelay > 0) L.wDelay -= dt;
+      else {
+        L.wT = Math.min(1, L.wT + dt / L.wDur);
+        L.w = L.wFrom + (L.wTo - L.wFrom) * L.wEase(L.wT);
+        if (L.wT >= 1) { L.w = L.wTo; L.fadeTo = 0; }
+      }
+    }
+    L.fade += (L.fadeTo - L.fade) * Math.min(1, dt * 6);
+    if (L.revealT < 1) {
+      L.revealT = Math.min(1, L.revealT + dt / 0.7);
+      L.reveal = plvE.inOutCubic(L.revealT);
+    }
+    const wd = Math.max(0, L.w);
+    u.uWeight.value = wd;
+    u.uWidth.value = 0.007 + 0.032 * wd;
+    if (L.haloMat) L.haloMat.uniforms.uWidth.value = u.uWidth.value * 3.2;
+    u.uFade.value = L.fade;
+    u.uReveal.value = L.revealT >= 1 ? 1.01 : L.reveal;
+    u.uActive.value += (Math.min(1, L.activity) - u.uActive.value) * Math.min(1, dt * 4);
+    if (L.sweep) {
+      L.sweep.t += dt;
+      if (!L.sweep.stall) {
+        const t = L.sweep.t / 0.6;
+        u.uSweep.value = plvE.inOutCubic(plvC01(t)) * 1.1 - 0.05;
+        u.uSweepAmp.value = t < 1 ? 1 : Math.max(0, 1 - (t - 1) * 4);
+        if (t >= 1.25) { L.sweep = null; u.uSweep.value = -1; }
+      } else {
+        const t = L.sweep.t / 0.45;
+        u.uSweep.value = 0.3 * plvE.outCubic(plvC01(t));
+        u.uSweepAmp.value = t < 1 ? 0.9 : Math.max(0, 0.9 - (t - 1) * 1.0);
+        if (t >= 1.9) { L.sweep = null; u.uSweep.value = -1; }
+      }
+    }
+  }
+  plvUpdatePulses(dt);
+  plvUpdateRings(dt);
+  if (plv.cu) plvUpdateCloseup(dt);
+}
+
+/* ---------------------------------------------------------------- synapse kit (close-up) */
+
+function plvMemMat(color, rim, extra = {}) {
+  const T = plv.T;
+  return plvTrack(new T.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new T.Color(color) }, uRim: { value: new T.Color(rim) }, uRimK: { value: extra.rimK || 0.6 },
+      uBandCol: { value: new T.Color(PLV_COL.preRim) }, uBandY: { value: -9 }, uBandW: { value: 0.05 },
+      uCaCol: { value: new T.Color(PLV_COL.hot) }, uCa: { value: 0 }, uOpacity: { value: 1 },
+      uEmis: { value: extra.emis || 0.05 }, uFlash: { value: 0 }, uAlphaCore: { value: extra.alphaCore != null ? extra.alphaCore : 1 },
+    },
+    vertexShader: PLV_MEM_VS, fragmentShader: PLV_MEM_FS, transparent: true, fog: false,
+    depthWrite: extra.alphaCore == null || extra.alphaCore >= 1,
+  }));
+}
+
+function plvLathe(profile, segs) {
+  const T = plv.T;
+  return plvTrack(new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), segs));
+}
+
+function plvBuildKit() {
+  const T = plv.T;
+  const high = plvTier() === 'high';
+  const segs = high ? 48 : 24;
+  const kit = { high };
+  kit.group = new T.Group();
+  kit.group.visible = false;
+  kit.inner = new T.Group();
+  kit.group.add(kit.inner);
+  plv.root.add(kit.group);
+
+  // lens bubble: a dark backdrop with an orchid rim, and a faint glass front
+  const sph = plvTrack(new T.SphereGeometry(PLV_BUBBLE_R, high ? 48 : 24, high ? 32 : 16));
+  const bubbleU = (front) => ({ uCore: { value: new T.Color(0x0d1020) }, uRim: { value: new T.Color(PLV_COL.high) }, uOpen: { value: 0 }, uFront: { value: front } });
+  kit.backMat = plvTrack(new T.ShaderMaterial({ uniforms: bubbleU(0), vertexShader: PLV_MEM_VS, fragmentShader: PLV_BUBBLE_FS, side: T.BackSide, transparent: true, depthWrite: false, fog: false }));
+  kit.frontMat = plvTrack(new T.ShaderMaterial({ uniforms: bubbleU(1), vertexShader: PLV_MEM_VS, fragmentShader: PLV_BUBBLE_FS, side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  kit.back = new T.Mesh(sph, kit.backMat); kit.back.renderOrder = 10;
+  kit.front = new T.Mesh(sph, kit.frontMat); kit.front.renderOrder = 30;
+  kit.group.add(kit.back, kit.front);
+
+  // presynaptic axon + bouton (one lathe; local y = 0 is the release face)
+  kit.preMat = plvMemMat(PLV_COL.pre, PLV_COL.preRim, { rimK: 0.85, emis: 0.08, alphaCore: 0.32 });
+  const bouton = plvLathe([[0.0, 0], [0.09, 0.004], [0.14, 0.025], [0.165, 0.07], [0.165, 0.13], [0.14, 0.2], [0.1, 0.26], [0.06, 0.31], [0.045, 0.36], [0.04, 0.46], [0.03, 0.52], [0.0, 0.53]], segs);
+  kit.pre = new T.Mesh(bouton, kit.preMat);
+  kit.pre.position.y = PLV_PRE_Y;
+  kit.pre.renderOrder = 12;
+  kit.inner.add(kit.pre);
+
+  // vesicles
+  const nV = high ? 34 : 16;
+  kit.vesGeo = plvTrack(new T.IcosahedronGeometry(0.019, high ? 1 : 0));
+  kit.vesMat = plvTrack(new T.MeshStandardMaterial({ color: 0xffcf7a, emissive: 0xffcf7a, emissiveIntensity: 0.5, roughness: 0.3, metalness: 0 }));
+  kit.ves = new T.InstancedMesh(kit.vesGeo, kit.vesMat, nV);
+  kit.ves.renderOrder = 13;
+  kit.ves.frustumCulled = false;
+  kit.inner.add(kit.ves);
+  const R = plvRng(42);
+  kit.vData = [];
+  for (let i = 0; i < nV; i++) {
+    const docked = i < 6;
+    let x, y, z;
+    if (docked) { const a = (i / 6) * Math.PI * 2; x = Math.cos(a) * 0.06; z = Math.sin(a) * 0.06; y = PLV_PRE_Y + 0.028; }
+    else {
+      for (;;) { x = (R() - 0.5) * 0.24; y = PLV_PRE_Y + 0.07 + R() * 0.17; z = (R() - 0.5) * 0.24; if (x * x + z * z < 0.012 + (y - PLV_PRE_Y) * 0.02) break; }
+    }
+    kit.vData.push({ docked, bx: x, by: y, bz: z, ph: R() * 6.283, sp: 0.6 + R() * 0.8, rel: -1, scale: 1 });
+  }
+
+  // transmitter particles (local coordinates of the synapse)
+  const nT = high ? 160 : 60;
+  kit.txGeo = plvTrack(new T.BufferGeometry());
+  kit.tx = { N: nT, pos: new Float32Array(nT * 3), size: new Float32Array(nT), alpha: new Float32Array(nT), tint: new Float32Array(nT),
+    life: new Float32Array(nT).fill(-1), dur: new Float32Array(nT), x0: new Float32Array(nT), z0: new Float32Array(nT), x1: new Float32Array(nT), z1: new Float32Array(nT), ph: new Float32Array(nT), bound: new Uint8Array(nT) };
+  kit.txGeo.setAttribute('position', new T.BufferAttribute(kit.tx.pos, 3).setUsage(T.DynamicDrawUsage));
+  kit.txGeo.setAttribute('aSize', new T.BufferAttribute(kit.tx.size, 1).setUsage(T.DynamicDrawUsage));
+  kit.txGeo.setAttribute('aAlpha', new T.BufferAttribute(kit.tx.alpha, 1).setUsage(T.DynamicDrawUsage));
+  kit.txGeo.setAttribute('aTint', new T.BufferAttribute(kit.tx.tint, 1).setUsage(T.DynamicDrawUsage));
+  kit.txMat = plvTrack(new T.ShaderMaterial({
+    uniforms: { uPx: { value: 600 }, uCol: { value: new T.Color(PLV_COL.tx) }, uCol2: { value: new T.Color(0xffffff) }, uCol3: { value: new T.Color(PLV_COL.hot) } },
+    vertexShader: PLV_POINTS_VS, fragmentShader: PLV_POINTS_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+  }));
+  kit.txPts = new T.Points(kit.txGeo, kit.txMat);
+  kit.txPts.frustumCulled = false;
+  kit.txPts.renderOrder = 16;
+  kit.inner.add(kit.txPts);
+
+  // dendrite shaft, spine neck and head
+  kit.spineMat = plvMemMat(PLV_COL.spine, PLV_COL.high, { rimK: 0.7, emis: 0.1 });
+  const shaftCurve = new T.CatmullRomCurve3([new T.Vector3(-0.52, PLV_SHAFT_Y + 0.04, 0.06), new T.Vector3(0, PLV_SHAFT_Y, 0), new T.Vector3(0.52, PLV_SHAFT_Y + 0.03, -0.06)]);
+  kit.shaft = new T.Mesh(plvTrack(new T.TubeGeometry(shaftCurve, high ? 32 : 16, 0.075, high ? 16 : 8, false)), kit.spineMat);
+  kit.neck = new T.Mesh(plvLathe([[0.05, 0], [0.032, 0.03], [0.025, 0.07], [0.028, 0.12], [0.04, 0.16]], segs), kit.spineMat);
+  kit.neck.position.y = PLV_SHAFT_Y + 0.05;
+  kit.headMat = plvMemMat(PLV_COL.spine, PLV_COL.high, { rimK: 0.85, emis: 0.12 });
+  kit.head = new T.Mesh(plvTrack(new T.SphereGeometry(PLV_HEAD_R, high ? 40 : 20, high ? 24 : 12)), kit.headMat);
+  for (const m of [kit.shaft, kit.neck, kit.head]) { m.renderOrder = 12; kit.inner.add(m); }
+
+  // postsynaptic density + receptors
+  kit.psdMat = plvTrack(new T.MeshBasicMaterial({ color: PLV_COL.high, transparent: true, opacity: 0.35, depthWrite: false, side: T.DoubleSide, fog: false }));
+  kit.psd = new T.Mesh(plvTrack(new T.CircleGeometry(1, 40)), kit.psdMat);
+  kit.psd.rotation.x = -Math.PI / 2;
+  kit.psd.renderOrder = 14;
+  kit.inner.add(kit.psd);
+  kit.recGeo = plvTrack(new T.CylinderGeometry(0.011, 0.011, 0.035, high ? 8 : 6));
+  kit.ampaMat = plvTrack(new T.MeshStandardMaterial({ color: PLV_COL.ampa, emissive: PLV_COL.ampa, emissiveIntensity: 0.55, roughness: 0.35 }));
+  kit.ampa = new T.InstancedMesh(kit.recGeo, kit.ampaMat, PLV_MAX_AMPA);
+  kit.ampa.frustumCulled = false;
+  kit.nmdaGeo = plvTrack(new T.CylinderGeometry(0.012, 0.012, 0.045, high ? 8 : 6));
+  kit.nmdaMat = plvTrack(new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.35 }));
+  kit.nmda = new T.InstancedMesh(kit.nmdaGeo, kit.nmdaMat, PLV_NMDA);
+  kit.nmda.frustumCulled = false;
+  for (let i = 0; i < PLV_NMDA; i++) kit.nmda.setColorAt(i, plv.tmp.col.setHex(PLV_COL.nmda));
+  kit.ampa.renderOrder = 15; kit.nmda.renderOrder = 15;
+  kit.inner.add(kit.ampa, kit.nmda);
+  kit.rec = Array.from({ length: PLV_MAX_AMPA }, () => ({ lvl: 0, from: 0, to: 0, t: 1, delay: 0, dur: 0.5 }));
+
+  // dopamine varicosity + haze (only shown for dopamine-gated changes)
+  kit.daMat = plvMemMat(0x3d2c5e, PLV_COL.da, { rimK: 0.9, emis: 0.15 });
+  kit.da = new T.Mesh(plvTrack(new T.SphereGeometry(0.06, 20, 14)), kit.daMat);
+  kit.da.position.set(0.24, -0.16, 0.05);
+  kit.da.renderOrder = 12;
+  kit.inner.add(kit.da);
+  const nH = 40;
+  kit.hazeGeo = plvTrack(new T.BufferGeometry());
+  kit.haze = { N: nH, pos: new Float32Array(nH * 3), size: new Float32Array(nH), alpha: new Float32Array(nH), tint: new Float32Array(nH), dir: new Float32Array(nH * 3), t: -1 };
+  for (let i = 0; i < nH; i++) {
+    const a = R() * 6.283, b = (R() - 0.5) * 2.4;
+    kit.haze.dir[i * 3] = Math.cos(a) * Math.cos(b) * (0.5 + R()); kit.haze.dir[i * 3 + 1] = Math.sin(b) * (0.5 + R()); kit.haze.dir[i * 3 + 2] = Math.sin(a) * Math.cos(b) * (0.5 + R());
+  }
+  kit.hazeGeo.setAttribute('position', new T.BufferAttribute(kit.haze.pos, 3).setUsage(T.DynamicDrawUsage));
+  kit.hazeGeo.setAttribute('aSize', new T.BufferAttribute(kit.haze.size, 1).setUsage(T.DynamicDrawUsage));
+  kit.hazeGeo.setAttribute('aAlpha', new T.BufferAttribute(kit.haze.alpha, 1).setUsage(T.DynamicDrawUsage));
+  kit.hazeGeo.setAttribute('aTint', new T.BufferAttribute(kit.haze.tint, 1));
+  kit.hazeMat = plvTrack(new T.ShaderMaterial({
+    uniforms: { uPx: { value: 600 }, uCol: { value: new T.Color(PLV_COL.da) }, uCol2: { value: new T.Color(PLV_COL.da) }, uCol3: { value: new T.Color(PLV_COL.da) } },
+    vertexShader: PLV_POINTS_VS, fragmentShader: PLV_POINTS_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+  }));
+  kit.hazePts = new T.Points(kit.hazeGeo, kit.hazeMat);
+  kit.hazePts.frustumCulled = false;
+  kit.hazePts.renderOrder = 17;
+  kit.inner.add(kit.hazePts);
+
+  // leader line material (geometry is rebuilt per opening)
+  kit.leaderMat = plvTrack(new T.ShaderMaterial({
+    uniforms: { uWidth: { value: 0.004 }, uColor: { value: new T.Color(PLV_COL.high) }, uReveal: { value: 0 }, uTime: { value: 0 } },
+    vertexShader: PLV_LINK_VS, fragmentShader: PLV_LEADER_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+  }));
+  kit.leader = null;
+
+  // DOM labels
+  kit.labels = [];
+  if (typeof document !== 'undefined') {
+    const host = document.getElementById('app') || document.body;
+    const box = document.createElement('div');
+    box.id = 'plas-labels';
+    box.setAttribute('aria-hidden', 'true');
+    host.appendChild(box);
+    const defs = [
+      ['Sending terminal', new T.Vector3(-0.17, PLV_PRE_Y + 0.22, 0), 'l'],
+      ['Vesicles', new T.Vector3(0.1, PLV_PRE_Y + 0.15, 0.0), 'r'],
+      ['Gap (cleft)', new T.Vector3(0.17, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r'],
+      ['Receptors', new T.Vector3(-0.09, PLV_PSD_Y + 0.005, 0.0), 'l'],
+      ['Spine', new T.Vector3(0.13, PLV_PSD_Y - 0.11, 0), 'r'],
+    ];
+    for (const [text, local, side] of defs) {
+      const el = document.createElement('span');
+      el.className = 'plas-label plas-label-' + side;
+      el.textContent = text;
+      box.appendChild(el);
+      kit.labels.push({ el, local });
+    }
+    kit.labelBox = box;
+  }
+  plv.kit = kit;
+  plvKitSetWeight(0.2, true);
+  return kit;
+}
+
+/** Receptor count, spine head and PSD size follow the weight. Instant or animated (staggered insertion). */
+function plvKitSetWeight(w, instant) {
+  const kit = plv.kit;
+  if (!kit) return;
+  const n = Math.max(0, Math.min(PLV_MAX_AMPA, Math.round(4 + 20 * w)));
+  kit.wTarget = w;
+  let order = 0;
+  for (let i = 0; i < PLV_MAX_AMPA; i++) {
+    const r = kit.rec[i];
+    const want = i < n ? 1 : 0;
+    if (instant || plv.reduced) { r.lvl = r.from = r.to = want; r.t = 1; continue; }
+    if (r.to !== want) {
+      r.from = r.lvl; r.to = want; r.t = 0;
+      r.delay = want ? 0.08 * order++ : 0.04 * order++;
+      r.dur = want ? 0.5 : 0.7;
+    }
+  }
+  if (instant || plv.reduced) { kit.headS = kit.headFrom = kit.headTo = 0.7 + 0.7 * w; kit.headT = 1; }
+  else { kit.headFrom = kit.headS; kit.headTo = 0.7 + 0.7 * w; kit.headT = 0; }
+  plvKitLayout();
+}
+
+/** Place head, PSD and receptors for the current head scale and receptor levels. */
+function plvKitLayout() {
+  const kit = plv.kit, tmp = plv.tmp;
+  const hs = kit.headS;
+  const hr = PLV_HEAD_R * hs;
+  kit.head.scale.set(hs, hs * 0.82, hs);
+  kit.head.position.y = PLV_PSD_Y - hr * 0.82;
+  kit.neck.scale.y = Math.max(0.2, (kit.head.position.y - hr * 0.6 - (PLV_SHAFT_Y + 0.05)) / 0.16);
+  let present = 0;
+  for (const r of kit.rec) present += r.lvl > 0.02 ? 1 : 0;
+  const rp = 0.03 + 0.013 * Math.sqrt(Math.max(4, present));
+  kit.psd.scale.setScalar(Math.min(hr * 0.95, rp + 0.012));
+  kit.psd.position.y = PLV_PSD_Y + 0.001;
+  const golden = 2.399963;
+  const nAll = PLV_MAX_AMPA + PLV_NMDA;
+  let ai = 0, ni = 0;
+  for (let i = 0; i < nAll; i++) {
+    const isN = (i % 5 === 2) && ni < PLV_NMDA;
+    const rr = rp * Math.sqrt((i + 0.5) / nAll);
+    const a = i * golden;
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    const ySurf = PLV_PSD_Y - (x * x + z * z) / (2 * Math.max(0.05, hr));
+    if (isN) {
+      tmp.p.set(x, ySurf + 0.02, z); tmp.s.set(1, 1, 1);
+      tmp.m.compose(tmp.p, tmp.q.identity(), tmp.s);
+      kit.nmda.setMatrixAt(ni++, tmp.m);
+    } else if (ai < PLV_MAX_AMPA) {
+      const r = kit.rec[ai];
+      const lv = Math.max(0, r.lvl);
+      tmp.p.set(x, ySurf - 0.02 + 0.035 * lv, z); tmp.s.set(lv > 0.001 ? 1 : 0, Math.max(0.001, lv), lv > 0.001 ? 1 : 0);
+      tmp.m.compose(tmp.p, tmp.q.identity(), tmp.s);
+      kit.ampa.setMatrixAt(ai++, tmp.m);
+    }
+  }
+  kit.ampa.instanceMatrix.needsUpdate = true;
+  kit.nmda.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------------------------------------------------------------- close-up choreography */
+
+/**
+ * Open the magnifier on one change. opts: {regionId, wBefore, wAfter, dir, mech, gate, onDone, distance}
+ * Returns false if it cannot run (no root).
+ */
+function plvCloseupStart(opts) {
+  if (!plv.root) return false;
+  if (plv.cu) plvCloseupAbort();
+  const T = plv.T, sc = plv.scene, cam = sc.camera;
+  if (!plv.kit || plv.kit.high !== (plvTier() === 'high')) {
+    if (plv.kit) plvKitDispose();
+    plvBuildKit();
+  }
+  const kit = plv.kit;
+  const post = sc.centroid(opts.regionId);
+  const centre = plv.tmp.a.set(PLV_BRAIN_CENTRE[0], PLV_BRAIN_CENTRE[1], PLV_BRAIN_CENTRE[2]);
+  const dir = post.clone().sub(centre);
+  const camRight = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+  camRight.y = 0;
+  if (dir.lengthSq() < 1e-6 || Math.abs(dir.clone().normalize().y) > 0.8 || post.length() < 0.55) {
+    dir.copy(camRight.lengthSq() > 1e-6 ? camRight : new T.Vector3(1, 0, 0));
+  }
+  dir.normalize();
+  const anchor = post.clone().addScaledVector(dir, 1.75);
+  const toCam = cam.position.clone().sub(anchor).normalize();
+  const view = dir.clone().multiplyScalar(0.55).addScaledVector(toCam, 0.45).normalize();
+  const tanH = Math.tan(((cam.fov || 40) * Math.PI / 180) / 2);
+  const aspect = cam.aspect || 1;
+  const dist = opts.distance || (aspect < 0.8 ? PLV_BUBBLE_R / (tanH * aspect * 0.86) : PLV_BUBBLE_R / (tanH * 0.62));
+  const camPos = anchor.clone().addScaledVector(view, dist);
+
+  kit.group.position.copy(anchor);
+  kit.group.scale.setScalar(0.001);
+  kit.group.visible = true;
+  kit.inner.up.set(0, 1, 0);
+  kit.inner.lookAt(camPos);
+
+  // leader: region centroid → bubble edge
+  if (kit.leader) { plv.root.remove(kit.leader); if (plv.bag.has(kit.leader.geometry)) { kit.leader.geometry.dispose(); plv.bag.delete(kit.leader.geometry); } }
+  const edge = anchor.clone().addScaledVector(dir, -PLV_BUBBLE_R);
+  const lc = new T.LineCurve3(post.clone(), edge);
+  kit.leader = new T.Mesh(plvTrack(plvTubeGeometry(lc, 24, 5)), kit.leaderMat);
+  kit.leader.renderOrder = 8;
+  plv.root.add(kit.leader);
+
+  plvKitSetWeight(opts.wBefore, true);
+  kit.da.visible = opts.mech === 'dopamine_gated';
+  kit.haze.t = -1;
+  kit.tx.life.fill(-1);
+  for (const v of kit.vData) { v.rel = -1; v.scale = 1; }
+  const cortexEl = typeof document !== 'undefined' ? document.getElementById('cortex-opacity') : null;
+  plv.cu = {
+    t: 0, opts, anchor, camPos, dir,
+    pose: { pos: cam.position.clone(), target: sc.controls ? sc.controls.target.clone() : new T.Vector3() },
+    cortex0: cortexEl ? parseFloat(cortexEl.value) || 0.63 : 0.63,
+    flown: false, back: false, spikes: [false, false, false], post: false, done: false, open: 0,
+    reduced: plv.reduced, faded: false,
+  };
+  if (sc.setIdleRotate) sc.setIdleRotate(false);
+  if (plv.reduced) plvFade(true);
+  return true;
+}
+
+/** Leave immediately (mode exit, new scenario). Restores the camera pose and cortex opacity. */
+function plvCloseupAbort() {
+  const cu = plv.cu, sc = plv.scene;
+  if (!cu) return;
+  plv.cu = null;
+  if (cu.flown && !cu.back && sc && sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: 0.6, ease: 'inOutCubic' });
+  if (sc && sc.setCortexOpacity) sc.setCortexOpacity(cu.cortex0);
+  if (plv.kit) { plv.kit.group.visible = false; if (plv.kit.leader) plv.kit.leader.visible = false; plvKitLabels(false); }
+  plvFade(false, true);
+}
+
+function plvCloseupActive() { return !!plv.cu; }
+
+/** Skip to the fly-back part of the close-up ("Back to brain"). */
+function plvCloseupSkip() {
+  const cu = plv.cu;
+  if (!cu || cu.t >= 5.6) return;
+  cu.post = true;
+  for (let i = 0; i < 3; i++) cu.spikes[i] = true;
+  plvKitSetWeight(cu.opts.wAfter, true);
+  cu.t = 5.6;
+}
+
+function plvFade(on, instant) {
+  if (typeof document === 'undefined') return;
+  let el = document.getElementById('plas-fade');
+  if (!el) {
+    if (!on) return;
+    el = document.createElement('div');
+    el.id = 'plas-fade';
+    (document.getElementById('app') || document.body).appendChild(el);
+  }
+  if (instant) el.style.transition = 'none'; else el.style.transition = '';
+  el.classList.toggle('on', !!on);
+}
+
+function plvKitDispose() {
+  const kit = plv.kit;
+  if (!kit) return;
+  if (plv.root) plv.root.remove(kit.group);
+  if (kit.leader && plv.root) plv.root.remove(kit.leader);
+  // geometries/materials are in plv.bag; dispose the kit's own now so a rebuilt kit does not leak
+  const own = [kit.backMat, kit.frontMat, kit.preMat, kit.vesGeo, kit.vesMat, kit.txGeo, kit.txMat, kit.spineMat, kit.headMat,
+    kit.psdMat, kit.recGeo, kit.ampaMat, kit.nmdaGeo, kit.nmdaMat, kit.daMat, kit.hazeGeo, kit.hazeMat, kit.leaderMat,
+    kit.back && kit.back.geometry, kit.pre && kit.pre.geometry, kit.shaft && kit.shaft.geometry, kit.neck && kit.neck.geometry,
+    kit.head && kit.head.geometry, kit.psd && kit.psd.geometry, kit.da && kit.da.geometry, kit.leader && kit.leader.geometry];
+  for (const x of own) if (x && plv.bag.has(x)) { try { x.dispose(); } catch (err) { /* ignore */ } plv.bag.delete(x); }
+  if (kit.ves) kit.ves.dispose();
+  if (kit.ampa) kit.ampa.dispose();
+  if (kit.nmda) kit.nmda.dispose();
+  if (kit.labelBox && kit.labelBox.parentNode) kit.labelBox.parentNode.removeChild(kit.labelBox);
+  plv.kit = null;
+}
+
+function plvKitLabels(show) {
+  const kit = plv.kit;
+  if (!kit || !kit.labelBox) return;
+  kit.labelBox.classList.toggle('on', !!show);
+}
+
+function plvEmitTransmitter(x, z, n) {
+  const tx = plv.kit.tx, R = plv.rng;
+  let made = 0;
+  for (let i = 0; i < tx.N && made < n; i++) {
+    if (tx.life[i] >= 0) continue;
+    tx.life[i] = 0;
+    tx.dur[i] = 0.25 + 0.2 * R();
+    tx.x0[i] = x + (R() - 0.5) * 0.03; tx.z0[i] = z + (R() - 0.5) * 0.03;
+    tx.x1[i] = (R() - 0.5) * 0.13; tx.z1[i] = (R() - 0.5) * 0.13;
+    tx.ph[i] = R() * 6.283;
+    tx.bound[i] = 0;
+    made++;
+  }
+}
+
+function plvSpike(cu) {
+  const kit = plv.kit;
+  kit.spikeT = 0;
+  // two docked vesicles move to the membrane, fuse and release
+  let picked = 0;
+  for (const v of kit.vData) {
+    if (!v.docked || v.rel >= 0) continue;
+    v.rel = 0;
+    picked++;
+    if (picked >= 2) break;
+  }
+  kit.bound = 0;
+}
+
+function plvUpdateCloseup(dt) {
+  const cu = plv.cu, kit = plv.kit, sc = plv.scene;
+  if (!cu || !kit) return;
+  cu.t += dt;
+  const t = cu.t;
+  const R = plv.reduced;
+  const o = cu.opts;
+
+  // open / close
+  let open;
+  if (R) open = t < 5.6 ? 1 : 0;
+  else open = t < 5.8 ? plvWin(t, 0, 0.9, (u) => plvE.outBack(u, 1.4)) : 1 - plvWin(t, 5.8, 1.0, plvE.inOutCubic);
+  cu.open = open;
+  kit.group.scale.setScalar(Math.max(0.001, open));
+  kit.backMat.uniforms.uOpen.value = plvC01(open);
+  kit.frontMat.uniforms.uOpen.value = plvC01(open);
+  kit.leaderMat.uniforms.uReveal.value = R ? (t < 5.6 ? 1.01 : 0) : (t < 5.6 ? plvWin(t, 0, 1.0, plvE.inOutCubic) : 1 - plvWin(t, 5.6, 1.1, plvE.inOutCubic));
+  kit.leaderMat.uniforms.uTime.value = plv.time;
+  if (kit.leader) kit.leader.visible = true;
+
+  // camera
+  if (!cu.flown && t >= (R ? 0.25 : 0.6)) {
+    cu.flown = true;
+    if (sc.flyToPose) sc.flyToPose(cu.camPos, cu.anchor, { duration: R ? 0.05 : 1.4, ease: 'inOutCubic' });
+    if (R) plvFade(false);
+  }
+  if (!R) {
+    const c = t < 5.6 ? plvWin(t, 0.6, 1.4, plvE.inOutSine) : 1 - plvWin(t, 5.6, 1.2, plvE.inOutSine);
+    if (sc.setCortexOpacity) sc.setCortexOpacity(cu.cortex0 + (0.25 - cu.cortex0) * c);
+  } else if (sc.setCortexOpacity) sc.setCortexOpacity(t < 5.6 ? 0.25 : cu.cortex0);
+  if (!cu.back && t >= 5.6) {
+    cu.back = true;
+    if (R) plvFade(true);
+    if (sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: R ? 0.05 : 1.2, ease: 'inOutCubic' });
+  }
+  if (R && cu.back && !cu.faded && t >= 5.85) { cu.faded = true; plvFade(false); }
+
+  // presynaptic spikes at 2.2, 3.2, 4.2
+  for (let i = 0; i < 3; i++) if (!cu.spikes[i] && t >= 2.2 + i) { cu.spikes[i] = true; plvSpike(cu); }
+  if (kit.spikeT != null) {
+    kit.spikeT += dt;
+    const bt = kit.spikeT / 0.25;
+    kit.preMat.uniforms.uBandY.value = bt <= 1.2 ? 0.55 - 0.6 * plvC01(bt) : -9;
+    if (bt > 1.4) kit.spikeT = null;
+  }
+  // vesicles
+  const tm = plv.time;
+  const tmp = plv.tmp;
+  for (let i = 0; i < kit.vData.length; i++) {
+    const v = kit.vData[i];
+    let x = v.bx, y = v.by, z = v.bz, s = 1;
+    if (!v.docked) { x += 0.012 * Math.sin(tm * v.sp + v.ph); y += 0.01 * Math.sin(tm * v.sp * 0.8 + v.ph * 1.7); z += 0.012 * Math.cos(tm * v.sp * 1.1 + v.ph); }
+    if (v.rel >= 0) {
+      v.rel += dt;
+      const r = v.rel;
+      if (r < 0.12) y = v.by - (v.by - (PLV_PRE_Y + 0.012)) * plvE.inCubic(r / 0.12);
+      else if (r < 0.24) { y = PLV_PRE_Y + 0.012; s = 1 - (r - 0.12) / 0.12; if (!v.fused) { v.fused = true; plvEmitTransmitter(v.bx, v.bz, 12 + Math.floor(plv.rng() * 9)); } }
+      else if (r < 0.54) s = 0;
+      else if (r < 0.84) s = plvE.outCubic((r - 0.54) / 0.3);
+      else { v.rel = -1; v.fused = false; }
+    }
+    tmp.p.set(x, y, z); tmp.s.setScalar(Math.max(0.0001, s));
+    tmp.m.compose(tmp.p, tmp.q.identity(), tmp.s);
+    kit.ves.setMatrixAt(i, tmp.m);
+  }
+  kit.ves.instanceMatrix.needsUpdate = true;
+
+  // transmitter: cross the cleft with a deterministic wobble, bind at the PSD
+  const tx = kit.tx;
+  let flash = 0;
+  const psdR = kit.psd.scale.x;
+  for (let i = 0; i < tx.N; i++) {
+    if (tx.life[i] < 0) { if (tx.alpha[i] !== 0) { tx.alpha[i] = 0; tx.size[i] = 0; } continue; }
+    tx.life[i] += dt;
+    const u = tx.life[i] / tx.dur[i];
+    const j = i * 3;
+    if (u < 1) {
+      const e = plvE.outSine(u);
+      tx.pos[j] = tx.x0[i] + (tx.x1[i] - tx.x0[i]) * e + 0.01 * Math.sin(u * 9 + tx.ph[i]);
+      tx.pos[j + 1] = (PLV_PRE_Y - 0.005) + (PLV_PSD_Y + 0.012 - PLV_PRE_Y + 0.005) * e;
+      tx.pos[j + 2] = tx.z0[i] + (tx.z1[i] - tx.z0[i]) * e + 0.01 * Math.cos(u * 7 + tx.ph[i]);
+      tx.size[i] = 0.018; tx.alpha[i] = 0.9; tx.tint[i] = 0;
+    } else {
+      if (!tx.bound[i]) { tx.bound[i] = 1; if (Math.hypot(tx.x1[i], tx.z1[i]) < psdR) kit.bound = (kit.bound || 0) + 1; }
+      const f = (u - 1) * tx.dur[i] / 0.18;
+      tx.size[i] = 0.018 * (1 + 0.8 * plvC01(f)); tx.alpha[i] = 0.9 * (1 - plvC01(f)); tx.tint[i] = 1;
+      if (f >= 1) tx.life[i] = -1;
+      flash = Math.max(flash, 1 - plvC01(f));
+    }
+  }
+  kit.txGeo.attributes.position.needsUpdate = true;
+  kit.txGeo.attributes.aSize.needsUpdate = true;
+  kit.txGeo.attributes.aAlpha.needsUpdate = true;
+  kit.txGeo.attributes.aTint.needsUpdate = true;
+  const nA = Math.round(4 + 20 * (kit.wTarget || 0));
+  kit.ampaMat.emissiveIntensity = 0.55 + flash * Math.min(1.6, 0.04 * (kit.bound || 0) * nA / 6);
+  kit.psdMat.opacity = 0.35 + 0.35 * flash;
+
+  // the plasticity event at 4.4 s
+  const gate = typeof o.gate === 'number' ? o.gate : 1;
+  if (o.mech === 'dopamine_gated' && !cu.hazeFired && t >= 4.1 && gate > 0.02) { cu.hazeFired = true; kit.haze.t = 0; }
+  if (!cu.post && t >= 4.4) {
+    cu.post = true;
+    if (o.dir !== 'none' && gate > 0.02 && Math.abs(o.wAfter - o.wBefore) > 1e-4) plvKitSetWeight(o.wAfter, false);
+    cu.caT = 0;
+  }
+  if (cu.caT != null) {
+    cu.caT += dt;
+    let ca;
+    if (o.dir === 'none') ca = 0;
+    else if (o.dir === 'down') ca = 0.35 * (1 - plvC01(cu.caT / 0.7));
+    else if (gate <= 0.02) ca = plvC01(cu.caT / 0.25) * (1 - plvE.inSine(plvC01((cu.caT - 0.25) / 0.9)));
+    else ca = cu.caT < 0.25 ? cu.caT / 0.25 : 1 - 0.8 * plvC01((cu.caT - 0.25) / 0.35);
+    kit.headMat.uniforms.uCa.value = ca;
+    const nmdaOn = o.dir === 'up' && cu.caT < 0.6;
+    for (let i = 0; i < PLV_NMDA; i++) kit.nmda.setColorAt(i, tmp.col.setHex(nmdaOn ? PLV_COL.hot : PLV_COL.nmda));
+    if (kit.nmda.instanceColor) kit.nmda.instanceColor.needsUpdate = true;
+  } else kit.headMat.uniforms.uCa.value = 0;
+
+  // dopamine haze
+  if (kit.haze.t >= 0) {
+    kit.haze.t += dt;
+    const h = kit.haze, ht = plvC01(h.t / 1.4);
+    for (let i = 0; i < h.N; i++) {
+      const j = i * 3, e = plvE.outCubic(ht) * 0.22;
+      h.pos[j] = kit.da.position.x + h.dir[j] * e; h.pos[j + 1] = kit.da.position.y + h.dir[j + 1] * e; h.pos[j + 2] = kit.da.position.z + h.dir[j + 2] * e;
+      h.size[i] = 0.03 + 0.03 * ht; h.alpha[i] = 0.45 * Math.sin(Math.PI * ht);
+    }
+    h.geoDirty = true;
+    if (h.t > 1.5) { h.t = -2; for (let i = 0; i < h.N; i++) h.alpha[i] = 0; }
+    kit.hazeGeo.attributes.position.needsUpdate = true;
+    kit.hazeGeo.attributes.aSize.needsUpdate = true;
+    kit.hazeGeo.attributes.aAlpha.needsUpdate = true;
+  }
+
+  // receptors and spine head growth
+  let moving = false;
+  for (const r of kit.rec) {
+    if (r.t >= 1) continue;
+    if (r.delay > 0) { r.delay -= dt; moving = true; continue; }
+    r.t = Math.min(1, r.t + dt / r.dur);
+    const e = r.to > r.from ? plvE.outBack(r.t, 1.6) : plvE.inOutSine(r.t);
+    r.lvl = r.from + (r.to - r.from) * e;
+    moving = true;
+  }
+  if (kit.headT < 1) {
+    kit.headT = Math.min(1, kit.headT + dt / 0.8);
+    kit.headS = kit.headFrom + (kit.headTo - kit.headFrom) * plvE.outBack(kit.headT, 1.2);
+    moving = true;
+  }
+  if (moving) plvKitLayout();
+
+  // labels at 30 Hz, only while the lens is open
+  const showLabels = open > 0.85 && t > 1.6 && t < 5.6 && (plv.labelsOn || (typeof window !== 'undefined' && window.innerWidth >= 760));
+  plvKitLabels(showLabels);
+  if (showLabels && plv.time - plv.lastLabelAt > 1 / 30 && kit.labels.length) {
+    plv.lastLabelAt = plv.time;
+    kit.inner.updateMatrixWorld(true);
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1, hgt = typeof window !== 'undefined' ? window.innerHeight : 1;
+    for (const lb of kit.labels) {
+      tmp.d.copy(lb.local).applyMatrix4(kit.inner.matrixWorld).project(sc.camera);
+      lb.el.style.transform = 'translate(' + Math.round((tmp.d.x * 0.5 + 0.5) * w) + 'px,' + Math.round((-tmp.d.y * 0.5 + 0.5) * hgt) + 'px)';
+    }
+  }
+
+  if (t >= (R ? 6.1 : 6.9) && !cu.done) {
+    cu.done = true;
+    kit.group.visible = false;
+    if (kit.leader) kit.leader.visible = false;
+    plvKitLabels(false);
+    if (sc.setCortexOpacity) sc.setCortexOpacity(cu.cortex0);
+    plv.cu = null;
+    if (typeof o.onDone === 'function') { try { o.onDone(); } catch (err) { /* the mode's callback must not break the frame */ } }
+  }
+}
+
+// ===================== modes/plasticity.js =====================
+// Plasticity mode: type something you are learning; a language model (your own OpenRouter key) writes
+// a short story of which connections change, streamed line by line; the app validates it, computes
+// every weight with a toy plasticity rule, and animates it — glowing links, travelling signals and a
+// close-up of one synapse gaining or losing receptors.
+//
+// Honesty rules kept here: the model chooses regions, routes, mechanisms and words; the app computes the
+// numbers. LLM text is escaped before it reaches the DOM. The key is read only after the sensitive-input
+// gate and is only ever passed to pllStreamPlasticity (one POST to openrouter.ai).
+
+const PLAS_ACCENT = 0xec8fd0;
+const PLAS_ROUND = 3.4;         // seconds per round at 1×
+const PLAS_LEARN_AT = 1.8;      // the learning moment inside a round
+const PLAS_RING_AT = 2.4;
+const PLAS_MAX_INPUT = 600;
+const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
+const PLAS_TIER_LABEL = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
+
+const plas = {
+  app: null,
+  listeners: [],
+  docListeners: [],
+  text: '',
+  status: null,          // {kind, ...}
+  ctl: null,             // AbortController of the in-flight generation
+  scen: null,            // the scenario being shown (validated; may still be growing while streaming)
+  meta: null,            // {source:'llm'|'local', model, partial, note, template}
+  sim: null,
+  ghost: null,
+  linkK: new Map(),      // link id -> plv index
+  round: 0, rt: 0, begun: false, learned: false, ringed: false,
+  playing: false, speed: 1, closeAuto: true, closeSeen: new Set(), streaming: false, finished: false,
+  mq: null, mqFn: null, reduced: false,
+  caption: null,
+  lastStageShown: -1,
+};
+
+/* ---------- helpers ---------- */
+
+function plasEl(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
+
+/** Escape for text and attribute positions: & < > " (LLM text is hostile). */
+function plasEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function plasOn(el, type, fn, list) {
+  if (!el) return;
+  el.addEventListener(type, fn);
+  (list || plas.listeners).push({ el, type, fn });
+}
+function plasOffAll() {
+  for (const l of plas.listeners) l.el.removeEventListener(l.type, l.fn);
+  plas.listeners.length = 0;
+}
+function plasOffDoc() {
+  for (const l of plas.docListeners) l.el.removeEventListener(l.type, l.fn);
+  plas.docListeners.length = 0;
+}
+
+function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? r.name : id; }
+function plasShort(id) {
+  const r = REGIONS.find((x) => x.id === id);
+  if (!r) return id;
+  const paren = r.name.match(/\(([^()]{1,12})\)\s*$/);
+  if (paren) return paren[1];
+  return r.name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
+}
+
+function plasMechShort(m) { return PLL_MECHS[m] ? PLL_MECHS[m].short : m; }
+function plasMechPill(m) { return `<span class="plas-mech plas-mech-${plasEsc(m)}">${plasEsc(plasMechShort(m))}</span>`; }
+
+/** One stage list item. Every string goes through plasEsc. */
+function plasStageHtml(stage, i, active) {
+  const mechs = [];
+  for (const c of (stage && Array.isArray(stage.changes) ? stage.changes : [])) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
+  return `<li data-s="${i}" class="plas-stage${active ? ' active' : ''}" role="button" tabindex="0">
+    <span class="plas-stage-head"><span class="plas-stage-n mono">${i + 1}</span>
+      <span class="plas-stage-label">${plasEsc(stage && stage.label)}</span>${stage && stage.sleep ? '<span class="plas-moon" title="Sleep">☾</span>' : ''}</span>
+    <span class="plas-stage-mechs">${mechs.map(plasMechPill).join('')}</span>
+    <span class="plas-stage-text">${plasEsc(stage && stage.text)}</span>
+  </li>`;
+}
+
+function plasReducedMotion() {
+  try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; }
+}
+
+function plasLesions() { return Array.from((plas.app && plas.app.lesions) || []); }
+
+/* ---------- side panel ---------- */
+
+function plasRenderPanel() {
+  const key = llmStoredKey();
+  const model = llmStoredModel();
+  const sandbox = scSandboxed();
+  const chips = PLX_ARCHETYPES.filter((a) => a.chip).map((a) =>
+    `<button class="sc-chip plas-chip" type="button" data-arche="${plasEsc(a.id)}">${plasEsc(a.chip)}</button>`).join('');
+  const actions = key
+    ? `<button class="text-btn primary plas-go" id="plas-go" type="button">Generate</button><span class="sc-hint mono">⌘/Ctrl + ↵</span>`
+    : `<button class="text-btn primary" id="plas-connect" type="button">Connect a key</button>
+       <button class="text-btn plas-ghost" id="plas-try" type="button">Try without a key</button>`;
+  const body = setSidePanel(`
+    <div class="panel-title">Plasticity</div>
+    <div class="panel-sub">How practice changes the connections between brain regions.</div>
+    <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}"
+      placeholder="What are you learning? e.g. riding a bike, a new language, a friend’s name"></textarea>
+    <div class="sc-runrow plas-runrow">${actions}</div>
+    <div class="sc-status" id="plas-status"></div>
+    ${key ? '' : `<p class="muted plas-nokey">To write a story for your own words, this mode uses a language model through your own OpenRouter key. Without one, you get a hand-written template.</p>`}
+    ${sandbox ? `<p class="muted plas-nokey">Generation can’t run inside this preview. Open the hosted version to use a key.</p>` : ''}
+    <div class="plas-examples"><span class="muted">Examples</span>${chips}</div>
+    <div id="plas-player" hidden></div>
+    <p class="muted plas-cross">One moment, not practice over time? <a href="#" id="plas-to-scenario">Try Scenario →</a></p>`);
+
+  const input = plasEl('plas-input');
+  if (input) {
+    input.value = plas.text || '';
+    plasOn(input, 'keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 'NumpadEnter')) { e.preventDefault(); plasPrimary(); }
+      e.stopPropagation();
+    });
+    plasOn(input, 'input', () => { plas.text = input.value; });
+  }
+  plasOn(plasEl('plas-go'), 'click', () => plasPrimary());
+  plasOn(plasEl('plas-connect'), 'click', () => scOpenSettings());
+  plasOn(plasEl('plas-try'), 'click', () => {
+    const t = input ? input.value : '';
+    plasLocal(t, t.trim() ? 'Built-in template — not written for your words.' : 'Built-in template.');
+  });
+  plasOn(plasEl('plas-to-scenario'), 'click', (e) => {
+    e.preventDefault();
+    const t = input ? input.value.trim() : '';
+    if (typeof window !== 'undefined' && window.switchMode) window.switchMode('scenario');
+    const box = plasEl('sc-input');
+    if (box && t) box.value = t;
+  });
+  body.querySelectorAll('.plas-chip').forEach((el) => {
+    plasOn(el, 'click', () => {
+      const a = plxTemplate(el.dataset.arche);
+      if (input) input.value = '';
+      plas.text = '';
+      plasLoad(a, { source: 'local', template: a, note: 'Built-in example, written by hand.' });
+    });
+  });
+  plasPaintStatus();
+  plasRenderPlayer();
+}
+
+function plasPaintStatus() {
+  const el = plasEl('plas-status');
+  if (!el) return;
+  const key = llmStoredKey();
+  const st = plas.status || { kind: key ? 'ready-llm' : 'ready-local' };
+  const model = st.model || llmStoredModel();
+  const set = (cls, html) => { el.className = 'sc-status ' + cls; el.innerHTML = html; };
+  const go = plasEl('plas-go');
+  if (go) go.textContent = st.kind === 'asking' || st.kind === 'writing' ? 'Stop' : 'Generate';
+  if (st.kind === 'asking') return set('sc-running', `<span class="sc-spinner" aria-hidden="true"></span>Asking the model…`);
+  if (st.kind === 'writing') return set('sc-running', `<span class="sc-spinner" aria-hidden="true"></span>Writing your story… ${st.stages ? 'stage ' + st.stages : 'connections'}`);
+  if (st.kind === 'llm') return set('sc-ok', `<span class="sc-dot"></span>Written by <span class="mono">${plasEsc(model)}</span>`);
+  if (st.kind === 'note') return set('sc-warn', `<span class="sc-dot"></span>${plasEsc(st.text)}`);
+  if (st.kind === 'template') return set('', `<span class="sc-dot"></span>${plasEsc(st.text)}`);
+  if (st.kind === 'refused') return set('sc-warn', `<span class="sc-dot"></span>Not run. <span class="muted">Nothing was sent anywhere.</span>`);
+  if (st.kind === 'ready-llm') return set('', `<span class="sc-dot"></span>Using <span class="mono">${plasEsc(model)}</span> · your key stays in this browser`);
+  return set('', `<span class="sc-dot"></span>No key connected · templates only`);
+}
+
+function plasSetStatus(kind, extra) {
+  plas.status = Object.assign({ kind }, extra || {});
+  plasPaintStatus();
+}
+
+/** Generate when idle; Stop while generating. */
+function plasPrimary() {
+  if (plas.ctl) { try { plas.ctl.abort(); } catch (err) { /* ignore */ } return; }
+  const input = plasEl('plas-input');
+  plasRun(input ? input.value : plas.text);
+}
+
+/* ---------- player (transport, chart, stage list, details) ---------- */
+
+function plasRenderPlayer() {
+  const host = plasEl('plas-player');
+  if (!host) return;
+  if (!plas.scen) { host.hidden = true; host.innerHTML = ''; return; }
+  host.hidden = false;
+  const speeds = [0.5, 1, 2].map((s) => `<button class="text-btn plas-speed${plas.speed === s ? ' active' : ''}" data-speed="${s}" type="button">${s}×</button>`).join('');
+  host.innerHTML = `
+    <div class="plas-transport">
+      <button class="icon-btn plas-tbtn" id="plas-prev" type="button" title="Previous round (←)" aria-label="Previous round">⏮</button>
+      <button class="icon-btn plas-tbtn plas-play" id="plas-play" type="button" title="Play / pause (space)" aria-label="Play">▶</button>
+      <button class="icon-btn plas-tbtn" id="plas-next" type="button" title="Next round (→)" aria-label="Next round">⏭</button>
+      <span class="plas-speeds">${speeds}</span>
+    </div>
+    <div class="plas-transport plas-transport-2">
+      <button class="text-btn" id="plas-cu" type="button" title="Synapse close-up (C)">Close-up: ${plas.closeAuto ? 'Auto' : 'Off'}</button>
+      <button class="text-btn" id="plas-replay" type="button">Replay</button>
+    </div>
+    <div class="plas-readout mono" id="plas-readout"></div>
+    <canvas id="plas-chart" class="plas-chart" aria-label="Learning curve"></canvas>
+    <div class="plas-axes"><span>practice →</span><span>how much changed</span></div>
+    <p class="muted plas-chart-note">Computed by the app’s toy model, not measured.</p>
+    <ol class="plas-stages" id="plas-stages"></ol>
+    <details class="sc-fold plas-details" id="plas-details"><summary>Details</summary><div id="plas-details-body"></div></details>`;
+  plasOn(plasEl('plas-prev'), 'click', () => plasSeek(plas.round - 1));
+  plasOn(plasEl('plas-next'), 'click', () => plasSeek(plas.round + 1));
+  plasOn(plasEl('plas-play'), 'click', () => plasTogglePlay());
+  plasOn(plasEl('plas-replay'), 'click', () => { plas.closeSeen.clear(); plasSeek(0); plas.playing = true; plasPaintTransport(); });
+  plasOn(plasEl('plas-cu'), 'click', () => {
+    plas.closeAuto = !plas.closeAuto;
+    const b = plasEl('plas-cu'); if (b) b.textContent = 'Close-up: ' + (plas.closeAuto ? 'Auto' : 'Off');
+    if (!plas.closeAuto && plvCloseupActive()) plvCloseupSkip();
+  });
+  host.querySelectorAll('.plas-speed').forEach((b) => plasOn(b, 'click', () => {
+    plas.speed = parseFloat(b.dataset.speed) || 1;
+    host.querySelectorAll('.plas-speed').forEach((x) => x.classList.toggle('active', x === b));
+  }));
+  const list = plasEl('plas-stages');
+  if (list) {
+    const pick = (li) => { const s = parseInt(li.dataset.s, 10); if (isFinite(s)) plasSeekStage(s); };
+    plasOn(list, 'click', (e) => { const li = e.target.closest ? e.target.closest('li[data-s]') : null; if (li) pick(li); });
+    plasOn(list, 'keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const li = e.target.closest ? e.target.closest('li[data-s]') : null;
+      if (li) { e.preventDefault(); e.stopPropagation(); pick(li); }
+    });
+  }
+  plasRenderStages();
+  plasRenderDetails();
+  plasPaintTransport();
+  plasDrawChart();
+}
+
+function plasRenderStages() {
+  const list = plasEl('plas-stages');
+  if (!list || !plas.scen) return;
+  const cur = plasCurrentStage();
+  list.innerHTML = plas.scen.stages.map((s, i) => plasStageHtml(s, i, i === cur)).join('');
+}
+
+function plasAppendStageItem(i) {
+  const list = plasEl('plas-stages');
+  if (!list || !plas.scen) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = plasStageHtml(plas.scen.stages[i], i, false);
+  const li = tmp.firstElementChild || tmp.children[0];
+  if (li) { li.classList.add('plas-new'); list.appendChild(li); }
+}
+
+function plasCurrentStage() {
+  const r = plas.sim && plas.sim.rounds[Math.min(plas.round, plas.sim.rounds.length - 1)];
+  return r ? r.stage : -1;
+}
+
+function plasPaintTransport() {
+  const play = plasEl('plas-play');
+  if (play) { play.textContent = plas.playing ? '❚❚' : '▶'; play.setAttribute('aria-label', plas.playing ? 'Pause' : 'Play'); }
+  const ro = plasEl('plas-readout');
+  if (ro && plas.sim) {
+    const n = plas.sim.rounds.length;
+    const r = Math.min(plas.round, Math.max(0, n - 1));
+    const st = plas.scen && plas.sim.rounds[r] ? plas.scen.stages[plas.sim.rounds[r].stage] : null;
+    ro.textContent = n ? `Round ${Math.min(plas.round + 1, n)} of ${n}${plas.streaming ? '+' : ''}${st ? ' · ' + st.label : ''}` : 'Waiting for the first stage…';
+  }
+  const list = plasEl('plas-stages');
+  if (list) {
+    const cur = plasCurrentStage();
+    list.querySelectorAll('li[data-s]').forEach((li) => li.classList.toggle('active', parseInt(li.dataset.s, 10) === cur));
+  }
+}
+
+/** The learning curve: P per round, a dot at the current round, stage ticks, moons on sleep stages, ghost line. */
+function plasDrawChart() {
+  const cv = plasEl('plas-chart');
+  if (!cv || !cv.getContext || !plas.sim) return;
+  const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+  const w = Math.max(120, cv.clientWidth || 280), h = 96;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  if (!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const rounds = plas.sim.rounds;
+  const n = Math.max(rounds.length, 2);
+  const padL = 8, padR = 10, padT = 12, padB = 10;
+  const X = (i) => padL + (w - padL - padR) * ((i + 1) / n);
+  const Y = (p) => padT + (h - padT - padB) * (1 - p);
+  // grid
+  g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1;
+  for (const p of [0, 0.5, 1]) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(w - padR, Y(p)); g.stroke(); }
+  // stage ticks and moons
+  let prevStage = -1;
+  rounds.forEach((r, i) => {
+    if (r.stage !== prevStage) {
+      prevStage = r.stage;
+      const x = X(i) - (w - padL - padR) / n / 2;
+      g.strokeStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(x, padT - 6); g.lineTo(x, h - padB); g.stroke();
+      if (plas.scen && plas.scen.stages[r.stage] && plas.scen.stages[r.stage].sleep) {
+        g.fillStyle = 'rgba(200,190,255,0.75)'; g.font = '10px sans-serif'; g.fillText('☾', x + 3, padT + 1);
+      }
+    }
+  });
+  const line = (pts, color, width, dash) => {
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []);
+    g.beginPath(); g.moveTo(padL, Y(0));
+    pts.forEach((p, i) => g.lineTo(X(i), Y(p)));
+    g.stroke(); g.setLineDash([]);
+  };
+  if (plas.ghost && plas.ghost.rounds.length) line(plas.ghost.rounds.map((r) => r.P), 'rgba(185,192,212,0.45)', 1.2, [4, 3]);
+  line(rounds.map((r) => r.P), 'rgba(236,143,208,0.28)', 1.5);
+  const played = Math.min(rounds.length, plas.round + (plas.learned ? 1 : 0));
+  if (played > 0) line(rounds.slice(0, played).map((r) => r.P), '#ec8fd0', 2.2);
+  const cur = Math.min(Math.max(0, played - 1), rounds.length - 1);
+  if (rounds[cur] && played > 0) {
+    g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X(cur), Y(rounds[cur].P), 3.6, 0, Math.PI * 2); g.fill();
+  }
+}
+
+function plasRenderDetails() {
+  const body = plasEl('plas-details-body');
+  if (!body || !plas.scen) return;
+  const app = plas.app || {};
+  const mods = app.modulators || {};
+  const da = typeof mods.dopamine === 'number' ? mods.dopamine : 0.25;
+  const co = typeof mods.cortisol === 'number' ? mods.cortisol : 0.2;
+  const les = plasLesions();
+  const fin = plas.sim ? plas.sim.final : [];
+  const rows = plas.scen.links.map((l, k) => {
+    const mechs = [];
+    for (const s of plas.scen.stages) for (const c of s.changes) if (c.link === l.id && mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
+    const now = plas.sim && plas.sim.rounds.length ? plasStartWeights(plas.round + (plas.learned ? 1 : 0))[k] : l.w0;
+    return `<tr><td>${plasEsc(plasShort(l.from))} → ${plasEsc(plasShort(l.to))}${l.blocked ? ' <span class="badge danger">blocked</span>' : ''}
+      <div class="muted">${plasEsc(l.role)}</div></td>
+      <td class="mono">${l.w0.toFixed(2)} → ${(typeof now === 'number' ? now : l.w0).toFixed(2)}<div class="muted">end ${(typeof fin[k] === 'number' ? fin[k] : l.w0).toFixed(2)}</div></td>
+      <td>${mechs.map(plasMechPill).join(' ')}</td></tr>`;
+  }).join('');
+  const d = plas.scen.dropped || {};
+  const ign = [];
+  if (d.region_ids) ign.push(d.region_ids + ' unknown region' + (d.region_ids === 1 ? '' : 's'));
+  if (d.lines) ign.push(d.lines + ' unusable line' + (d.lines === 1 ? '' : 's'));
+  if (d.links) ign.push(d.links + ' unusable link' + (d.links === 1 ? '' : 's'));
+  if (d.changes) ign.push(d.changes + ' unusable change' + (d.changes === 1 ? '' : 's'));
+  if (d.stages) ign.push(d.stages + ' empty stage' + (d.stages === 1 ? '' : 's'));
+  if (d.capped) ign.push(d.capped + ' over the size limit');
+  if (d.coerced) ign.push(d.coerced + ' direction' + (d.coerced === 1 ? '' : 's') + ' corrected to match the mechanism');
+  const meta = plas.meta || {};
+  body.innerHTML = `
+    <h3>What if</h3>
+    <div class="slider-row"><span class="label">Dopamine <span class="badge low">direction only</span></span><span class="value" id="plas-da-v">${da.toFixed(2)}</span>
+      <input type="range" id="plas-da" min="0" max="1" step="0.01" value="${da}"></div>
+    <div class="slider-row"><span class="label">Stress (cortisol) <span class="badge low">direction only</span></span><span class="value" id="plas-co-v">${co.toFixed(2)}</span>
+      <input type="range" id="plas-co" min="0" max="1" step="0.01" value="${co}"></div>
+    <p class="muted">Re-runs the app’s model instantly; nothing is sent to the language model.</p>
+    <p class="muted">${les.length ? 'Lesions from Atlas: ' + plasEsc(les.map(plasShort).join(', ')) + '.' : 'No lesions.'} <a href="#" id="plas-to-atlas">Edit in Atlas</a></p>
+    <h3>Connections</h3>
+    <table class="plas-table"><thead><tr><th>Link</th><th>Weight</th><th>How</th></tr></thead><tbody>${rows}</tbody></table>
+    ${plas.scen.rationale ? `<h3>Why these regions</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
+    <p class="muted">${meta.source === 'llm' ? 'Model: <span class="mono">' + plasEsc(meta.model || '') + '</span> · confidence ' + (typeof plas.scen.confidence === 'number' ? plas.scen.confidence.toFixed(2) : '—') : 'Built-in template'}${ign.length ? ' · Ignored: ' + plasEsc(ign.join(', ')) : ''}</p>
+    ${plas.scen.screened && plas.scen.screened.flagged ? '<div class="note">Some wording reads like medical advice. It isn’t; this is a teaching sketch.</div>' : ''}`;
+  const onSlider = (id, key, vid) => plasOn(plasEl(id), 'input', (e) => {
+    const v = parseFloat(e.target.value);
+    if (!plas.app.modulators) plas.app.modulators = {};
+    plas.app.modulators[key] = v;
+    const ve = plasEl(vid); if (ve) ve.textContent = v.toFixed(2);
+    plasResim(true);
+  });
+  onSlider('plas-da', 'dopamine', 'plas-da-v');
+  onSlider('plas-co', 'cortisol', 'plas-co-v');
+  plasOn(plasEl('plas-to-atlas'), 'click', (e) => { e.preventDefault(); if (window.switchMode) window.switchMode('atlas'); });
+}
+
+/** Update the numbers in the link table without rebuilding the sliders. */
+function plasRefreshTable() {
+  const d = plasEl('plas-details');
+  if (!d || !d.open) return;
+  const da = plasEl('plas-da'), co = plasEl('plas-co');
+  if (da && typeof document !== 'undefined' && (document.activeElement === da || document.activeElement === co)) return;
+  plasRenderDetails();
+}
+
+/* ---------- simulation + playback ---------- */
+
+function plasModsDiffer() {
+  const m = (plas.app && plas.app.modulators) || {};
+  return Math.abs((m.dopamine == null ? 0.25 : m.dopamine) - PLAS_BASE_MODS.dopamine) > 1e-6
+    || Math.abs((m.cortisol == null ? 0.2 : m.cortisol) - PLAS_BASE_MODS.cortisol) > 1e-6;
+}
+
+function plasResim(keepPose) {
+  if (!plas.scen) { plas.sim = plas.ghost = null; return; }
+  const ctx = { lesions: plasLesions(), modulators: (plas.app && plas.app.modulators) || {} };
+  plas.sim = plmSimulate(plas.scen, ctx);
+  plas.ghost = (ctx.lesions.length || plasModsDiffer()) ? plmSimulate(plas.scen, { lesions: [], modulators: PLAS_BASE_MODS }) : null;
+  if (keepPose) {
+    const w = plasStartWeights(plas.round + (plas.learned ? 1 : 0));
+    w.forEach((x, k) => plvSetWeight(k, x, 'instant'));
+  }
+  plasDrawChart();
+  plasPaintTransport();
+}
+
+/** Weights at the START of round i (i = rounds.length → final). */
+function plasStartWeights(i) {
+  if (!plas.sim || !plas.scen) return [];
+  if (i <= 0 || !plas.sim.rounds.length) return plas.scen.links.map((l) => l.w0);
+  const r = plas.sim.rounds[Math.min(i, plas.sim.rounds.length) - 1];
+  return r ? r.weights.slice() : plas.scen.links.map((l) => l.w0);
+}
+
+function plasSeek(i) {
+  if (!plas.sim) return;
+  const n = plas.sim.rounds.length;
+  const target = Math.max(0, Math.min(i, n));
+  if (plvCloseupActive()) plvCloseupAbort();
+  plas.round = target; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
+  plas.finished = false;
+  plasStartWeights(target).forEach((x, k) => plvSetWeight(k, x, 'instant'));
+  plasPaintTransport();
+  plasDrawChart();
+}
+
+function plasSeekStage(s) {
+  if (!plas.sim) return;
+  const i = plas.sim.rounds.findIndex((r) => r.stage === s);
+  if (i >= 0) { plas.closeSeen.delete(s); plasSeek(i); plas.playing = true; plasPaintTransport(); }
+}
+
+function plasTogglePlay() {
+  if (!plas.sim) return;
+  if (!plas.playing && plas.round >= plas.sim.rounds.length && !plas.streaming) { plas.closeSeen.clear(); plasSeek(0); }
+  plas.playing = !plas.playing;
+  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(!plas.playing && !plasReducedMotion() ? true : false);
+  plasPaintTransport();
+}
+
+/** Region glow for one stage's links. */
+function plasHighlight(stageIdx, level) {
+  const sc = plas.app && plas.app.scene;
+  if (!sc) return;
+  sc.clearHighlights();
+  const st = plas.scen && plas.scen.stages[stageIdx];
+  if (!st) return;
+  const ids = new Set();
+  for (const c of st.changes) { const l = plas.scen.links.find((x) => x.id === c.link); if (l) { ids.add(l.from); ids.add(l.to); } }
+  for (const id of ids) if (!plas.app.lesions.has(id)) sc.highlight(id, 0.15 + 0.3 * level, PLAS_ACCENT);
+}
+
+function plasActivateStage(stageIdx) {
+  plvSetAllActivity(0.12);
+  const st = plas.scen && plas.scen.stages[stageIdx];
+  if (!st) return;
+  for (const c of st.changes) { const k = plas.linkK.get(c.link); if (k !== undefined) plvSetActivity(k, 1); }
+}
+
+function plasBeginRound() {
+  const r = plas.sim.rounds[plas.round];
+  plas.begun = true; plas.learned = false; plas.ringed = false;
+  plasStartWeights(plas.round).forEach((x, k) => plvSetWeight(k, x, 'instant'));
+  plasActivateStage(r.stage);
+  plasHighlight(r.stage, 0.6);
+  plasPaintTransport();
+  plasCaption(r);
+  if (r.repeat === 0 && plas.lastStageShown !== r.stage) { plas.lastStageShown = r.stage; plasExplainStage(r.stage, r); }
+}
+
+function plasLearnMoment() {
+  const r = plas.sim.rounds[plas.round];
+  plas.learned = true;
+  const start = plasStartWeights(plas.round);
+  for (const c of r.changes) {
+    const k = c.k;
+    const l = plas.scen.links[k];
+    const pk = l ? plas.linkK.get(l.id) : undefined;
+    if (pk === undefined) continue;
+    const dw = r.weights[k] - start[k];
+    if (c.g <= 0.02 || Math.abs(dw) < 1e-5) { plvSweep(pk, true); continue; }
+    if (c.dir === 'up') { plvSweep(pk, false); plvSetWeight(pk, r.weights[k], 'up'); }
+    else { plvSetWeight(pk, r.weights[k], 'down'); plvShed(pk); }
+  }
+  plasDrawChart();
+  plasRefreshTable();
+}
+
+function plasRingMoment() {
+  const r = plas.sim.rounds[plas.round];
+  plas.ringed = true;
+  const seen = new Set();
+  for (const c of r.changes) {
+    const l = plas.scen.links[c.k];
+    if (!l || seen.has(l.to)) continue;
+    seen.add(l.to);
+    if (c.g > 0.02) plvRing(l.to, c.dir);
+  }
+}
+
+function plasUpdate(dt) {
+  plvUpdate(dt);
+  if (!plas.sim || !plas.scen) return;
+  if (plvCloseupActive()) return;          // the round clock waits while the magnifier is open
+  if (!plas.playing) return;
+  const n = plas.sim.rounds.length;
+  if (plas.round >= n) {
+    if (plas.streaming) {
+      if (!plas.waiting) { plas.waiting = true; plvSetAllActivity(0.18); plasCaption(null, n ? 'Waiting for the next stage…' : 'Waiting for the first stage…'); }
+      return;
+    }
+    if (!plas.finished) plasFinish();
+    return;
+  }
+  plas.waiting = false;
+  if (!plas.begun) plasBeginRound();
+  plas.rt += dt * plas.speed;
+  if (!plas.learned && plas.rt >= PLAS_LEARN_AT) {
+    // first round of each stage: zoom into one synapse right at the learning moment, then come back
+    // out and let the whole link change (the round clock waits while the lens is open)
+    const r = plas.sim.rounds[plas.round];
+    if (plas.closeAuto && r.repeat === 0 && !plas.closeSeen.has(r.stage)) {
+      plas.closeSeen.add(r.stage);
+      plas.rt = PLAS_LEARN_AT;
+      if (plasCloseup(plas.round)) return;
+    }
+    plasLearnMoment();
+  }
+  if (!plas.ringed && plas.rt >= PLAS_RING_AT) plasRingMoment();
+  if (plas.rt >= PLAS_ROUND) {
+    plas.round++; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
+    plasPaintTransport();
+  }
+}
+
+function plasFinish() {
+  plas.finished = true;
+  plas.playing = false;
+  plasStartWeights(plas.sim.rounds.length).forEach((x, k) => plvSetWeight(k, x, 'instant'));
+  plvSetAllActivity(0.25);
+  if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plasReducedMotion()) plas.app.scene.setIdleRotate(true); }
+  plasCaption(null);
+  plasPaintTransport();
+  plasDrawChart();
+  plasRefreshTable();
+  plasExplainFinished();
+}
+
+/* ---------- close-up ---------- */
+
+function plasCloseup(roundIdx, viaLinkK) {
+  if (!plas.sim || !plas.scen || !plas.sim.rounds.length) return false;
+  const r = plas.sim.rounds[Math.min(roundIdx, plas.sim.rounds.length - 1)];
+  let k, change = null, wBefore, wAfter, gate = 1, dir = 'none', mech = 'none';
+  const start = plasStartWeights(r ? Math.min(roundIdx, plas.sim.rounds.length - 1) : 0);
+  if (viaLinkK !== undefined) {
+    k = viaLinkK;
+    change = r ? r.changes.find((c) => c.k === k) : null;
+  } else if (r && r.changes.length) { change = r.changes[0]; k = change.k; }
+  if (k === undefined || !plas.scen.links[k]) return false;
+  const now = start[k];
+  if (change) { wBefore = now; wAfter = r.weights[k]; gate = change.g; dir = change.dir; mech = change.mech; }
+  else { wBefore = wAfter = now; }
+  const link = plas.scen.links[k];
+  const ok = plvCloseupStart({
+    regionId: link.to, wBefore, wAfter, dir, mech, gate,
+    onDone: () => { plasCaptionCloseup(false); if (plas.sim && plas.sim.rounds[plas.round]) plasExplainStage(plas.sim.rounds[plas.round].stage, plas.sim.rounds[plas.round]); },
+  });
+  if (ok) { plasCaptionCloseup(true, link, change); plasExplainCloseup(link, change); }
+  return ok;
+}
+
+/* ---------- caption chip ---------- */
+
+function plasEnsureCaption() {
+  if (plas.caption || typeof document === 'undefined') return plas.caption;
+  const el = document.createElement('div');
+  el.id = 'plas-caption';
+  el.className = 'glass plas-caption';
+  el.hidden = true;
+  (document.getElementById('app') || document.body).appendChild(el);
+  plas.caption = el;
+  plasOn(el, 'click', (e) => { const b = e.target.closest ? e.target.closest('#plas-back') : null; if (b) plvCloseupSkip(); });
+  return el;
+}
+
+function plasCaption(r, text) {
+  const el = plasEnsureCaption();
+  if (!el) return;
+  if (!r && !text) { el.hidden = true; return; }
+  el.hidden = false;
+  if (text) { el.innerHTML = `<span class="plas-cap-text">${plasEsc(text)}</span>`; return; }
+  const st = plas.scen.stages[r.stage];
+  const blocked = r.changes.filter((c) => c.g <= 0.02);
+  let why = '';
+  if (blocked.length) {
+    const c = blocked[0];
+    const l = plas.scen.links[c.k];
+    const les = l ? [l.from, l.to].filter((id) => plas.app.lesions.has(id)) : [];
+    if (les.length) why = 'Blocked: ' + plasShort(les[0]) + ' is lesioned';
+    else if (c.mech === 'dopamine_gated') why = 'No dopamine signal: the change does not stick';
+    else if (c.mech === 'replay_consolidation') why = 'Blocked: replay needs the hippocampus';
+  }
+  const mechs = [];
+  for (const c of st.changes) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
+  el.innerHTML = `<span class="plas-cap-label">${plasEsc(st.label)}</span>${mechs.map(plasMechPill).join('')}
+    ${why ? `<span class="plas-cap-why">${plasEsc(why)}</span>` : ''}`;
+}
+
+function plasCaptionCloseup(on, link, change) {
+  const el = plasEnsureCaption();
+  if (!el) return;
+  if (!on) { el.hidden = true; return; }
+  el.hidden = false;
+  const tagged = change && change.g <= 0.02 && change.mech === 'dopamine_gated';
+  el.innerHTML = `<span class="plas-cap-label">One synapse on ${plasEsc(plasShort(link.from))} → ${plasEsc(plasShort(link.to))}</span>
+    ${change ? plasMechPill(change.mech) : ''}${tagged ? '<span class="plas-cap-why">Tagged, but no dopamine arrived, so the change fades.</span>' : ''}
+    <button class="text-btn plas-back" id="plas-back" type="button">Back to brain</button>`;
+}
+
+/* ---------- explain panel ---------- */
+
+function plasBadge() {
+  const m = plas.meta || {};
+  if (m.source === 'llm') return { badge: m.partial ? 'LLM-generated, not evidence · partial' : 'LLM-generated, not evidence', badgeClass: 'low' };
+  const tier = m.template && PLAS_TIER_LABEL[m.template.evidence_tier];
+  return { badge: 'Template' + (tier ? ' · ' + tier : ''), badgeClass: 'mid' };
+}
+
+function plasExplainIntro() {
+  explain({
+    title: 'Plasticity',
+    badge: 'simplified model', badgeClass: 'low',
+    html: `<p>Learning changes how strongly brain regions talk to each other. Type something you’re learning and watch the connections that strengthen glow brighter and carry more signals, while unused ones fade.</p>
+      <p class="muted">Each new stage zooms into one synapse, and you can click a glowing region to look again.</p>
+      <div class="note">The language model writes the story; this app computes every number and draws everything. Not evidence.</div>`,
+  });
+}
+
+function plasExplainGenerating() {
+  explain({
+    title: 'Writing your story', badge: 'LLM-generated, not evidence', badgeClass: 'low',
+    html: `<p>A language model is choosing the regions and the kind of learning at each step. The app does the maths and the animation itself.</p>`,
+  });
+}
+
+function plasExplainStage(si, r) {
+  if (!plas.scen) return;
+  const st = plas.scen.stages[si];
+  if (!st) return;
+  const mechs = [];
+  for (const c of st.changes) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
+  const lines = mechs.map((m) => PLL_MECHS[m] ? `<p class="note">${plasEsc(PLL_MECHS[m].line)}</p>` : '').join('');
+  const blockedLinks = st.changes.map((c) => plas.scen.links.find((l) => l.id === c.link)).filter((l) => l && l.blocked);
+  let blocked = '';
+  if (blockedLinks.length) {
+    const ids = [];
+    for (const l of blockedLinks) for (const id of [l.from, l.to]) if (plas.app.lesions.has(id) && ids.indexOf(id) < 0) ids.push(id);
+    blocked = `<div class="note">This change needs the ${plasEsc(ids.map(plasRegionName).join(' and '))}, which ${ids.length === 1 ? 'is' : 'are'} lesioned in Atlas.${ids.indexOf('hippocampus') >= 0 ? ' Patient H.M. lost his hippocampi and could not learn new facts, but could still learn new motor skills.' : ''}</div>`;
+  } else if (st.changes.some((c) => c.mech === 'replay_consolidation') && plas.app.lesions.has('hippocampus')) {
+    blocked = `<div class="note">Sleep replay needs the hippocampus, which is lesioned in Atlas, so this consolidation does not happen.</div>`;
+  }
+  const b = plasBadge();
+  explain({
+    title: st.label + (blockedLinks.length ? ': blocked' : ''),
+    badge: b.badge, badgeClass: b.badgeClass,
+    html: `<p>${plasEsc(st.text || '')}</p>${blocked}${lines}`,
+  });
+}
+
+function plasExplainCloseup(link, change) {
+  const b = plasBadge();
+  explain({
+    title: 'One synapse, up close',
+    badge: 'simplified model', badgeClass: 'low',
+    html: `<p>Top: the sending terminal releases chemical messengers from small bubbles (vesicles). They cross the gap and open receptors on the receiving spine. When learning happens, the spine adds receptors and grows, so the same signal has more effect next time.</p>
+      ${change && change.g <= 0.02 && change.mech === 'dopamine_gated' ? '<div class="note">Tagged, but no dopamine arrived, so the change fades: the three-factor rule.</div>' : ''}
+      <p class="muted">Not to scale: the real gap is about 20 nanometres. One drawn synapse stands for many along this route. ${plasEsc(b.badge)}.</p>`,
+  });
+}
+
+function plasExplainFinished() {
+  if (!plas.scen) return;
+  const b = plasBadge();
+  const m = plas.meta || {};
+  const t = m.template;
+  explain({
+    title: plas.scen.title || 'Your learning story',
+    badge: b.badge, badgeClass: b.badgeClass,
+    html: `${plas.scen.takeaway ? `<p><strong>${plasEsc(plas.scen.takeaway)}</strong></p>` : ''}
+      <div class="note">What’s real and what isn’t: the app computed the weights; ${m.source === 'llm' ? 'the language model wrote the story, and nothing checks its science.' : 'the story is a hand-written template.'}</div>
+      ${t ? `<p class="muted">Evidence: ${plasEsc(PLAS_TIER_LABEL[t.evidence_tier] || t.evidence_tier)}. ${plasEsc(t.tier_reason)} ${plasEsc(t.caveat)}</p>` : ''}
+      ${m.partial ? '<p class="muted">Partial answer: the model stopped early, so this is what arrived.</p>' : ''}
+      <p class="muted">Press Replay, or change dopamine or stress under Details.</p>`,
+  });
+}
+
+/* ---------- loading a scenario ---------- */
+
+function plasReset() {
+  if (plvCloseupActive()) plvCloseupAbort();
+  plvClearLinks();
+  plas.linkK.clear();
+  plas.closeSeen.clear();
+  plas.round = 0; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
+  plas.finished = false; plas.waiting = false; plas.lastStageShown = -1;
+  plas.sim = plas.ghost = null;
+  plasCaption(null);
+  if (plas.app && plas.app.scene) plas.app.scene.clearHighlights();
+}
+
+/** Show a complete validated scenario (template or LLM result). */
+function plasLoad(scenario, meta) {
+  plasAbort();
+  plasReset();
+  const v = scenario && scenario.links && !('dropped' in scenario) ? plasValidateTemplate(scenario) : scenario;
+  plas.scen = v;
+  plas.meta = meta || { source: 'local' };
+  plas.streaming = false;
+  for (const l of v.links) plas.linkK.set(l.id, plvAddLink(l, { reveal: true }));
+  plasResim(false);
+  plas.playing = true;
+  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
+  if (plas.meta.source === 'local') plasSetStatus('template', { text: plas.meta.note || 'Built-in template.' });
+  plasRenderPlayer();
+}
+
+/** Templates are already valid, but they go through the same validator as model output. */
+function plasValidateTemplate(a) {
+  const v = pllValidateScenario(a, { lesions: plasLesions(), source: 'local' });
+  v.title = a.title;
+  return v;
+}
+
+function plasLocal(text, note) {
+  const a = plxLocalPick(text);
+  plasLoad(a, { source: 'local', template: a, note });
+}
+
+function plasAbort() {
+  if (plas.ctl) { const c = plas.ctl; plas.ctl = null; try { c.abort(); } catch (err) { /* ignore */ } }
+}
+
+/** The sensitive gate runs first and returns before the key is read. */
+function plasRefuse(kind) {
+  plasAbort();
+  plasReset();
+  plas.scen = null;
+  plasRenderPlayer();
+  plasSetStatus('refused');
+  const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
+  explain({ title: copy.title, html: `<p class="sc-refusal">${plasEsc(copy.body)}</p>` });
+}
+
+function plasFailNote(res) {
+  if (res && res.timedOut === 'first') return 'The model didn’t answer within 12 seconds. Showing a template.';
+  if (res && res.blocked) return 'Generation is blocked in this sandbox. Open the hosted version to generate. Showing a template.';
+  if (res && res.status) return (res.reason || 'OpenRouter returned an error.') + ' Showing a template.';
+  if (res && res.reason && /could not be used/.test(res.reason)) return 'The model’s answer could not be used. Showing a template.';
+  return (res && res.reason ? res.reason + ' ' : '') + 'Showing a template.';
+}
+
+async function plasRun(text) {
+  const t = String(text == null ? '' : text).trim().slice(0, PLAS_MAX_INPUT);
+  if (!t) { toast('Type something you are learning first.'); return; }
+  plas.text = t;
+
+  const sensitive = llmDetectSensitive(t);
+  if (sensitive.crisis) { plasRefuse('crisis'); return; }
+  if (sensitive.medical) { plasRefuse('medical'); return; }
+
+  const key = llmStoredKey();
+  if (!key) { plasLocal(t, 'Built-in template — not written for your words.'); return; }
+  if (scSandboxed()) { plasLocal(t, 'Generation is blocked in this sandbox. Open the hosted version to generate. Showing a template.'); return; }
+
+  const model = llmStoredModel();
+  const lesions = plasLesions();
+  plasAbort();
+  plasReset();
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  plas.ctl = ctl;
+  plas.scen = { ok: false, title: 'Your learning story', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
+  plas.meta = { source: 'llm', model, partial: false };
+  plas.streaming = true;
+  plas.playing = true;
+  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
+  plasSetStatus('asking', { model });
+  plasRenderPlayer();
+  plasExplainGenerating();
+
+  const onEvent = (ev) => {
+    if (plas.ctl !== ctl || !plas.scen) return;
+    if (ev.type === 'meta') { plas.scen.title = ev.item.title; plas.scen.kind = ev.item.kind; plas.scen.confidence = ev.item.confidence; }
+    else if (ev.type === 'link') {
+      plas.scen.links.push(ev.item);
+      plas.linkK.set(ev.item.id, plvAddLink(ev.item, { reveal: true }));
+      plasResim(false);
+      if (plas.status && plas.status.kind === 'asking') plasSetStatus('writing', { model, stages: 0 });
+    } else if (ev.type === 'stage') {
+      plas.scen.stages.push(ev.item);
+      plasResim(false);
+      plasAppendStageItem(plas.scen.stages.length - 1);
+      plasSetStatus('writing', { model, stages: plas.scen.stages.length });
+    } else if (ev.type === 'end') { plas.scen.takeaway = ev.item.takeaway; plas.scen.rationale = ev.item.rationale; }
+  };
+
+  let res;
+  try {
+    res = await pllStreamPlasticity(t, { key, model, lesions, signal: ctl ? ctl.signal : undefined, onEvent });
+  } catch (err) {
+    res = { ok: false, reason: 'Unexpected error while calling OpenRouter.' };
+  }
+  if (plas.ctl !== ctl) return;       // superseded by a new request, or the mode was left (Stop keeps ctl)
+  plas.ctl = null;
+  plas.streaming = false;
+
+  if (res && res.ok) {
+    // the final result is the authority (same validator, same order); keep the already-drawn links
+    plas.scen = res;
+    plas.meta = { source: 'llm', model: res.model || model, partial: !!res.partial };
+    plasResim(false);
+    plasRenderPlayer();
+    if (res.partial) {
+      plasSetStatus('note', { text: res.aborted ? 'Stopped. Showing what arrived.' : 'The answer stopped after stage ' + res.stages.length + '; showing what arrived.' });
+    } else plasSetStatus('llm', { model: res.model || model });
+    plas.waiting = false;
+    return;
+  }
+  if (res && res.aborted && plas.scen && !plas.scen.stages.length) {
+    plasReset(); plas.scen = null; plasRenderPlayer();
+    plasSetStatus('note', { text: 'Stopped before anything arrived.' });
+    plasExplainIntro();
+    return;
+  }
+  const note = plasFailNote(res);
+  plasLocal(t, note);
+  plasSetStatus('note', { text: note });
+}
+
+/* ---------- drawer tab ---------- */
+
+function plasRegisterHowTab() {
+  if (typeof registerDrawerTab !== 'function') return;
+  registerDrawerTab('plasticity', 'Plasticity', `
+    <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written template chooses the story; this app computes every number.</p>
+    <h3>Real physiology</h3>
+    <ul>
+      <li>Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).</li>
+      <li>With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.</li>
+      <li>Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.</li>
+      <li>Cerebellar learning uses climbing-fibre error signals (Ito).</li>
+      <li>The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).</li>
+      <li>The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).</li>
+    </ul>
+    <h3>Metaphor</h3>
+    <ul>
+      <li>One glowing link stands for millions of synapses along a route.</li>
+      <li>"Weight" is a single number; real connections change in many ways.</li>
+      <li>A "round" has no real duration.</li>
+      <li>The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).</li>
+      <li>Release probability is fixed in the drawing.</li>
+    </ul>
+    <h3>The rule (a textbook soft-bounded update, not fitted to data)</h3>
+    <div class="eq">up:   Δw = +η · a · g · (1 − w)
+down: Δw = −η · a · g · (w − 0.02)
+η = 0.30 per round · a = the story's amount (0.1–1)</div>
+    <p>The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.</p>
+    <p>The learning curve is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.</p>
+    <h3>Not modelled</h3>
+    <ul>
+      <li>Spike timing (no STDP window), individual synapses or neurons.</li>
+      <li>Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.</li>
+      <li>Real time constants, and noradrenaline, serotonin or acetylcholine effects.</li>
+      <li>Whether a route really exists: the app only checks that the region ids are real.</li>
+    </ul>
+    <h3>Written by the language model vs computed by the app</h3>
+    <p>The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, computes every weight, the curve and the lesion and dopamine effects, and draws everything.</p>`);
+}
+
+/* ---------- mode ---------- */
+
+function plasOnKeyChange() { plasRenderPanel(); }
+
+const PlasticityMode = {
+  id: 'plasticity',
+  label: 'Plasticity',
+  accent: PLAS_ACCENT,
+
+  enter(app) {
+    plas.app = app;
+    plas.reduced = plasReducedMotion();
+    plvInit(app.scene, { reduced: plas.reduced });
+    plasRegisterHowTab();
+    if (typeof scRegisterSettings === 'function') scRegisterSettings();
+    if (typeof scWireSettingsOnce === 'function') scWireSettingsOnce();
+    for (const id of app.lesions || []) app.scene.setLesion(id, true);
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        plas.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        plas.mqFn = () => { plas.reduced = plas.mq.matches; plv.reduced = plas.reduced; };
+        if (plas.mq.addEventListener) plas.mq.addEventListener('change', plas.mqFn);
+      }
+    } catch (err) { plas.mq = null; }
+    if (typeof document !== 'undefined') plasOn(document, 'cg-llm-key', plasOnKeyChange, plas.docListeners);
+    plasRenderPanel();
+    if (plas.scen && plas.scen.stages && plas.scen.stages.length && !plas.streaming) {
+      // coming back: rebuild the links against the (possibly changed) lesions and replay from the start
+      const prev = plas.scen, meta = plas.meta;
+      plas.scen = null;
+      if (meta && meta.source === 'local' && meta.template) plasLoad(meta.template, meta);
+      else {
+        const lesions = new Set(plasLesions());
+        prev.links.forEach((l) => { l.blocked = lesions.has(l.from) || lesions.has(l.to); });
+        plasLoad(prev, meta);
+      }
+      plas.playing = false;
+      plasPaintTransport();
+      plasExplainFinished();
+    } else {
+      plas.scen = null; plas.streaming = false;
+      plasRenderPlayer();
+      plasExplainIntro();
+    }
+    if (plas.reduced) app.scene.setIdleRotate(false);
+  },
+
+  exit(app) {
+    plasAbort();
+    plas.streaming = false;
+    plas.status = null;
+    if (plas.mq && plas.mqFn && plas.mq.removeEventListener) plas.mq.removeEventListener('change', plas.mqFn);
+    plas.mq = plas.mqFn = null;
+    plasOffDoc();
+    plasOffAll();
+    plvDispose();
+    plas.linkK.clear();
+    if (plas.caption && plas.caption.parentNode) plas.caption.parentNode.removeChild(plas.caption);
+    plas.caption = null;
+    hoverLabel(null);
+    const sc = app && app.scene;
+    if (sc) {
+      const v = plasEl('cortex-opacity');
+      sc.setCortexOpacity(v ? parseFloat(v.value) || 0.63 : 0.63);
+      sc.setIdleRotate(true);
+      sc.clearHighlights();
+      sc.clearLesions();
+    }
+  },
+
+  update(dt) { plasUpdate(dt); },
+
+  onPick(id) {
+    if (!id) return;
+    if (!plas.scen || !plas.scen.links.length) { toast(plasRegionName(id) + ' — generate a story to see its connections.'); return; }
+    let k = plas.scen.links.findIndex((l) => l.to === id);
+    if (k < 0) k = plas.scen.links.findIndex((l) => l.from === id);
+    if (k < 0) { toast(plasRegionName(id) + ' is not part of this story.'); return; }
+    plasCloseup(Math.min(plas.round, Math.max(0, plas.sim.rounds.length - 1)), k);
+  },
+
+  onHover(id, app, pos) { hoverLabel(id ? plasRegionName(id) : null, pos); },
+
+  onKey(e) {
+    if (e.key === ' ' || e.code === 'Space') { if (!plas.sim) return false; plasTogglePlay(); return true; }
+    if (e.key === 'ArrowRight') { plasSeek(plas.round + 1); return true; }
+    if (e.key === 'ArrowLeft') { plasSeek(plas.round - 1); return true; }
+    if (e.key === 'c' || e.key === 'C') {
+      if (plvCloseupActive()) { plvCloseupSkip(); return true; }
+      if (plas.sim && plas.sim.rounds.length) { plasCloseup(Math.min(plas.round, plas.sim.rounds.length - 1)); return true; }
+      return false;
+    }
+    if (e.key === 'g' || e.key === 'G') { const i = plasEl('plas-input'); if (i) { i.focus(); return true; } }
+    return false;
+  },
+};
+
 // ===================== modes/scenario.js =====================
 // Scenario mode (Worker B): describe a moment in plain English, get a region-by-region replay and a
 // neuromodulator profile back.
@@ -10412,7 +13571,7 @@ const SC_ACCENT = 0xf28b74;
 const SC_TIMEOUT_MS = 20000;
 const SC_MAX_INPUT = 1200;
 const SC_SETTINGS_TAB = 'scenario-settings';
-const SC_SETTINGS_LABEL = 'Settings';   // the drawer has 8 tabs; a two-word label wraps them to 3 rows
+const SC_SETTINGS_LABEL = 'LLM key';    // shared by Scenario, Plasticity and Ask; kept short so the tab row does not wrap further
 const SC_MAX_STEPS = 6;                 // mirrors LLM_MAX_STEPS in openrouter.js, for the copy only
 
 /** The six preset moments the first CogniGraph shipped with, brought back as one-click examples. */
@@ -10928,7 +14087,7 @@ function scSettingsHtml() {
   const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${scEsc(model)} (stored)</option>`;
   return `
     <h3>OpenRouter key</h3>
-    <p class="muted">Optional — without one, Scenario uses the built-in keyword heuristic.</p>
+    <p class="muted">Optional. Used by Scenario and Plasticity. Without a key both use small built-in heuristics.</p>
     <label class="sc-field">
       <span>API key</span>
       <input type="password" id="sc-key" class="search" autocomplete="off" spellcheck="false"
@@ -10994,6 +14153,7 @@ function scWireSettingsOnce() {
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();   // the Ask box appears with the key
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));  // Plasticity repaints its panel
       return;
     }
     if (t.closest('#sc-key-clear')) {
@@ -11003,6 +14163,7 @@ function scWireSettingsOnce() {
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));
     }
   });
   document.addEventListener('change', (e) => {
@@ -11010,6 +14171,7 @@ function scWireSettingsOnce() {
     llmSetStoredModel(e.target.value);
     toast('Model set to ' + e.target.value + '.');
     scPaintStatus();
+    document.dispatchEvent(new CustomEvent('cg-llm-key'));
   });
 }
 
@@ -11083,7 +14245,7 @@ async function boot() {
   window.CogniGraph = app; window.NeuroScope = app; // debug/verification handles (used by browser checks)
   const canvas = document.getElementById('stage');
   app.scene = await createScene(canvas, { quality: app.quality });
-  app.modes = { atlas: AtlasMode, pathways: PathwaysMode, neurons: NeuronsMode, scenario: ScenarioMode, learn: LearnMode };
+  app.modes = { atlas: AtlasMode, pathways: PathwaysMode, neurons: NeuronsMode, scenario: ScenarioMode, plasticity: PlasticityMode, learn: LearnMode };
   initUI(app, switchMode);
   if (typeof initGlossary === 'function') initGlossary(app);
   // drawer tabs are registered at boot so the ? button shows all of them before any mode has been visited
@@ -11091,6 +14253,7 @@ async function boot() {
   try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(); } catch (e) { console.warn('rendering tab', e); }
   try { if (typeof registerHowTabs === 'function') registerHowTabs(); } catch (e) { console.warn('how tabs', e); }
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
+  try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
 
   app.scene.onPick((id, pos) => app.mode && app.mode.onPick && app.mode.onPick(id, app, pos));
   app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));

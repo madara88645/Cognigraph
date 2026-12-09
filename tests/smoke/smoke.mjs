@@ -190,10 +190,10 @@ async function runSuite(page, label) {
 
   await page.evaluate(CHECK_JS.helpers);
 
-  await step('boot: 5 modes registered, scene covers 28 regions', `(async () => {
+  await step('boot: 6 modes registered, scene covers 28 regions', `(async () => {
     const app = window.NeuroScope;
     const modes = Object.keys(app.modes).sort().join(',');
-    if (modes !== 'atlas,learn,neurons,pathways,scenario') throw new Error('modes: ' + modes);
+    if (modes !== 'atlas,learn,neurons,pathways,plasticity,scenario') throw new Error('modes: ' + modes);
     if (app.scene.regionIds.length !== 28) throw new Error('regionIds: ' + app.scene.regionIds.length);
     for (const id of app.scene.regionIds) {
       const c = app.scene.centroid(id);
@@ -218,18 +218,18 @@ async function runSuite(page, label) {
     return tabs.length;
   })()`);
 
-  await step('all 5 modes enter cleanly', `(async () => {
-    for (const id of ['pathways', 'atlas', 'neurons', 'scenario', 'learn']) {
+  await step('all 6 modes enter cleanly', `(async () => {
+    for (const id of ['pathways', 'atlas', 'neurons', 'scenario', 'plasticity', 'learn']) {
       window.switchMode(id);
       await window.__smoke.frames(3);
       if (window.NeuroScope.mode.id !== id) throw new Error('did not enter ' + id);
       if (document.getElementById('app').dataset.mode !== id) throw new Error('chrome not switched for ' + id);
     }
-    return 5;
+    return 6;
   })()`);
 
-  await step('all 20 ordered mode pairs', `(async () => {
-    const ids = ['pathways', 'atlas', 'neurons', 'scenario', 'learn'];
+  await step('all 30 ordered mode pairs', `(async () => {
+    const ids = ['pathways', 'atlas', 'neurons', 'scenario', 'plasticity', 'learn'];
     let n = 0;
     for (const a of ids) for (const b of ids) {
       if (a === b) continue;
@@ -238,7 +238,7 @@ async function runSuite(page, label) {
       if (window.NeuroScope.mode.id !== b) throw new Error(a + ' -> ' + b + ' failed');
       n++;
     }
-    if (n !== 20) throw new Error('only ' + n + ' pairs');
+    if (n !== 30) throw new Error('only ' + n + ' pairs');
     return n;
   })()`);
 
@@ -354,6 +354,29 @@ async function runSuite(page, label) {
     return steps;
   })()`);
 
+  await step('Plasticity plays a template with no key, and number keys 5/6 reach Plasticity/Quiz', `(async () => {
+    try { localStorage.removeItem('cg.openrouter.key'); } catch (e) { /* private mode */ }
+    window.switchMode('atlas'); await window.__smoke.frames(2);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
+    await window.__smoke.frames(2);
+    if (window.NeuroScope.mode.id !== 'learn') throw new Error('key 6 went to ' + window.NeuroScope.mode.id);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    await window.__smoke.frames(3);
+    if (window.NeuroScope.mode.id !== 'plasticity') throw new Error('key 5 went to ' + window.NeuroScope.mode.id);
+    if (!document.getElementById('plas-try')) throw new Error('no "Try without a key" button with no key stored');
+    const chip = document.querySelector('.plas-chip');
+    if (!chip) throw new Error('no plasticity example chips');
+    chip.click();
+    await window.__smoke.sleep(2500);
+    const stages = document.querySelectorAll('#plas-stages li').length;
+    if (stages < 1) throw new Error('template produced no stages');
+    const html = document.getElementById('side-panel-body').innerHTML + document.getElementById('explain-body').innerHTML;
+    if (/undefined|\\[object Object\\]|NaN/.test(html)) throw new Error('junk in plasticity panel');
+    window.switchMode('atlas'); await window.__smoke.frames(3);
+    if (document.getElementById('plas-labels') || document.getElementById('plas-caption')) throw new Error('plasticity DOM left behind');
+    return stages;
+  })()`);
+
   await step('cortex slider and both quality settings', `(async () => {
     window.switchMode('atlas');
     await window.__smoke.frames(2);
@@ -405,6 +428,7 @@ async function runMobile(page, url) {
       window.switchMode('atlas'); await window.__smoke.frames(3);
       window.switchMode('neurons'); await window.__smoke.frames(3);
       window.switchMode('scenario'); await window.__smoke.frames(3);
+      window.switchMode('plasticity'); await window.__smoke.frames(3);
       window.switchMode('learn'); await window.__smoke.frames(3);
       const de = document.documentElement;
       const spill = [];

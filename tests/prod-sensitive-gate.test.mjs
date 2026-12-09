@@ -100,3 +100,55 @@ test('the gate itself never throws, whatever the input', async () => {
     await assert.doesNotReject(() => scope.scRun(text), `scRun threw on ${JSON.stringify(text)}`);
   }
 });
+
+// ---- Plasticity mode: the same gate, at plasRun(), before the key is read or the stream opens ----
+
+/** plasRun scope with a stored key and a counting fetch. plv (the 3D layer) is never initialised,
+ * so its functions are inert no-ops — this checks the decision path, not the drawing. */
+function makePlasScope() {
+  const doc = fakeDocument();
+  const calls = [];
+  const store = fakeStorage({ 'cg.openrouter.key': 'sk-or-v1-TESTKEY' });
+  const sandbox = {
+    document: doc,
+    window: { innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1, matchMedia: () => ({ matches: false }) },
+    localStorage: store,
+    fetch(url) {
+      calls.push(String(url));
+      return Promise.resolve({ ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => ({}), text: async () => '' });
+    },
+    location: { origin: 'https://cognigraph.example', href: 'https://cognigraph.example/', protocol: 'https:', reload() {} },
+    AbortController, TextDecoder, TextEncoder, setTimeout, clearTimeout, setInterval, clearInterval,
+    performance: { now: () => Date.now() },
+    requestAnimationFrame() { return 0; }, cancelAnimationFrame() {},
+  };
+  const scope = loadFullScope(['plasRun', 'plas', 'LLM_ENDPOINT'], sandbox);
+  scope.plas.app = {
+    scene: {
+      clearHighlights() {}, highlight() {}, setLesion() {}, clearLesions() {}, flyTo() {}, flyToPose() {},
+      resetView() {}, centroid: () => ({ x: 0, y: 0, z: 0 }), setIdleRotate() {}, regionIds: [],
+    },
+    lesions: new Set(), modulators: {}, measure: {}, modes: {}, mode: null,
+  };
+  return { scope, doc, calls };
+}
+
+test('Plasticity: all 12 crisis/diagnostic phrasings stop at plasRun before any fetch, with the refusal card', async () => {
+  for (const { text, kind } of PHRASES) {
+    const { scope, doc, calls } = makePlasScope();
+    await scope.plasRun(text);
+    assert.equal(calls.length, 0, `plasRun fetched for ${kind} phrase: ${JSON.stringify(text)}`);
+    assert.equal(doc.getElementById('explain-title').textContent, 'This isn’t something to simulate', JSON.stringify(text));
+    assert.ok(doc.getElementById('explain-body').innerHTML.includes('sc-refusal'), JSON.stringify(text));
+    assert.equal(scope.plas.scen, null, `a scenario was loaded for ${JSON.stringify(text)}`);
+  }
+});
+
+test('Plasticity control: an ordinary sentence with a key stored makes exactly one call, to the OpenRouter endpoint', async () => {
+  const { scope, calls } = makePlasScope();
+  await scope.plasRun('Learning to ride a bike');
+  assert.equal(calls.length, 1, `expected one fetch, got ${calls.length}`);
+  assert.equal(calls[0], scope.LLM_ENDPOINT);
+  // the HTTP 500 falls back to a template rather than leaving the mode empty
+  assert.ok(scope.plas.scen && scope.plas.scen.ok, 'no template fallback after a failed request');
+});
