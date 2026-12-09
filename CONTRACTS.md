@@ -33,14 +33,20 @@ CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .
 ```
 scene.THREE, scene.renderer, scene.camera, scene.scene, scene.controls   // escape hatches
 scene.regionIds: string[]                       // every REGIONS id present in 3D (must be all 28)
-scene.centroid(id) -> THREE.Vector3             // world-space centre (paired structures: midpoint or dominant side)
+scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'left'|'right'|'both' for paired regions
+                                                // (default: the side nearer the camera)
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
 scene.flyTo(id | Vector3, {distance, duration}) // eased camera move; never snaps
 scene.resetView()
-scene.setCortexOpacity(0..1)                    // cortex shell; subcortical stays opaque
-scene.setQuality('auto'|'high'|'low')           // bloom / transmission gating, DPR cap ≤ 1.5
+scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass
+                                                // shell (fully glass at 0.4), below 0.4 the glass itself fades out
+scene.setCortexStyle('auto'|'surface'|'glass')  // 'auto' (default): glass while a deep structure is highlighted,
+                                                // lesioned or pulsed (held 1.2 s after), surface otherwise
+scene.glass -> 0..1 ; scene.cortexStyle         // read-only: current glass amount / requested style
+scene.setQuality('auto'|'high'|'low')           // high: bloom + DPR ≤ 1.5; auto falls back to 'reduced' (no bloom,
+                                                // DPR ≤ 1.25) on slow frames; low: DPR 1. scene.qualityTier reads it
 scene.onPick(cb(id|null, {x,y}))                // click (not drag). id is a REGIONS id or null
 scene.onHover(cb(id|null, {x,y}))               // pointermove; cheap (throttled raycast ok)
 scene.pulse(fromId, toId, {color, duration}) -> Promise   // one traveling particle along a curve between centroids
