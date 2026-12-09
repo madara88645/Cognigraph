@@ -26,19 +26,86 @@ export const PLL_MAX_LINE = 2000;
 export const PLL_MAX_CONTENT = 24000;
 export const PLL_KINDS = ['fact', 'skill', 'habit', 'association', 'other'];
 
-/** The five mechanisms, with the direction a change of that kind must have (null = either). */
+/**
+ * The five mechanisms, with the direction a change of that kind must have (null = either).
+ * `plain` is what the reader sees on screen; `name` (the science term) only appears under "More".
+ */
 export const PLL_MECHS = Object.freeze({
-  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'Long-term potentiation',
-    line: 'Long-term potentiation: a connection used while its target is active gets stronger.' },
-  ltd: { dir: 'down', short: 'LTD', name: 'Long-term depression',
-    line: 'Long-term depression: a connection that isn’t helping gets weaker.' },
-  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'Three-factor learning rule',
-    line: 'The change only sticks if a dopamine “better than expected” signal arrives soon after.' },
-  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'Error-driven learning',
-    line: 'A mistake sends an error signal that weakens the connections behind it.' },
-  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'Memory replay',
-    line: 'While you sleep, the hippocampus replays the day and cortex slowly learns it.' },
+  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'long-term potentiation (LTP)', plain: 'used together → stronger',
+    line: 'Links that are used at the same moment get stronger.' },
+  ltd: { dir: 'down', short: 'LTD', name: 'long-term depression (LTD)', plain: 'used less → weaker',
+    line: 'A link that is used less, or at the wrong moment, gets weaker.' },
+  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'dopamine-gated (three-factor) learning',
+    plain: 'a good surprise makes it stick', plainDown: 'no surprise → weaker',
+    line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after.' },
+  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'error-driven learning', plain: 'mistakes tune it',
+    line: 'A mistake signal weakens the links that led to it.' },
+  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'memory replay and consolidation', plain: 'replayed in sleep',
+    line: 'During sleep the memory hub replays the day, and the rest of the brain slowly learns it.' },
 });
+
+/** The on-screen words for one change: plain, direction-aware, never an abbreviation. */
+export function pllMechPlain(mech, dir) {
+  const m = PLL_MECHS[mech];
+  if (!m) return dir === 'down' ? 'gets weaker' : 'gets stronger';
+  return dir === 'down' && m.plainDown ? m.plainDown : m.plain;
+}
+
+export const PLL_MAX_PLAIN = 140;
+export const PLL_MAX_DETAIL = 240;
+export const PLL_MAX_HOOK = 90;
+
+/** Drop bracketed asides ("(LTP)") from a plain line and tidy the spaces they leave. */
+export function pllStripAsides(s) {
+  return String(s == null ? '' : s).replace(/\s*[([][^()[\]]*[)\]]/g, '').replace(/[()[\]]/g, '')
+    .replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+/** Cap at max characters, cutting at a sentence end if one is near, else at a word, with "…". */
+export function pllCapSentence(s, max) {
+  const t = String(s == null ? '' : s).trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  let cut = -1;
+  const re = /[.!?](?=\s)/g;
+  let m;
+  while ((m = re.exec(head))) cut = m.index + 1;
+  if (cut >= Math.min(40, max / 2)) return t.slice(0, cut).trim();
+  const sp = head.lastIndexOf(' ', max - 2);
+  return (sp > max / 2 ? t.slice(0, sp) : t.slice(0, max - 1)).replace(/[\s,;:]+$/, '') + '…';
+}
+
+/**
+ * A plain sentence for one change, used when the model left out `plain`: never the science text,
+ * which would bring the jargon back onto the default level.
+ */
+export function pllMechSentence(mech, dir) {
+  const up = dir !== 'down';
+  switch (mech) {
+    case 'hebbian_ltp': return 'These areas work at the same moment, so the link between them gets stronger.';
+    case 'ltd': return 'This link is used less, so it gets weaker.';
+    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'No good surprise comes, so this link gets weaker.';
+    case 'error_driven': return up ? 'A mistake signal tunes this link, and here it gets stronger.' : 'A mistake signal weakens the link that led to the mistake.';
+    case 'replay_consolidation': return 'During sleep the memory hub replays the day, and this link slowly gets stronger.';
+    default: return up ? 'This link gets stronger with practice.' : 'This link gets weaker.';
+  }
+}
+
+/**
+ * The plain line for a stage: the model's `plain`, or else `fallback` (a plain sentence for the
+ * stage's first change), or, for old saved stories with neither, the first sentence of `text`.
+ * Bracketed terms are removed, and it is capped at a sentence boundary.
+ */
+export function pllPlainLine(plain, text, fallback) {
+  let s = pllStripAsides(llmText(plain, 600));
+  if (!s && fallback) s = pllStripAsides(llmText(fallback, 600));
+  if (!s) {
+    const d = pllStripAsides(llmText(text, 600));
+    const m = d.match(/^.*?[.!?](?=\s|$)/);
+    s = m ? m[0] : d;
+  }
+  return pllCapSentence(s, PLL_MAX_PLAIN);
+}
 
 const PLL_SYNONYMS = {
   ltp: 'hebbian_ltp', stdp: 'hebbian_ltp', hebbian: 'hebbian_ltp', hebbian_ltp: 'hebbian_ltp',
@@ -56,33 +123,38 @@ export function pllSystemPrompt(lesions) {
   const lesionLine = ids.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
     : '';
-  return `You are a neuroscience educator writing for CogniGraph, an educational 3D brain. The reader describes something being learned. You reply with a short, plausible teaching story of HOW CONNECTIONS BETWEEN BRAIN REGIONS CHANGE with practice. The app animates your story and computes the numbers itself; you only choose the regions, the connections, the mechanisms and the words.
+  return `You write short teaching stories for CogniGraph, an educational 3D brain. The reader describes something they are learning. You reply with a plausible story of HOW CONNECTIONS BETWEEN BRAIN REGIONS CHANGE with practice. The app animates your story and computes every number itself; you only choose the regions, the connections, the mechanisms and the words.
 
-ALLOWED REGION IDS — use only these, spelled exactly. Any other id is discarded by the app.
+READER: a curious beginner, about 15 years old, who knows only that brain cells connect and that connections get stronger with use. Every stage has two levels of text: "plain" (shown by default) and "text" (shown only when the reader taps "More").
+
+ALLOWED REGION IDS — use only these, spelled exactly. Any other id is discarded by the app. The app shows each region to the reader by an everyday name ("memory hub", "face area"), so never rely on the reader knowing a region's science name.
 ${llmRegionCatalogue()}${lesionLine}
 
 ALLOWED MECHANISMS (use these exact names)
-  hebbian_ltp — long-term potentiation: a connection used while its target is active gets stronger ("cells that fire together wire together")
-  ltd — long-term depression: a connection that is unused or mistimed gets weaker
-  dopamine_gated — three-factor learning: a strengthening that only sticks if a dopamine "better than expected" signal arrives soon after
-  error_driven — an error signal (for example climbing fibres in the cerebellum) adjusts the connections that produced a mistake
-  replay_consolidation — during sleep or rest the hippocampus replays the episode and cortical connections slowly strengthen
+  hebbian_ltp — links used at the same moment get stronger
+  ltd — a link that is used less, or at the wrong moment, gets weaker
+  dopamine_gated — a strengthening that only sticks if a better-than-expected outcome (a good surprise) follows soon after
+  error_driven — a mistake signal adjusts the links that led to the mistake
+  replay_consolidation — during sleep the memory hub replays the day and other links slowly strengthen
 
 OUTPUT — JSON Lines: one complete JSON object per line, no markdown fences, no text before, between or after the lines. Write the lines in this order:
-{"t":"meta","title":"short name","kind":"fact","confidence":0.5}
-{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face into the memory index"}
-{"t":"stage","label":"First try","repeats":2,"sleep":false,"changes":[{"link":"L1","dir":"up","mech":"hebbian_ltp","amount":0.6}],"text":"One or two plain sentences."}
-{"t":"end","takeaway":"One sentence the reader should remember.","rationale":"Two hedged sentences on why these regions and mechanisms."}
+{"t":"meta","title":"short name","hook":"You meet someone new and hear their name.","kind":"fact","confidence":0.5}
+{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face → memory hub"}
+{"t":"stage","label":"You hear it once","repeats":2,"sleep":false,"changes":[{"link":"L1","dir":"up","mech":"hebbian_ltp","amount":0.6}],"plain":"The face and the name arrive together, so the link into the memory hub gets stronger.","text":"The detail level, with the proper terms."}
+{"t":"end","takeaway":"One plain sentence the reader could repeat.","takeaway_detail":"The same idea with the proper terms.","rationale":"Two hedged sentences on why these regions and mechanisms."}
 
 RULES
-1. kind is one of: fact, skill, habit, association, other.
-2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay you mention in role). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role is at most 8 words.
-3. Then 2 to 6 stage lines in the order they happen. Each stage has 1 to 3 changes; every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
+1. kind is one of: fact, skill, habit, association, other. hook: one everyday moment from the reader's life, at most 90 characters, no brain words.
+2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role: at most 6 everyday words, no abbreviations.
+3. Then 2 to 6 stage lines in the order they happen. One change per stage where possible, at most two; the FIRST stage has exactly one change. Every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
 4. Use replay_consolidation only in a stage with "sleep":true. Use dopamine_gated only where a reward or a better-than-expected outcome actually occurs.
-5. text: at most 200 characters of plain English for a first-year student. Explain any technical term in the same sentence. label: at most 5 words.
-6. Hedge ("likely", "in most textbook accounts"). Do not invent numbers of synapses, percentages, concentrations or study results.
-7. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
-8. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+5. label: what the learner is doing, at most 5 everyday words ("You say it back"), never a mechanism name.
+6. plain: at most 2 short sentences and at most 25 words. Say which connection gets stronger or weaker and the everyday reason. In plain NEVER use abbreviations (LTP, LTD, FFA, M1, S1, PFC), Latin or science region names, or the words potentiation, depression, consolidation, synapse, synaptic, cortical, neurotransmitter, dopamine-gated, three-factor or climbing fibre. Call regions by what they do ("memory hub", "movement area", "balance and timing centre") and use "good surprise" and "mistake signal". Write it so a 15-year-old understands it on first reading.
+7. text: 1 or 2 sentences, at most 240 characters. Here give each proper term once, in brackets, after the idea, and name the real regions.
+8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
+9. Be honest: hedge with one word ("likely", "roughly") only where the plain sentence would otherwise be untrue. Do not invent numbers of synapses, percentages, concentrations or study results.
+10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
+11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
 }
 
 /* ---------- validation ---------- */
@@ -117,7 +189,7 @@ export function pllNewState(opts = {}) {
     rounds: 0,
     end: null,
     accepted: 0,
-    dropped: { lines: 0, region_ids: 0, links: 0, changes: 0, stages: 0, capped: 0, coerced: 0 },
+    dropped: { lines: 0, region_ids: 0, links: 0, changes: 0, stages: 0, capped: 0, coerced: 0, trimmed: 0 },
   };
 }
 
@@ -148,6 +220,7 @@ function pllAcceptMeta(o, st) {
     ? kindRaw.trim().toLowerCase() : 'other';
   st.meta = {
     title: llmText(pllGet(o, 'title'), 80) || 'Your learning story',
+    hook: pllCapSentence(llmText(pllGet(o, 'hook'), 400), PLL_MAX_HOOK),
     kind,
     confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
   };
@@ -222,11 +295,17 @@ function pllAcceptStage(o, st) {
   if (repeats > room) repeats = room;
   if (repeats <= 0) { st.dropped.capped++; return null; }
   const n = st.stages.length + 1;
+  const rawText = llmText(pllGet(o, 'text'), 2000);
+  const rawPlain = pllStripAsides(llmText(pllGet(o, 'plain'), 2000));
+  const text = pllCapSentence(rawText, PLL_MAX_DETAIL);
+  const plain = pllPlainLine(pllGet(o, 'plain'), rawText, pllMechSentence(changes[0].mech, changes[0].dir));
+  if (text.length < rawText.length || (rawPlain && plain.length < rawPlain.length)) st.dropped.trimmed++;
   const stage = {
-    label: llmText(pllGet(o, 'label'), 40) || ('Stage ' + n),
+    label: llmText(pllGet(o, 'label'), 40) || ('Step ' + n),
     repeats,
     sleep: pllGet(o, 'sleep') === true || ctx.needsSleep,
-    text: llmText(pllGet(o, 'text'), 240),
+    plain,
+    text,
     changes,
   };
   st.rounds += repeats;
@@ -237,7 +316,8 @@ function pllAcceptStage(o, st) {
 function pllAcceptEnd(o, st) {
   if (st.end) return null;
   st.end = {
-    takeaway: llmText(pllGet(o, 'takeaway'), 160),
+    takeaway: pllCapSentence(pllStripAsides(llmText(pllGet(o, 'takeaway'), 600)), 160),
+    takeaway_detail: pllCapSentence(llmText(pllGet(o, 'takeaway_detail'), 600), PLL_MAX_DETAIL),
     rationale: llmText(pllGet(o, 'rationale'), 400),
   };
   return { type: 'end', item: st.end };
@@ -285,12 +365,16 @@ export function pllAcceptLine(line, st) {
 export function pllFinish(st, extra = {}) {
   const fields = [];
   const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
-  const meta = st.meta || { title: 'Your learning story', kind: 'other', confidence: 0.5 };
+  const meta = st.meta || { title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5 };
   screen(meta.title, 'title');
+  screen(meta.hook, 'hook');
   st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));
-  st.stages.forEach((s, i) => { screen(s.label, 'stages[' + i + '].label'); screen(s.text, 'stages[' + i + '].text'); });
-  const end = st.end || { takeaway: '', rationale: '' };
+  st.stages.forEach((s, i) => {
+    screen(s.label, 'stages[' + i + '].label'); screen(s.plain, 'stages[' + i + '].plain'); screen(s.text, 'stages[' + i + '].text');
+  });
+  const end = st.end || { takeaway: '', takeaway_detail: '', rationale: '' };
   screen(end.takeaway, 'takeaway');
+  screen(end.takeaway_detail, 'takeaway_detail');
   screen(end.rationale, 'rationale');
   const ok = st.links.length >= 1 && st.stages.length >= 1;
   const out = {
@@ -299,12 +383,14 @@ export function pllFinish(st, extra = {}) {
     source: extra.source || 'llm',
     model: extra.model || null,
     title: meta.title,
+    hook: meta.hook || '',
     kind: meta.kind,
     confidence: meta.confidence,
     links: st.links.map((l) => ({ id: l.id, from: l.from, to: l.to, w0: l.w0, role: l.role, blocked: l.blocked })),
-    stages: st.stages.map((s) => ({ label: s.label, repeats: s.repeats, sleep: s.sleep, text: s.text,
+    stages: st.stages.map((s) => ({ label: s.label, repeats: s.repeats, sleep: s.sleep, plain: s.plain, text: s.text,
       changes: s.changes.map((c) => ({ link: c.link, dir: c.dir, mech: c.mech, amount: c.amount })) })),
     takeaway: end.takeaway,
+    takeaway_detail: end.takeaway_detail || '',
     rationale: end.rationale,
     dropped: Object.assign({}, st.dropped),
     screened: { flagged: fields.length > 0, fields },
@@ -320,14 +406,14 @@ function pllFeedObject(obj, st, emit) {
   if (Array.isArray(obj)) { for (const it of obj.slice(0, 64)) send(pllAcceptObject(it, st)); return; }
   if (!obj || typeof obj !== 'object') return;
   const meta = { t: 'meta' };
-  for (const k of ['title', 'kind', 'confidence']) if (pllHas(obj, k)) meta[k] = obj[k];
+  for (const k of ['title', 'hook', 'kind', 'confidence']) if (pllHas(obj, k)) meta[k] = obj[k];
   if (pllHas(obj, 'title') || pllHas(obj, 'kind')) send(pllAcceptObject(meta, st));
   const links = pllGet(obj, 'links');
   if (Array.isArray(links)) for (const l of links.slice(0, 32)) send(pllAcceptObject(Object.assign({}, l && typeof l === 'object' && !Array.isArray(l) ? l : {}, { t: 'link' }), st));
   const stages = pllGet(obj, 'stages');
   if (Array.isArray(stages)) for (const s of stages.slice(0, 32)) send(pllAcceptObject(Object.assign({}, s && typeof s === 'object' && !Array.isArray(s) ? s : {}, { t: 'stage' }), st));
   if (pllHas(obj, 'takeaway') || pllHas(obj, 'rationale')) {
-    send(pllAcceptObject({ t: 'end', takeaway: pllGet(obj, 'takeaway'), rationale: pllGet(obj, 'rationale') }, st));
+    send(pllAcceptObject({ t: 'end', takeaway: pllGet(obj, 'takeaway'), takeaway_detail: pllGet(obj, 'takeaway_detail'), rationale: pllGet(obj, 'rationale') }, st));
   }
 }
 
@@ -377,6 +463,7 @@ export async function pllStreamPlasticity(text, opts = {}) {
   const lesions = (opts.lesions instanceof Set ? Array.from(opts.lesions) : (Array.isArray(opts.lesions) ? opts.lesions : []))
     .filter((id) => typeof id === 'string' && id);
 
+  // same wording as classifyWithOpenRouter (a test pins the parity); the mode never shows these, it checks first
   if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
   if (!content0) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
   if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };

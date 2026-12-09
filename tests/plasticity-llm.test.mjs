@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pllSystemPrompt, pllStreamPlasticity, pllAcceptLine, pllNewState, pllValidateScenario,
-  PLL_MAX_TOKENS, PLL_MECHS,
+  PLL_MAX_TOKENS, PLL_MECHS, pllMechSentence, pllPlainLine,
 } from '../src/llm/plasticity-llm.js';
 import { LLM_ENDPOINT, llmHttpReason, classifyWithOpenRouter } from '../src/llm/openrouter.js';
 import { REGIONS } from '../src/data/regions.js';
@@ -246,4 +246,67 @@ test('line rules: synonyms, coerced directions, sleep forced by replay, id reass
   assert.equal(st.stages.length, 4, 'rounds capped at 16');
   assert.equal(st.stages.reduce((a, s) => a + s.repeats, 0), 16);
   assert.equal(pllValidateScenario(null).ok, false);
+});
+
+// ---- two levels of text: plain by default, the terms one tap away ----
+
+test('prompt asks for a beginner reader, two levels (plain + text), a hook, one change in the first stage, and bans jargon in plain', () => {
+  const p = pllSystemPrompt([]);
+  assert.ok(/curious beginner/.test(p) && /15-year-old/.test(p));
+  for (const k of ['"plain"', '"hook"', '"takeaway_detail"']) assert.ok(p.includes(k), 'prompt example lacks ' + k);
+  assert.ok(/FIRST stage has exactly one change/.test(p));
+  assert.ok(/In plain NEVER use abbreviations \(LTP, LTD, FFA, M1, S1, PFC\)/.test(p));
+  assert.ok(!/neuroscience educator/.test(p), 'the old persona invited jargon');
+});
+
+test('validator: plain is kept, stripped of bracketed terms and capped at a sentence; missing plain falls back to a plain mechanism sentence', () => {
+  const st = pllNewState();
+  pllAcceptLine('{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face → memory hub"}', st);
+  const withPlain = pllAcceptLine(JSON.stringify({ t: 'stage', label: 'You hear it once', repeats: 1,
+    changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.5 }],
+    plain: 'The face and name arrive together (LTP), so the link gets stronger.', text: 'Detail with terms (LTP).' }), st);
+  assert.equal(withPlain.item.plain, 'The face and name arrive together, so the link gets stronger.');
+  assert.equal(withPlain.item.text, 'Detail with terms (LTP).');
+  const noPlain = pllAcceptLine(JSON.stringify({ t: 'stage', label: 'Old model', repeats: 1,
+    changes: [{ link: 'L1', dir: 'up', mech: 'ltp', amount: 0.5 }],
+    text: 'Face and name arrive together, so the hippocampus links them (LTP). A second sentence.' }), st);
+  assert.equal(noPlain.item.plain, pllMechSentence('hebbian_ltp', 'up'));
+  assert.ok(!/hippocampus|LTP/.test(noPlain.item.plain), 'the fallback never copies the science text');
+  assert.equal(pllPlainLine('', 'First sentence (LTP). Second.'), 'First sentence.', 'old saved stories with no changes info still get a line');
+  const long = 'This sentence is about the memory hub and it keeps going for quite a while. ' + 'More words here again '.repeat(12);
+  const capped = pllAcceptLine(JSON.stringify({ t: 'stage', label: 'Long', repeats: 1,
+    changes: [{ link: 'L1', dir: 'up', mech: 'ltp', amount: 0.5 }], plain: long, text: long + long + long + long }), st);
+  assert.equal(capped.item.plain, 'This sentence is about the memory hub and it keeps going for quite a while.');
+  assert.ok(capped.item.text.length <= 240);
+  assert.equal(st.dropped.trimmed, 1, 'an over-long stage is counted once under dropped.trimmed');
+});
+
+test('validator: hook and takeaway_detail are accepted, capped and screened; absent fields default to empty', () => {
+  const v = pllValidateScenario({
+    title: 'T', hook: 'You meet someone new and hear their name. '.repeat(5),
+    links: [{ id: 'L1', from: 'ffa', to: 'hippocampus', w0: 0.2, role: 'r' }],
+    stages: [{ label: 'S', repeats: 1, changes: [{ link: 'L1', dir: 'up', mech: 'ltp', amount: 0.5 }], text: 'x.' }],
+    takeaway: 'Short (with a term).', takeaway_detail: 'You should take this medication for your diagnosis.',
+  });
+  assert.ok(v.hook.length <= 90 && v.hook.startsWith('You meet someone new'));
+  assert.equal(v.takeaway, 'Short.');
+  assert.ok(v.takeaway_detail.length > 0);
+  assert.ok(v.screened.fields.includes('takeaway_detail'), JSON.stringify(v.screened));
+  const bare = pllValidateScenario({ links: [{ from: 'ffa', to: 'hippocampus' }], stages: [{ changes: [{ link: 'L1', mech: 'ltp' }], text: 'Only text here.' }] });
+  assert.equal(bare.hook, '');
+  assert.equal(bare.takeaway_detail, '');
+  assert.equal(bare.stages[0].plain, pllMechSentence('hebbian_ltp', 'up'));
+  for (const m of ['hebbian_ltp', 'ltd', 'dopamine_gated', 'error_driven', 'replay_consolidation', 'x'])
+    for (const d of ['up', 'down']) assert.ok(!/LTP|LTD|dopamine|synap|potentiation|cerebell|hippocamp/i.test(pllMechSentence(m, d)), m + d);
+  assert.match(pllMechSentence('error_driven', 'down'), /weakens/);
+  assert.match(pllMechSentence('error_driven', 'up'), /stronger/);
+});
+
+test('mechanism words on screen are plain and follow the direction', async () => {
+  const { pllMechPlain } = await import('../src/llm/plasticity-llm.js');
+  assert.equal(pllMechPlain('hebbian_ltp', 'up'), 'used together → stronger');
+  assert.equal(pllMechPlain('ltd', 'down'), 'used less → weaker');
+  assert.equal(pllMechPlain('dopamine_gated', 'up'), 'a good surprise makes it stick');
+  assert.equal(pllMechPlain('dopamine_gated', 'down'), 'no surprise → weaker');
+  for (const m of Object.keys(PLL_MECHS)) for (const d of ['up', 'down']) assert.ok(!/\b(LTP|LTD|dopamine|consolidation)\b/i.test(pllMechPlain(m, d)), m + d);
 });

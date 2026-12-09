@@ -128,7 +128,10 @@ test('replay without sleep is impossible after validation; with sleep it needs a
 });
 
 test('error-driven gate shrinks as performance improves', () => {
+  // the bike story's first step ("Wobbles") is error-driven only; give it three rounds to watch the gate fall
   const bike = arche('bike');
+  assert.ok(bike.stages[0].changes.every((c) => c.mech === 'error_driven'));
+  bike.stages[0].repeats = 3;
   const r = plmSimulate(bike, {});
   const g = r.rounds.filter((x) => x.stage === 0).map((x) => x.changes.find((c) => c.mech === 'error_driven').g);
   assert.equal(g[0], 1);

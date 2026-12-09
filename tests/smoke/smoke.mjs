@@ -354,7 +354,7 @@ async function runSuite(page, label) {
     return steps;
   })()`);
 
-  await step('Plasticity plays a template with no key, and number keys 5/6 reach Plasticity/Quiz', `(async () => {
+  await step('Plasticity plays a built-in story page by page with no key, and number keys 5/6 reach Plasticity/Quiz', `(async () => {
     try { localStorage.removeItem('cg.openrouter.key'); } catch (e) { /* private mode */ }
     window.switchMode('atlas'); await window.__smoke.frames(2);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
@@ -363,17 +363,26 @@ async function runSuite(page, label) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
     await window.__smoke.frames(3);
     if (window.NeuroScope.mode.id !== 'plasticity') throw new Error('key 5 went to ' + window.NeuroScope.mode.id);
-    if (!document.getElementById('plas-try')) throw new Error('no "Try without a key" button with no key stored');
-    const chip = document.querySelector('.plas-chip');
-    if (!chip) throw new Error('no plasticity example chips');
+    const chip = document.querySelector('.plas-choice');
+    if (!chip) throw new Error('no plasticity story choices');
     chip.click();
     await window.__smoke.sleep(2500);
-    const stages = document.querySelectorAll('#plas-stages li').length;
-    if (stages < 1) throw new Error('template produced no stages');
-    const html = document.getElementById('side-panel-body').innerHTML + document.getElementById('explain-body').innerHTML;
-    if (/undefined|\\[object Object\\]|NaN/.test(html)) throw new Error('junk in plasticity panel');
+    const card = document.getElementById('plas-card');
+    if (!card || !card.querySelector('.plas-next')) throw new Error('story page has no Next button');
+    // reader-paced: walk the pages by hand until the end card
+    let stages = 0;
+    for (let i = 0; i < 12 && !card.querySelector('[data-act="replay"]'); i++) {
+      const next = card.querySelector('.plas-next');
+      if (!next || next.disabled) break;
+      next.click(); stages++;
+      await window.__smoke.sleep(300);
+    }
+    if (!card.querySelector('[data-act="replay"]')) throw new Error('never reached the end card');
+    const html = card.innerHTML + document.getElementById('side-panel-body').innerHTML;
+    if (/undefined|\\[object Object\\]|NaN/.test(html)) throw new Error('junk in plasticity card or panel');
     window.switchMode('atlas'); await window.__smoke.frames(3);
-    if (document.getElementById('plas-labels') || document.getElementById('plas-caption')) throw new Error('plasticity DOM left behind');
+    for (const id of ['plas-card', 'plas-home', 'plas-tags', 'plas-labels'])
+      if (document.getElementById(id)) throw new Error('plasticity DOM left behind: ' + id);
     return stages;
   })()`);
 

@@ -117,7 +117,8 @@ test(`${N} seeded random streams: never rejects, caps hold, ids known, numbers i
         assert.ok(c.amount >= 0.1 && c.amount <= 1, tag);
         if (c.mech === 'replay_consolidation') assert.equal(s.sleep, true, `${tag}: replay outside sleep`);
       }
-      assert.ok(s.label.length <= 40 && s.text.length <= 240, tag);
+      assert.ok(s.label.length <= 40 && s.text.length <= 240 && typeof s.plain === 'string' && s.plain.length <= 140, tag);
+      assert.ok(!/[()]/.test(s.plain), `${tag}: brackets left in the plain line`);
     }
     assert.ok(rounds <= PLL_MAX_ROUNDS, `${tag}: ${rounds} rounds`);
     // the weight model accepts whatever the validator accepted, and stays in [0,1]
@@ -128,26 +129,36 @@ test(`${N} seeded random streams: never rejects, caps hold, ids known, numbers i
   assert.ok(okCount >= N / 5, `only ${okCount}/${N} streams produced a usable scenario; the fuzz is not exercising the success path`);
 });
 
-test('plasEsc and plasStageHtml never emit live markup for hostile text', () => {
-  const scope = loadFullScope(['plasEsc', 'plasStageHtml']);
+test('plasEsc and the story-card HTML (plasPageHtml / plasChangeRowHtml) never emit live markup for hostile text', () => {
+  const scope = loadFullScope(['plasEsc', 'plasPageHtml', 'plasChangeRowHtml', 'pllValidateScenario', 'plmSimulate', 'plpPages']);
   for (const s of NASTY.concat(['<', '>', '"', "'", '&', null, undefined, 42, { toString() { return '<b>'; } }])) {
     const e = scope.plasEsc(s);
     assert.ok(!/[<>"]/.test(e), `plasEsc left markup in ${JSON.stringify(e)}`);
   }
+  // the only tags the card template itself writes
+  const OWN = /^<\/?(div|span|p|h2|button|details|summary|label|input|ul|li|strong)\b/i;
   const r = rng(7);
   for (let i = 0; i < 200; i++) {
     const pick = (a) => a[Math.floor(r() * a.length)];
-    const stage = {
-      label: pick(NASTY), text: pick(NASTY), repeats: 2, sleep: r() < 0.5,
-      changes: [{ link: pick(['L1', '<x>']), dir: 'up', mech: pick(Object.keys(PLL_MECHS).concat(['<script>x</script>'])), amount: 0.5 }],
+    const raw = {
+      title: pick(NASTY), hook: pick(NASTY),
+      links: [{ id: 'L1', from: 'ffa', to: 'hippocampus', w0: 0.2, role: pick(NASTY) }, { id: 'L2', from: 'a1', to: 'amygdala', w0: 0.3, role: pick(NASTY) }],
+      stages: [{ label: pick(NASTY), plain: pick(NASTY), text: pick(NASTY), repeats: 2, sleep: r() < 0.5,
+        changes: [{ link: pick(['L1', 'L2', '<x>']), dir: pick(['up', 'down']), mech: pick(Object.keys(PLL_MECHS).concat(['<script>x</script>'])), amount: 0.5 }] }],
     };
-    const html = scope.plasStageHtml(stage, i, r() < 0.5);
-    assert.ok(!/<script/i.test(html), `plasStageHtml emitted <script: ${html}`);
-    // escaped text may still read "onload=", but the only real tags are the template's own li/span
-    const tags = html.match(/<\/?[a-z][^>]*>/gi) || [];
-    for (const t of tags) assert.ok(/^<\/?(li|span)\b/i.test(t), `plasStageHtml emitted a foreign tag ${t}`);
-    const stripped = html.replace(/<\/?(li|span)\b[^>]*>/gi, '');
-    assert.ok(!/[<>]/.test(stripped), `raw angle bracket left in text: ${stripped}`);
-    for (const t of tags) assert.ok(!/\son[a-z]+=/i.test(t), `event-handler attribute in ${t}`);
+    const v = scope.pllValidateScenario(raw);
+    if (!v.ok) continue;
+    const pages = scope.plpPages(v, scope.plmSimulate(v, { lesions: r() < 0.3 ? ['ffa'] : [] }));
+    for (const pg of pages) {
+      const html = scope.plasPageHtml(v, pg, { index: 0, total: pages.length, name: pick(NASTY), hook: v.hook, notice: pick(NASTY),
+        streaming: r() < 0.5, zoomHere: r() < 0.5, auto: r() < 0.5, lesioned: (id) => id === 'ffa' })
+        + pg.changes.map((c) => scope.plasChangeRowHtml(v, c)).join('');
+      assert.ok(!/<script/i.test(html), `card emitted <script: ${html}`);
+      const tags = html.match(/<\/?[a-z][^>]*>/gi) || [];
+      for (const t of tags) assert.ok(OWN.test(t), `card emitted a foreign tag ${t}`);
+      for (const t of tags) assert.ok(!/\son[a-z]+=/i.test(t), `event-handler attribute in ${t}`);
+      const stripped = html.replace(/<\/?(div|span|p|h2|button|details|summary|label|input|ul|li|strong)\b[^>]*>/gi, '');
+      assert.ok(!/[<>]/.test(stripped.replace(/→|←/g, '')), `raw angle bracket left in text: ${stripped}`);
+    }
   }
 });

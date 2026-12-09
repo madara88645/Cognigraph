@@ -762,91 +762,136 @@ textarea.sc-input {
 
 
 /* ==== 45-plasticity.css ==== */
-/* Plasticity mode: input + transport + learning curve + stage list in the side panel, a caption chip on
-   the stage, DOM labels for the synapse close-up, and a fade overlay for reduced motion.
+/* Plasticity mode: ONE story card (bottom centre; a bottom sheet on phones), a "← Stories" link, plain
+   tags pinned to the brain, labels for the synapse close-up, and the "Details for the curious" side
+   panel. While this mode is on, the Explain panel is not used: the card is the one place to read.
    Accent is --accent-plasticity (orchid) via #app[data-mode="plasticity"]. */
 
-.plas-runrow { flex-wrap: wrap; }
-.plas-ghost { background: transparent; border-color: transparent; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-.plas-ghost:hover { color: var(--ink); background: rgba(255,255,255,0.05); }
-.plas-go { min-width: 92px; }
-.plas-nokey { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; }
-.plas-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.plas-examples > .muted { font-size: 12px; margin-right: 2px; }
-.plas-cross { margin: 14px 0 0; font-size: 12px; }
+#app.plas-on #explain-panel { display: none; }
+/* the "ask about this record" box has nothing to point at here; it would be a second thing to read */
+#app.plas-on #ask-panel { display: none; }
+#app.plas-story #view-controls { display: none; }
 
-/* ---- player ---- */
-#plas-player { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.plas-transport { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.plas-transport-2 { margin-top: 6px; }
-.plas-tbtn { width: 40px; height: 40px; font-size: 14px; }
-.plas-play { background: var(--accent); color: #0b0c10; border-color: transparent; }
-.plas-play:hover { background: var(--accent); filter: brightness(1.08); }
-.plas-speeds { display: inline-flex; gap: 4px; margin-left: 4px; }
-.plas-speed { min-width: 40px; min-height: 32px; padding: 4px 8px; }
-.plas-transport-2 .text-btn { min-height: 32px; }
-.plas-readout { color: var(--ink-2); margin: 10px 0 6px; font-size: 11.5px; }
-.plas-chart { display: block; width: 100%; height: 96px; border-radius: 8px; background: rgba(0,0,0,0.28); }
-.plas-axes { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 11px; margin-top: 3px; }
-.plas-chart-note { font-size: 11.5px !important; margin: 4px 0 8px; }
-
-/* ---- stage list ---- */
-.plas-stages { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.plas-stage {
-  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: var(--radius-sm);
-  border: 1px solid transparent; cursor: pointer; transition: background .2s, border-color .2s;
+/* ---- the story card ---- */
+.plas-card {
+  position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 16;
+  width: min(560px, calc(100vw - 24px)); max-height: min(52vh, 460px);
+  display: flex; flex-direction: column; padding: 16px 20px 14px; border-radius: var(--radius);
+  background: rgba(13,14,22,0.9); animation: plas-card-in .45s ease-out both;
 }
-.plas-stage:hover { background: rgba(255,255,255,0.04); }
-.plas-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.plas-stage.active { background: rgba(236,143,208,0.07); border-color: rgba(236,143,208,0.45); }
-.plas-stage-head { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 500; }
-.plas-stage-n { color: var(--ink-3); font-size: 11px; min-width: 12px; }
-.plas-moon { color: #c8beff; font-size: 12px; }
-.plas-stage-mechs { display: flex; gap: 4px; flex-wrap: wrap; }
-.plas-stage-text { color: var(--ink-3); font-size: 12px; line-height: 1.45; display: none; }
-.plas-stage.active .plas-stage-text { display: block; color: var(--ink-2); }
-.plas-new { animation: plas-in .5s ease-out both; }
-@keyframes plas-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-/* mechanism pills: one hue per mechanism, all tinted (no pure grey) */
-.plas-mech { display: inline-block; font: 500 10.5px var(--font); padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
-.plas-mech-hebbian_ltp { color: #ffd9a0; border-color: rgba(255,210,122,.45); background: rgba(255,210,122,.07); }
-.plas-mech-ltd { color: #b8c0dc; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
-.plas-mech-dopamine_gated { color: #d9c6ff; border-color: rgba(180,140,255,.5); background: rgba(180,140,255,.08); }
-.plas-mech-error_driven { color: #a7eee8; border-color: rgba(94,225,214,.45); background: rgba(94,225,214,.06); }
-.plas-mech-replay_consolidation { color: #c8beff; border-color: rgba(150,140,240,.5); background: rgba(120,110,220,.1); }
-
-/* ---- details ---- */
-.plas-details { margin-top: 12px; }
-.plas-details h3 { margin-top: 10px !important; }
-.plas-details .label .badge { margin-left: 4px; font-size: 10.5px; padding: 0 6px; }
-.plas-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.plas-table th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
-.plas-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-2); }
-.plas-table td .muted { font-size: 11px; }
-.plas-table .badge { font-size: 10px; padding: 0 5px; }
-
-/* ---- caption chip on the stage ---- */
-.plas-caption {
-  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 16;
-  max-width: min(560px, calc(100vw - var(--panel-w) - var(--explain-w) - 72px));
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px; border-radius: 999px;
-  font-size: 13px; color: var(--ink); animation: plas-cap-in .3s ease-out both;
+#app.plas-on:not(.panel-collapsed) .plas-card {
+  left: calc(50% + (var(--panel-w) + 12px) / 2); width: min(560px, calc(100vw - var(--panel-w) - 48px));
 }
-@keyframes plas-cap-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.plas-cap-label { font-weight: 500; }
-.plas-cap-why { color: var(--ink-3); font-size: 12px; }
-.plas-cap-text { color: var(--ink-2); }
-.plas-back { padding: 4px 10px; min-height: 28px; }
+@keyframes plas-card-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.plas-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 2px; }
+.plas-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.plas-step { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
+.plas-fixed { flex: none; font-size: 10.5px; }
+.plas-title { font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1.2; margin: 2px 0 6px; color: var(--ink); text-wrap: balance; }
+.plas-hero { font-size: 22px; margin: 4px 0 14px; }
+.plas-takeaway { font-size: 19px; }
+.plas-kicker { color: var(--accent); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; margin: 0; }
+.plas-hook { color: var(--ink-3); font-style: italic; font-size: 13.5px; margin: 0 0 2px; }
+.plas-plain { color: var(--ink); font-size: 15.5px; line-height: 1.5; margin: 0 0 10px; max-width: 60ch; }
+.plas-small { color: var(--ink-3); font-size: 12px; line-height: 1.45; margin: 6px 0 0; }
+.plas-note { border-left: 2px solid var(--accent); padding: 6px 10px; margin: 0 0 10px; color: var(--ink-2); background: rgba(255,255,255,0.03); border-radius: 0 8px 8px 0; font-size: 13px; }
+.plas-refusal { border-left-color: var(--danger-ink, #ff8a96); }
+.plas-why { color: var(--ink-2); font-size: 13px; margin: 6px 0 0; }
 
-/* ---- close-up labels and reduced-motion fade ---- */
+/* what changed: name, plain mechanism words, a before -> after bar (no numbers on the card) */
+.plas-changes { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
+.plas-chg-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--ink-2); }
+.plas-chg-name { color: var(--ink); font-weight: 500; }
+.plas-chg-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.plas-meter { position: relative; flex: 1; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+.plas-meter-was, .plas-meter-now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.plas-meter-now { background: var(--accent); transition: width 2.2s cubic-bezier(.45,0,.55,1); }
+/* where the connection started: a faint fill and a small line, drawn over the bar */
+.plas-meter-was { z-index: 1; background: rgba(255,255,255,0.10); border-right: 2px solid rgba(255,255,255,0.75); }
+.plas-chg-up .plas-meter-was { background: transparent; }
+.plas-chg-down .plas-meter-now { background: #7f8cc0; }
+.plas-chg-none .plas-meter-now { background: #6b7390; }
+.plas-chg-dir { flex: none; width: 82px; font-size: 12px; color: var(--ink-3); opacity: 0; transition: opacity .6s ease .8s; }
+.plas-learned .plas-chg-dir, .plas-card-end .plas-chg-dir { opacity: 1; }
+.plas-chg-up .plas-chg-dir { color: #ffd9a0; }
+.plas-chg-down .plas-chg-dir { color: #b8c0dc; }
+.plas-pill { display: inline-block; font: 500 11px var(--font); padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(236,143,208,.4); color: #f3c9e7; background: rgba(236,143,208,.07); white-space: nowrap; }
+.plas-pill-down { color: #c3cae3; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
+.plas-pill-none { color: var(--ink-3); border-color: var(--line); background: transparent; }
+
+/* buttons */
+.plas-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); flex: none; }
+.plas-foot .plas-next { margin-left: auto; }
+.plas-foot-end { flex-wrap: wrap; }
+.plas-btn { min-height: 36px; padding: 7px 16px; font-size: 13px; }
+.plas-btn[disabled] { opacity: .45; cursor: default; }
+.plas-next { min-width: 96px; }
+.plas-nudge { animation: plas-nudge 2.4s ease-in-out infinite; }
+@keyframes plas-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(236,143,208,0); } 50% { box-shadow: 0 0 0 6px rgba(236,143,208,.22); } }
+.plas-quiet { background: transparent; border: 0; color: var(--ink-2); font: 500 13px var(--font); padding: 6px 2px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.plas-quiet:hover { color: var(--ink); }
+.plas-foot .plas-quiet { padding: 6px 4px; }
+.plas-zoomrow { margin: 10px 0 2px; }
+.plas-short { display: none; }
+/* compact row (end card): name | bar | direction on one line */
+.plas-chg-compact { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.plas-chg-compact .plas-chg-row { display: contents; }
+.plas-chg-compact .plas-chg-dir { width: 74px; }
+.plas-zoom { border-color: rgba(236,143,208,.45); }
+
+/* "More" fold */
+.plas-more { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.plas-more > summary { cursor: pointer; color: var(--ink-3); font-size: 12.5px; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.plas-more > summary::-webkit-details-marker { display: none; }
+.plas-more > summary::after { content: '▾'; font-size: 11px; transition: transform .2s; }
+.plas-more[open] > summary::after { transform: rotate(180deg); }
+.plas-more p { margin: 6px 0; line-height: 1.5; }
+.plas-more-h { color: var(--ink-3); font-size: 11px !important; letter-spacing: .06em; text-transform: uppercase; margin-top: 10px !important; }
+.plas-words { margin: 4px 0; padding-left: 18px; }
+.plas-words li { margin-bottom: 2px; }
+.plas-auto { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; color: var(--ink-2); cursor: pointer; }
+.plas-ev { margin: 10px 0 0; }
+
+/* start screen: two big story choices, a quiet "write your own" */
+.plas-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plas-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-radius: var(--radius-sm, 10px);
+  border: 1px solid rgba(236,143,208,.4); background: rgba(236,143,208,.07); color: var(--ink); cursor: pointer; text-align: left;
+  font: 500 15px var(--font); transition: background .2s, border-color .2s;
+}
+.plas-choice:hover, .plas-choice:focus-visible { background: rgba(236,143,208,.14); border-color: var(--accent); }
+.plas-choice-s { color: var(--ink-3); font-size: 12.5px; font-weight: 400; }
+.plas-own-toggle { margin-top: 12px; }
+.plas-own { margin-top: 8px; }
+.plas-own-row { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ← Stories */
+.plas-home { position: absolute; top: calc(var(--topbar-h) + 24px); left: 12px; z-index: 16; }
+#app.plas-on:not(.panel-collapsed) .plas-home { display: none; }
+
+/* ---- plain tags pinned to the brain ---- */
+#plas-tags { position: absolute; inset: 0; pointer-events: none; z-index: 13; transition: opacity .4s; }
+#plas-tags.off { opacity: 0; }
+.plas-tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 22px; height: 24px; padding: 0 9px;
+  border-radius: 999px; background: rgba(10,11,18,0.72); border: 1px solid rgba(236,143,208,0.35); color: var(--ink);
+  will-change: transform; transition: opacity .4s;
+}
+.plas-tag-dim { opacity: .45; }
+.plas-tag-link { font-weight: 600; font-size: 11.5px; }
+.plas-tag-up { color: #ffd9a0; border-color: rgba(255,210,122,.55); }
+.plas-tag-down { color: #c3cae3; border-color: rgba(120,132,170,.6); }
+.plas-tag-none { color: var(--ink-3); border-color: var(--line); }
+
+/* ---- close-up labels (one or two at a time) and reduced-motion fade ---- */
 #plas-labels { position: absolute; inset: 0; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .35s; }
 #plas-labels.on { opacity: 1; }
 .plas-label {
-  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11.5px; color: var(--ink);
-  padding: 2px 8px; border-radius: 999px; background: rgba(10,11,18,0.7); border: 1px solid rgba(236,143,208,0.35);
-  margin: -11px 0 0 0; will-change: transform;
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12.5px; color: var(--ink);
+  padding: 2px 9px; border-radius: 999px; background: rgba(10,11,18,0.78); border: 1px solid rgba(236,143,208,0.45);
+  margin: -11px 0 0 0; will-change: transform; opacity: 0; transition: opacity .6s;
 }
+.plas-label.on { opacity: 1; }
 .plas-label-r { margin-left: 14px; }
 .plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(236,143,208,0.55); }
 .plas-label-r::before { right: 100%; }
@@ -855,21 +900,45 @@ textarea.sc-input {
 #plas-fade { position: absolute; inset: 0; z-index: 12; background: #080910; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
 #plas-fade.on { opacity: 1; }
 
+/* ---- details panel ---- */
+.plas-panel-foot { margin-top: 16px; font-size: 12px; }
+.plas-chart { display: block; width: 100%; height: 96px; border-radius: 8px; background: rgba(0,0,0,0.28); }
+.plas-chart-note { font-size: 11.5px !important; margin: 4px 0 8px; }
+.plas-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.plas-table th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.plas-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.plas-table td .muted { font-size: 11px; }
+.plas-table .badge { font-size: 10px; padding: 0 5px; }
+#side-panel-body .slider-row .label .badge { margin-left: 4px; font-size: 10.5px; padding: 0 6px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .plas-new, .plas-caption { animation: none; }
+  .plas-card, .plas-nudge { animation: none; }
+  .plas-meter-now { transition: width .3s linear; }
+  .plas-chg-dir, .plas-label, #plas-tags, .plas-tag { transition: none; }
 }
 
-@media (max-width: 900px) {
-  .plas-caption { max-width: calc(100vw - 24px); }
-}
+/* phones: the card is a bottom sheet (at most 38% of the height); Back / Next stay in reach */
 @media (max-width: 760px) {
-  .plas-caption {
-    left: 12px; right: 12px; transform: none; bottom: auto; top: calc(var(--topbar-h) + 22px);
-    max-width: none; border-radius: var(--radius); padding: 7px 12px; font-size: 12.5px;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  #app.plas-on #view-controls { display: none; }
+  .plas-card, #app.plas-on:not(.panel-collapsed) .plas-card {
+    left: 0; right: 0; bottom: 0; width: auto; transform: none; max-height: 38vh; max-height: 38dvh;
+    padding: 12px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
   }
-  .plas-caption .plas-mech { margin-left: 4px; }
-  @keyframes plas-cap-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes plas-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .plas-title { font-size: 18px; }
+  .plas-hero { font-size: 17px; margin-bottom: 10px; }
+  .plas-plain { font-size: 14.5px; margin-bottom: 8px; }
+  .plas-choice { padding: 10px 12px; font-size: 14px; }
+  .plas-foot { margin-top: 8px; padding-top: 8px; }
+  .plas-btn { min-height: 44px; }
+  .plas-next { min-width: 110px; }
+  .plas-chg-dir { width: 74px; }
+  .plas-long { display: none; }
+  .plas-short { display: inline; }
+  .plas-foot { gap: 6px; }
+  .plas-tag { font-size: 11px; height: 22px; line-height: 20px; padding: 0 7px; }
+  .plas-label { font-size: 11.5px; }
 }
 
 
@@ -2568,77 +2637,120 @@ const PATHWAYS = [
 // ===================== data/plasticity-examples.js =====================
 // Plasticity mode's built-in stories: three hand-written archetypes in exactly the schema the language
 // model is asked for (so they go through the same validator and the same animation), plus the honesty
-// fields a template owes the reader. Only the first two are offered as example chips; the third exists
-// so the tiny no-key heuristic can cover "a cue predicts a reward". Deliberately small: generating a
-// story for the reader's own words is the main path, and it needs their OpenRouter key.
+// fields a template owes the reader. Only the first two are offered as story cards; the third exists
+// so the tiny no-key heuristic can cover "a cue predicts a reward".
+//
+// Every story has two levels of text. The plain level (`hook`, stage `label` / `plain`, link `role`,
+// `takeaway`, `sure_plain`) is what a curious beginner reads by default: everyday words, no
+// abbreviations. The detail level (stage `text`, `takeaway_detail`, `tier_reason`, `caveat`) carries
+// the proper terms and the citations, one tap away under "More". Plain words, never wrong words.
 
 const PLX_ARCHETYPES = [
-  { id: 'name', chip: 'Learning a new name', kind: 'fact',
+  { id: 'name', chip: 'Learning a new name', sub: 'a fact', kind: 'fact',
     title: 'Learning a new friend\'s name',
+    hook: 'You meet someone new and hear their name.',
     evidence_tier: 'human_direct',
+    sure_plain: 'That the memory hub is needed to learn new facts is shown in people whose memory hub was damaged. The picture of single connections getting stronger comes mostly from animal brain tissue. Whether old memories ever stop needing the hub is still debated.',
     tier_reason: 'That the hippocampus is needed is shown in patients (H.M., Scoville & Milner 1957); the synapse-level LTP picture comes from rodent slices (Bliss & Lømo 1973).',
     caveat: 'Whether memories ever fully stop needing the hippocampus is still debated (standard consolidation vs multiple-trace theory).',
     links: [
-      { id: 'L1', from: 'ffa', to: 'hippocampus', w0: 0.2, role: 'the face, into the memory index' },
-      { id: 'L2', from: 'wernicke', to: 'hippocampus', w0: 0.2, role: 'the spoken name, into the index' },
-      { id: 'L3', from: 'ffa', to: 'wernicke', w0: 0.1, role: 'face to name, cortex to cortex (via temporal relays)' }],
+      { id: 'L1', from: 'ffa', to: 'hippocampus', w0: 0.2, role: 'face → memory hub' },
+      { id: 'L2', from: 'wernicke', to: 'hippocampus', w0: 0.2, role: 'heard name → memory hub' },
+      { id: 'L3', from: 'ffa', to: 'wernicke', w0: 0.1, role: 'face → name, a direct link' }],
     stages: [
-      { label: 'Hearing it once', repeats: 1, sleep: false,
+      { label: 'You hear it once', repeats: 1, sleep: false,
         changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.7 }, { link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.7 }],
-        text: 'Face and name arrive together, so the hippocampus links them: connections used at the same moment get stronger (LTP).' },
-      { label: 'Using the name', repeats: 2, sleep: false,
+        plain: 'The face and the name arrive at the same moment, so the links carrying both into the memory hub get stronger.',
+        text: 'The memory hub is the hippocampus; the face comes from the fusiform face area, the name from Wernicke\'s area. Connections active at the same moment strengthen: long-term potentiation (LTP).' },
+      { label: 'You say it back', repeats: 2, sleep: false,
         changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.4 }, { link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.4 }],
-        text: 'Saying the name back (retrieval practice) re-activates the same links and strengthens them further.' },
+        plain: 'Each time you say the name, the same links fire again and get a little stronger.',
+        text: 'Recalling the name (retrieval practice) likely re-activates the same face and word inputs to the hippocampus, strengthening them further (LTP).' },
       { label: 'That night, asleep', repeats: 2, sleep: true,
         changes: [{ link: 'L3', dir: 'up', mech: 'replay_consolidation', amount: 0.6 }],
-        text: 'During deep sleep the hippocampus replays the pairing, and the direct cortical link slowly strengthens (systems consolidation).' },
+        plain: 'While you sleep, the memory hub replays the face and the name, and a direct face-to-name link slowly grows.',
+        text: 'In deep sleep the hippocampus replays recent experiences (memory replay). This is thought to help the cortex link face and name more directly (systems consolidation).' },
       { label: 'A week later', repeats: 1, sleep: false,
         changes: [{ link: 'L3', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }, { link: 'L1', dir: 'down', mech: 'ltd', amount: 0.3 }],
-        text: 'The cortex can now recall the name more on its own; the hippocampal link is needed less and fades a little.' }],
-    takeaway: 'New facts are bound by the hippocampus first, then copied into cortex during sleep.',
-    rationale: 'Built-in template, written by hand for this app. It follows the textbook consolidation account.' },
+        plain: 'Now the face can bring up the name more on its own, so the link into the memory hub fades a little.',
+        text: 'Recall leans more on the direct cortical route, and the hippocampal input fades somewhat (long-term depression, LTD). How complete this hand-over is remains debated.' }],
+    takeaway: 'A new name is first held by a memory hub. With sleep and use, the rest of the brain learns it too.',
+    takeaway_detail: 'Hippocampus first, then systems consolidation into the cortex. Evidence: patient H.M. and rodent LTP studies; how complete the hand-over is remains debated.',
+    rationale: 'Built-in example, written by hand for this app. It follows the textbook consolidation account.' },
 
-  { id: 'bike', chip: 'Riding a bike', kind: 'skill',
+  { id: 'bike', chip: 'Riding a bike', sub: 'a skill', kind: 'skill',
     title: 'Learning to ride a bike',
+    hook: 'You get on a bike for the first time.',
     evidence_tier: 'animal_inferred',
+    sure_plain: 'Most of this comes from animal studies of eye movements, reaching and lever pressing. Nobody has studied bike riding connection by connection.',
     tier_reason: 'Cerebellar error-driven learning and dopamine-gated corticostriatal plasticity come mainly from animal studies of eye movements, reaching and lever pressing.',
     caveat: 'Bike riding itself has never been studied synapse by synapse. Inside the cerebellum the change is mostly LTD at parallel-fibre synapses; here it is drawn on the input link.',
     links: [
-      { id: 'L1', from: 's1', to: 'cerebellum', w0: 0.4, role: 'balance and touch feedback in (via brainstem)' },
-      { id: 'L2', from: 'cerebellum', to: 'm1', w0: 0.2, role: 'timing corrections out (via thalamus)' },
-      { id: 'L3', from: 'm1', to: 'striatum', w0: 0.2, role: 'which movement to pick' }],
+      { id: 'L1', from: 's1', to: 'cerebellum', w0: 0.4, role: 'body feel → balance centre' },
+      { id: 'L2', from: 'cerebellum', to: 'm1', w0: 0.2, role: 'timing fixes → movement area' },
+      { id: 'L3', from: 'm1', to: 'striatum', w0: 0.2, role: 'movement area → habit hub' }],
     stages: [
-      { label: 'Wobbly first tries', repeats: 3, sleep: false,
-        changes: [{ link: 'L1', dir: 'down', mech: 'error_driven', amount: 0.6 }, { link: 'L3', dir: 'up', mech: 'dopamine_gated', amount: 0.5 }],
-        text: 'Each wobble is an error signal; the cerebellum weakens the inputs that led to it. Staying up feels better than expected, so dopamine helps the good choices stick.' },
+      { label: 'Wobbles', repeats: 2, sleep: false,
+        changes: [{ link: 'L1', dir: 'down', mech: 'error_driven', amount: 0.6 }],
+        plain: 'Each wobble is a mistake, and a mistake signal weakens the links that led to it. Weakening is part of learning too.',
+        text: 'The error reaches the cerebellum (through climbing fibres) and weakens inputs active just before the mistake: error-driven learning. In the cerebellum this is mostly LTD at parallel-fibre synapses.' },
+      { label: 'Staying up feels good', repeats: 2, sleep: false,
+        changes: [{ link: 'L3', dir: 'up', mech: 'dopamine_gated', amount: 0.5 }],
+        plain: 'Staying up is better than you expected. That good surprise helps the moves that worked get stronger.',
+        text: 'A better-than-expected outcome brings a burst of dopamine, which lets recently active motor cortex → striatum connections strengthen (a three-factor rule). The evidence is mostly from animals.' },
       { label: 'Getting the hang of it', repeats: 3, sleep: false,
         changes: [{ link: 'L2', dir: 'up', mech: 'hebbian_ltp', amount: 0.5 }, { link: 'L3', dir: 'up', mech: 'dopamine_gated', amount: 0.4 }],
-        text: 'Corrections now arrive on time, and the routes that keep you balanced get stronger with every ride.' },
-      { label: 'Automatic', repeats: 2, sleep: false,
+        plain: 'Timing fixes now arrive on time, and the links that keep you balanced get stronger with every ride.',
+        text: 'Cerebellar output to motor cortex (through the thalamus) is drawn strengthening (LTP), and dopamine keeps reinforcing the motor cortex → striatum route.' },
+      { label: 'It runs on its own', repeats: 2, sleep: false,
         changes: [{ link: 'L3', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }],
-        text: 'With enough practice the movement becomes a habit: it runs without needing a reward or much attention.' }],
-    takeaway: 'Skills are tuned by errors (cerebellum) and rewards (striatum), not by the hippocampus.',
-    rationale: 'Built-in template, written by hand for this app. H.M. could still learn new motor skills (mirror drawing, Milner 1962), which is why this route avoids the hippocampus.' },
+        plain: 'After many rides the movement becomes a habit. It runs with little attention and no longer needs the good surprise.',
+        text: 'With lots of practice, control is thought to shift toward habit circuits in the striatum that no longer depend on reward (drawn as LTP on motor cortex → striatum).' }],
+    takeaway: 'Skills are tuned by mistakes and good surprises, mostly without the memory hub that holds names.',
+    takeaway_detail: 'Cerebellar error-driven learning and dopamine-gated learning in the striatum. Patient H.M. could still learn a new motor skill (mirror drawing, Milner 1962) without his hippocampi.',
+    rationale: 'Built-in example, written by hand for this app. H.M. could still learn new motor skills (mirror drawing, Milner 1962), which is why this route avoids the hippocampus.' },
 
-  { id: 'bell', chip: null, kind: 'association',
+  { id: 'bell', chip: null, sub: 'a link', kind: 'association',
     title: 'Learning that a cue predicts a reward',
+    hook: 'You hear a bell, and then food arrives.',
     evidence_tier: 'animal_inferred',
+    sure_plain: 'This comes mostly from animal studies of reward signals. Brain scans in people show similar signals, but the connection-level story is inferred from animals.',
     tier_reason: 'Dopamine neurons shift their firing from reward to cue as learning proceeds in monkeys (Schultz et al. 1997); amygdala cue learning comes from rodent conditioning.',
     caveat: 'Human imaging shows similar signals, but the synaptic story is inferred from animals.',
     links: [
-      { id: 'L1', from: 'a1', to: 'amygdala', w0: 0.15, role: 'the sound, into the value system' },
-      { id: 'L2', from: 'amygdala', to: 'nucleus_accumbens', w0: 0.2, role: 'cue value to motivation' },
-      { id: 'L3', from: 'vta', to: 'nucleus_accumbens', w0: 0.3, role: 'dopamine "better than expected"' }],
+      { id: 'L1', from: 'a1', to: 'amygdala', w0: 0.15, role: 'the sound → emotion hub' },
+      { id: 'L2', from: 'amygdala', to: 'nucleus_accumbens', w0: 0.2, role: 'emotion hub → reward hub' },
+      { id: 'L3', from: 'vta', to: 'nucleus_accumbens', w0: 0.3, role: 'good-surprise signal → reward hub' }],
     stages: [
       { label: 'Bell, then food', repeats: 3, sleep: false,
         changes: [{ link: 'L1', dir: 'up', mech: 'dopamine_gated', amount: 0.6 }, { link: 'L2', dir: 'up', mech: 'dopamine_gated', amount: 0.5 }],
-        text: 'Food after the bell is a pleasant surprise; the dopamine burst lets the bell\'s connections strengthen.' },
+        plain: 'Food after the bell is a nice surprise. That surprise lets the bell\'s links get stronger.',
+        text: 'Food after the bell is better than expected; the dopamine burst lets the bell\'s connections into the amygdala and nucleus accumbens strengthen (a three-factor rule).' },
       { label: 'The bell alone', repeats: 2, sleep: false,
         changes: [{ link: 'L1', dir: 'up', mech: 'hebbian_ltp', amount: 0.3 }, { link: 'L3', dir: 'down', mech: 'dopamine_gated', amount: 0.3 }],
-        text: 'Now the bell itself predicts food, so the food is no longer a surprise and the dopamine response to it shrinks.' }],
-    takeaway: 'Learning is driven by surprise: once a reward is predicted, it teaches less.',
-    rationale: 'Built-in template, written by hand for this app.' },
+        plain: 'Now the bell predicts the food, so the food is no longer a surprise and its signal shrinks.',
+        text: 'Once the bell predicts food, the dopamine response to the food itself shrinks (reward prediction error).' }],
+    takeaway: 'Surprise drives learning: once a reward is expected, it teaches less.',
+    takeaway_detail: 'Reward prediction error: dopamine neurons fire for unexpected rewards and shift to the cue once it predicts them (Schultz et al. 1997).',
+    rationale: 'Built-in example, written by hand for this app.' },
 ];
+
+/**
+ * Plain, everyday names for every region the app knows, used on screen instead of the science name
+ * (which moves to "More"). The app maps ids to these itself, so a language model cannot put
+ * "dlPFC" back on screen. Short enough to sit on a 3D label.
+ */
+const PLX_PLAIN_NAMES = Object.freeze({
+  v1: 'Main vision area', v4: 'Colour vision area', mt_v5: 'Motion vision area', ffa: 'Face area',
+  a1: 'Hearing area', wernicke: 'Word area', broca: 'Speech area', s1: 'Body-sense area',
+  m1: 'Movement area', ppc: 'Where-things-are area', dlpfc: 'Planning area', vmpfc_ofc: 'Value area',
+  acc: 'Mistake-checking area', insula: 'Body-feelings area', corpus_callosum: 'Bridge between halves',
+  thalamus: 'Relay station', hypothalamus: 'Body-control hub', amygdala: 'Emotion hub',
+  hippocampus: 'Memory hub', striatum: 'Habit hub', globus_pallidus: 'Movement brake',
+  stn: 'Stop switch', nucleus_accumbens: 'Reward hub', vta: 'Good-surprise signal source',
+  substantia_nigra: 'Movement-signal source', cerebellum: 'Balance & timing centre',
+  locus_coeruleus: 'Alertness source', raphe_nuclei: 'Mood-signal source',
+});
 
 const PLX_SKILL_WORDS = ['ride', 'riding', 'bike', 'bicycle', 'swim', 'swimming', 'drive', 'driving', 'play', 'playing',
   'piano', 'guitar', 'dance', 'dancing', 'type', 'typing', 'throw', 'kick', 'juggle', 'juggling', 'skate', 'skating',
@@ -2663,9 +2775,9 @@ function plxHits(text, words) {
 }
 
 /**
- * The no-key fallback: count keyword hits and hand back the closest of the three templates. It never
- * pretends to have analysed the reader's words — the title says "Template:".
- * @returns {object} a deep copy of one archetype, with title 'Template: …', source 'local', matchedTo id
+ * The no-key fallback: count keyword hits and hand back the closest of the three examples. It never
+ * pretends to have analysed the reader's words — the title says "Example:".
+ * @returns {object} a deep copy of one archetype, with title 'Example: …', source 'local', matchedTo id
  */
 function plxLocalPick(text) {
   const t = plxFold(text);
@@ -2677,11 +2789,11 @@ function plxLocalPick(text) {
   return plxTemplate(id);
 }
 
-/** A deep copy of one archetype by id (falls back to the first), marked as a template. */
+/** A deep copy of one archetype by id (falls back to the first), marked as a hand-written example. */
 function plxTemplate(id) {
   const a = PLX_ARCHETYPES.find((x) => x.id === id) || PLX_ARCHETYPES[0];
   const c = JSON.parse(JSON.stringify(a));
-  c.title = 'Template: ' + a.title;
+  c.title = 'Example: ' + a.title;
   c.source = 'local';
   c.matchedTo = a.id;
   return c;
@@ -4304,19 +4416,86 @@ const PLL_MAX_LINE = 2000;
 const PLL_MAX_CONTENT = 24000;
 const PLL_KINDS = ['fact', 'skill', 'habit', 'association', 'other'];
 
-/** The five mechanisms, with the direction a change of that kind must have (null = either). */
+/**
+ * The five mechanisms, with the direction a change of that kind must have (null = either).
+ * `plain` is what the reader sees on screen; `name` (the science term) only appears under "More".
+ */
 const PLL_MECHS = Object.freeze({
-  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'Long-term potentiation',
-    line: 'Long-term potentiation: a connection used while its target is active gets stronger.' },
-  ltd: { dir: 'down', short: 'LTD', name: 'Long-term depression',
-    line: 'Long-term depression: a connection that isn’t helping gets weaker.' },
-  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'Three-factor learning rule',
-    line: 'The change only sticks if a dopamine “better than expected” signal arrives soon after.' },
-  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'Error-driven learning',
-    line: 'A mistake sends an error signal that weakens the connections behind it.' },
-  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'Memory replay',
-    line: 'While you sleep, the hippocampus replays the day and cortex slowly learns it.' },
+  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'long-term potentiation (LTP)', plain: 'used together → stronger',
+    line: 'Links that are used at the same moment get stronger.' },
+  ltd: { dir: 'down', short: 'LTD', name: 'long-term depression (LTD)', plain: 'used less → weaker',
+    line: 'A link that is used less, or at the wrong moment, gets weaker.' },
+  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'dopamine-gated (three-factor) learning',
+    plain: 'a good surprise makes it stick', plainDown: 'no surprise → weaker',
+    line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after.' },
+  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'error-driven learning', plain: 'mistakes tune it',
+    line: 'A mistake signal weakens the links that led to it.' },
+  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'memory replay and consolidation', plain: 'replayed in sleep',
+    line: 'During sleep the memory hub replays the day, and the rest of the brain slowly learns it.' },
 });
+
+/** The on-screen words for one change: plain, direction-aware, never an abbreviation. */
+function pllMechPlain(mech, dir) {
+  const m = PLL_MECHS[mech];
+  if (!m) return dir === 'down' ? 'gets weaker' : 'gets stronger';
+  return dir === 'down' && m.plainDown ? m.plainDown : m.plain;
+}
+
+const PLL_MAX_PLAIN = 140;
+const PLL_MAX_DETAIL = 240;
+const PLL_MAX_HOOK = 90;
+
+/** Drop bracketed asides ("(LTP)") from a plain line and tidy the spaces they leave. */
+function pllStripAsides(s) {
+  return String(s == null ? '' : s).replace(/\s*[([][^()[\]]*[)\]]/g, '').replace(/[()[\]]/g, '')
+    .replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+/** Cap at max characters, cutting at a sentence end if one is near, else at a word, with "…". */
+function pllCapSentence(s, max) {
+  const t = String(s == null ? '' : s).trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  let cut = -1;
+  const re = /[.!?](?=\s)/g;
+  let m;
+  while ((m = re.exec(head))) cut = m.index + 1;
+  if (cut >= Math.min(40, max / 2)) return t.slice(0, cut).trim();
+  const sp = head.lastIndexOf(' ', max - 2);
+  return (sp > max / 2 ? t.slice(0, sp) : t.slice(0, max - 1)).replace(/[\s,;:]+$/, '') + '…';
+}
+
+/**
+ * A plain sentence for one change, used when the model left out `plain`: never the science text,
+ * which would bring the jargon back onto the default level.
+ */
+function pllMechSentence(mech, dir) {
+  const up = dir !== 'down';
+  switch (mech) {
+    case 'hebbian_ltp': return 'These areas work at the same moment, so the link between them gets stronger.';
+    case 'ltd': return 'This link is used less, so it gets weaker.';
+    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'No good surprise comes, so this link gets weaker.';
+    case 'error_driven': return up ? 'A mistake signal tunes this link, and here it gets stronger.' : 'A mistake signal weakens the link that led to the mistake.';
+    case 'replay_consolidation': return 'During sleep the memory hub replays the day, and this link slowly gets stronger.';
+    default: return up ? 'This link gets stronger with practice.' : 'This link gets weaker.';
+  }
+}
+
+/**
+ * The plain line for a stage: the model's `plain`, or else `fallback` (a plain sentence for the
+ * stage's first change), or, for old saved stories with neither, the first sentence of `text`.
+ * Bracketed terms are removed, and it is capped at a sentence boundary.
+ */
+function pllPlainLine(plain, text, fallback) {
+  let s = pllStripAsides(llmText(plain, 600));
+  if (!s && fallback) s = pllStripAsides(llmText(fallback, 600));
+  if (!s) {
+    const d = pllStripAsides(llmText(text, 600));
+    const m = d.match(/^.*?[.!?](?=\s|$)/);
+    s = m ? m[0] : d;
+  }
+  return pllCapSentence(s, PLL_MAX_PLAIN);
+}
 
 const PLL_SYNONYMS = {
   ltp: 'hebbian_ltp', stdp: 'hebbian_ltp', hebbian: 'hebbian_ltp', hebbian_ltp: 'hebbian_ltp',
@@ -4334,33 +4513,38 @@ function pllSystemPrompt(lesions) {
   const lesionLine = ids.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
     : '';
-  return `You are a neuroscience educator writing for CogniGraph, an educational 3D brain. The reader describes something being learned. You reply with a short, plausible teaching story of HOW CONNECTIONS BETWEEN BRAIN REGIONS CHANGE with practice. The app animates your story and computes the numbers itself; you only choose the regions, the connections, the mechanisms and the words.
+  return `You write short teaching stories for CogniGraph, an educational 3D brain. The reader describes something they are learning. You reply with a plausible story of HOW CONNECTIONS BETWEEN BRAIN REGIONS CHANGE with practice. The app animates your story and computes every number itself; you only choose the regions, the connections, the mechanisms and the words.
 
-ALLOWED REGION IDS — use only these, spelled exactly. Any other id is discarded by the app.
+READER: a curious beginner, about 15 years old, who knows only that brain cells connect and that connections get stronger with use. Every stage has two levels of text: "plain" (shown by default) and "text" (shown only when the reader taps "More").
+
+ALLOWED REGION IDS — use only these, spelled exactly. Any other id is discarded by the app. The app shows each region to the reader by an everyday name ("memory hub", "face area"), so never rely on the reader knowing a region's science name.
 ${llmRegionCatalogue()}${lesionLine}
 
 ALLOWED MECHANISMS (use these exact names)
-  hebbian_ltp — long-term potentiation: a connection used while its target is active gets stronger ("cells that fire together wire together")
-  ltd — long-term depression: a connection that is unused or mistimed gets weaker
-  dopamine_gated — three-factor learning: a strengthening that only sticks if a dopamine "better than expected" signal arrives soon after
-  error_driven — an error signal (for example climbing fibres in the cerebellum) adjusts the connections that produced a mistake
-  replay_consolidation — during sleep or rest the hippocampus replays the episode and cortical connections slowly strengthen
+  hebbian_ltp — links used at the same moment get stronger
+  ltd — a link that is used less, or at the wrong moment, gets weaker
+  dopamine_gated — a strengthening that only sticks if a better-than-expected outcome (a good surprise) follows soon after
+  error_driven — a mistake signal adjusts the links that led to the mistake
+  replay_consolidation — during sleep the memory hub replays the day and other links slowly strengthen
 
 OUTPUT — JSON Lines: one complete JSON object per line, no markdown fences, no text before, between or after the lines. Write the lines in this order:
-{"t":"meta","title":"short name","kind":"fact","confidence":0.5}
-{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face into the memory index"}
-{"t":"stage","label":"First try","repeats":2,"sleep":false,"changes":[{"link":"L1","dir":"up","mech":"hebbian_ltp","amount":0.6}],"text":"One or two plain sentences."}
-{"t":"end","takeaway":"One sentence the reader should remember.","rationale":"Two hedged sentences on why these regions and mechanisms."}
+{"t":"meta","title":"short name","hook":"You meet someone new and hear their name.","kind":"fact","confidence":0.5}
+{"t":"link","id":"L1","from":"ffa","to":"hippocampus","w0":0.2,"role":"face → memory hub"}
+{"t":"stage","label":"You hear it once","repeats":2,"sleep":false,"changes":[{"link":"L1","dir":"up","mech":"hebbian_ltp","amount":0.6}],"plain":"The face and the name arrive together, so the link into the memory hub gets stronger.","text":"The detail level, with the proper terms."}
+{"t":"end","takeaway":"One plain sentence the reader could repeat.","takeaway_detail":"The same idea with the proper terms.","rationale":"Two hedged sentences on why these regions and mechanisms."}
 
 RULES
-1. kind is one of: fact, skill, habit, association, other.
-2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay you mention in role). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role is at most 8 words.
-3. Then 2 to 6 stage lines in the order they happen. Each stage has 1 to 3 changes; every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
+1. kind is one of: fact, skill, habit, association, other. hook: one everyday moment from the reader's life, at most 90 characters, no brain words.
+2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role: at most 6 everyday words, no abbreviations.
+3. Then 2 to 6 stage lines in the order they happen. One change per stage where possible, at most two; the FIRST stage has exactly one change. Every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
 4. Use replay_consolidation only in a stage with "sleep":true. Use dopamine_gated only where a reward or a better-than-expected outcome actually occurs.
-5. text: at most 200 characters of plain English for a first-year student. Explain any technical term in the same sentence. label: at most 5 words.
-6. Hedge ("likely", "in most textbook accounts"). Do not invent numbers of synapses, percentages, concentrations or study results.
-7. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
-8. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+5. label: what the learner is doing, at most 5 everyday words ("You say it back"), never a mechanism name.
+6. plain: at most 2 short sentences and at most 25 words. Say which connection gets stronger or weaker and the everyday reason. In plain NEVER use abbreviations (LTP, LTD, FFA, M1, S1, PFC), Latin or science region names, or the words potentiation, depression, consolidation, synapse, synaptic, cortical, neurotransmitter, dopamine-gated, three-factor or climbing fibre. Call regions by what they do ("memory hub", "movement area", "balance and timing centre") and use "good surprise" and "mistake signal". Write it so a 15-year-old understands it on first reading.
+7. text: 1 or 2 sentences, at most 240 characters. Here give each proper term once, in brackets, after the idea, and name the real regions.
+8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
+9. Be honest: hedge with one word ("likely", "roughly") only where the plain sentence would otherwise be untrue. Do not invent numbers of synapses, percentages, concentrations or study results.
+10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
+11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
 }
 
 /* ---------- validation ---------- */
@@ -4395,7 +4579,7 @@ function pllNewState(opts = {}) {
     rounds: 0,
     end: null,
     accepted: 0,
-    dropped: { lines: 0, region_ids: 0, links: 0, changes: 0, stages: 0, capped: 0, coerced: 0 },
+    dropped: { lines: 0, region_ids: 0, links: 0, changes: 0, stages: 0, capped: 0, coerced: 0, trimmed: 0 },
   };
 }
 
@@ -4426,6 +4610,7 @@ function pllAcceptMeta(o, st) {
     ? kindRaw.trim().toLowerCase() : 'other';
   st.meta = {
     title: llmText(pllGet(o, 'title'), 80) || 'Your learning story',
+    hook: pllCapSentence(llmText(pllGet(o, 'hook'), 400), PLL_MAX_HOOK),
     kind,
     confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
   };
@@ -4500,11 +4685,17 @@ function pllAcceptStage(o, st) {
   if (repeats > room) repeats = room;
   if (repeats <= 0) { st.dropped.capped++; return null; }
   const n = st.stages.length + 1;
+  const rawText = llmText(pllGet(o, 'text'), 2000);
+  const rawPlain = pllStripAsides(llmText(pllGet(o, 'plain'), 2000));
+  const text = pllCapSentence(rawText, PLL_MAX_DETAIL);
+  const plain = pllPlainLine(pllGet(o, 'plain'), rawText, pllMechSentence(changes[0].mech, changes[0].dir));
+  if (text.length < rawText.length || (rawPlain && plain.length < rawPlain.length)) st.dropped.trimmed++;
   const stage = {
-    label: llmText(pllGet(o, 'label'), 40) || ('Stage ' + n),
+    label: llmText(pllGet(o, 'label'), 40) || ('Step ' + n),
     repeats,
     sleep: pllGet(o, 'sleep') === true || ctx.needsSleep,
-    text: llmText(pllGet(o, 'text'), 240),
+    plain,
+    text,
     changes,
   };
   st.rounds += repeats;
@@ -4515,7 +4706,8 @@ function pllAcceptStage(o, st) {
 function pllAcceptEnd(o, st) {
   if (st.end) return null;
   st.end = {
-    takeaway: llmText(pllGet(o, 'takeaway'), 160),
+    takeaway: pllCapSentence(pllStripAsides(llmText(pllGet(o, 'takeaway'), 600)), 160),
+    takeaway_detail: pllCapSentence(llmText(pllGet(o, 'takeaway_detail'), 600), PLL_MAX_DETAIL),
     rationale: llmText(pllGet(o, 'rationale'), 400),
   };
   return { type: 'end', item: st.end };
@@ -4563,12 +4755,16 @@ function pllAcceptLine(line, st) {
 function pllFinish(st, extra = {}) {
   const fields = [];
   const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
-  const meta = st.meta || { title: 'Your learning story', kind: 'other', confidence: 0.5 };
+  const meta = st.meta || { title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5 };
   screen(meta.title, 'title');
+  screen(meta.hook, 'hook');
   st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));
-  st.stages.forEach((s, i) => { screen(s.label, 'stages[' + i + '].label'); screen(s.text, 'stages[' + i + '].text'); });
-  const end = st.end || { takeaway: '', rationale: '' };
+  st.stages.forEach((s, i) => {
+    screen(s.label, 'stages[' + i + '].label'); screen(s.plain, 'stages[' + i + '].plain'); screen(s.text, 'stages[' + i + '].text');
+  });
+  const end = st.end || { takeaway: '', takeaway_detail: '', rationale: '' };
   screen(end.takeaway, 'takeaway');
+  screen(end.takeaway_detail, 'takeaway_detail');
   screen(end.rationale, 'rationale');
   const ok = st.links.length >= 1 && st.stages.length >= 1;
   const out = {
@@ -4577,12 +4773,14 @@ function pllFinish(st, extra = {}) {
     source: extra.source || 'llm',
     model: extra.model || null,
     title: meta.title,
+    hook: meta.hook || '',
     kind: meta.kind,
     confidence: meta.confidence,
     links: st.links.map((l) => ({ id: l.id, from: l.from, to: l.to, w0: l.w0, role: l.role, blocked: l.blocked })),
-    stages: st.stages.map((s) => ({ label: s.label, repeats: s.repeats, sleep: s.sleep, text: s.text,
+    stages: st.stages.map((s) => ({ label: s.label, repeats: s.repeats, sleep: s.sleep, plain: s.plain, text: s.text,
       changes: s.changes.map((c) => ({ link: c.link, dir: c.dir, mech: c.mech, amount: c.amount })) })),
     takeaway: end.takeaway,
+    takeaway_detail: end.takeaway_detail || '',
     rationale: end.rationale,
     dropped: Object.assign({}, st.dropped),
     screened: { flagged: fields.length > 0, fields },
@@ -4598,14 +4796,14 @@ function pllFeedObject(obj, st, emit) {
   if (Array.isArray(obj)) { for (const it of obj.slice(0, 64)) send(pllAcceptObject(it, st)); return; }
   if (!obj || typeof obj !== 'object') return;
   const meta = { t: 'meta' };
-  for (const k of ['title', 'kind', 'confidence']) if (pllHas(obj, k)) meta[k] = obj[k];
+  for (const k of ['title', 'hook', 'kind', 'confidence']) if (pllHas(obj, k)) meta[k] = obj[k];
   if (pllHas(obj, 'title') || pllHas(obj, 'kind')) send(pllAcceptObject(meta, st));
   const links = pllGet(obj, 'links');
   if (Array.isArray(links)) for (const l of links.slice(0, 32)) send(pllAcceptObject(Object.assign({}, l && typeof l === 'object' && !Array.isArray(l) ? l : {}, { t: 'link' }), st));
   const stages = pllGet(obj, 'stages');
   if (Array.isArray(stages)) for (const s of stages.slice(0, 32)) send(pllAcceptObject(Object.assign({}, s && typeof s === 'object' && !Array.isArray(s) ? s : {}, { t: 'stage' }), st));
   if (pllHas(obj, 'takeaway') || pllHas(obj, 'rationale')) {
-    send(pllAcceptObject({ t: 'end', takeaway: pllGet(obj, 'takeaway'), rationale: pllGet(obj, 'rationale') }, st));
+    send(pllAcceptObject({ t: 'end', takeaway: pllGet(obj, 'takeaway'), takeaway_detail: pllGet(obj, 'takeaway_detail'), rationale: pllGet(obj, 'rationale') }, st));
   }
 }
 
@@ -4655,6 +4853,7 @@ async function pllStreamPlasticity(text, opts = {}) {
   const lesions = (opts.lesions instanceof Set ? Array.from(opts.lesions) : (Array.isArray(opts.lesions) ? opts.lesions : []))
     .filter((id) => typeof id === 'string' && id);
 
+  // same wording as classifyWithOpenRouter (a test pins the parity); the mode never shows these, it checks first
   if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
   if (!content0) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
   if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
@@ -5451,6 +5650,92 @@ function plmSimulate(scenario, ctx = {}) {
   } catch (err) {
     return plmEmpty(params);
   }
+}
+
+// ===================== learn/plasticity-pace.js =====================
+// Plasticity mode's pacing and page model: pure, DOM-free. The story is shown as PAGES the reader
+// steps through (one page per stage); nothing that must be read disappears on a timer. Autoplay is an
+// opt-in that holds each page for its reading time. The weight numbers come from plmSimulate().
+
+/** Seconds. The default pace is the slow one: one change at a time, slow enough to watch happen. */
+const PLP_PACE = Object.freeze({
+  frame: 1.2,         // camera eases to the story's regions (first page only)
+  signal: 1.6,        // signals travel along the page's links before anything changes
+  grow: 2.2,          // the link visibly thickens or thins (3D tube and the card's bar together)
+  settle: 0.6,        // a breath after the change before Next invites a click
+  nudge: 2.0,         // idle seconds after the animation before the Next button glows
+  autoMin: 6,         // autoplay: never hold a page for less than this
+  wordsPerSec: 2.5,   // autoplay: reading speed while also watching (about 150 words a minute)
+  reducedSignal: 0.3, // prefers-reduced-motion: the change is a short cross-fade
+  reducedGrow: 0.4,
+});
+
+/** Total seconds of one page's animation (without the first page's camera move). */
+function plpPageSeconds(reduced) {
+  return reduced ? PLP_PACE.reducedSignal + PLP_PACE.reducedGrow : PLP_PACE.signal + PLP_PACE.grow + PLP_PACE.settle;
+}
+
+/** Words in a string (anything else counts as 0). */
+function plpWords(text) {
+  if (typeof text !== 'string') return 0;
+  const m = text.trim().match(/[^\s]+/g);
+  return m ? m.length : 0;
+}
+
+/** Autoplay hold for a page whose readable text has `words` words: max(6 s, words / 2.5 per s). */
+function plpHoldSeconds(words) {
+  const n = typeof words === 'number' && Number.isFinite(words) && words > 0 ? words : 0;
+  return Math.max(PLP_PACE.autoMin, n / PLP_PACE.wordsPerSec);
+}
+
+/** Bar fill for a weight, in percent (never fully empty, so a weak link is still visible). */
+function plpFill(w) {
+  const x = typeof w === 'number' && Number.isFinite(w) ? w : 0;
+  return Math.max(3, Math.min(100, Math.round(x * 100)));
+}
+
+/** 'up' | 'down' | 'none' for a weight change, with a small dead band. */
+function plpDir(delta) {
+  if (!(typeof delta === 'number' && Number.isFinite(delta))) return 'none';
+  if (delta > 0.004) return 'up';
+  if (delta < -0.004) return 'down';
+  return 'none';
+}
+
+/**
+ * One page per stage that has rounds: the weights before and after the whole stage, and one entry
+ * per changed link (first mention wins) with its mechanism, the direction the story asked for, the
+ * direction that actually happened, and whether it was blocked (gate ~0 in every round).
+ * @param {object} scen validated scenario {links, stages}
+ * @param {object} sim plmSimulate() result
+ * @returns {Array<{stage:number, r0:number, r1:number, rounds:number, before:number[], after:number[], changes:object[]}>}
+ */
+function plpPages(scen, sim) {
+  const out = [];
+  if (!scen || !Array.isArray(scen.links) || !Array.isArray(scen.stages) || !sim || !Array.isArray(sim.rounds)) return out;
+  const w0 = scen.links.map((l) => (typeof l.w0 === 'number' ? l.w0 : 0.2));
+  const startOf = (i) => (i <= 0 ? w0.slice() : sim.rounds[i - 1].weights.slice());
+  scen.stages.forEach((st, si) => {
+    let r0 = -1, r1 = -1;
+    sim.rounds.forEach((r, i) => { if (r.stage === si) { if (r0 < 0) r0 = i; r1 = i; } });
+    if (r0 < 0) return;
+    const before = startOf(r0);
+    const after = sim.rounds[r1].weights.slice();
+    const byK = new Map();
+    for (let i = r0; i <= r1; i++) {
+      for (const c of sim.rounds[i].changes) {
+        const e = byK.get(c.k);
+        if (!e) byK.set(c.k, { k: c.k, link: scen.links[c.k] ? scen.links[c.k].id : '', mech: c.mech, want: c.dir, gate: c.g });
+        else e.gate = Math.max(e.gate, c.g);
+      }
+    }
+    const changes = Array.from(byK.values()).map((e) => {
+      const delta = after[e.k] - before[e.k];
+      return Object.assign(e, { before: before[e.k], after: after[e.k], delta, dir: plpDir(delta), blocked: e.gate <= 0.02 });
+    });
+    out.push({ stage: si, r0, r1, rounds: r1 - r0 + 1, before, after, changes });
+  });
+  return out;
 }
 
 // ===================== learn/quiz.js =====================
@@ -8100,6 +8385,9 @@ function onKey(e) {
 function setModeChrome(id, mode) {
   $('app').dataset.mode = id;
   document.querySelectorAll('.mode-pill').forEach((b) => b.classList.toggle('active', b.dataset.mode === id));
+  // on a phone the pill row scrolls: keep the current mode's name in view
+  const act = document.querySelector('.mode-pill.active');
+  if (act && act.scrollIntoView && window.innerWidth < 760) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   showTimeline(false); showNeuronPlots(false);
 }
 
@@ -11373,10 +11661,11 @@ const PathwaysMode = {
 };
 
 // ===================== modes/plasticity-3d.js =====================
-// Plasticity mode's 3D layer: glowing "synaptic highways" between regions whose width, colour and
-// signal traffic follow the model's weights, travelling pulses, potentiation sweeps, region sparkles,
-// and a magnifier-bubble close-up of ONE synapse (bouton, vesicles, transmitter, spine, AMPA/NMDA
-// receptors) that visibly changes as the weight rises or falls.
+// Plasticity mode's 3D layer: glowing links between regions whose width, colour and signal traffic
+// follow the model's weights, slow travelling pulses, a potentiation sweep, plain-word tags pinned to
+// the story's regions and to each changing link ("Memory hub", "▲ stronger"), and an opt-in,
+// reader-paced magnifier close-up of ONE synapse that visibly gains or loses receivers. The close-up's
+// clock stops at each step (PLV_CU.hold) until the reader presses Next; it never closes by itself.
 //
 // Everything is created inside functions, parented to one root group added with scene.addOverlay(),
 // tracked in plv.bag and disposed in plvDispose(). Animation is driven only from plvUpdate(dt): no
@@ -11401,7 +11690,21 @@ const plv = {
   scene: null, T: null, root: null, bag: new Set(), tier: 'high', reduced: false,
   links: [], pulse: null, rings: [], kit: null, cu: null, time: 0, rng: null, tmp: null,
   labelsOn: false, lastLabelAt: 0,
+  tags: [], tagBox: null, tagsOn: true, lastTagAt: -1,
 };
+
+/**
+ * Close-up timeline in seconds. The clock stops at hold[step] until plvCloseupNext(); plvCloseupBack()
+ * jumps to `back` and flies home. Step 0: what you are looking at (sending / receiving cell). Step 1: a
+ * signal crosses the gap. Step 2: receivers are added or removed, then two more signals show the effect.
+ */
+const PLV_CU = Object.freeze({
+  fly: 0.5, flyDur: 1.8, labelsAt: 2.3,
+  hold: [2.6, 5.4, 9.0],
+  spikes: [2.9, 3.8, 4.7, 7.6, 8.3],
+  haze: 5.5, change: 5.9,
+  back: 9.1, backDur: 1.4, done: 10.6,
+});
 
 /* ---------------------------------------------------------------- easing */
 
@@ -11464,7 +11767,7 @@ const PLV_LINK_FS = `
     vec3 col = mix(uColLow, uColHigh, smoothstep(0.15, 0.7, uWeight));
     col = mix(col, vec3(1.0, 0.93, 0.85), smoothstep(0.8, 1.0, uWeight) * 0.35);
     float flow = 0.5 + 0.5 * sin(40.0 * vU - uTime * (2.0 + 4.0 * uWeight));
-    float bright = (0.28 + 1.05 * uWeight) * (0.85 + 0.15 * flow) * (0.75 + 0.25 * uActive) * uGain;
+    float bright = (0.28 + 1.05 * uWeight) * (0.85 + 0.15 * flow) * (0.3 + 0.7 * uActive) * uGain;
     float sweep = uSweep < 0.0 ? 0.0 : exp(-pow((vU - uSweep) * 9.0, 2.0)) * uSweepAmp;
     col = mix(col, uColHot, clamp(sweep, 0.0, 1.0));
     bright += 1.2 * sweep;
@@ -11484,7 +11787,7 @@ const PLV_HALO_FS = `
   void main() {
     if (vU > uReveal || uBlocked > 0.5) discard;
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
-    float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.7 + 0.3 * uActive);
+    float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.25 + 0.75 * uActive);
     gl_FragColor = vec4(uColHigh * (0.6 + 0.8 * uWeight), a);
     ${PLV_TONE}
   }`;
@@ -11636,11 +11939,14 @@ function plvDispose() {
   plv.rings = [];
   plv.kit = null;
   plv.cu = null;
+  plv.tags = [];
+  plv.tagBox = null;
+  plv.tagsOn = true;
   plvRemoveDom();
 }
 
 function plvRemoveDom() {
-  for (const id of ['plas-labels', 'plas-fade']) {
+  for (const id of ['plas-labels', 'plas-fade', 'plas-tags']) {
     const el = (typeof document !== 'undefined') ? document.getElementById(id) : null;
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
@@ -11651,13 +11957,16 @@ function plvRemoveDom() {
 function plvLinkMaterialUniforms(w0) {
   const T = plv.T;
   return {
-    uWidth: { value: 0.007 + 0.032 * w0 }, uWeight: { value: w0 }, uTime: { value: 0 },
+    uWidth: { value: plvWidth(w0) }, uWeight: { value: w0 }, uTime: { value: 0 },
     uSweep: { value: -1 }, uSweepAmp: { value: 1 }, uFade: { value: 0 }, uBlocked: { value: 0 },
     uReveal: { value: 1 }, uGain: { value: plv.tier === 'high' ? 1 : 1.15 }, uActive: { value: 0 },
     uColLow: { value: new T.Color(PLV_COL.low) }, uColHigh: { value: new T.Color(PLV_COL.high) },
     uColHot: { value: new T.Color(PLV_COL.hot) },
   };
 }
+
+/** Tube radius for a weight: thin when weak, clearly thicker when strong. */
+function plvWidth(w) { return 0.005 + 0.05 * w; }
 
 /** Build the tube geometry with per-ring centre and arc-position attributes (radius set in the shader). */
 function plvTubeGeometry(curve, segs, radial) {
@@ -11746,22 +12055,23 @@ function plvClearLinks() {
   if (P) { P.link.fill(-1); P.dirty = true; }
 }
 
-/** Animate a link's displayed weight. style: 'instant' | 'up' | 'down'. */
-function plvSetWeight(k, w, style = 'instant') {
+/** Animate a link's displayed weight. style: 'instant' | 'up' | 'down'; dur in seconds (default 2.2). */
+function plvSetWeight(k, w, style = 'instant', dur) {
   const L = plv.links[k];
   if (!L) return;
   if (style === 'instant') { L.w = L.wFrom = L.wTo = w; L.wT = 1; L.fade = L.fadeTo = 0; return; }
   L.wFrom = L.w; L.wTo = w; L.wT = 0;
   if (plv.reduced) { L.wDur = 0.4; L.wDelay = 0; L.wEase = plvE.lin; return; }
-  if (style === 'up') { L.wDur = 0.7; L.wDelay = 0.15; L.wEase = (t) => plvE.outBack(t, 1.25); }
-  else { L.wDur = 0.9; L.wDelay = 0; L.wEase = plvE.inOutSine; L.fade = 0.0; L.fadeTo = 0.55; }
+  const d = typeof dur === 'number' && dur > 0 ? dur : 2.2;
+  if (style === 'up') { L.wDur = d; L.wDelay = 0.1; L.wEase = plvE.inOutSine; }
+  else { L.wDur = d; L.wDelay = 0; L.wEase = plvE.inOutSine; L.fade = 0.0; L.fadeTo = 0.45; }
 }
 
 /** The gold potentiation front. stall: the change does not stick (gate ~0) — it stops and dissolves. */
-function plvSweep(k, stall) {
+function plvSweep(k, stall, dur) {
   const L = plv.links[k];
   if (!L || plv.reduced) return;
-  L.sweep = { t: 0, stall: !!stall };
+  L.sweep = { t: 0, stall: !!stall, dur: typeof dur === 'number' && dur > 0 ? dur : 1.4 };
 }
 
 function plvSetActivity(k, a) { const L = plv.links[k]; if (L) L.activity = a; }
@@ -11829,7 +12139,7 @@ function plvSpawn(k) {
   if (s < 0 || !L) return;
   P.link[s] = k; P.u[s] = 0; P.life[s] = 0;
   P.kind[s] = L.blocked ? 1 : 0;
-  P.speed[s] = (0.45 + 0.9 * L.w) * (0.85 + 0.3 * plv.rng());
+  P.speed[s] = (0.22 + 0.45 * L.w) * (0.85 + 0.3 * plv.rng());   // a signal takes 1.5-3 s to cross: watchable
 }
 
 /** Sample a link's LUT at u (0..1) into out. */
@@ -11851,7 +12161,7 @@ function plvUpdatePulses(dt) {
     for (let k = 0; k < plv.links.length; k++) {
       const L = plv.links[k];
       if (L.activity <= 0 || L.reveal < 0.95) continue;
-      L.acc += (1.0 + 5.0 * L.w) * L.activity * dt;
+      L.acc += (0.6 + 2.6 * L.w) * L.activity * dt;
       while (L.acc >= 1) { L.acc -= 1 + (plv.rng() - 0.5) * 0.4; plvSpawn(k); }
     }
   }
@@ -11948,7 +12258,7 @@ function plvUpdateRings(dt) {
   const cam = plv.scene.camera;
   for (const r of plv.rings) {
     if (r.t >= 1) { r.mesh.visible = false; continue; }
-    r.t = Math.min(1, r.t + dt / 0.5);
+    r.t = Math.min(1, r.t + dt / 1.0);
     const e = plvE.outExpo(r.t);
     const rad = 0.05 + 0.30 * e;
     r.mesh.scale.setScalar(rad * 2);
@@ -11990,7 +12300,7 @@ function plvUpdate(dt) {
     }
     const wd = Math.max(0, L.w);
     u.uWeight.value = wd;
-    u.uWidth.value = 0.007 + 0.032 * wd;
+    u.uWidth.value = plvWidth(wd);
     if (L.haloMat) L.haloMat.uniforms.uWidth.value = u.uWidth.value * 3.2;
     u.uFade.value = L.fade;
     u.uReveal.value = L.revealT >= 1 ? 1.01 : L.reveal;
@@ -11998,12 +12308,12 @@ function plvUpdate(dt) {
     if (L.sweep) {
       L.sweep.t += dt;
       if (!L.sweep.stall) {
-        const t = L.sweep.t / 0.6;
+        const t = L.sweep.t / L.sweep.dur;
         u.uSweep.value = plvE.inOutCubic(plvC01(t)) * 1.1 - 0.05;
         u.uSweepAmp.value = t < 1 ? 1 : Math.max(0, 1 - (t - 1) * 4);
         if (t >= 1.25) { L.sweep = null; u.uSweep.value = -1; }
       } else {
-        const t = L.sweep.t / 0.45;
+        const t = L.sweep.t / (L.sweep.dur * 0.75);
         u.uSweep.value = 0.3 * plvE.outCubic(plvC01(t));
         u.uSweepAmp.value = t < 1 ? 0.9 : Math.max(0, 0.9 - (t - 1) * 1.0);
         if (t >= 1.9) { L.sweep = null; u.uSweep.value = -1; }
@@ -12013,6 +12323,84 @@ function plvUpdate(dt) {
   plvUpdatePulses(dt);
   plvUpdateRings(dt);
   if (plv.cu) plvUpdateCloseup(dt);
+  plvUpdateTags();
+}
+
+/* ---------------------------------------------------------------- tags (plain words on the brain) */
+
+/**
+ * Pin plain-word tags to the story: [{key, text, cls, region?: id, link?: index}]. A region tag sits on
+ * the region's centre, a link tag on the middle of its arc. Replaces the previous set (reusing nodes).
+ */
+function plvSetTags(list) {
+  if (typeof document === 'undefined' || !plv.root || !plv.T) return;
+  let box = plv.tagBox;
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'plas-tags';
+    box.setAttribute('aria-hidden', 'true');
+    (document.getElementById('app') || document.body).appendChild(box);
+    plv.tagBox = box;
+  }
+  const old = new Map();
+  for (const t of plv.tags) old.set(t.key, t);
+  const next = [];
+  for (const d of (Array.isArray(list) ? list : [])) {
+    let t = old.get(d.key);
+    if (t) old.delete(d.key);
+    else {
+      const el = document.createElement('span');
+      box.appendChild(el);
+      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
+    }
+    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; }
+    t.el.className = 'plas-tag ' + (d.cls || '');
+    t.region = d.region || null;
+    t.link = typeof d.link === 'number' ? d.link : -1;
+    if (t.region && plv.scene) t.pos.copy(plv.scene.centroid(t.region));
+    next.push(t);
+  }
+  for (const t of old.values()) if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el);
+  plv.tags = next;
+  plv.lastTagAt = -1;
+}
+
+/** Hide or show all tags (hidden while the close-up is open). */
+function plvShowTags(on) {
+  plv.tagsOn = !!on;
+  if (plv.tagBox) plv.tagBox.classList.toggle('off', !on);
+}
+
+function plvUpdateTags() {
+  if (!plv.tags.length || !plv.tagsOn || typeof window === 'undefined') return;
+  if (plv.lastTagAt >= 0 && plv.time - plv.lastTagAt < 1 / 30) return;
+  plv.lastTagAt = plv.time;
+  const cam = plv.scene.camera, d = plv.tmp.d;
+  const W = window.innerWidth, H = window.innerHeight;
+  const shown = [];
+  for (const t of plv.tags) {
+    if (t.link >= 0) { const L = plv.links[t.link]; if (!L) { t.vis = false; continue; } L.curve.getPointAt(0.5, t.pos); }
+    d.copy(t.pos).project(cam);
+    t.vis = d.z < 1 && Math.abs(d.x) < 1.2 && Math.abs(d.y) < 1.2;
+    if (!t.vis) continue;
+    if (!t.w) t.w = t.el.offsetWidth || 90;
+    // keep the whole tag on screen (a region near the edge would otherwise cut its name in half)
+    t.x = Math.min(W - t.w / 2 - 6, Math.max(t.w / 2 + 6, (d.x * 0.5 + 0.5) * W));
+    t.y = (-d.y * 0.5 + 0.5) * H;
+    shown.push(t);
+  }
+  // keep tags from sitting on top of each other: push later ones down a row
+  shown.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = shown[i], b = shown[j];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 24) a.y = b.y + 24;
+    }
+  }
+  for (const t of plv.tags) {
+    t.el.style.visibility = t.vis ? '' : 'hidden';
+    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - 12) + 'px)';
+  }
 }
 
 /* ---------------------------------------------------------------- synapse kit (close-up) */
@@ -12172,19 +12560,19 @@ function plvBuildKit() {
     box.id = 'plas-labels';
     box.setAttribute('aria-hidden', 'true');
     host.appendChild(box);
+    // plain words, introduced a step at a time (science names live in the card's "More")
     const defs = [
-      ['Sending terminal', new T.Vector3(-0.17, PLV_PRE_Y + 0.22, 0), 'l'],
-      ['Vesicles', new T.Vector3(0.1, PLV_PRE_Y + 0.15, 0.0), 'r'],
-      ['Gap (cleft)', new T.Vector3(0.17, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r'],
-      ['Receptors', new T.Vector3(-0.09, PLV_PSD_Y + 0.005, 0.0), 'l'],
-      ['Spine', new T.Vector3(0.13, PLV_PSD_Y - 0.11, 0), 'r'],
+      ['Sending cell', new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
+      ['Receiving cell', new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
+      ['Gap', new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
+      ['Receivers', new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
     ];
-    for (const [text, local, side] of defs) {
+    for (const [text, local, side, step] of defs) {
       const el = document.createElement('span');
       el.className = 'plas-label plas-label-' + side;
       el.textContent = text;
       box.appendChild(el);
-      kit.labels.push({ el, local });
+      kit.labels.push({ el, local, step });
     }
     kit.labelBox = box;
   }
@@ -12206,8 +12594,8 @@ function plvKitSetWeight(w, instant) {
     if (instant || plv.reduced) { r.lvl = r.from = r.to = want; r.t = 1; continue; }
     if (r.to !== want) {
       r.from = r.lvl; r.to = want; r.t = 0;
-      r.delay = want ? 0.08 * order++ : 0.04 * order++;
-      r.dur = want ? 0.5 : 0.7;
+      r.delay = want ? 0.22 * order++ : 0.15 * order++;
+      r.dur = want ? 0.7 : 0.9;
     }
   }
   if (instant || plv.reduced) { kit.headS = kit.headFrom = kit.headTo = 0.7 + 0.7 * w; kit.headT = 1; }
@@ -12284,6 +12672,15 @@ function plvCloseupStart(opts) {
   const aspect = cam.aspect || 1;
   const dist = opts.distance || (aspect < 0.8 ? PLV_BUBBLE_R / (tanH * aspect * 0.86) : PLV_BUBBLE_R / (tanH * 0.62));
   const camPos = anchor.clone().addScaledVector(view, dist);
+  // lift the bubble above the story card (a bottom sheet on phones): move camera and target down together
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
+  const lift = (narrow ? 0.36 : 0.14) * dist * tanH;
+  const fwd = anchor.clone().sub(camPos).normalize();
+  const upv = new T.Vector3(0, 1, 0).addScaledVector(fwd, -fwd.y);
+  if (upv.lengthSq() < 1e-6) upv.set(0, 0, 1);
+  upv.normalize();
+  const camTo = camPos.clone().addScaledVector(upv, -lift);
+  const aimTo = anchor.clone().addScaledVector(upv, -lift);
 
   kit.group.position.copy(anchor);
   kit.group.scale.setScalar(0.001);
@@ -12306,10 +12703,10 @@ function plvCloseupStart(opts) {
   for (const v of kit.vData) { v.rel = -1; v.scale = 1; }
   const cortexEl = typeof document !== 'undefined' ? document.getElementById('cortex-opacity') : null;
   plv.cu = {
-    t: 0, opts, anchor, camPos, dir,
+    t: 0, step: 0, opts, anchor, camPos, camTo, aimTo, dir,
     pose: { pos: cam.position.clone(), target: sc.controls ? sc.controls.target.clone() : new T.Vector3() },
     cortex0: cortexEl ? parseFloat(cortexEl.value) || 0.63 : 0.63,
-    flown: false, back: false, spikes: [false, false, false], post: false, done: false, open: 0,
+    flown: false, back: false, spikes: PLV_CU.spikes.map(() => false), post: false, done: false, open: 0,
     reduced: plv.reduced, faded: false,
   };
   if (sc.setIdleRotate) sc.setIdleRotate(false);
@@ -12330,14 +12727,33 @@ function plvCloseupAbort() {
 
 function plvCloseupActive() { return !!plv.cu; }
 
-/** Skip to the fly-back part of the close-up ("Back to brain"). */
-function plvCloseupSkip() {
+/** The step the close-up is on (0..2), or -1 when closed or already leaving. */
+function plvCloseupStep() { return plv.cu && !plv.cu.back ? plv.cu.step : -1; }
+
+/** Release the current hold: go to the next step. Returns the new step (stays at 2 on the last). */
+function plvCloseupNext() {
   const cu = plv.cu;
-  if (!cu || cu.t >= 5.6) return;
-  cu.post = true;
-  for (let i = 0; i < 3; i++) cu.spikes[i] = true;
-  plvKitSetWeight(cu.opts.wAfter, true);
-  cu.t = 5.6;
+  if (!cu || cu.back) return -1;
+  if (cu.step < PLV_CU.hold.length - 1) {
+    // a step the reader skipped through before its animation finished jumps to that animation's end
+    if (cu.t < PLV_CU.hold[cu.step]) cu.t = PLV_CU.hold[cu.step];
+    cu.step++;
+  }
+  return cu.step;
+}
+
+/** "Back to the brain": finish the change instantly if it has not happened yet, then fly home. */
+function plvCloseupBack() {
+  const cu = plv.cu;
+  if (!cu || cu.back) return;
+  for (let i = 0; i < cu.spikes.length; i++) cu.spikes[i] = true;
+  if (!cu.post) {
+    cu.post = true;
+    const o = cu.opts;
+    if (o.dir !== 'none' && (typeof o.gate !== 'number' || o.gate > 0.02)) plvKitSetWeight(o.wAfter, true);
+  }
+  cu.t = PLV_CU.back;
+  cu.step = PLV_CU.hold.length;
 }
 
 function plvFade(on, instant) {
@@ -12409,45 +12825,49 @@ function plvSpike(cu) {
 function plvUpdateCloseup(dt) {
   const cu = plv.cu, kit = plv.kit, sc = plv.scene;
   if (!cu || !kit) return;
-  cu.t += dt;
+  const C = PLV_CU;
+  // the clock waits at the current step's hold until the reader moves on
+  if (!cu.back && cu.step >= C.hold.length) cu.back = true;
+  cu.t = cu.back ? cu.t + dt : Math.min(cu.t + dt, C.hold[cu.step]);
   const t = cu.t;
   const R = plv.reduced;
   const o = cu.opts;
+  const leaving = cu.back;
 
   // open / close
   let open;
-  if (R) open = t < 5.6 ? 1 : 0;
-  else open = t < 5.8 ? plvWin(t, 0, 0.9, (u) => plvE.outBack(u, 1.4)) : 1 - plvWin(t, 5.8, 1.0, plvE.inOutCubic);
+  if (R) open = leaving && t >= C.back + 0.25 ? 0 : 1;
+  else open = !leaving ? plvWin(t, 0, 0.9, (u) => plvE.outBack(u, 1.4)) : 1 - plvWin(t, C.back + 0.2, 1.0, plvE.inOutCubic);
   cu.open = open;
   kit.group.scale.setScalar(Math.max(0.001, open));
   kit.backMat.uniforms.uOpen.value = plvC01(open);
   kit.frontMat.uniforms.uOpen.value = plvC01(open);
-  kit.leaderMat.uniforms.uReveal.value = R ? (t < 5.6 ? 1.01 : 0) : (t < 5.6 ? plvWin(t, 0, 1.0, plvE.inOutCubic) : 1 - plvWin(t, 5.6, 1.1, plvE.inOutCubic));
+  kit.leaderMat.uniforms.uReveal.value = R ? (leaving ? 0 : 1.01) : (!leaving ? plvWin(t, 0, 1.0, plvE.inOutCubic) : 1 - plvWin(t, C.back, 1.1, plvE.inOutCubic));
   kit.leaderMat.uniforms.uTime.value = plv.time;
   if (kit.leader) kit.leader.visible = true;
 
   // camera
-  if (!cu.flown && t >= (R ? 0.25 : 0.6)) {
+  if (!cu.flown && t >= (R ? 0.25 : C.fly)) {
     cu.flown = true;
-    if (sc.flyToPose) sc.flyToPose(cu.camPos, cu.anchor, { duration: R ? 0.05 : 1.4, ease: 'inOutCubic' });
+    if (sc.flyToPose) sc.flyToPose(cu.camTo, cu.aimTo, { duration: R ? 0.05 : C.flyDur, ease: 'inOutCubic' });
     if (R) plvFade(false);
   }
   if (!R) {
-    const c = t < 5.6 ? plvWin(t, 0.6, 1.4, plvE.inOutSine) : 1 - plvWin(t, 5.6, 1.2, plvE.inOutSine);
+    const c = !leaving ? plvWin(t, C.fly, C.flyDur, plvE.inOutSine) : 1 - plvWin(t, C.back, 1.2, plvE.inOutSine);
     if (sc.setCortexOpacity) sc.setCortexOpacity(cu.cortex0 + (0.25 - cu.cortex0) * c);
-  } else if (sc.setCortexOpacity) sc.setCortexOpacity(t < 5.6 ? 0.25 : cu.cortex0);
-  if (!cu.back && t >= 5.6) {
-    cu.back = true;
+  } else if (sc.setCortexOpacity) sc.setCortexOpacity(leaving ? cu.cortex0 : 0.25);
+  if (leaving && !cu.flewBack) {
+    cu.flewBack = true;
     if (R) plvFade(true);
-    if (sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: R ? 0.05 : 1.2, ease: 'inOutCubic' });
+    if (sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: R ? 0.05 : C.backDur, ease: 'inOutCubic' });
   }
-  if (R && cu.back && !cu.faded && t >= 5.85) { cu.faded = true; plvFade(false); }
+  if (R && leaving && !cu.faded && t >= C.back + 0.3) { cu.faded = true; plvFade(false); }
 
-  // presynaptic spikes at 2.2, 3.2, 4.2
-  for (let i = 0; i < 3; i++) if (!cu.spikes[i] && t >= 2.2 + i) { cu.spikes[i] = true; plvSpike(cu); }
+  // presynaptic spikes: three while the reader watches step 1, two more after the change
+  for (let i = 0; i < C.spikes.length; i++) if (!cu.spikes[i] && t >= C.spikes[i]) { cu.spikes[i] = true; plvSpike(cu); }
   if (kit.spikeT != null) {
     kit.spikeT += dt;
-    const bt = kit.spikeT / 0.25;
+    const bt = kit.spikeT / 0.4;
     kit.preMat.uniforms.uBandY.value = bt <= 1.2 ? 0.55 - 0.6 * plvC01(bt) : -9;
     if (bt > 1.4) kit.spikeT = null;
   }
@@ -12504,10 +12924,10 @@ function plvUpdateCloseup(dt) {
   kit.ampaMat.emissiveIntensity = 0.55 + flash * Math.min(1.6, 0.04 * (kit.bound || 0) * nA / 6);
   kit.psdMat.opacity = 0.35 + 0.35 * flash;
 
-  // the plasticity event at 4.4 s
+  // the plasticity event (step 2)
   const gate = typeof o.gate === 'number' ? o.gate : 1;
-  if (o.mech === 'dopamine_gated' && !cu.hazeFired && t >= 4.1 && gate > 0.02) { cu.hazeFired = true; kit.haze.t = 0; }
-  if (!cu.post && t >= 4.4) {
+  if (o.mech === 'dopamine_gated' && !cu.hazeFired && !leaving && t >= C.haze && gate > 0.02) { cu.hazeFired = true; kit.haze.t = 0; }
+  if (!cu.post && t >= C.change) {
     cu.post = true;
     if (o.dir !== 'none' && gate > 0.02 && Math.abs(o.wAfter - o.wBefore) > 1e-4) plvKitSetWeight(o.wAfter, false);
     cu.caT = 0;
@@ -12552,15 +12972,16 @@ function plvUpdateCloseup(dt) {
     moving = true;
   }
   if (kit.headT < 1) {
-    kit.headT = Math.min(1, kit.headT + dt / 0.8);
+    kit.headT = Math.min(1, kit.headT + dt / 1.6);
     kit.headS = kit.headFrom + (kit.headTo - kit.headFrom) * plvE.outBack(kit.headT, 1.2);
     moving = true;
   }
   if (moving) plvKitLayout();
 
-  // labels at 30 Hz, only while the lens is open
-  const showLabels = open > 0.85 && t > 1.6 && t < 5.6 && (plv.labelsOn || (typeof window !== 'undefined' && window.innerWidth >= 760));
+  // labels at 30 Hz, only while the lens is open; each appears with its step, on phones too
+  const showLabels = open > 0.85 && !leaving && t >= C.labelsAt;
   plvKitLabels(showLabels);
+  for (const lb of kit.labels) if (lb.el) lb.el.classList.toggle('on', showLabels && cu.step >= lb.step);
   if (showLabels && plv.time - plv.lastLabelAt > 1 / 30 && kit.labels.length) {
     plv.lastLabelAt = plv.time;
     kit.inner.updateMatrixWorld(true);
@@ -12571,7 +12992,7 @@ function plvUpdateCloseup(dt) {
     }
   }
 
-  if (t >= (R ? 6.1 : 6.9) && !cu.done) {
+  if (leaving && t >= (R ? C.back + 0.6 : C.done) && !cu.done) {
     cu.done = true;
     kit.group.visible = false;
     if (kit.leader) kit.leader.visible = false;
@@ -12583,40 +13004,46 @@ function plvUpdateCloseup(dt) {
 }
 
 // ===================== modes/plasticity.js =====================
-// Plasticity mode: type something you are learning; a language model (your own OpenRouter key) writes
-// a short story of which connections change, streamed line by line; the app validates it, computes
-// every weight with a toy plasticity rule, and animates it — glowing links, travelling signals and a
-// close-up of one synapse gaining or losing receptors.
+// Plasticity mode: watch connections in the brain get stronger (or weaker) as someone practises.
+// Two hand-written stories are built in; with the reader's own OpenRouter key a language model writes a
+// story for their own words, streamed line by line, validated, and animated the same way.
+//
+// Built for a curious beginner. One story card, one line to read, one obvious control:
+//   * the reader sets the pace: each step plays its change once (about 4 s), then waits for Next;
+//     autoplay is opt-in and holds each step for its reading time, pausing while the pointer is on it;
+//   * two levels of words: a plain line by default, the proper terms one tap away under "More";
+//   * the synapse close-up opens only when the reader asks, and moves on only when they press Next;
+//   * the numbers, sliders and chart live behind "Details for the curious" (the side panel).
 //
 // Honesty rules kept here: the model chooses regions, routes, mechanisms and words; the app computes the
 // numbers. LLM text is escaped before it reaches the DOM. The key is read only after the sensitive-input
 // gate and is only ever passed to pllStreamPlasticity (one POST to openrouter.ai).
 
 const PLAS_ACCENT = 0xec8fd0;
-const PLAS_ROUND = 3.4;         // seconds per round at 1×
-const PLAS_LEARN_AT = 1.8;      // the learning moment inside a round
-const PLAS_RING_AT = 2.4;
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
-const PLAS_TIER_LABEL = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
+const PLAS_TIER_PLAIN = { human_direct: 'Shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
+const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
+const PLAS_AI_BADGE = 'Written by an AI, not checked';
 
 const plas = {
   app: null,
   listeners: [],
   docListeners: [],
   text: '',
-  status: null,          // {kind, ...}
   ctl: null,             // AbortController of the in-flight generation
   scen: null,            // the scenario being shown (validated; may still be growing while streaming)
-  meta: null,            // {source:'llm'|'local', model, partial, note, template}
+  meta: null,            // {source:'llm'|'local', model, partial, template}
   sim: null,
   ghost: null,
+  pages: [],
   linkK: new Map(),      // link id -> plv index
-  round: 0, rt: 0, begun: false, learned: false, ringed: false,
-  playing: false, speed: 1, closeAuto: true, closeSeen: new Set(), streaming: false, finished: false,
+  view: 'start',         // 'start' | 'writing' | 'page' | 'end'
+  page: 0, pt: 0, begun: false, learned: false, ringed: false, animDone: false, idle: 0, nudged: false,
+  auto: false, hold: 0, hover: false,
+  streaming: false, zoomUsed: false, zoom: null, ownOpen: false, notice: null, whatIf: null,
   mq: null, mqFn: null, reduced: false,
-  caption: null,
-  lastStageShown: -1,
+  card: null, home: null,
 };
 
 /* ---------- helpers ---------- */
@@ -12644,218 +13071,475 @@ function plasOffDoc() {
 }
 
 function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? r.name : id; }
-function plasShort(id) {
-  const r = REGIONS.find((x) => x.id === id);
-  if (!r) return id;
-  const paren = r.name.match(/\(([^()]{1,12})\)\s*$/);
-  if (paren) return paren[1];
-  return r.name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
-}
-
-function plasMechShort(m) { return PLL_MECHS[m] ? PLL_MECHS[m].short : m; }
-function plasMechPill(m) { return `<span class="plas-mech plas-mech-${plasEsc(m)}">${plasEsc(plasMechShort(m))}</span>`; }
-
-/** One stage list item. Every string goes through plasEsc. */
-function plasStageHtml(stage, i, active) {
-  const mechs = [];
-  for (const c of (stage && Array.isArray(stage.changes) ? stage.changes : [])) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
-  return `<li data-s="${i}" class="plas-stage${active ? ' active' : ''}" role="button" tabindex="0">
-    <span class="plas-stage-head"><span class="plas-stage-n mono">${i + 1}</span>
-      <span class="plas-stage-label">${plasEsc(stage && stage.label)}</span>${stage && stage.sleep ? '<span class="plas-moon" title="Sleep">☾</span>' : ''}</span>
-    <span class="plas-stage-mechs">${mechs.map(plasMechPill).join('')}</span>
-    <span class="plas-stage-text">${plasEsc(stage && stage.text)}</span>
-  </li>`;
-}
+/** The everyday name the reader sees ("Memory hub"); the app owns this map, not the model. */
+function plasPlain(id) { return PLX_PLAIN_NAMES[id] || plasRegionName(id); }
 
 function plasReducedMotion() {
   try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; }
 }
 
 function plasLesions() { return Array.from((plas.app && plas.app.lesions) || []); }
+function plasLesioned(id) { return !!(plas.app && plas.app.lesions && plas.app.lesions.has(id)); }
 
-/* ---------- side panel ---------- */
+function plasTemplateInfo() {
+  const t = plas.meta && plas.meta.template;
+  if (!t) return null;
+  return PLX_ARCHETYPES.find((a) => a.id === (t.matchedTo || t.id)) || null;
+}
 
-function plasRenderPanel() {
+/** The short story name in the card header. */
+function plasStoryName() {
+  const a = plasTemplateInfo();
+  if (a) return a.chip || a.title;
+  return (plas.scen && plas.scen.title) || 'Your story';
+}
+
+/** The always-visible honesty badge on the card. */
+function plasCardBadge() {
+  const m = plas.meta || {};
+  if (m.source === 'llm') return { text: m.partial ? PLAS_AI_BADGE + ' · cut short' : PLAS_AI_BADGE, cls: 'low' };
+  return { text: 'Simplified model', cls: 'mid' };
+}
+
+function plasStageWords(st, pg) {
+  return plpWords((st && st.label) || '') + plpWords((st && st.plain) || '') + 4 * (pg ? pg.changes.length : 0);
+}
+
+/* ---------- card HTML (every string from a story goes through plasEsc) ---------- */
+
+function plasBtn(act, label, cls, extra) {
+  return `<button class="text-btn plas-btn${cls ? ' ' + cls : ''}" type="button" data-act="${act}"${extra || ''}>${label}</button>`;
+}
+
+/** Why a change did not happen, in plain words (empty when it did). */
+function plasBlockedWhy(scen, c, lesioned) {
+  if (!c || !c.blocked) return '';
+  const l = scen.links[c.k];
+  const off = l ? [l.from, l.to].filter((id) => lesioned(id)) : [];
+  if (off.length) return `The ${plasPlain(off[0]).toLowerCase()} is switched off in Atlas, so this link can’t change.`;
+  if (c.mech === 'dopamine_gated') return 'Marked, but no good surprise came, so the change fades.';
+  if (c.mech === 'replay_consolidation') return 'Sleep replay needs the memory hub, which is switched off in Atlas.';
+  return 'This change was blocked.';
+}
+
+/**
+ * One "what changed" row: plain link name, plain mechanism words, a before→after bar (no numbers).
+ * @param {object} scen validated scenario
+ * @param {object} c one entry of a plpPages() page's `changes`, or {k, before, after, dir} for the end card
+ * @param {object} [opt] {pill: text to show instead of the mechanism words}
+ */
+function plasChangeRowHtml(scen, c, opt = {}) {
+  const l = scen && scen.links ? scen.links[c.k] : null;
+  if (!l) return '';
+  const dir = c.blocked ? 'none' : (c.dir || plpDir((c.after || 0) - (c.before || 0)));
+  const pill = opt.pill != null ? opt.pill : (c.blocked ? 'no change' : pllMechPlain(c.mech, c.want || c.dir));
+  const words = opt.words || ['▲ stronger', '▼ weaker', 'no change'];
+  const word = dir === 'up' ? words[0] : (dir === 'down' ? words[1] : words[2]);
+  const b = plpFill(c.before), a = plpFill(c.after);
+  return `<div class="plas-chg plas-chg-${dir}${pill ? '' : ' plas-chg-compact'}">
+    <div class="plas-chg-top"><span class="plas-chg-name">${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}</span>${pill ? `<span class="plas-pill plas-pill-${dir}">${plasEsc(pill)}</span>` : ''}</div>
+    <div class="plas-chg-row"><span class="plas-meter" role="img" aria-label="${word}"><span class="plas-meter-was" style="width:${b}%"></span><span class="plas-meter-now" style="width:${b}%" data-to="${a}"></span></span><span class="plas-chg-dir">${word}</span></div>
+  </div>`;
+}
+
+/** The "Science words" list for a page: plain → proper name, once each. */
+function plasScienceWords(scen, pg) {
+  const items = [];
+  const seen = new Set();
+  for (const c of pg.changes) {
+    const l = scen.links[c.k];
+    if (!l) continue;
+    for (const id of [l.from, l.to]) if (!seen.has(id)) { seen.add(id); items.push(`<li>${plasEsc(plasPlain(id))}: ${plasEsc(plasRegionName(id))}</li>`); }
+  }
+  for (const c of pg.changes) {
+    const m = PLL_MECHS[c.mech];
+    if (!m || seen.has('m:' + c.mech)) continue;
+    seen.add('m:' + c.mech);
+    items.push(`<li>“${plasEsc(pllMechPlain(c.mech, c.want))}”: ${plasEsc(m.name)}</li>`);
+  }
+  return items.length ? `<p class="plas-more-h">Science words</p><ul class="plas-words">${items.join('')}</ul>` : '';
+}
+
+function plasEvidenceLine() {
+  const m = plas.meta || {};
+  if (m.source === 'llm') return `<p class="plas-more-h">How sure</p><p>${PLAS_AI_BADGE}. The app only checks that the brain areas exist, and works out the strengths itself.</p>`;
+  const a = plasTemplateInfo();
+  if (!a) return '';
+  return `<p class="plas-more-h">How sure</p><p><span class="badge mid">${plasEsc(PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess')}</span> ${plasEsc(a.sure_plain || '')}</p>`;
+}
+
+/**
+ * The story card for one page. opts: {index, total, streaming, zoomHere, zoomInMore, auto, notice, hook,
+ * lesioned(id), name, badge}. Pure apart from reading opts; every story string is escaped.
+ */
+function plasPageHtml(scen, pg, opts = {}) {
+  const st = scen && scen.stages ? scen.stages[pg.stage] : null;
+  if (!st) return '';
+  const lesioned = typeof opts.lesioned === 'function' ? opts.lesioned : () => false;
+  const i = opts.index || 0, total = opts.total || 1;
+  const last = i >= total - 1;
+  const c0 = st.changes && st.changes[0];
+  const plain = st.plain || pllPlainLine('', st.text, c0 ? pllMechSentence(c0.mech, c0.dir) : '');
+  const rows = pg.changes.map((c) => plasChangeRowHtml(scen, c)).join('');
+  const why = [];
+  for (const c of pg.changes) { const w = plasBlockedWhy(scen, c, lesioned); if (w && why.indexOf(w) < 0) why.push(w); }
+  const badge = opts.badge || { text: 'Simplified model', cls: 'mid' };
+  const zoomBtn = plasBtn('zoom', '<span class="plas-long">Zoom into one connection</span><span class="plas-short">Zoom in</span>', 'plas-zoom', ' title="Zoom into one connection"');
+  let next;
+  if (last && opts.streaming) next = `<button class="text-btn primary plas-btn plas-next" type="button" disabled>Writing the next part…</button>`;
+  else next = plasBtn('next', last ? 'Finish' : 'Next', 'primary plas-next', ' aria-keyshortcuts="ArrowRight"');
+  return `
+    <div class="plas-head"><span class="plas-step">${plasEsc(opts.name || '')} · ${i + 1} of ${total}${opts.streaming ? '+' : ''}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-body">
+      ${opts.notice ? `<p class="plas-note">${plasEsc(opts.notice)}</p>` : ''}
+      ${i === 0 && opts.hook ? `<p class="plas-hook">${plasEsc(opts.hook)}</p>` : ''}
+      <h2 class="plas-title">${plasEsc(st.label)}</h2>
+      <p class="plas-plain">${plasEsc(plain)}</p>
+      <div class="plas-changes">${rows}</div>
+      ${why.map((w) => `<p class="plas-why">${plasEsc(w)}</p>`).join('')}
+      <details class="plas-more"><summary>More</summary>
+        ${st.text && st.text !== plain ? `<p>${plasEsc(st.text)}</p>` : ''}
+        ${plasScienceWords(scen, pg)}
+        ${opts.evidence || ''}
+        ${opts.zoomInMore ? `<div class="plas-zoomrow">${zoomBtn}</div>` : ''}
+        <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> Play the next steps by themselves</label>
+        <p>${plasBtn('details', 'Details for the curious', 'plas-quiet')}</p>
+      </details>
+    </div>
+    <div class="plas-foot">
+      ${plasBtn('back', 'Back', 'plas-back', i === 0 ? ' disabled' : ' aria-keyshortcuts="ArrowLeft"')}
+      ${opts.zoomHere ? zoomBtn : ''}
+      ${opts.auto ? plasBtn('auto-off', 'Stop autoplay', 'plas-quiet') : ''}
+      ${next}
+    </div>`;
+}
+
+/* ---------- the card ---------- */
+
+function plasEnsureChrome() {
+  if (typeof document === 'undefined') return;
+  const host = document.getElementById('app') || document.body;
+  if (!plas.card) {
+    const el = document.createElement('section');
+    el.id = 'plas-card';
+    el.className = 'glass plas-card';
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-label', 'Story');
+    host.appendChild(el);
+    plas.card = el;
+    plasOn(el, 'click', plasOnCardClick);
+    // an opened fold may sit below the card's scroll edge: bring what it revealed into view
+    el.addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (d && d.tagName === 'DETAILS' && d.open && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: plasReducedMotion() ? 'auto' : 'smooth' });
+    }, true);
+    plasOn(el, 'change', (e) => {
+      const t = e.target;
+      if (t && t.dataset && t.dataset.act === 'auto') { plas.auto = !!t.checked; plas.hold = 0; plasRenderCard(); }
+    });
+    plasOn(el, 'keydown', (e) => {
+      if (e.target && e.target.tagName === 'TEXTAREA' && (e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 'NumpadEnter')) { e.preventDefault(); plasWriteOwn(); }
+    });
+    const hoverOn = () => { plas.hover = true; };
+    const hoverOff = () => { plas.hover = false; };
+    plasOn(el, 'mouseenter', hoverOn); plasOn(el, 'mouseleave', hoverOff);
+    plasOn(el, 'focusin', hoverOn); plasOn(el, 'focusout', hoverOff);
+  }
+  if (!plas.home) {
+    const b = document.createElement('button');
+    b.id = 'plas-home';
+    b.type = 'button';
+    b.className = 'text-btn plas-home';
+    b.textContent = '← Stories';
+    b.hidden = true;
+    host.appendChild(b);
+    plas.home = b;
+    plasOn(b, 'click', () => plasGoHome());
+  }
+}
+
+function plasSetChromeClass() {
+  const appEl = plasEl('app');
+  if (!appEl || !appEl.classList) return;
+  appEl.classList.add('plas-on');
+  appEl.classList.toggle('plas-story', plas.view !== 'start');
+  if (plas.home) plas.home.hidden = plas.view === 'start';
+}
+
+function plasOnCardClick(e) {
+  const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === 'auto') return;              // the checkbox: handled on 'change'
+  if (act === 'story') { plasPlayExample(b.dataset.arche); return; }
+  if (act === 'own') { plas.ownOpen = !plas.ownOpen; plasRenderCard(); const i = plasEl('plas-input'); if (i && plas.ownOpen) i.focus(); return; }
+  if (act === 'write') { plasWriteOwn(); return; }
+  if (act === 'key') { scOpenSettings(); return; }
+  if (act === 'stop') { if (plas.ctl) { try { plas.ctl.abort(); } catch (err) { /* ignore */ } } return; }
+  if (act === 'next') { plasNext(); return; }
+  if (act === 'back') { plasBack(); return; }
+  if (act === 'zoom') { plasZoom(); return; }
+  if (act === 'cu-next') { plvCloseupNext(); plasRenderCard(); return; }
+  if (act === 'cu-home') { plasZoomHome(); return; }
+  if (act === 'replay') { plasWhatIfUndo(true); plasStartStory(); return; }
+  if (act === 'other') { const a = plasTemplateInfo(); plasPlayExample(a && a.id === 'name' ? 'bike' : 'name'); return; }
+  if (act === 'whatif') { plasWhatIf(); return; }
+  if (act === 'whatif-undo') { plasWhatIfUndo(); return; }
+  if (act === 'details') { plasOpenDetails(); return; }
+  if (act === 'auto-off') { plas.auto = false; plasRenderCard(); return; }
+  if (act === 'home') { plasGoHome(); return; }
+}
+
+function plasRenderCard() {
+  plasEnsureChrome();
+  const el = plas.card;
+  if (!el) return;
+  plasSetChromeClass();
+  let html = '';
+  el.classList.remove('plas-learned');
+  if (plvCloseupActive() && plas.zoom) html = plasZoomHtml();
+  else if (plas.view === 'start') html = plasStartHtml();
+  else if (plas.view === 'writing') html = plasWritingHtml();
+  else if (plas.view === 'end') html = plasEndHtml();
+  else {
+    const pg = plas.pages[plas.page];
+    if (!pg) html = plasWritingHtml();
+    else {
+      const eligible = plasZoomEligible(pg);
+      const firstEligible = plas.pages.findIndex((p) => plasZoomEligible(p));
+      const zoomHere = eligible && !plas.zoomUsed && firstEligible === plas.page;
+      html = plasPageHtml(plas.scen, pg, {
+        index: plas.page, total: plas.pages.length, streaming: plas.streaming, name: plasStoryName(), badge: plasCardBadge(),
+        hook: plas.scen.hook || '', notice: plas.page === 0 && plas.notice ? plas.notice.text : '',
+        zoomHere, zoomInMore: eligible && !zoomHere, auto: plas.auto, evidence: plasEvidenceLine(),
+        lesioned: plasLesioned,
+      });
+    }
+  }
+  el.innerHTML = html;
+  el.classList.toggle('plas-card-end', plas.view === 'end');
+  if (plas.view === 'page' && plas.learned) plasCardLearned();
+  if (plas.view === 'page' && plas.nudged) { const n = el.querySelector && el.querySelector('.plas-next'); if (n && n.classList) n.classList.add('plas-nudge'); }
+}
+
+/** Show the change on the card: bars move to their new length while the 3D link grows. */
+function plasCardLearned() {
+  const el = plas.card;
+  if (!el || !el.classList) return;
+  el.classList.add('plas-learned');
+  if (!el.querySelectorAll) return;
+  el.querySelectorAll('.plas-meter-now').forEach((m) => { if (m.dataset && m.dataset.to) m.style.width = m.dataset.to + '%'; });
+}
+
+function plasStartHtml() {
   const key = llmStoredKey();
-  const model = llmStoredModel();
-  const sandbox = scSandboxed();
-  const chips = PLX_ARCHETYPES.filter((a) => a.chip).map((a) =>
-    `<button class="sc-chip plas-chip" type="button" data-arche="${plasEsc(a.id)}">${plasEsc(a.chip)}</button>`).join('');
-  const actions = key
-    ? `<button class="text-btn primary plas-go" id="plas-go" type="button">Generate</button><span class="sc-hint mono">⌘/Ctrl + ↵</span>`
-    : `<button class="text-btn primary" id="plas-connect" type="button">Connect a key</button>
-       <button class="text-btn plas-ghost" id="plas-try" type="button">Try without a key</button>`;
+  const n = plas.notice;
+  const cards = PLX_ARCHETYPES.filter((a) => a.chip).map((a) =>
+    `<button class="plas-choice" type="button" data-act="story" data-arche="${plasEsc(a.id)}"><span class="plas-choice-t">${plasEsc(a.chip)}</span><span class="plas-choice-s">${plasEsc(a.sub || '')}</span></button>`).join('');
+  let own = '';
+  if (plas.ownOpen) {
+    const sandbox = scSandboxed();
+    own = `<div class="plas-own">
+      <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}" placeholder="What are you learning? For example: a new language, juggling, chess openings">${plasEsc(plas.text)}</textarea>
+      <div class="plas-own-row">${key && !sandbox ? plasBtn('write', 'Write my story', 'primary') : plasBtn('write', 'Show the closest example', '')}</div>
+      <p class="plas-small">${key && !sandbox
+        ? `An AI (<span class="mono">${plasEsc(llmStoredModel())}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.`
+        : (sandbox ? 'Writing your own story can’t run inside this preview. Open the hosted version to use a key.'
+          : `To get a story written for your words, add your own OpenRouter key. ${plasBtn('key', 'Add a key', 'plas-quiet')}`)}</p>
+    </div>`;
+  }
+  return `
+    <div class="plas-body">
+      ${n ? `<div class="plas-note${n.kind === 'refusal' ? ' plas-refusal' : ''}">${n.title ? `<strong>${plasEsc(n.title)}</strong> ` : ''}${plasEsc(n.text)}</div>` : ''}
+      <h2 class="plas-title plas-hero">When you practise something, the connections your brain uses get stronger. Watch it happen.</h2>
+      <div class="plas-choices">${cards}</div>
+      <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">Write your own… <span class="plas-small">(needs your own AI key)</span></button>
+      ${own}
+    </div>`;
+}
+
+function plasWritingHtml() {
+  const arrived = plas.scen ? plas.scen.links.length : 0;
+  return `
+    <div class="plas-head"><span class="plas-step">${plasEsc((plas.scen && plas.scen.title) || 'Your story')}</span><span class="badge low plas-fixed">${PLAS_AI_BADGE}</span></div>
+    <div class="plas-body">
+      <h2 class="plas-title"><span class="sc-spinner" aria-hidden="true"></span> Writing your story…</h2>
+      <p class="plas-plain">An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.</p>
+      ${arrived ? `<p class="plas-small">${arrived} connection${arrived === 1 ? '' : 's'} so far.</p>` : ''}
+    </div>
+    <div class="plas-foot">${plasBtn('stop', 'Stop', '')}</div>`;
+}
+
+function plasEndHtml() {
+  const scen = plas.scen;
+  if (!scen || !plas.sim) return '';
+  const a = plasTemplateInfo();
+  const m = plas.meta || {};
+  const badge = plasCardBadge();
+  const hasDa = scen.stages.some((s) => s.changes.some((c) => c.mech === 'dopamine_gated'));
+  let rows, lead = '';
+  if (plas.whatIf && plas.ghost) {
+    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. The small line: with it. The bar: without it. “Same” means the signal did not matter there.</p>`;
+    rows = scen.links.map((l, k) => {
+      const before = plas.ghost.final[k], after = plas.sim.final[k];
+      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before) }, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'] });
+    }).join('');
+  } else {
+    rows = scen.links.map((l, k) => {
+      const before = l.w0, after = plas.sim.final[k];
+      const blocked = plas.sim.blocked.indexOf(k) >= 0;
+      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' }, { pill: blocked ? 'switched off' : '' });
+    }).join('');
+  }
+  const ev = m.source === 'llm'
+    ? `<span class="badge low">${PLAS_AI_BADGE}</span>`
+    : `<span class="badge mid">${plasEsc(a ? (PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess') : 'Simplified model')}</span>`;
+  let sure;
+  if (m.source === 'llm') {
+    sure = `<p>An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.</p>
+      ${scen.takeaway_detail ? `<p class="plas-more-h">In science words</p><p>${plasEsc(scen.takeaway_detail)}</p>` : ''}
+      ${scen.rationale ? `<p class="plas-more-h">Why the AI chose these areas</p><p>${plasEsc(scen.rationale)}</p>` : ''}
+      ${m.partial ? '<p>The answer stopped early, so this is the part that arrived.</p>' : ''}`;
+  } else if (a) {
+    sure = `<p>${plasEsc(a.sure_plain || '')}</p>
+      <p class="plas-more-h">In science words</p>
+      <p>${plasEsc(scen.takeaway_detail || a.takeaway_detail || '')}</p>
+      <p>Evidence: ${plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] || a.evidence_tier)}. ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
+      <p>The story is a hand-written example; the app’s simple model worked out every strength.</p>`;
+  } else sure = '<p>The app’s simple model worked out every strength.</p>';
+  const other = m.source === 'llm' ? plasBtn('home', 'Try a built-in story', '') : plasBtn('other', a && a.id === 'name' ? 'Try: riding a bike' : 'Try: learning a name', '');
+  const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', 'Bring the good surprise back', '') : plasBtn('whatif', 'What if there’s no good surprise?', '')) : '';
+  return `
+    <div class="plas-head"><span class="plas-step">${plasEsc(plasStoryName())} · the end</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-body">
+      ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
+    : `<p class="plas-kicker">What to remember</p>
+      <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
+      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended.</p>`}
+      <div class="plas-changes">${rows}</div>
+      <p class="plas-ev">${ev}</p>
+      <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
+    </div>
+    <div class="plas-foot plas-foot-end">
+      ${plasBtn('replay', 'Replay', 'primary')}
+      ${other}
+      ${whatIf}
+      ${plasBtn('details', 'Details for the curious', 'plas-quiet')}
+    </div>`;
+}
+
+/* ---------- close-up (opt-in, reader-paced, three steps) ---------- */
+
+/** A page can be zoomed when it has a change that is not blocked and actually moves. */
+function plasZoomEligible(pg) { return !!(pg && pg.changes.some((c) => !c.blocked && c.dir !== 'none')); }
+
+/** The three close-up lines. Plain, at most about 20 words each; the direction follows the picture. */
+function plasZoomLines(z) {
+  const dir = z ? z.dir : 'up';
+  const mech = z ? z.mech : '';
+  let third;
+  if (z && z.blocked && mech === 'dopamine_gated') third = 'The change was marked, but no good surprise followed, so it fades and nothing is added.';
+  else if (z && z.blocked) third = 'This connection can’t change right now: one end is switched off in Atlas.';
+  else if (dir === 'down') third = 'This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.';
+  else if (dir === 'up' && mech === 'dopamine_gated') third = 'A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.';
+  else if (dir === 'up') third = 'They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.';
+  else third = 'Nothing changes here on this step.';
+  return [
+    'You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.',
+    'A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.',
+    third,
+  ];
+}
+
+function plasZoomHtml() {
+  const z = plas.zoom;
+  const step = Math.max(0, plvCloseupStep());
+  const lines = plasZoomLines(z);
+  const l = plas.scen && plas.scen.links[z.k];
+  const last = step >= lines.length - 1;
+  return `
+    <div class="plas-head"><span class="plas-step">Zoomed in · ${step + 1} of 3</span><span class="badge mid plas-fixed">Simplified model</span></div>
+    <div class="plas-body">
+      ${l && step === 0 ? `<p class="plas-hook">One connection on ${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}</p>` : ''}
+      <p class="plas-plain">${plasEsc(lines[step])}</p>
+      <p class="plas-small">Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.</p>
+      <details class="plas-more"><summary>More</summary>
+        <p class="plas-more-h">Science words</p>
+        <ul class="plas-words">
+          <li>Connection: a synapse</li>
+          <li>Sending cell: the axon terminal, with its packets (vesicles) of glutamate</li>
+          <li>Gap: the synaptic cleft, about 20 nanometres wide</li>
+          <li>Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens</li>
+          ${z && z.mech === 'dopamine_gated' ? '<li>Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)</li>' : ''}
+        </ul>
+      </details>
+    </div>
+    <div class="plas-foot">
+      ${plasBtn('cu-home', 'Back to the brain', last ? 'primary' : '')}
+      ${last ? '' : plasBtn('cu-next', 'Next', 'primary plas-next')}
+    </div>`;
+}
+
+function plasZoom() {
+  if (plvCloseupActive() || plas.view !== 'page') return;
+  const pg = plas.pages[plas.page];
+  if (!pg || !pg.changes.length) return;
+  const c = pg.changes.find((x) => !x.blocked && x.dir === 'up') || pg.changes.find((x) => !x.blocked && x.dir !== 'none') || pg.changes[0];
+  const link = plas.scen.links[c.k];
+  if (!link) return;
+  const ok = plvCloseupStart({
+    regionId: link.to, wBefore: c.before, wAfter: c.after, dir: c.blocked ? 'none' : c.dir, mech: c.mech, gate: c.blocked ? 0 : c.gate,
+    onDone: () => {
+      plas.zoom = null;
+      plvShowTags(true);
+      if (plas.view === 'page') { const p = plas.pages[plas.page]; if (p) plasActivate(p); }
+      plasRenderCard();
+    },
+  });
+  if (!ok) return;
+  plas.zoomUsed = true;
+  plas.zoom = { k: c.k, dir: c.blocked ? 'none' : c.dir, mech: c.mech, blocked: c.blocked };
+  plvShowTags(false);
+  plvSetAllActivity(0);           // pause the link signals while the bubble is open
+  plasRenderCard();
+}
+
+function plasZoomHome() {
+  plvCloseupBack();
+  plas.zoom = null;
+  plasRenderCard();
+}
+
+/* ---------- side panel: "Details for the curious" ---------- */
+
+function plasPanelOpen() {
+  const p = plasEl('side-panel');
+  return !!(p && p.classList && !p.classList.contains('collapsed'));
+}
+
+function plasRenderPanel(keepOpen) {
+  const open = keepOpen === undefined ? plasPanelOpen() : keepOpen;
+  const key = llmStoredKey();
+  const keyLine = key
+    ? `Writing your own stories uses <span class="mono">${plasEsc(llmStoredModel())}</span> with your OpenRouter key, which stays in this browser.`
+    : 'No AI key connected: you can watch the built-in stories.';
   const body = setSidePanel(`
     <div class="panel-title">Plasticity</div>
-    <div class="panel-sub">How practice changes the connections between brain regions.</div>
-    <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}"
-      placeholder="What are you learning? e.g. riding a bike, a new language, a friend’s name"></textarea>
-    <div class="sc-runrow plas-runrow">${actions}</div>
-    <div class="sc-status" id="plas-status"></div>
-    ${key ? '' : `<p class="muted plas-nokey">To write a story for your own words, this mode uses a language model through your own OpenRouter key. Without one, you get a hand-written template.</p>`}
-    ${sandbox ? `<p class="muted plas-nokey">Generation can’t run inside this preview. Open the hosted version to use a key.</p>` : ''}
-    <div class="plas-examples"><span class="muted">Examples</span>${chips}</div>
-    <div id="plas-player" hidden></div>
-    <p class="muted plas-cross">One moment, not practice over time? <a href="#" id="plas-to-scenario">Try Scenario →</a></p>`);
-
-  const input = plasEl('plas-input');
-  if (input) {
-    input.value = plas.text || '';
-    plasOn(input, 'keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 'NumpadEnter')) { e.preventDefault(); plasPrimary(); }
-      e.stopPropagation();
-    });
-    plasOn(input, 'input', () => { plas.text = input.value; });
-  }
-  plasOn(plasEl('plas-go'), 'click', () => plasPrimary());
-  plasOn(plasEl('plas-connect'), 'click', () => scOpenSettings());
-  plasOn(plasEl('plas-try'), 'click', () => {
-    const t = input ? input.value : '';
-    plasLocal(t, t.trim() ? 'Built-in template — not written for your words.' : 'Built-in template.');
-  });
-  plasOn(plasEl('plas-to-scenario'), 'click', (e) => {
-    e.preventDefault();
-    const t = input ? input.value.trim() : '';
-    if (typeof window !== 'undefined' && window.switchMode) window.switchMode('scenario');
-    const box = plasEl('sc-input');
-    if (box && t) box.value = t;
-  });
-  body.querySelectorAll('.plas-chip').forEach((el) => {
-    plasOn(el, 'click', () => {
-      const a = plxTemplate(el.dataset.arche);
-      if (input) input.value = '';
-      plas.text = '';
-      plasLoad(a, { source: 'local', template: a, note: 'Built-in example, written by hand.' });
-    });
-  });
-  plasPaintStatus();
-  plasRenderPlayer();
+    <div class="panel-sub">Details for the curious: the numbers behind the story.</div>
+    <div id="plas-details-body">${plas.scen && plas.sim ? '' : '<p class="muted">Pick a story first. Its numbers, “what if” sliders and connection table appear here.</p>'}</div>
+    <p class="muted plas-panel-foot">${keyLine} <a href="#" id="plas-key">AI key settings</a> · <a href="#" id="plas-how">How this model works</a></p>`);
+  plasOn(plasEl('plas-key'), 'click', (e) => { e.preventDefault(); scOpenSettings(); });
+  plasOn(plasEl('plas-how'), 'click', (e) => { e.preventDefault(); openDrawer('plasticity'); });
+  if (body) plasRenderDetails();
+  setPanelCollapsed(!open);
 }
 
-function plasPaintStatus() {
-  const el = plasEl('plas-status');
-  if (!el) return;
-  const key = llmStoredKey();
-  const st = plas.status || { kind: key ? 'ready-llm' : 'ready-local' };
-  const model = st.model || llmStoredModel();
-  const set = (cls, html) => { el.className = 'sc-status ' + cls; el.innerHTML = html; };
-  const go = plasEl('plas-go');
-  if (go) go.textContent = st.kind === 'asking' || st.kind === 'writing' ? 'Stop' : 'Generate';
-  if (st.kind === 'asking') return set('sc-running', `<span class="sc-spinner" aria-hidden="true"></span>Asking the model…`);
-  if (st.kind === 'writing') return set('sc-running', `<span class="sc-spinner" aria-hidden="true"></span>Writing your story… ${st.stages ? 'stage ' + st.stages : 'connections'}`);
-  if (st.kind === 'llm') return set('sc-ok', `<span class="sc-dot"></span>Written by <span class="mono">${plasEsc(model)}</span>`);
-  if (st.kind === 'note') return set('sc-warn', `<span class="sc-dot"></span>${plasEsc(st.text)}`);
-  if (st.kind === 'template') return set('', `<span class="sc-dot"></span>${plasEsc(st.text)}`);
-  if (st.kind === 'refused') return set('sc-warn', `<span class="sc-dot"></span>Not run. <span class="muted">Nothing was sent anywhere.</span>`);
-  if (st.kind === 'ready-llm') return set('', `<span class="sc-dot"></span>Using <span class="mono">${plasEsc(model)}</span> · your key stays in this browser`);
-  return set('', `<span class="sc-dot"></span>No key connected · templates only`);
+function plasOpenDetails() {
+  plasRenderPanel(true);
+  setPanelCollapsed(false);
 }
 
-function plasSetStatus(kind, extra) {
-  plas.status = Object.assign({ kind }, extra || {});
-  plasPaintStatus();
-}
-
-/** Generate when idle; Stop while generating. */
-function plasPrimary() {
-  if (plas.ctl) { try { plas.ctl.abort(); } catch (err) { /* ignore */ } return; }
-  const input = plasEl('plas-input');
-  plasRun(input ? input.value : plas.text);
-}
-
-/* ---------- player (transport, chart, stage list, details) ---------- */
-
-function plasRenderPlayer() {
-  const host = plasEl('plas-player');
-  if (!host) return;
-  if (!plas.scen) { host.hidden = true; host.innerHTML = ''; return; }
-  host.hidden = false;
-  const speeds = [0.5, 1, 2].map((s) => `<button class="text-btn plas-speed${plas.speed === s ? ' active' : ''}" data-speed="${s}" type="button">${s}×</button>`).join('');
-  host.innerHTML = `
-    <div class="plas-transport">
-      <button class="icon-btn plas-tbtn" id="plas-prev" type="button" title="Previous round (←)" aria-label="Previous round">⏮</button>
-      <button class="icon-btn plas-tbtn plas-play" id="plas-play" type="button" title="Play / pause (space)" aria-label="Play">▶</button>
-      <button class="icon-btn plas-tbtn" id="plas-next" type="button" title="Next round (→)" aria-label="Next round">⏭</button>
-      <span class="plas-speeds">${speeds}</span>
-    </div>
-    <div class="plas-transport plas-transport-2">
-      <button class="text-btn" id="plas-cu" type="button" title="Synapse close-up (C)">Close-up: ${plas.closeAuto ? 'Auto' : 'Off'}</button>
-      <button class="text-btn" id="plas-replay" type="button">Replay</button>
-    </div>
-    <div class="plas-readout mono" id="plas-readout"></div>
-    <canvas id="plas-chart" class="plas-chart" aria-label="Learning curve"></canvas>
-    <div class="plas-axes"><span>practice →</span><span>how much changed</span></div>
-    <p class="muted plas-chart-note">Computed by the app’s toy model, not measured.</p>
-    <ol class="plas-stages" id="plas-stages"></ol>
-    <details class="sc-fold plas-details" id="plas-details"><summary>Details</summary><div id="plas-details-body"></div></details>`;
-  plasOn(plasEl('plas-prev'), 'click', () => plasSeek(plas.round - 1));
-  plasOn(plasEl('plas-next'), 'click', () => plasSeek(plas.round + 1));
-  plasOn(plasEl('plas-play'), 'click', () => plasTogglePlay());
-  plasOn(plasEl('plas-replay'), 'click', () => { plas.closeSeen.clear(); plasSeek(0); plas.playing = true; plasPaintTransport(); });
-  plasOn(plasEl('plas-cu'), 'click', () => {
-    plas.closeAuto = !plas.closeAuto;
-    const b = plasEl('plas-cu'); if (b) b.textContent = 'Close-up: ' + (plas.closeAuto ? 'Auto' : 'Off');
-    if (!plas.closeAuto && plvCloseupActive()) plvCloseupSkip();
-  });
-  host.querySelectorAll('.plas-speed').forEach((b) => plasOn(b, 'click', () => {
-    plas.speed = parseFloat(b.dataset.speed) || 1;
-    host.querySelectorAll('.plas-speed').forEach((x) => x.classList.toggle('active', x === b));
-  }));
-  const list = plasEl('plas-stages');
-  if (list) {
-    const pick = (li) => { const s = parseInt(li.dataset.s, 10); if (isFinite(s)) plasSeekStage(s); };
-    plasOn(list, 'click', (e) => { const li = e.target.closest ? e.target.closest('li[data-s]') : null; if (li) pick(li); });
-    plasOn(list, 'keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const li = e.target.closest ? e.target.closest('li[data-s]') : null;
-      if (li) { e.preventDefault(); e.stopPropagation(); pick(li); }
-    });
-  }
-  plasRenderStages();
-  plasRenderDetails();
-  plasPaintTransport();
-  plasDrawChart();
-}
-
-function plasRenderStages() {
-  const list = plasEl('plas-stages');
-  if (!list || !plas.scen) return;
-  const cur = plasCurrentStage();
-  list.innerHTML = plas.scen.stages.map((s, i) => plasStageHtml(s, i, i === cur)).join('');
-}
-
-function plasAppendStageItem(i) {
-  const list = plasEl('plas-stages');
-  if (!list || !plas.scen) return;
-  const tmp = document.createElement('div');
-  tmp.innerHTML = plasStageHtml(plas.scen.stages[i], i, false);
-  const li = tmp.firstElementChild || tmp.children[0];
-  if (li) { li.classList.add('plas-new'); list.appendChild(li); }
-}
-
-function plasCurrentStage() {
-  const r = plas.sim && plas.sim.rounds[Math.min(plas.round, plas.sim.rounds.length - 1)];
-  return r ? r.stage : -1;
-}
-
-function plasPaintTransport() {
-  const play = plasEl('plas-play');
-  if (play) { play.textContent = plas.playing ? '❚❚' : '▶'; play.setAttribute('aria-label', plas.playing ? 'Pause' : 'Play'); }
-  const ro = plasEl('plas-readout');
-  if (ro && plas.sim) {
-    const n = plas.sim.rounds.length;
-    const r = Math.min(plas.round, Math.max(0, n - 1));
-    const st = plas.scen && plas.sim.rounds[r] ? plas.scen.stages[plas.sim.rounds[r].stage] : null;
-    ro.textContent = n ? `Round ${Math.min(plas.round + 1, n)} of ${n}${plas.streaming ? '+' : ''}${st ? ' · ' + st.label : ''}` : 'Waiting for the first stage…';
-  }
-  const list = plasEl('plas-stages');
-  if (list) {
-    const cur = plasCurrentStage();
-    list.querySelectorAll('li[data-s]').forEach((li) => li.classList.toggle('active', parseInt(li.dataset.s, 10) === cur));
-  }
-}
-
-/** The learning curve: P per round, a dot at the current round, stage ticks, moons on sleep stages, ghost line. */
+/** The learning curve: P per round, a dot at the current step, stage ticks, moons on sleep stages, ghost line. */
 function plasDrawChart() {
   const cv = plasEl('plas-chart');
   if (!cv || !cv.getContext || !plas.sim) return;
@@ -12871,10 +13555,8 @@ function plasDrawChart() {
   const padL = 8, padR = 10, padT = 12, padB = 10;
   const X = (i) => padL + (w - padL - padR) * ((i + 1) / n);
   const Y = (p) => padT + (h - padT - padB) * (1 - p);
-  // grid
   g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1;
   for (const p of [0, 0.5, 1]) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(w - padR, Y(p)); g.stroke(); }
-  // stage ticks and moons
   let prevStage = -1;
   rounds.forEach((r, i) => {
     if (r.stage !== prevStage) {
@@ -12893,32 +13575,30 @@ function plasDrawChart() {
     g.stroke(); g.setLineDash([]);
   };
   if (plas.ghost && plas.ghost.rounds.length) line(plas.ghost.rounds.map((r) => r.P), 'rgba(185,192,212,0.45)', 1.2, [4, 3]);
-  line(rounds.map((r) => r.P), 'rgba(236,143,208,0.28)', 1.5);
-  const played = Math.min(rounds.length, plas.round + (plas.learned ? 1 : 0));
-  if (played > 0) line(rounds.slice(0, played).map((r) => r.P), '#ec8fd0', 2.2);
-  const cur = Math.min(Math.max(0, played - 1), rounds.length - 1);
-  if (rounds[cur] && played > 0) {
-    g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X(cur), Y(rounds[cur].P), 3.6, 0, Math.PI * 2); g.fill();
-  }
+  line(rounds.map((r) => r.P), '#ec8fd0', 2);
+  const pg = plas.view === 'page' ? plas.pages[plas.page] : null;
+  const cur = pg ? pg.r1 : rounds.length - 1;
+  if (rounds[cur]) { g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X(cur), Y(rounds[cur].P), 3.6, 0, Math.PI * 2); g.fill(); }
 }
 
 function plasRenderDetails() {
   const body = plasEl('plas-details-body');
-  if (!body || !plas.scen) return;
+  if (!body || !plas.scen || !plas.sim) return;
   const app = plas.app || {};
   const mods = app.modulators || {};
   const da = typeof mods.dopamine === 'number' ? mods.dopamine : 0.25;
   const co = typeof mods.cortisol === 'number' ? mods.cortisol : 0.2;
   const les = plasLesions();
-  const fin = plas.sim ? plas.sim.final : [];
+  const fin = plas.sim.final;
+  const pg = plas.view === 'page' ? plas.pages[plas.page] : null;
   const rows = plas.scen.links.map((l, k) => {
     const mechs = [];
     for (const s of plas.scen.stages) for (const c of s.changes) if (c.link === l.id && mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
-    const now = plas.sim && plas.sim.rounds.length ? plasStartWeights(plas.round + (plas.learned ? 1 : 0))[k] : l.w0;
-    return `<tr><td>${plasEsc(plasShort(l.from))} → ${plasEsc(plasShort(l.to))}${l.blocked ? ' <span class="badge danger">blocked</span>' : ''}
-      <div class="muted">${plasEsc(l.role)}</div></td>
+    const now = pg ? (plas.learned ? pg.after[k] : pg.before[k]) : fin[k];
+    return `<tr><td>${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}${l.blocked ? ' <span class="badge danger">switched off</span>' : ''}
+      <div class="muted">${plasEsc(plasRegionName(l.from))} → ${plasEsc(plasRegionName(l.to))}</div></td>
       <td class="mono">${l.w0.toFixed(2)} → ${(typeof now === 'number' ? now : l.w0).toFixed(2)}<div class="muted">end ${(typeof fin[k] === 'number' ? fin[k] : l.w0).toFixed(2)}</div></td>
-      <td>${mechs.map(plasMechPill).join(' ')}</td></tr>`;
+      <td>${mechs.map((m) => `<span class="plas-pill">${plasEsc(PLL_MECHS[m] ? PLL_MECHS[m].short : m)}</span>`).join(' ')}</td></tr>`;
   }).join('');
   const d = plas.scen.dropped || {};
   const ign = [];
@@ -12926,45 +13606,50 @@ function plasRenderDetails() {
   if (d.lines) ign.push(d.lines + ' unusable line' + (d.lines === 1 ? '' : 's'));
   if (d.links) ign.push(d.links + ' unusable link' + (d.links === 1 ? '' : 's'));
   if (d.changes) ign.push(d.changes + ' unusable change' + (d.changes === 1 ? '' : 's'));
-  if (d.stages) ign.push(d.stages + ' empty stage' + (d.stages === 1 ? '' : 's'));
+  if (d.stages) ign.push(d.stages + ' empty step' + (d.stages === 1 ? '' : 's'));
   if (d.capped) ign.push(d.capped + ' over the size limit');
   if (d.coerced) ign.push(d.coerced + ' direction' + (d.coerced === 1 ? '' : 's') + ' corrected to match the mechanism');
+  if (d.trimmed) ign.push(d.trimmed + ' over-long text' + (d.trimmed === 1 ? '' : 's') + ' shortened');
   const meta = plas.meta || {};
   body.innerHTML = `
     <h3>What if</h3>
-    <div class="slider-row"><span class="label">Dopamine <span class="badge low">direction only</span></span><span class="value" id="plas-da-v">${da.toFixed(2)}</span>
+    <div class="slider-row"><span class="label">Good-surprise signal (dopamine) <span class="badge low">direction only</span></span><span class="value" id="plas-da-v">${da.toFixed(2)}</span>
       <input type="range" id="plas-da" min="0" max="1" step="0.01" value="${da}"></div>
     <div class="slider-row"><span class="label">Stress (cortisol) <span class="badge low">direction only</span></span><span class="value" id="plas-co-v">${co.toFixed(2)}</span>
       <input type="range" id="plas-co" min="0" max="1" step="0.01" value="${co}"></div>
-    <p class="muted">Re-runs the app’s model instantly; nothing is sent to the language model.</p>
-    <p class="muted">${les.length ? 'Lesions from Atlas: ' + plasEsc(les.map(plasShort).join(', ')) + '.' : 'No lesions.'} <a href="#" id="plas-to-atlas">Edit in Atlas</a></p>
-    <h3>Connections</h3>
-    <table class="plas-table"><thead><tr><th>Link</th><th>Weight</th><th>How</th></tr></thead><tbody>${rows}</tbody></table>
-    ${plas.scen.rationale ? `<h3>Why these regions</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
-    <p class="muted">${meta.source === 'llm' ? 'Model: <span class="mono">' + plasEsc(meta.model || '') + '</span> · confidence ' + (typeof plas.scen.confidence === 'number' ? plas.scen.confidence.toFixed(2) : '—') : 'Built-in template'}${ign.length ? ' · Ignored: ' + plasEsc(ign.join(', ')) : ''}</p>
+    <p class="muted">Re-runs the app’s simple model instantly; nothing is sent to the AI.</p>
+    <p class="muted">${les.length ? 'Switched off in Atlas: ' + plasEsc(les.map(plasPlain).join(', ')) + '.' : 'Nothing switched off in Atlas.'} <a href="#" id="plas-to-atlas">Switch areas off in Atlas</a></p>
+    <h3>Connection strengths</h3>
+    <table class="plas-table"><thead><tr><th>Link</th><th>Strength (0–1)</th><th>Rule</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3>How much changed, step by step</h3>
+    <canvas id="plas-chart" class="plas-chart" aria-label="How much the connections changed, step by step"></canvas>
+    <p class="muted plas-chart-note">Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.${plas.ghost ? ' Dashed: without your “what if” changes.' : ''}</p>
+    ${plas.scen.rationale ? `<h3>Why these areas</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
+    <p class="muted">${meta.source === 'llm' ? 'Written by <span class="mono">' + plasEsc(meta.model || '') + '</span> · its own confidence ' + (typeof plas.scen.confidence === 'number' ? plas.scen.confidence.toFixed(2) : '—') : 'Hand-written example'}${ign.length ? ' · Ignored: ' + plasEsc(ign.join(', ')) : ''}</p>
     ${plas.scen.screened && plas.scen.screened.flagged ? '<div class="note">Some wording reads like medical advice. It isn’t; this is a teaching sketch.</div>' : ''}`;
   const onSlider = (id, key, vid) => plasOn(plasEl(id), 'input', (e) => {
     const v = parseFloat(e.target.value);
     if (!plas.app.modulators) plas.app.modulators = {};
     plas.app.modulators[key] = v;
+    plas.whatIf = null;
     const ve = plasEl(vid); if (ve) ve.textContent = v.toFixed(2);
     plasResim(true);
   });
   onSlider('plas-da', 'dopamine', 'plas-da-v');
   onSlider('plas-co', 'cortisol', 'plas-co-v');
   plasOn(plasEl('plas-to-atlas'), 'click', (e) => { e.preventDefault(); if (window.switchMode) window.switchMode('atlas'); });
+  plasDrawChart();
 }
 
-/** Update the numbers in the link table without rebuilding the sliders. */
-function plasRefreshTable() {
-  const d = plasEl('plas-details');
-  if (!d || !d.open) return;
+/** Refresh the numbers in the open panel (never while a slider is being dragged). */
+function plasRefreshDetails() {
+  if (!plasPanelOpen()) return;
   const da = plasEl('plas-da'), co = plasEl('plas-co');
-  if (da && typeof document !== 'undefined' && (document.activeElement === da || document.activeElement === co)) return;
+  if (da && typeof document !== 'undefined' && (document.activeElement === da || document.activeElement === co)) { plasDrawChart(); return; }
   plasRenderDetails();
 }
 
-/* ---------- simulation + playback ---------- */
+/* ---------- simulation ---------- */
 
 function plasModsDiffer() {
   const m = (plas.app && plas.app.modulators) || {};
@@ -12973,337 +13658,252 @@ function plasModsDiffer() {
 }
 
 function plasResim(keepPose) {
-  if (!plas.scen) { plas.sim = plas.ghost = null; return; }
+  if (!plas.scen) { plas.sim = plas.ghost = null; plas.pages = []; return; }
   const ctx = { lesions: plasLesions(), modulators: (plas.app && plas.app.modulators) || {} };
   plas.sim = plmSimulate(plas.scen, ctx);
   plas.ghost = (ctx.lesions.length || plasModsDiffer()) ? plmSimulate(plas.scen, { lesions: [], modulators: PLAS_BASE_MODS }) : null;
+  plas.pages = plpPages(plas.scen, plas.sim);
   if (keepPose) {
-    const w = plasStartWeights(plas.round + (plas.learned ? 1 : 0));
-    w.forEach((x, k) => plvSetWeight(k, x, 'instant'));
+    plasPoseNow('instant');
+    if (plas.view === 'page' || plas.view === 'end') plasRenderCard();
   }
-  plasDrawChart();
-  plasPaintTransport();
+  plasRefreshDetails();
 }
 
-/** Weights at the START of round i (i = rounds.length → final). */
-function plasStartWeights(i) {
-  if (!plas.sim || !plas.scen) return [];
-  if (i <= 0 || !plas.sim.rounds.length) return plas.scen.links.map((l) => l.w0);
-  const r = plas.sim.rounds[Math.min(i, plas.sim.rounds.length) - 1];
-  return r ? r.weights.slice() : plas.scen.links.map((l) => l.w0);
-}
-
-function plasSeek(i) {
+/** Put every link at the weight the current view shows. */
+function plasPoseNow(style) {
   if (!plas.sim) return;
-  const n = plas.sim.rounds.length;
-  const target = Math.max(0, Math.min(i, n));
-  if (plvCloseupActive()) plvCloseupAbort();
-  plas.round = target; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
-  plas.finished = false;
-  plasStartWeights(target).forEach((x, k) => plvSetWeight(k, x, 'instant'));
-  plasPaintTransport();
-  plasDrawChart();
+  let w;
+  if (plas.view === 'end') w = plas.sim.final;
+  else { const pg = plas.pages[plas.page]; w = pg ? (plas.learned ? pg.after : pg.before) : plas.scen.links.map((l) => l.w0); }
+  w.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, style); });
 }
 
-function plasSeekStage(s) {
-  if (!plas.sim) return;
-  const i = plas.sim.rounds.findIndex((r) => r.stage === s);
-  if (i >= 0) { plas.closeSeen.delete(s); plasSeek(i); plas.playing = true; plasPaintTransport(); }
+/* ---------- pages ---------- */
+
+function plasStoryRegions() {
+  const ids = [];
+  if (plas.scen) for (const l of plas.scen.links) for (const id of [l.from, l.to]) if (ids.indexOf(id) < 0) ids.push(id);
+  return ids;
 }
 
-function plasTogglePlay() {
-  if (!plas.sim) return;
-  if (!plas.playing && plas.round >= plas.sim.rounds.length && !plas.streaming) { plas.closeSeen.clear(); plasSeek(0); }
-  plas.playing = !plas.playing;
-  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(!plas.playing && !plasReducedMotion() ? true : false);
-  plasPaintTransport();
+/** Plain tags on the brain: every story region, and a "▲ stronger" badge on each link that changed. */
+function plasTags(pg, showChange) {
+  const cur = new Set();
+  if (pg) for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { cur.add(l.from); cur.add(l.to); } }
+  const list = plasStoryRegions().map((id) => ({
+    key: 'r:' + id, region: id, text: plasPlain(id) + (plasLesioned(id) ? ' (off)' : ''),
+    cls: 'plas-tag-region' + (pg && !cur.has(id) ? ' plas-tag-dim' : ''),
+  }));
+  if (showChange) {
+    const changes = pg ? pg.changes : plas.scen.links.map((l, k) => ({ k, dir: plpDir(plas.sim.final[k] - l.w0) }));
+    for (const c of changes) {
+      const l = plas.scen.links[c.k];
+      const pk = l ? plas.linkK.get(l.id) : undefined;
+      if (pk === undefined || pk < 0) continue;
+      const dir = c.blocked ? 'none' : c.dir;
+      list.push({ key: 'l:' + l.id, link: pk, text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: 'plas-tag-link plas-tag-' + dir });
+    }
+  }
+  plvSetTags(list);
 }
 
-/** Region glow for one stage's links. */
-function plasHighlight(stageIdx, level) {
+function plasActivate(pg) {
+  plvSetAllActivity(0);
+  if (!pg) return;
+  for (const c of pg.changes) { const l = plas.scen.links[c.k]; const pk = l ? plas.linkK.get(l.id) : undefined; if (pk !== undefined) plvSetActivity(pk, 1); }
+}
+
+function plasHighlight(pg) {
   const sc = plas.app && plas.app.scene;
   if (!sc) return;
   sc.clearHighlights();
-  const st = plas.scen && plas.scen.stages[stageIdx];
-  if (!st) return;
+  if (!pg) return;
   const ids = new Set();
-  for (const c of st.changes) { const l = plas.scen.links.find((x) => x.id === c.link); if (l) { ids.add(l.from); ids.add(l.to); } }
-  for (const id of ids) if (!plas.app.lesions.has(id)) sc.highlight(id, 0.15 + 0.3 * level, PLAS_ACCENT);
+  for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { ids.add(l.from); ids.add(l.to); } }
+  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 0.3, PLAS_ACCENT);
 }
 
-function plasActivateStage(stageIdx) {
-  plvSetAllActivity(0.12);
-  const st = plas.scen && plas.scen.stages[stageIdx];
-  if (!st) return;
-  for (const c of st.changes) { const k = plas.linkK.get(c.link); if (k !== undefined) plvSetActivity(k, 1); }
+/** Ease the camera to frame the story's regions, a little above the story card. */
+function plasFrame() {
+  const sc = plas.app && plas.app.scene;
+  if (!sc || !sc.flyTo || !plv.T) return;
+  const ids = plasStoryRegions();
+  if (!ids.length) return;
+  const pts = ids.map((id) => sc.centroid(id));
+  const mid = pts[0].clone();
+  for (let i = 1; i < pts.length; i++) mid.add(pts[i]);
+  mid.multiplyScalar(1 / pts.length);
+  let spread = 0;
+  for (const p of pts) spread = Math.max(spread, p.distanceTo(mid));
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
+  const dist = Math.min(4.4, Math.max(3.1, 2.2 + 1.6 * spread)) * (narrow ? 1.5 : 1);
+  const tanH = Math.tan(((sc.camera && sc.camera.fov) || 40) * Math.PI / 360);
+  // the card covers the lower part of the view: aim below the regions so they sit in the upper part
+  mid.y -= (narrow ? 0.42 : 0.3) * dist * tanH;
+  sc.flyTo(mid, { distance: dist, duration: plas.reduced ? 0.05 : PLP_PACE.frame, ease: 'inOutCubic' });
 }
 
-function plasBeginRound() {
-  const r = plas.sim.rounds[plas.round];
-  plas.begun = true; plas.learned = false; plas.ringed = false;
-  plasStartWeights(plas.round).forEach((x, k) => plvSetWeight(k, x, 'instant'));
-  plasActivateStage(r.stage);
-  plasHighlight(r.stage, 0.6);
-  plasPaintTransport();
-  plasCaption(r);
-  if (r.repeat === 0 && plas.lastStageShown !== r.stage) { plas.lastStageShown = r.stage; plasExplainStage(r.stage, r); }
+/** Go to page i. frame: ease the camera first (story start). */
+function plasGoPage(i, frame) {
+  if (!plas.pages.length) return;
+  if (plvCloseupActive()) { plvCloseupAbort(); plas.zoom = null; plvShowTags(true); }
+  const target = Math.max(0, Math.min(i, plas.pages.length - 1));
+  if (target !== 0 && plas.notice && plas.notice.kind !== 'refusal') plas.notice = null;
+  plas.view = 'page';
+  plas.page = target;
+  plas.pt = frame && !plas.reduced ? -PLP_PACE.frame : 0;
+  plas.begun = false; plas.learned = false; plas.ringed = false; plas.animDone = false;
+  plas.idle = 0; plas.hold = 0; plas.nudged = false;
+  const pg = plas.pages[target];
+  pg.before.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
+  plvSetAllActivity(0);
+  plasTags(pg, false);
+  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
+  if (frame) plasFrame();
+  plasRenderCard();
+  plasRefreshDetails();
 }
 
-function plasLearnMoment() {
-  const r = plas.sim.rounds[plas.round];
+function plasStartStory() {
+  plas.zoomUsed = false;
+  plasGoPage(0, true);
+}
+
+function plasBeginPage(pg) {
+  plas.begun = true;
+  plasActivate(pg);
+  plasHighlight(pg);
+}
+
+function plasLearn(pg, grow) {
   plas.learned = true;
-  const start = plasStartWeights(plas.round);
-  for (const c of r.changes) {
-    const k = c.k;
-    const l = plas.scen.links[k];
+  for (const c of pg.changes) {
+    const l = plas.scen.links[c.k];
     const pk = l ? plas.linkK.get(l.id) : undefined;
     if (pk === undefined) continue;
-    const dw = r.weights[k] - start[k];
-    if (c.g <= 0.02 || Math.abs(dw) < 1e-5) { plvSweep(pk, true); continue; }
-    if (c.dir === 'up') { plvSweep(pk, false); plvSetWeight(pk, r.weights[k], 'up'); }
-    else { plvSetWeight(pk, r.weights[k], 'down'); plvShed(pk); }
+    if (c.blocked || c.dir === 'none') { plvSweep(pk, true, grow); continue; }
+    if (c.dir === 'up') { plvSweep(pk, false, grow * 0.8); plvSetWeight(pk, c.after, 'up', grow); }
+    else { plvSetWeight(pk, c.after, 'down', grow); plvShed(pk); }
   }
-  plasDrawChart();
-  plasRefreshTable();
+  plasTags(pg, true);
+  plasCardLearned();
+  plasRefreshDetails();
 }
 
-function plasRingMoment() {
-  const r = plas.sim.rounds[plas.round];
+function plasRingMoment(pg) {
   plas.ringed = true;
   const seen = new Set();
-  for (const c of r.changes) {
+  for (const c of pg.changes) {
     const l = plas.scen.links[c.k];
-    if (!l || seen.has(l.to)) continue;
+    if (!l || seen.has(l.to) || c.blocked) continue;
     seen.add(l.to);
-    if (c.g > 0.02) plvRing(l.to, c.dir);
+    plvRing(l.to, c.dir);
   }
 }
 
 function plasUpdate(dt) {
   plvUpdate(dt);
-  if (!plas.sim || !plas.scen) return;
-  if (plvCloseupActive()) return;          // the round clock waits while the magnifier is open
-  if (!plas.playing) return;
-  const n = plas.sim.rounds.length;
-  if (plas.round >= n) {
-    if (plas.streaming) {
-      if (!plas.waiting) { plas.waiting = true; plvSetAllActivity(0.18); plasCaption(null, n ? 'Waiting for the next stage…' : 'Waiting for the first stage…'); }
-      return;
-    }
-    if (!plas.finished) plasFinish();
-    return;
+  if (plas.view !== 'page' || !plas.sim || plvCloseupActive()) return;
+  const pg = plas.pages[plas.page];
+  if (!pg) return;
+  const R = plas.reduced;
+  const sig = R ? PLP_PACE.reducedSignal : PLP_PACE.signal;
+  const grow = R ? PLP_PACE.reducedGrow : PLP_PACE.grow;
+  plas.pt += dt;
+  if (plas.pt < 0) return;                       // the camera is still framing the story
+  if (!plas.begun) plasBeginPage(pg);
+  if (!plas.learned && plas.pt >= sig) plasLearn(pg, grow);
+  if (!plas.ringed && plas.pt >= sig + grow * 0.7) plasRingMoment(pg);
+  if (!plas.animDone && plas.pt >= plpPageSeconds(R)) { plas.animDone = true; plas.idle = 0; plas.hold = 0; }
+  if (!plas.animDone) return;
+  plas.idle += dt;
+  if (!plas.nudged && plas.idle >= PLP_PACE.nudge && !R) {
+    plas.nudged = true;
+    const n = plas.card && plas.card.querySelector ? plas.card.querySelector('.plas-next') : null;
+    if (n && n.classList) n.classList.add('plas-nudge');
   }
-  plas.waiting = false;
-  if (!plas.begun) plasBeginRound();
-  plas.rt += dt * plas.speed;
-  if (!plas.learned && plas.rt >= PLAS_LEARN_AT) {
-    // first round of each stage: zoom into one synapse right at the learning moment, then come back
-    // out and let the whole link change (the round clock waits while the lens is open)
-    const r = plas.sim.rounds[plas.round];
-    if (plas.closeAuto && r.repeat === 0 && !plas.closeSeen.has(r.stage)) {
-      plas.closeSeen.add(r.stage);
-      plas.rt = PLAS_LEARN_AT;
-      if (plasCloseup(plas.round)) return;
-    }
-    plasLearnMoment();
+  if (plas.auto && !plas.hover) {
+    plas.hold += dt;
+    if (plas.hold >= plpHoldSeconds(plasStageWords(plas.scen.stages[pg.stage], pg))) plasNext();
   }
-  if (!plas.ringed && plas.rt >= PLAS_RING_AT) plasRingMoment();
-  if (plas.rt >= PLAS_ROUND) {
-    plas.round++; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
-    plasPaintTransport();
-  }
+}
+
+function plasNext() {
+  if (plas.view !== 'page') return;
+  if (plas.page < plas.pages.length - 1) { plasGoPage(plas.page + 1); return; }
+  if (!plas.streaming) plasFinish();
+}
+
+function plasBack() {
+  if (plas.view === 'end') { plasGoPage(plas.pages.length - 1); return; }
+  if (plas.view === 'page' && plas.page > 0) plasGoPage(plas.page - 1);
 }
 
 function plasFinish() {
-  plas.finished = true;
-  plas.playing = false;
-  plasStartWeights(plas.sim.rounds.length).forEach((x, k) => plvSetWeight(k, x, 'instant'));
-  plvSetAllActivity(0.25);
-  if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plasReducedMotion()) plas.app.scene.setIdleRotate(true); }
-  plasCaption(null);
-  plasPaintTransport();
-  plasDrawChart();
-  plasRefreshTable();
-  plasExplainFinished();
+  if (!plas.sim) return;
+  if (plvCloseupActive()) { plvCloseupAbort(); plas.zoom = null; plvShowTags(true); }
+  plas.view = 'end';
+  plas.auto = false;
+  plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
+  plvSetAllActivity(0.35);
+  plasTags(null, true);
+  if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
+  plasRenderCard();
+  plasRefreshDetails();
 }
 
-/* ---------- close-up ---------- */
-
-function plasCloseup(roundIdx, viaLinkK) {
-  if (!plas.sim || !plas.scen || !plas.sim.rounds.length) return false;
-  const r = plas.sim.rounds[Math.min(roundIdx, plas.sim.rounds.length - 1)];
-  let k, change = null, wBefore, wAfter, gate = 1, dir = 'none', mech = 'none';
-  const start = plasStartWeights(r ? Math.min(roundIdx, plas.sim.rounds.length - 1) : 0);
-  if (viaLinkK !== undefined) {
-    k = viaLinkK;
-    change = r ? r.changes.find((c) => c.k === k) : null;
-  } else if (r && r.changes.length) { change = r.changes[0]; k = change.k; }
-  if (k === undefined || !plas.scen.links[k]) return false;
-  const now = start[k];
-  if (change) { wBefore = now; wAfter = r.weights[k]; gate = change.g; dir = change.dir; mech = change.mech; }
-  else { wBefore = wAfter = now; }
-  const link = plas.scen.links[k];
-  const ok = plvCloseupStart({
-    regionId: link.to, wBefore, wAfter, dir, mech, gate,
-    onDone: () => { plasCaptionCloseup(false); if (plas.sim && plas.sim.rounds[plas.round]) plasExplainStage(plas.sim.rounds[plas.round].stage, plas.sim.rounds[plas.round]); },
-  });
-  if (ok) { plasCaptionCloseup(true, link, change); plasExplainCloseup(link, change); }
-  return ok;
+/** End card experiment: rerun the model with no dopamine and compare (writes app.modulators like the slider). */
+function plasWhatIf() {
+  if (!plas.app || !plas.scen) return;
+  if (!plas.app.modulators) plas.app.modulators = {};
+  plas.whatIf = { dopamine: typeof plas.app.modulators.dopamine === 'number' ? plas.app.modulators.dopamine : PLAS_BASE_MODS.dopamine };
+  plas.app.modulators.dopamine = 0;
+  plasResim(false);
+  plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'down', 1.6); });
+  plasTags(null, true);
+  plasRenderCard();
 }
 
-/* ---------- caption chip ---------- */
-
-function plasEnsureCaption() {
-  if (plas.caption || typeof document === 'undefined') return plas.caption;
-  const el = document.createElement('div');
-  el.id = 'plas-caption';
-  el.className = 'glass plas-caption';
-  el.hidden = true;
-  (document.getElementById('app') || document.body).appendChild(el);
-  plas.caption = el;
-  plasOn(el, 'click', (e) => { const b = e.target.closest ? e.target.closest('#plas-back') : null; if (b) plvCloseupSkip(); });
-  return el;
+function plasWhatIfUndo(silent) {
+  if (!plas.whatIf || !plas.app) { plas.whatIf = null; return; }
+  if (!plas.app.modulators) plas.app.modulators = {};
+  plas.app.modulators.dopamine = plas.whatIf.dopamine;
+  plas.whatIf = null;
+  plasResim(false);
+  if (silent) return;
+  plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'up', 1.6); });
+  plasTags(null, true);
+  plasRenderCard();
 }
 
-function plasCaption(r, text) {
-  const el = plasEnsureCaption();
-  if (!el) return;
-  if (!r && !text) { el.hidden = true; return; }
-  el.hidden = false;
-  if (text) { el.innerHTML = `<span class="plas-cap-text">${plasEsc(text)}</span>`; return; }
-  const st = plas.scen.stages[r.stage];
-  const blocked = r.changes.filter((c) => c.g <= 0.02);
-  let why = '';
-  if (blocked.length) {
-    const c = blocked[0];
-    const l = plas.scen.links[c.k];
-    const les = l ? [l.from, l.to].filter((id) => plas.app.lesions.has(id)) : [];
-    if (les.length) why = 'Blocked: ' + plasShort(les[0]) + ' is lesioned';
-    else if (c.mech === 'dopamine_gated') why = 'No dopamine signal: the change does not stick';
-    else if (c.mech === 'replay_consolidation') why = 'Blocked: replay needs the hippocampus';
-  }
-  const mechs = [];
-  for (const c of st.changes) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
-  el.innerHTML = `<span class="plas-cap-label">${plasEsc(st.label)}</span>${mechs.map(plasMechPill).join('')}
-    ${why ? `<span class="plas-cap-why">${plasEsc(why)}</span>` : ''}`;
-}
-
-function plasCaptionCloseup(on, link, change) {
-  const el = plasEnsureCaption();
-  if (!el) return;
-  if (!on) { el.hidden = true; return; }
-  el.hidden = false;
-  const tagged = change && change.g <= 0.02 && change.mech === 'dopamine_gated';
-  el.innerHTML = `<span class="plas-cap-label">One synapse on ${plasEsc(plasShort(link.from))} → ${plasEsc(plasShort(link.to))}</span>
-    ${change ? plasMechPill(change.mech) : ''}${tagged ? '<span class="plas-cap-why">Tagged, but no dopamine arrived, so the change fades.</span>' : ''}
-    <button class="text-btn plas-back" id="plas-back" type="button">Back to brain</button>`;
-}
-
-/* ---------- explain panel ---------- */
-
-function plasBadge() {
-  const m = plas.meta || {};
-  if (m.source === 'llm') return { badge: m.partial ? 'LLM-generated, not evidence · partial' : 'LLM-generated, not evidence', badgeClass: 'low' };
-  const tier = m.template && PLAS_TIER_LABEL[m.template.evidence_tier];
-  return { badge: 'Template' + (tier ? ' · ' + tier : ''), badgeClass: 'mid' };
-}
-
-function plasExplainIntro() {
-  explain({
-    title: 'Plasticity',
-    badge: 'simplified model', badgeClass: 'low',
-    html: `<p>Learning changes how strongly brain regions talk to each other. Type something you’re learning and watch the connections that strengthen glow brighter and carry more signals, while unused ones fade.</p>
-      <p class="muted">Each new stage zooms into one synapse, and you can click a glowing region to look again.</p>
-      <div class="note">The language model writes the story; this app computes every number and draws everything. Not evidence.</div>`,
-  });
-}
-
-function plasExplainGenerating() {
-  explain({
-    title: 'Writing your story', badge: 'LLM-generated, not evidence', badgeClass: 'low',
-    html: `<p>A language model is choosing the regions and the kind of learning at each step. The app does the maths and the animation itself.</p>`,
-  });
-}
-
-function plasExplainStage(si, r) {
-  if (!plas.scen) return;
-  const st = plas.scen.stages[si];
-  if (!st) return;
-  const mechs = [];
-  for (const c of st.changes) if (mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
-  const lines = mechs.map((m) => PLL_MECHS[m] ? `<p class="note">${plasEsc(PLL_MECHS[m].line)}</p>` : '').join('');
-  const blockedLinks = st.changes.map((c) => plas.scen.links.find((l) => l.id === c.link)).filter((l) => l && l.blocked);
-  let blocked = '';
-  if (blockedLinks.length) {
-    const ids = [];
-    for (const l of blockedLinks) for (const id of [l.from, l.to]) if (plas.app.lesions.has(id) && ids.indexOf(id) < 0) ids.push(id);
-    blocked = `<div class="note">This change needs the ${plasEsc(ids.map(plasRegionName).join(' and '))}, which ${ids.length === 1 ? 'is' : 'are'} lesioned in Atlas.${ids.indexOf('hippocampus') >= 0 ? ' Patient H.M. lost his hippocampi and could not learn new facts, but could still learn new motor skills.' : ''}</div>`;
-  } else if (st.changes.some((c) => c.mech === 'replay_consolidation') && plas.app.lesions.has('hippocampus')) {
-    blocked = `<div class="note">Sleep replay needs the hippocampus, which is lesioned in Atlas, so this consolidation does not happen.</div>`;
-  }
-  const b = plasBadge();
-  explain({
-    title: st.label + (blockedLinks.length ? ': blocked' : ''),
-    badge: b.badge, badgeClass: b.badgeClass,
-    html: `<p>${plasEsc(st.text || '')}</p>${blocked}${lines}`,
-  });
-}
-
-function plasExplainCloseup(link, change) {
-  const b = plasBadge();
-  explain({
-    title: 'One synapse, up close',
-    badge: 'simplified model', badgeClass: 'low',
-    html: `<p>Top: the sending terminal releases chemical messengers from small bubbles (vesicles). They cross the gap and open receptors on the receiving spine. When learning happens, the spine adds receptors and grows, so the same signal has more effect next time.</p>
-      ${change && change.g <= 0.02 && change.mech === 'dopamine_gated' ? '<div class="note">Tagged, but no dopamine arrived, so the change fades: the three-factor rule.</div>' : ''}
-      <p class="muted">Not to scale: the real gap is about 20 nanometres. One drawn synapse stands for many along this route. ${plasEsc(b.badge)}.</p>`,
-  });
-}
-
-function plasExplainFinished() {
-  if (!plas.scen) return;
-  const b = plasBadge();
-  const m = plas.meta || {};
-  const t = m.template;
-  explain({
-    title: plas.scen.title || 'Your learning story',
-    badge: b.badge, badgeClass: b.badgeClass,
-    html: `${plas.scen.takeaway ? `<p><strong>${plasEsc(plas.scen.takeaway)}</strong></p>` : ''}
-      <div class="note">What’s real and what isn’t: the app computed the weights; ${m.source === 'llm' ? 'the language model wrote the story, and nothing checks its science.' : 'the story is a hand-written template.'}</div>
-      ${t ? `<p class="muted">Evidence: ${plasEsc(PLAS_TIER_LABEL[t.evidence_tier] || t.evidence_tier)}. ${plasEsc(t.tier_reason)} ${plasEsc(t.caveat)}</p>` : ''}
-      ${m.partial ? '<p class="muted">Partial answer: the model stopped early, so this is what arrived.</p>' : ''}
-      <p class="muted">Press Replay, or change dopamine or stress under Details.</p>`,
-  });
-}
-
-/* ---------- loading a scenario ---------- */
+/* ---------- loading a story ---------- */
 
 function plasReset() {
   if (plvCloseupActive()) plvCloseupAbort();
   plvClearLinks();
+  plvSetTags([]);
+  plvShowTags(true);
   plas.linkK.clear();
-  plas.closeSeen.clear();
-  plas.round = 0; plas.rt = 0; plas.begun = false; plas.learned = false; plas.ringed = false;
-  plas.finished = false; plas.waiting = false; plas.lastStageShown = -1;
+  plas.page = 0; plas.pt = 0; plas.begun = false; plas.learned = false; plas.ringed = false; plas.animDone = false;
+  plas.zoom = null; plas.zoomUsed = false; plas.whatIf = null;
   plas.sim = plas.ghost = null;
-  plasCaption(null);
+  plas.pages = [];
   if (plas.app && plas.app.scene) plas.app.scene.clearHighlights();
 }
 
-/** Show a complete validated scenario (template or LLM result). */
-function plasLoad(scenario, meta) {
+/** Show a complete validated story (template or LLM result), starting at page 1. */
+function plasLoad(scenario, meta, notice) {
   plasAbort();
   plasReset();
   const v = scenario && scenario.links && !('dropped' in scenario) ? plasValidateTemplate(scenario) : scenario;
   plas.scen = v;
   plas.meta = meta || { source: 'local' };
   plas.streaming = false;
+  plas.notice = notice ? { kind: 'note', text: notice } : null;
   for (const l of v.links) plas.linkK.set(l.id, plvAddLink(l, { reveal: true }));
   plasResim(false);
-  plas.playing = true;
-  if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
-  if (plas.meta.source === 'local') plasSetStatus('template', { text: plas.meta.note || 'Built-in template.' });
-  plasRenderPlayer();
+  plasStartStory();
 }
 
 /** Templates are already valid, but they go through the same validator as model output. */
@@ -13313,13 +13913,34 @@ function plasValidateTemplate(a) {
   return v;
 }
 
+function plasPlayExample(id) {
+  const a = plxTemplate(id);
+  plas.text = '';
+  plasLoad(a, { source: 'local', template: a });
+}
+
 function plasLocal(text, note) {
   const a = plxLocalPick(text);
-  plasLoad(a, { source: 'local', template: a, note });
+  plasLoad(a, { source: 'local', template: a }, note);
 }
 
 function plasAbort() {
   if (plas.ctl) { const c = plas.ctl; plas.ctl = null; try { c.abort(); } catch (err) { /* ignore */ } }
+}
+
+function plasGoHome() {
+  plasAbort();
+  plas.streaming = false;
+  plasWhatIfUndo(true);
+  plasReset();
+  plas.scen = null;
+  plas.meta = null;
+  plas.view = 'start';
+  plas.notice = null;
+  const sc = plas.app && plas.app.scene;
+  if (sc) { sc.resetView(); if (!plas.reduced) sc.setIdleRotate(true); }
+  plasRenderCard();
+  plasRenderPanel();
 }
 
 /** The sensitive gate runs first and returns before the key is read. */
@@ -13327,18 +13948,28 @@ function plasRefuse(kind) {
   plasAbort();
   plasReset();
   plas.scen = null;
-  plasRenderPlayer();
-  plasSetStatus('refused');
+  plas.streaming = false;
+  plas.view = 'start';
   const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
+  plas.notice = { kind: 'refusal', title: copy.title, text: copy.body + ' Nothing was sent anywhere.' };
   explain({ title: copy.title, html: `<p class="sc-refusal">${plasEsc(copy.body)}</p>` });
+  plasRenderCard();
 }
 
+/** Plain words for why a story could not be written. Always ends by saying what is shown instead. */
 function plasFailNote(res) {
-  if (res && res.timedOut === 'first') return 'The model didn’t answer within 12 seconds. Showing a template.';
-  if (res && res.blocked) return 'Generation is blocked in this sandbox. Open the hosted version to generate. Showing a template.';
-  if (res && res.status) return (res.reason || 'OpenRouter returned an error.') + ' Showing a template.';
-  if (res && res.reason && /could not be used/.test(res.reason)) return 'The model’s answer could not be used. Showing a template.';
-  return (res && res.reason ? res.reason + ' ' : '') + 'Showing a template.';
+  const tail = ' Here is the closest built-in example instead.';
+  if (res && res.timedOut === 'first') return 'The AI didn’t answer within 12 seconds.' + tail;
+  if (res && res.blocked) return 'This page can’t reach the AI right now (blocked here, or no network).' + tail;
+  if (res && res.status) return (res.reason || 'The AI service returned an error.') + tail;
+  if (res && res.reason && /could not be used/.test(res.reason)) return 'The AI’s answer couldn’t be used.' + tail;
+  return (res && res.reason ? res.reason + ' ' : '') + tail.trim();
+}
+
+function plasWriteOwn() {
+  const input = plasEl('plas-input');
+  if (input) plas.text = input.value;
+  plasRun(plas.text);
 }
 
 async function plasRun(text) {
@@ -13351,8 +13982,8 @@ async function plasRun(text) {
   if (sensitive.medical) { plasRefuse('medical'); return; }
 
   const key = llmStoredKey();
-  if (!key) { plasLocal(t, 'Built-in template — not written for your words.'); return; }
-  if (scSandboxed()) { plasLocal(t, 'Generation is blocked in this sandbox. Open the hosted version to generate. Showing a template.'); return; }
+  if (!key) { plasLocal(t, 'This is the closest built-in example. It wasn’t written for your words.'); return; }
+  if (scSandboxed()) { plasLocal(t, 'This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.'); return; }
 
   const model = llmStoredModel();
   const lesions = plasLesions();
@@ -13360,29 +13991,28 @@ async function plasRun(text) {
   plasReset();
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   plas.ctl = ctl;
-  plas.scen = { ok: false, title: 'Your learning story', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
+  plas.scen = { ok: false, title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
   plas.meta = { source: 'llm', model, partial: false };
   plas.streaming = true;
-  plas.playing = true;
+  plas.notice = null;
+  plas.view = 'writing';
   if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
-  plasSetStatus('asking', { model });
-  plasRenderPlayer();
-  plasExplainGenerating();
+  plasRenderCard();
 
   const onEvent = (ev) => {
     if (plas.ctl !== ctl || !plas.scen) return;
-    if (ev.type === 'meta') { plas.scen.title = ev.item.title; plas.scen.kind = ev.item.kind; plas.scen.confidence = ev.item.confidence; }
+    if (ev.type === 'meta') { plas.scen.title = ev.item.title; plas.scen.hook = ev.item.hook || ''; plas.scen.kind = ev.item.kind; plas.scen.confidence = ev.item.confidence; if (plas.view === 'writing') plasRenderCard(); }
     else if (ev.type === 'link') {
       plas.scen.links.push(ev.item);
       plas.linkK.set(ev.item.id, plvAddLink(ev.item, { reveal: true }));
       plasResim(false);
-      if (plas.status && plas.status.kind === 'asking') plasSetStatus('writing', { model, stages: 0 });
+      if (plas.view === 'writing') { plasTags(null, false); plasRenderCard(); }
     } else if (ev.type === 'stage') {
       plas.scen.stages.push(ev.item);
       plasResim(false);
-      plasAppendStageItem(plas.scen.stages.length - 1);
-      plasSetStatus('writing', { model, stages: plas.scen.stages.length });
-    } else if (ev.type === 'end') { plas.scen.takeaway = ev.item.takeaway; plas.scen.rationale = ev.item.rationale; }
+      if (plas.view === 'writing') plasStartStory();
+      else plasRefreshPageCard();
+    } else if (ev.type === 'end') { plas.scen.takeaway = ev.item.takeaway; plas.scen.takeaway_detail = ev.item.takeaway_detail || ''; plas.scen.rationale = ev.item.rationale; }
   };
 
   let res;
@@ -13399,23 +14029,24 @@ async function plasRun(text) {
     // the final result is the authority (same validator, same order); keep the already-drawn links
     plas.scen = res;
     plas.meta = { source: 'llm', model: res.model || model, partial: !!res.partial };
+    if (res.partial) plas.notice = { kind: 'note', text: res.aborted ? 'Stopped. Showing what arrived.' : 'The answer stopped early; showing what arrived.' };
     plasResim(false);
-    plasRenderPlayer();
-    if (res.partial) {
-      plasSetStatus('note', { text: res.aborted ? 'Stopped. Showing what arrived.' : 'The answer stopped after stage ' + res.stages.length + '; showing what arrived.' });
-    } else plasSetStatus('llm', { model: res.model || model });
-    plas.waiting = false;
+    if (plas.view === 'writing') plasStartStory(); else plasRefreshPageCard();
     return;
   }
   if (res && res.aborted && plas.scen && !plas.scen.stages.length) {
-    plasReset(); plas.scen = null; plasRenderPlayer();
-    plasSetStatus('note', { text: 'Stopped before anything arrived.' });
-    plasExplainIntro();
+    plasReset(); plas.scen = null; plas.view = 'start';
+    plas.notice = { kind: 'note', text: 'Stopped before anything arrived.' };
+    plasRenderCard();
     return;
   }
-  const note = plasFailNote(res);
-  plasLocal(t, note);
-  plasSetStatus('note', { text: note });
+  plasLocal(t, plasFailNote(res));
+}
+
+/** Re-render the page card without restarting the page's animation (new pages arrived, or the stream ended). */
+function plasRefreshPageCard() {
+  if (plas.view !== 'page' || plvCloseupActive()) return;
+  plasRenderCard();
 }
 
 /* ---------- drawer tab ---------- */
@@ -13423,7 +14054,7 @@ async function plasRun(text) {
 function plasRegisterHowTab() {
   if (typeof registerDrawerTab !== 'function') return;
   registerDrawerTab('plasticity', 'Plasticity', `
-    <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written template chooses the story; this app computes every number.</p>
+    <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.</p>
     <h3>Real physiology</h3>
     <ul>
       <li>Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).</li>
@@ -13436,17 +14067,18 @@ function plasRegisterHowTab() {
     <h3>Metaphor</h3>
     <ul>
       <li>One glowing link stands for millions of synapses along a route.</li>
-      <li>"Weight" is a single number; real connections change in many ways.</li>
-      <li>A "round" has no real duration.</li>
+      <li>"Strength" is a single number; real connections change in many ways.</li>
+      <li>A step of the story has no real duration.</li>
       <li>The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).</li>
       <li>Release probability is fixed in the drawing.</li>
+      <li>On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".</li>
     </ul>
     <h3>The rule (a textbook soft-bounded update, not fitted to data)</h3>
     <div class="eq">up:   Δw = +η · a · g · (1 − w)
 down: Δw = −η · a · g · (w − 0.02)
 η = 0.30 per round · a = the story's amount (0.1–1)</div>
     <p>The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.</p>
-    <p>The learning curve is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.</p>
+    <p>Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.</p>
     <h3>Not modelled</h3>
     <ul>
       <li>Spike timing (no STDP window), individual synapses or neurons.</li>
@@ -13455,12 +14087,12 @@ down: Δw = −η · a · g · (w − 0.02)
       <li>Whether a route really exists: the app only checks that the region ids are real.</li>
     </ul>
     <h3>Written by the language model vs computed by the app</h3>
-    <p>The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, computes every weight, the curve and the lesion and dopamine effects, and draws everything.</p>`);
+    <p>The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.</p>`);
 }
 
 /* ---------- mode ---------- */
 
-function plasOnKeyChange() { plasRenderPanel(); }
+function plasOnKeyChange() { plasRenderPanel(); if (plas.view === 'start') plasRenderCard(); }
 
 const PlasticityMode = {
   id: 'plasticity',
@@ -13483,9 +14115,11 @@ const PlasticityMode = {
       }
     } catch (err) { plas.mq = null; }
     if (typeof document !== 'undefined') plasOn(document, 'cg-llm-key', plasOnKeyChange, plas.docListeners);
-    plasRenderPanel();
+    plasOn(plasEl('panel-open'), 'click', () => plasRenderDetails());
+    plas.auto = false;
+    plas.ownOpen = false;
     if (plas.scen && plas.scen.stages && plas.scen.stages.length && !plas.streaming) {
-      // coming back: rebuild the links against the (possibly changed) lesions and replay from the start
+      // coming back: rebuild the links against the (possibly changed) lesions and show the end card
       const prev = plas.scen, meta = plas.meta;
       plas.scen = null;
       if (meta && meta.source === 'local' && meta.template) plasLoad(meta.template, meta);
@@ -13494,29 +14128,29 @@ const PlasticityMode = {
         prev.links.forEach((l) => { l.blocked = lesions.has(l.from) || lesions.has(l.to); });
         plasLoad(prev, meta);
       }
-      plas.playing = false;
-      plasPaintTransport();
-      plasExplainFinished();
+      plasFinish();
     } else {
-      plas.scen = null; plas.streaming = false;
-      plasRenderPlayer();
-      plasExplainIntro();
+      plas.scen = null; plas.streaming = false; plas.view = 'start'; plas.notice = null;
+      plasRenderCard();
     }
+    plasRenderPanel(false);
     if (plas.reduced) app.scene.setIdleRotate(false);
   },
 
   exit(app) {
     plasAbort();
     plas.streaming = false;
-    plas.status = null;
+    plas.auto = false;
     if (plas.mq && plas.mqFn && plas.mq.removeEventListener) plas.mq.removeEventListener('change', plas.mqFn);
     plas.mq = plas.mqFn = null;
     plasOffDoc();
     plasOffAll();
     plvDispose();
     plas.linkK.clear();
-    if (plas.caption && plas.caption.parentNode) plas.caption.parentNode.removeChild(plas.caption);
-    plas.caption = null;
+    plas.zoom = null;
+    for (const k of ['card', 'home']) { const el = plas[k]; if (el && el.parentNode) el.parentNode.removeChild(el); plas[k] = null; }
+    const appEl = plasEl('app');
+    if (appEl && appEl.classList) { appEl.classList.remove('plas-on'); appEl.classList.remove('plas-story'); }
     hoverLabel(null);
     const sc = app && app.scene;
     if (sc) {
@@ -13532,25 +14166,29 @@ const PlasticityMode = {
 
   onPick(id) {
     if (!id) return;
-    if (!plas.scen || !plas.scen.links.length) { toast(plasRegionName(id) + ' — generate a story to see its connections.'); return; }
-    let k = plas.scen.links.findIndex((l) => l.to === id);
-    if (k < 0) k = plas.scen.links.findIndex((l) => l.from === id);
-    if (k < 0) { toast(plasRegionName(id) + ' is not part of this story.'); return; }
-    plasCloseup(Math.min(plas.round, Math.max(0, plas.sim.rounds.length - 1)), k);
+    const sci = plasRegionName(id);
+    const ids = plasStoryRegions();
+    if (!ids.length) { toast(plasPlain(id) + ' · science name: ' + sci); return; }
+    toast(ids.indexOf(id) >= 0 ? plasPlain(id) + ' · science name: ' + sci : plasPlain(id) + ' is not part of this story.');
   },
 
-  onHover(id, app, pos) { hoverLabel(id ? plasRegionName(id) : null, pos); },
+  onHover(id, app, pos) { hoverLabel(id ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },
 
   onKey(e) {
-    if (e.key === ' ' || e.code === 'Space') { if (!plas.sim) return false; plasTogglePlay(); return true; }
-    if (e.key === 'ArrowRight') { plasSeek(plas.round + 1); return true; }
-    if (e.key === 'ArrowLeft') { plasSeek(plas.round - 1); return true; }
-    if (e.key === 'c' || e.key === 'C') {
-      if (plvCloseupActive()) { plvCloseupSkip(); return true; }
-      if (plas.sim && plas.sim.rounds.length) { plasCloseup(Math.min(plas.round, plas.sim.rounds.length - 1)); return true; }
+    // let a focused button or summary handle its own Space / Enter
+    const tg = e.target;
+    if (tg && tg.closest && tg.closest('#plas-card') && (tg.tagName === 'BUTTON' || tg.tagName === 'SUMMARY') && (e.key === ' ' || e.key === 'Enter')) return false;
+    const fwd = e.key === 'ArrowRight' || e.key === ' ' || e.code === 'Space';
+    if (plvCloseupActive() && plas.zoom) {
+      if (fwd) { if (plvCloseupStep() >= 2) plasZoomHome(); else { plvCloseupNext(); plasRenderCard(); } return true; }
+      if (e.key === 'ArrowLeft') { plasZoomHome(); return true; }
       return false;
     }
-    if (e.key === 'g' || e.key === 'G') { const i = plasEl('plas-input'); if (i) { i.focus(); return true; } }
+    if (plas.view === 'page') {
+      if (fwd) { if (!(plas.streaming && plas.page >= plas.pages.length - 1)) plasNext(); return true; }
+      if (e.key === 'ArrowLeft') { plasBack(); return true; }
+    }
+    if (plas.view === 'end' && e.key === 'ArrowLeft') { plasBack(); return true; }
     return false;
   },
 };

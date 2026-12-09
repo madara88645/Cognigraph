@@ -42,6 +42,9 @@ function onKey(e) {
 export function setModeChrome(id, mode) {
   $('app').dataset.mode = id;
   document.querySelectorAll('.mode-pill').forEach((b) => b.classList.toggle('active', b.dataset.mode === id));
+  // on a phone the pill row scrolls: keep the current mode's name in view
+  const act = document.querySelector('.mode-pill.active');
+  if (act && act.scrollIntoView && window.innerWidth < 760) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   showTimeline(false); showNeuronPlots(false);
 }
 

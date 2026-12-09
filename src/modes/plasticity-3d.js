@@ -1,7 +1,8 @@
-// Plasticity mode's 3D layer: glowing "synaptic highways" between regions whose width, colour and
-// signal traffic follow the model's weights, travelling pulses, potentiation sweeps, region sparkles,
-// and a magnifier-bubble close-up of ONE synapse (bouton, vesicles, transmitter, spine, AMPA/NMDA
-// receptors) that visibly changes as the weight rises or falls.
+// Plasticity mode's 3D layer: glowing links between regions whose width, colour and signal traffic
+// follow the model's weights, slow travelling pulses, a potentiation sweep, plain-word tags pinned to
+// the story's regions and to each changing link ("Memory hub", "▲ stronger"), and an opt-in,
+// reader-paced magnifier close-up of ONE synapse that visibly gains or loses receivers. The close-up's
+// clock stops at each step (PLV_CU.hold) until the reader presses Next; it never closes by itself.
 //
 // Everything is created inside functions, parented to one root group added with scene.addOverlay(),
 // tracked in plv.bag and disposed in plvDispose(). Animation is driven only from plvUpdate(dt): no
@@ -26,7 +27,21 @@ export const plv = {
   scene: null, T: null, root: null, bag: new Set(), tier: 'high', reduced: false,
   links: [], pulse: null, rings: [], kit: null, cu: null, time: 0, rng: null, tmp: null,
   labelsOn: false, lastLabelAt: 0,
+  tags: [], tagBox: null, tagsOn: true, lastTagAt: -1,
 };
+
+/**
+ * Close-up timeline in seconds. The clock stops at hold[step] until plvCloseupNext(); plvCloseupBack()
+ * jumps to `back` and flies home. Step 0: what you are looking at (sending / receiving cell). Step 1: a
+ * signal crosses the gap. Step 2: receivers are added or removed, then two more signals show the effect.
+ */
+export const PLV_CU = Object.freeze({
+  fly: 0.5, flyDur: 1.8, labelsAt: 2.3,
+  hold: [2.6, 5.4, 9.0],
+  spikes: [2.9, 3.8, 4.7, 7.6, 8.3],
+  haze: 5.5, change: 5.9,
+  back: 9.1, backDur: 1.4, done: 10.6,
+});
 
 /* ---------------------------------------------------------------- easing */
 
@@ -89,7 +104,7 @@ const PLV_LINK_FS = `
     vec3 col = mix(uColLow, uColHigh, smoothstep(0.15, 0.7, uWeight));
     col = mix(col, vec3(1.0, 0.93, 0.85), smoothstep(0.8, 1.0, uWeight) * 0.35);
     float flow = 0.5 + 0.5 * sin(40.0 * vU - uTime * (2.0 + 4.0 * uWeight));
-    float bright = (0.28 + 1.05 * uWeight) * (0.85 + 0.15 * flow) * (0.75 + 0.25 * uActive) * uGain;
+    float bright = (0.28 + 1.05 * uWeight) * (0.85 + 0.15 * flow) * (0.3 + 0.7 * uActive) * uGain;
     float sweep = uSweep < 0.0 ? 0.0 : exp(-pow((vU - uSweep) * 9.0, 2.0)) * uSweepAmp;
     col = mix(col, uColHot, clamp(sweep, 0.0, 1.0));
     bright += 1.2 * sweep;
@@ -109,7 +124,7 @@ const PLV_HALO_FS = `
   void main() {
     if (vU > uReveal || uBlocked > 0.5) discard;
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
-    float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.7 + 0.3 * uActive);
+    float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.25 + 0.75 * uActive);
     gl_FragColor = vec4(uColHigh * (0.6 + 0.8 * uWeight), a);
     ${PLV_TONE}
   }`;
@@ -261,11 +276,14 @@ export function plvDispose() {
   plv.rings = [];
   plv.kit = null;
   plv.cu = null;
+  plv.tags = [];
+  plv.tagBox = null;
+  plv.tagsOn = true;
   plvRemoveDom();
 }
 
 function plvRemoveDom() {
-  for (const id of ['plas-labels', 'plas-fade']) {
+  for (const id of ['plas-labels', 'plas-fade', 'plas-tags']) {
     const el = (typeof document !== 'undefined') ? document.getElementById(id) : null;
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
@@ -276,13 +294,16 @@ function plvRemoveDom() {
 function plvLinkMaterialUniforms(w0) {
   const T = plv.T;
   return {
-    uWidth: { value: 0.007 + 0.032 * w0 }, uWeight: { value: w0 }, uTime: { value: 0 },
+    uWidth: { value: plvWidth(w0) }, uWeight: { value: w0 }, uTime: { value: 0 },
     uSweep: { value: -1 }, uSweepAmp: { value: 1 }, uFade: { value: 0 }, uBlocked: { value: 0 },
     uReveal: { value: 1 }, uGain: { value: plv.tier === 'high' ? 1 : 1.15 }, uActive: { value: 0 },
     uColLow: { value: new T.Color(PLV_COL.low) }, uColHigh: { value: new T.Color(PLV_COL.high) },
     uColHot: { value: new T.Color(PLV_COL.hot) },
   };
 }
+
+/** Tube radius for a weight: thin when weak, clearly thicker when strong. */
+function plvWidth(w) { return 0.005 + 0.05 * w; }
 
 /** Build the tube geometry with per-ring centre and arc-position attributes (radius set in the shader). */
 function plvTubeGeometry(curve, segs, radial) {
@@ -371,22 +392,23 @@ export function plvClearLinks() {
   if (P) { P.link.fill(-1); P.dirty = true; }
 }
 
-/** Animate a link's displayed weight. style: 'instant' | 'up' | 'down'. */
-export function plvSetWeight(k, w, style = 'instant') {
+/** Animate a link's displayed weight. style: 'instant' | 'up' | 'down'; dur in seconds (default 2.2). */
+export function plvSetWeight(k, w, style = 'instant', dur) {
   const L = plv.links[k];
   if (!L) return;
   if (style === 'instant') { L.w = L.wFrom = L.wTo = w; L.wT = 1; L.fade = L.fadeTo = 0; return; }
   L.wFrom = L.w; L.wTo = w; L.wT = 0;
   if (plv.reduced) { L.wDur = 0.4; L.wDelay = 0; L.wEase = plvE.lin; return; }
-  if (style === 'up') { L.wDur = 0.7; L.wDelay = 0.15; L.wEase = (t) => plvE.outBack(t, 1.25); }
-  else { L.wDur = 0.9; L.wDelay = 0; L.wEase = plvE.inOutSine; L.fade = 0.0; L.fadeTo = 0.55; }
+  const d = typeof dur === 'number' && dur > 0 ? dur : 2.2;
+  if (style === 'up') { L.wDur = d; L.wDelay = 0.1; L.wEase = plvE.inOutSine; }
+  else { L.wDur = d; L.wDelay = 0; L.wEase = plvE.inOutSine; L.fade = 0.0; L.fadeTo = 0.45; }
 }
 
 /** The gold potentiation front. stall: the change does not stick (gate ~0) — it stops and dissolves. */
-export function plvSweep(k, stall) {
+export function plvSweep(k, stall, dur) {
   const L = plv.links[k];
   if (!L || plv.reduced) return;
-  L.sweep = { t: 0, stall: !!stall };
+  L.sweep = { t: 0, stall: !!stall, dur: typeof dur === 'number' && dur > 0 ? dur : 1.4 };
 }
 
 export function plvSetActivity(k, a) { const L = plv.links[k]; if (L) L.activity = a; }
@@ -454,7 +476,7 @@ function plvSpawn(k) {
   if (s < 0 || !L) return;
   P.link[s] = k; P.u[s] = 0; P.life[s] = 0;
   P.kind[s] = L.blocked ? 1 : 0;
-  P.speed[s] = (0.45 + 0.9 * L.w) * (0.85 + 0.3 * plv.rng());
+  P.speed[s] = (0.22 + 0.45 * L.w) * (0.85 + 0.3 * plv.rng());   // a signal takes 1.5-3 s to cross: watchable
 }
 
 /** Sample a link's LUT at u (0..1) into out. */
@@ -476,7 +498,7 @@ function plvUpdatePulses(dt) {
     for (let k = 0; k < plv.links.length; k++) {
       const L = plv.links[k];
       if (L.activity <= 0 || L.reveal < 0.95) continue;
-      L.acc += (1.0 + 5.0 * L.w) * L.activity * dt;
+      L.acc += (0.6 + 2.6 * L.w) * L.activity * dt;
       while (L.acc >= 1) { L.acc -= 1 + (plv.rng() - 0.5) * 0.4; plvSpawn(k); }
     }
   }
@@ -573,7 +595,7 @@ function plvUpdateRings(dt) {
   const cam = plv.scene.camera;
   for (const r of plv.rings) {
     if (r.t >= 1) { r.mesh.visible = false; continue; }
-    r.t = Math.min(1, r.t + dt / 0.5);
+    r.t = Math.min(1, r.t + dt / 1.0);
     const e = plvE.outExpo(r.t);
     const rad = 0.05 + 0.30 * e;
     r.mesh.scale.setScalar(rad * 2);
@@ -615,7 +637,7 @@ export function plvUpdate(dt) {
     }
     const wd = Math.max(0, L.w);
     u.uWeight.value = wd;
-    u.uWidth.value = 0.007 + 0.032 * wd;
+    u.uWidth.value = plvWidth(wd);
     if (L.haloMat) L.haloMat.uniforms.uWidth.value = u.uWidth.value * 3.2;
     u.uFade.value = L.fade;
     u.uReveal.value = L.revealT >= 1 ? 1.01 : L.reveal;
@@ -623,12 +645,12 @@ export function plvUpdate(dt) {
     if (L.sweep) {
       L.sweep.t += dt;
       if (!L.sweep.stall) {
-        const t = L.sweep.t / 0.6;
+        const t = L.sweep.t / L.sweep.dur;
         u.uSweep.value = plvE.inOutCubic(plvC01(t)) * 1.1 - 0.05;
         u.uSweepAmp.value = t < 1 ? 1 : Math.max(0, 1 - (t - 1) * 4);
         if (t >= 1.25) { L.sweep = null; u.uSweep.value = -1; }
       } else {
-        const t = L.sweep.t / 0.45;
+        const t = L.sweep.t / (L.sweep.dur * 0.75);
         u.uSweep.value = 0.3 * plvE.outCubic(plvC01(t));
         u.uSweepAmp.value = t < 1 ? 0.9 : Math.max(0, 0.9 - (t - 1) * 1.0);
         if (t >= 1.9) { L.sweep = null; u.uSweep.value = -1; }
@@ -638,6 +660,84 @@ export function plvUpdate(dt) {
   plvUpdatePulses(dt);
   plvUpdateRings(dt);
   if (plv.cu) plvUpdateCloseup(dt);
+  plvUpdateTags();
+}
+
+/* ---------------------------------------------------------------- tags (plain words on the brain) */
+
+/**
+ * Pin plain-word tags to the story: [{key, text, cls, region?: id, link?: index}]. A region tag sits on
+ * the region's centre, a link tag on the middle of its arc. Replaces the previous set (reusing nodes).
+ */
+export function plvSetTags(list) {
+  if (typeof document === 'undefined' || !plv.root || !plv.T) return;
+  let box = plv.tagBox;
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'plas-tags';
+    box.setAttribute('aria-hidden', 'true');
+    (document.getElementById('app') || document.body).appendChild(box);
+    plv.tagBox = box;
+  }
+  const old = new Map();
+  for (const t of plv.tags) old.set(t.key, t);
+  const next = [];
+  for (const d of (Array.isArray(list) ? list : [])) {
+    let t = old.get(d.key);
+    if (t) old.delete(d.key);
+    else {
+      const el = document.createElement('span');
+      box.appendChild(el);
+      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
+    }
+    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; }
+    t.el.className = 'plas-tag ' + (d.cls || '');
+    t.region = d.region || null;
+    t.link = typeof d.link === 'number' ? d.link : -1;
+    if (t.region && plv.scene) t.pos.copy(plv.scene.centroid(t.region));
+    next.push(t);
+  }
+  for (const t of old.values()) if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el);
+  plv.tags = next;
+  plv.lastTagAt = -1;
+}
+
+/** Hide or show all tags (hidden while the close-up is open). */
+export function plvShowTags(on) {
+  plv.tagsOn = !!on;
+  if (plv.tagBox) plv.tagBox.classList.toggle('off', !on);
+}
+
+function plvUpdateTags() {
+  if (!plv.tags.length || !plv.tagsOn || typeof window === 'undefined') return;
+  if (plv.lastTagAt >= 0 && plv.time - plv.lastTagAt < 1 / 30) return;
+  plv.lastTagAt = plv.time;
+  const cam = plv.scene.camera, d = plv.tmp.d;
+  const W = window.innerWidth, H = window.innerHeight;
+  const shown = [];
+  for (const t of plv.tags) {
+    if (t.link >= 0) { const L = plv.links[t.link]; if (!L) { t.vis = false; continue; } L.curve.getPointAt(0.5, t.pos); }
+    d.copy(t.pos).project(cam);
+    t.vis = d.z < 1 && Math.abs(d.x) < 1.2 && Math.abs(d.y) < 1.2;
+    if (!t.vis) continue;
+    if (!t.w) t.w = t.el.offsetWidth || 90;
+    // keep the whole tag on screen (a region near the edge would otherwise cut its name in half)
+    t.x = Math.min(W - t.w / 2 - 6, Math.max(t.w / 2 + 6, (d.x * 0.5 + 0.5) * W));
+    t.y = (-d.y * 0.5 + 0.5) * H;
+    shown.push(t);
+  }
+  // keep tags from sitting on top of each other: push later ones down a row
+  shown.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = shown[i], b = shown[j];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 24) a.y = b.y + 24;
+    }
+  }
+  for (const t of plv.tags) {
+    t.el.style.visibility = t.vis ? '' : 'hidden';
+    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - 12) + 'px)';
+  }
 }
 
 /* ---------------------------------------------------------------- synapse kit (close-up) */
@@ -797,19 +897,19 @@ function plvBuildKit() {
     box.id = 'plas-labels';
     box.setAttribute('aria-hidden', 'true');
     host.appendChild(box);
+    // plain words, introduced a step at a time (science names live in the card's "More")
     const defs = [
-      ['Sending terminal', new T.Vector3(-0.17, PLV_PRE_Y + 0.22, 0), 'l'],
-      ['Vesicles', new T.Vector3(0.1, PLV_PRE_Y + 0.15, 0.0), 'r'],
-      ['Gap (cleft)', new T.Vector3(0.17, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r'],
-      ['Receptors', new T.Vector3(-0.09, PLV_PSD_Y + 0.005, 0.0), 'l'],
-      ['Spine', new T.Vector3(0.13, PLV_PSD_Y - 0.11, 0), 'r'],
+      ['Sending cell', new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
+      ['Receiving cell', new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
+      ['Gap', new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
+      ['Receivers', new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
     ];
-    for (const [text, local, side] of defs) {
+    for (const [text, local, side, step] of defs) {
       const el = document.createElement('span');
       el.className = 'plas-label plas-label-' + side;
       el.textContent = text;
       box.appendChild(el);
-      kit.labels.push({ el, local });
+      kit.labels.push({ el, local, step });
     }
     kit.labelBox = box;
   }
@@ -831,8 +931,8 @@ function plvKitSetWeight(w, instant) {
     if (instant || plv.reduced) { r.lvl = r.from = r.to = want; r.t = 1; continue; }
     if (r.to !== want) {
       r.from = r.lvl; r.to = want; r.t = 0;
-      r.delay = want ? 0.08 * order++ : 0.04 * order++;
-      r.dur = want ? 0.5 : 0.7;
+      r.delay = want ? 0.22 * order++ : 0.15 * order++;
+      r.dur = want ? 0.7 : 0.9;
     }
   }
   if (instant || plv.reduced) { kit.headS = kit.headFrom = kit.headTo = 0.7 + 0.7 * w; kit.headT = 1; }
@@ -909,6 +1009,15 @@ export function plvCloseupStart(opts) {
   const aspect = cam.aspect || 1;
   const dist = opts.distance || (aspect < 0.8 ? PLV_BUBBLE_R / (tanH * aspect * 0.86) : PLV_BUBBLE_R / (tanH * 0.62));
   const camPos = anchor.clone().addScaledVector(view, dist);
+  // lift the bubble above the story card (a bottom sheet on phones): move camera and target down together
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
+  const lift = (narrow ? 0.36 : 0.14) * dist * tanH;
+  const fwd = anchor.clone().sub(camPos).normalize();
+  const upv = new T.Vector3(0, 1, 0).addScaledVector(fwd, -fwd.y);
+  if (upv.lengthSq() < 1e-6) upv.set(0, 0, 1);
+  upv.normalize();
+  const camTo = camPos.clone().addScaledVector(upv, -lift);
+  const aimTo = anchor.clone().addScaledVector(upv, -lift);
 
   kit.group.position.copy(anchor);
   kit.group.scale.setScalar(0.001);
@@ -931,10 +1040,10 @@ export function plvCloseupStart(opts) {
   for (const v of kit.vData) { v.rel = -1; v.scale = 1; }
   const cortexEl = typeof document !== 'undefined' ? document.getElementById('cortex-opacity') : null;
   plv.cu = {
-    t: 0, opts, anchor, camPos, dir,
+    t: 0, step: 0, opts, anchor, camPos, camTo, aimTo, dir,
     pose: { pos: cam.position.clone(), target: sc.controls ? sc.controls.target.clone() : new T.Vector3() },
     cortex0: cortexEl ? parseFloat(cortexEl.value) || 0.63 : 0.63,
-    flown: false, back: false, spikes: [false, false, false], post: false, done: false, open: 0,
+    flown: false, back: false, spikes: PLV_CU.spikes.map(() => false), post: false, done: false, open: 0,
     reduced: plv.reduced, faded: false,
   };
   if (sc.setIdleRotate) sc.setIdleRotate(false);
@@ -955,14 +1064,33 @@ export function plvCloseupAbort() {
 
 export function plvCloseupActive() { return !!plv.cu; }
 
-/** Skip to the fly-back part of the close-up ("Back to brain"). */
-export function plvCloseupSkip() {
+/** The step the close-up is on (0..2), or -1 when closed or already leaving. */
+export function plvCloseupStep() { return plv.cu && !plv.cu.back ? plv.cu.step : -1; }
+
+/** Release the current hold: go to the next step. Returns the new step (stays at 2 on the last). */
+export function plvCloseupNext() {
   const cu = plv.cu;
-  if (!cu || cu.t >= 5.6) return;
-  cu.post = true;
-  for (let i = 0; i < 3; i++) cu.spikes[i] = true;
-  plvKitSetWeight(cu.opts.wAfter, true);
-  cu.t = 5.6;
+  if (!cu || cu.back) return -1;
+  if (cu.step < PLV_CU.hold.length - 1) {
+    // a step the reader skipped through before its animation finished jumps to that animation's end
+    if (cu.t < PLV_CU.hold[cu.step]) cu.t = PLV_CU.hold[cu.step];
+    cu.step++;
+  }
+  return cu.step;
+}
+
+/** "Back to the brain": finish the change instantly if it has not happened yet, then fly home. */
+export function plvCloseupBack() {
+  const cu = plv.cu;
+  if (!cu || cu.back) return;
+  for (let i = 0; i < cu.spikes.length; i++) cu.spikes[i] = true;
+  if (!cu.post) {
+    cu.post = true;
+    const o = cu.opts;
+    if (o.dir !== 'none' && (typeof o.gate !== 'number' || o.gate > 0.02)) plvKitSetWeight(o.wAfter, true);
+  }
+  cu.t = PLV_CU.back;
+  cu.step = PLV_CU.hold.length;
 }
 
 function plvFade(on, instant) {
@@ -1034,45 +1162,49 @@ function plvSpike(cu) {
 function plvUpdateCloseup(dt) {
   const cu = plv.cu, kit = plv.kit, sc = plv.scene;
   if (!cu || !kit) return;
-  cu.t += dt;
+  const C = PLV_CU;
+  // the clock waits at the current step's hold until the reader moves on
+  if (!cu.back && cu.step >= C.hold.length) cu.back = true;
+  cu.t = cu.back ? cu.t + dt : Math.min(cu.t + dt, C.hold[cu.step]);
   const t = cu.t;
   const R = plv.reduced;
   const o = cu.opts;
+  const leaving = cu.back;
 
   // open / close
   let open;
-  if (R) open = t < 5.6 ? 1 : 0;
-  else open = t < 5.8 ? plvWin(t, 0, 0.9, (u) => plvE.outBack(u, 1.4)) : 1 - plvWin(t, 5.8, 1.0, plvE.inOutCubic);
+  if (R) open = leaving && t >= C.back + 0.25 ? 0 : 1;
+  else open = !leaving ? plvWin(t, 0, 0.9, (u) => plvE.outBack(u, 1.4)) : 1 - plvWin(t, C.back + 0.2, 1.0, plvE.inOutCubic);
   cu.open = open;
   kit.group.scale.setScalar(Math.max(0.001, open));
   kit.backMat.uniforms.uOpen.value = plvC01(open);
   kit.frontMat.uniforms.uOpen.value = plvC01(open);
-  kit.leaderMat.uniforms.uReveal.value = R ? (t < 5.6 ? 1.01 : 0) : (t < 5.6 ? plvWin(t, 0, 1.0, plvE.inOutCubic) : 1 - plvWin(t, 5.6, 1.1, plvE.inOutCubic));
+  kit.leaderMat.uniforms.uReveal.value = R ? (leaving ? 0 : 1.01) : (!leaving ? plvWin(t, 0, 1.0, plvE.inOutCubic) : 1 - plvWin(t, C.back, 1.1, plvE.inOutCubic));
   kit.leaderMat.uniforms.uTime.value = plv.time;
   if (kit.leader) kit.leader.visible = true;
 
   // camera
-  if (!cu.flown && t >= (R ? 0.25 : 0.6)) {
+  if (!cu.flown && t >= (R ? 0.25 : C.fly)) {
     cu.flown = true;
-    if (sc.flyToPose) sc.flyToPose(cu.camPos, cu.anchor, { duration: R ? 0.05 : 1.4, ease: 'inOutCubic' });
+    if (sc.flyToPose) sc.flyToPose(cu.camTo, cu.aimTo, { duration: R ? 0.05 : C.flyDur, ease: 'inOutCubic' });
     if (R) plvFade(false);
   }
   if (!R) {
-    const c = t < 5.6 ? plvWin(t, 0.6, 1.4, plvE.inOutSine) : 1 - plvWin(t, 5.6, 1.2, plvE.inOutSine);
+    const c = !leaving ? plvWin(t, C.fly, C.flyDur, plvE.inOutSine) : 1 - plvWin(t, C.back, 1.2, plvE.inOutSine);
     if (sc.setCortexOpacity) sc.setCortexOpacity(cu.cortex0 + (0.25 - cu.cortex0) * c);
-  } else if (sc.setCortexOpacity) sc.setCortexOpacity(t < 5.6 ? 0.25 : cu.cortex0);
-  if (!cu.back && t >= 5.6) {
-    cu.back = true;
+  } else if (sc.setCortexOpacity) sc.setCortexOpacity(leaving ? cu.cortex0 : 0.25);
+  if (leaving && !cu.flewBack) {
+    cu.flewBack = true;
     if (R) plvFade(true);
-    if (sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: R ? 0.05 : 1.2, ease: 'inOutCubic' });
+    if (sc.flyToPose) sc.flyToPose(cu.pose.pos, cu.pose.target, { duration: R ? 0.05 : C.backDur, ease: 'inOutCubic' });
   }
-  if (R && cu.back && !cu.faded && t >= 5.85) { cu.faded = true; plvFade(false); }
+  if (R && leaving && !cu.faded && t >= C.back + 0.3) { cu.faded = true; plvFade(false); }
 
-  // presynaptic spikes at 2.2, 3.2, 4.2
-  for (let i = 0; i < 3; i++) if (!cu.spikes[i] && t >= 2.2 + i) { cu.spikes[i] = true; plvSpike(cu); }
+  // presynaptic spikes: three while the reader watches step 1, two more after the change
+  for (let i = 0; i < C.spikes.length; i++) if (!cu.spikes[i] && t >= C.spikes[i]) { cu.spikes[i] = true; plvSpike(cu); }
   if (kit.spikeT != null) {
     kit.spikeT += dt;
-    const bt = kit.spikeT / 0.25;
+    const bt = kit.spikeT / 0.4;
     kit.preMat.uniforms.uBandY.value = bt <= 1.2 ? 0.55 - 0.6 * plvC01(bt) : -9;
     if (bt > 1.4) kit.spikeT = null;
   }
@@ -1129,10 +1261,10 @@ function plvUpdateCloseup(dt) {
   kit.ampaMat.emissiveIntensity = 0.55 + flash * Math.min(1.6, 0.04 * (kit.bound || 0) * nA / 6);
   kit.psdMat.opacity = 0.35 + 0.35 * flash;
 
-  // the plasticity event at 4.4 s
+  // the plasticity event (step 2)
   const gate = typeof o.gate === 'number' ? o.gate : 1;
-  if (o.mech === 'dopamine_gated' && !cu.hazeFired && t >= 4.1 && gate > 0.02) { cu.hazeFired = true; kit.haze.t = 0; }
-  if (!cu.post && t >= 4.4) {
+  if (o.mech === 'dopamine_gated' && !cu.hazeFired && !leaving && t >= C.haze && gate > 0.02) { cu.hazeFired = true; kit.haze.t = 0; }
+  if (!cu.post && t >= C.change) {
     cu.post = true;
     if (o.dir !== 'none' && gate > 0.02 && Math.abs(o.wAfter - o.wBefore) > 1e-4) plvKitSetWeight(o.wAfter, false);
     cu.caT = 0;
@@ -1177,15 +1309,16 @@ function plvUpdateCloseup(dt) {
     moving = true;
   }
   if (kit.headT < 1) {
-    kit.headT = Math.min(1, kit.headT + dt / 0.8);
+    kit.headT = Math.min(1, kit.headT + dt / 1.6);
     kit.headS = kit.headFrom + (kit.headTo - kit.headFrom) * plvE.outBack(kit.headT, 1.2);
     moving = true;
   }
   if (moving) plvKitLayout();
 
-  // labels at 30 Hz, only while the lens is open
-  const showLabels = open > 0.85 && t > 1.6 && t < 5.6 && (plv.labelsOn || (typeof window !== 'undefined' && window.innerWidth >= 760));
+  // labels at 30 Hz, only while the lens is open; each appears with its step, on phones too
+  const showLabels = open > 0.85 && !leaving && t >= C.labelsAt;
   plvKitLabels(showLabels);
+  for (const lb of kit.labels) if (lb.el) lb.el.classList.toggle('on', showLabels && cu.step >= lb.step);
   if (showLabels && plv.time - plv.lastLabelAt > 1 / 30 && kit.labels.length) {
     plv.lastLabelAt = plv.time;
     kit.inner.updateMatrixWorld(true);
@@ -1196,7 +1329,7 @@ function plvUpdateCloseup(dt) {
     }
   }
 
-  if (t >= (R ? 6.1 : 6.9) && !cu.done) {
+  if (leaving && t >= (R ? C.back + 0.6 : C.done) && !cu.done) {
     cu.done = true;
     kit.group.visible = false;
     if (kit.leader) kit.leader.visible = false;
