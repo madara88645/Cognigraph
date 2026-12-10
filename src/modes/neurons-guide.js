@@ -58,27 +58,64 @@ function nsgMore(summary, inner) {
   return `<details class="more"><summary>${nsgEsc(summary)}</summary>${inner}</details>`;
 }
 
-/** An inline slider with "less" and "more" at its ends; the number stays hidden. */
+/**
+ * The plain word a screen reader hears for a card slider, whose number is hidden on screen:
+ * the lowest third of the range is 'low', the middle third 'medium', the top third 'high'.
+ */
+export function nsgBand(value, R) {
+  const v = Number(value), lo = R && isFinite(R.min) ? R.min : 0, hi = R && isFinite(R.max) ? R.max : 1;
+  if (!isFinite(v) || !(hi > lo)) return 'medium';
+  const f = (v - lo) / (hi - lo);
+  return f < 1 / 3 ? 'low' : f < 2 / 3 ? 'medium' : 'high';
+}
+
+/** The settings the guide itself shows (push, chatter) or that only change the viewing (speed). */
+export const NSG_OWN_KEYS = ['I_bg', 'noise', 'speed'];
+
+/**
+ * The other settings that differ from the model's defaults: chemicals, cell types, the Advanced
+ * numbers. Changed in All controls or by the Scenario hand-off, they still act while the guide shows,
+ * so the guide card says so, with its undo.
+ * @returns {string[]} the changed keys of params, in the defaults' order
+ */
+export function nsgChanged(params, defaults) {
+  if (!params || !defaults) return [];
+  const out = [];
+  for (const k of Object.keys(defaults)) {
+    if (NSG_OWN_KEYS.includes(k)) continue;
+    const a = params[k], b = defaults[k];
+    if (typeof b === 'number' ? !(typeof a === 'number' && Math.abs(a - b) < 1e-9) : a !== b) out.push(k);
+  }
+  return out;
+}
+
+/** An inline slider with "less" and "more" at its ends; the number stays hidden (a word band is read out instead). */
 function nsgSlider(id, label, R, value, hint) {
   return `<div class="ns-push">
-      <label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>
+      <div class="ns-push-head"><label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>${hint || ''}</div>
       <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
-        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}">
+        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}" aria-valuetext="${nsgBand(value, R)}">
         <span class="ns-push-end" aria-hidden="true">more</span></div>
-      ${hint || ''}
     </div>`;
 }
 
-/** Step 1's More (also the More of the All controls card): what the dots are, and what the push does. */
-function nsgMoreWhat() {
+/**
+ * Step 1's More (also the More of the All controls card): what the dots are, and what the push does.
+ * The All controls card adds how to read the plots, which only it shows.
+ */
+function nsgMoreWhat(all) {
   return nsgMore('More: what this is', `
         <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
         to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
         <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
         "Push on the cells" is a steady background current into every cell, like an experimenter's electrode
         (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.</p>
-        <p>With the chatter from step 3 at zero, the push alone has to pass about 4 before any cell fires.
-        Pushed high, firing climbs toward the model's ceiling and the cells start to fire in step.</p>
+        <p>With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires.
+        Pushed high, the cells fire more often and start to fire more in step.</p>${all ? `
+        <p>In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top),
+        columns are time, the newest on the right. Click a row to follow that cell in the trace under
+        "More plots", which shows the same events as a continuous voltage <em>v</em> with its recovery
+        variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.</p>` : ''}
         <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
         <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`);
 }
@@ -87,7 +124,8 @@ function nsgMoreWhat() {
  * The card for one place in the guide, or for 'all'. Pure: returns {title, html}.
  * @param {number|'all'} view
  * @param {object} s  pushR / noiseR ranges, push / noise values, pushHint and panelHint (html, may be ''),
- *   show ('e'|'i'|''), lit ({i, exc, pinned} or null), touch (true when there is no hover)
+ *   show ('e'|'i'|''), lit ({i, exc, pinned} or null), touch (true when there is no hover),
+ *   changed (true when nsgChanged() found other settings moved away from their defaults)
  */
 export function nsgCard(view, s) {
   const toy = `<p class="ns-toy">${NSG_TOY}</p>`;
@@ -102,29 +140,36 @@ export function nsgCard(view, s) {
       ${toy}
       ${push}
       <div class="ns-open-row">${open}<button class="link-btn nsg-quiet" type="button" id="nsg-restart">Start the guide again</button></div>
-      ${nsgMoreWhat()}`,
+      ${nsgMoreWhat(true)}`,
     };
   }
 
   const n = nsgParseLevel(String(view));
+  // On the last step Next stays where it was, switched off (aria-disabled keeps it focusable, so a
+  // double click or a held Enter from step 3 lands on it and does nothing); Start over is a quiet link
+  // beside All controls, never under the reader's pointer.
   const nav = (last) => `<div class="nsg-nav" id="nsg-nav">
       <span class="nsg-count">Step ${n} of ${NSG_COUNT}</span>
       ${n > 1 ? '<button class="text-btn" type="button" id="nsg-back">‹ Back</button>' : ''}
-      ${last ? '<button class="text-btn" type="button" id="nsg-again">Start over</button>'
-    : '<button class="text-btn" type="button" id="nsg-next">Next ›</button>'}
+      <button class="text-btn${last ? ' nsg-off' : ''}" type="button" id="nsg-next"${last ? ' aria-disabled="true"' : ''}>Next ›</button>
     </div>`;
-  const links = `<div class="ns-open-row">${open}${s.panelHint || ''}</div>`;
+  const again = n === NSG_COUNT ? '<button class="link-btn" type="button" id="nsg-again">Start over</button>' : '';
+  const links = `<div class="ns-open-row">${open}${again}${s.panelHint || ''}</div>`;
+  // settings changed in All controls (or by a hand-off) still act here: say so, with the way back
+  const changed = s.changed
+    ? '<p class="nsg-state nsg-changed">Some settings in All controls are changed. <button class="link-btn" type="button" id="nsg-reset-rest">Put them back</button></p>'
+    : '';
 
   if (n === 1) {
     return {
       title: 'Each dot is a model brain cell',
       html: `
       <p>When a dot flashes, that cell just sent a signal.</p>
-      ${toy}
+      ${toy}${changed}
       ${push}
       ${nav(false)}
       ${links}
-      ${nsgMoreWhat()}`,
+      ${nsgMoreWhat(false)}`,
     };
   }
 
@@ -136,7 +181,7 @@ export function nsgCard(view, s) {
       title: 'Excite cells and calm cells',
       html: `
       <p>120 cells excite the cells they connect to, and 30 calm them down.</p>
-      ${toy}
+      ${toy}${changed}
       <div class="nsg-showrow" role="group" aria-label="Show one group"><span class="nsg-lab">Show:</span>${btn('e', 'excite cells')}${btn('i', 'calm cells')}</div>
       <p class="nsg-state" aria-live="polite">${only
     ? `Only the ${only} cells are lit. <button class="link-btn" type="button" id="nsg-show-all">Show all cells</button>`
@@ -161,7 +206,7 @@ export function nsgCard(view, s) {
       title: 'The rest of the brain chatters too',
       html: `
       <p>Real cells also get a steady murmur of signals from the rest of the brain.</p>
-      ${toy}
+      ${toy}${changed}
       ${push}
       ${nsgSlider('nsg-chatter', 'Chatter from the rest of the brain', s.noiseR, s.noise, '')}
       <p class="nsg-try">Try: turn both down, and the network goes quiet.</p>
@@ -184,16 +229,16 @@ export function nsgCard(view, s) {
     title: 'The flash record',
     html: `
       <p>Each flash is also written down in the strip: one row per cell, the newest on the right.</p>
-      ${toy}
-      <p class="nsg-try">${s.touch ? 'Tap a row to light its dot.' : 'Point at a row to light its dot.'}</p>
+      ${toy}${changed}
+      <p class="nsg-try">${s.touch ? 'Tap the strip to light a cell\'s dot.' : 'Point at a row to light its dot.'}</p>
       <p class="nsg-state" id="nsg-lit" aria-live="polite">${litLine}</p>
       ${nav(true)}
       ${links}
       ${nsgMore('More: how to read the record', `
-        <p>1 dot = 1 spike, last 3 s. Each row is one cell: the excite cells fill the top rows (amber), the
-        calm cells the bottom ones (blue).</p>
-        <p>An upright stripe means many cells fired together. Push hard and the record turns to stripes:
-        that is the network's own rhythm, not a drawing glitch.</p>
+        <p>1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the
+        excite cells fill the top rows (amber), the calm cells the bottom ones (blue).</p>
+        <p>An upright stripe means many cells fired together. With little chatter and a hard push the record
+        turns to stripes: that is the network's own rhythm, not a drawing glitch.</p>
         <p class="muted">All controls adds the membrane trace, the population rate and the phase portrait
         under "More plots"; click a row there to follow that cell.</p>`)}`,
   };

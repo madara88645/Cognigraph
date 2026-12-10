@@ -799,12 +799,13 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* ==== the opening card: one grey honesty line, one inline slider, a quiet link ==== */
 .ns-toy { margin: 4px 0 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .ns-push { margin: 14px 0 0; }
-.ns-push-label { display: block; color: var(--ink); font-weight: 500; font-size: var(--fs-md); margin-bottom: 4px; }
+.ns-push-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; }
+.ns-push-label { display: block; color: var(--ink); font-weight: 500; font-size: var(--fs-md); }
 .ns-push-row { display: flex; align-items: center; gap: 10px; }
 .ns-push-row input[type=range] { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; height: 28px; }
 .ns-push-end { flex: none; color: var(--ink-3); font-size: var(--fs-sm); }
-/* the one-time line keeps its slot from the start, so the card does not grow under a moving finger */
-.ns-push-hint { margin: 2px 0 0; min-height: 1.35em; line-height: 1.35; color: var(--accent); font-size: var(--fs-sm); }
+/* the one-time line sits at the end of the slider's label row: no empty line before the first move */
+.ns-push-hint { color: var(--accent); font-size: var(--fs-sm); line-height: 1.35; }
 .ns-push-hint:not(.on) { visibility: hidden; }
 /* the panel link and its one-visit hint share one row */
 .ns-open-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; }
@@ -826,6 +827,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .nsg-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .nsg-count { color: var(--ink-3); font-size: var(--fs-sm); margin-right: auto; }
 .nsg-nav .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+/* the last step's Next: still in its place (and focusable), switched off */
+.nsg-nav .text-btn.nsg-off, .nsg-nav .text-btn.nsg-off:hover { opacity: .45; cursor: default; background: rgba(255,255,255,0.05); }
 .nsg-try { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
 .nsg-state { margin: 6px 0 0; min-height: 1.35em; line-height: 1.35; color: var(--ink-3); font-size: var(--fs-sm); }
 .nsg-state .link-btn { margin-left: 4px; }
@@ -12430,27 +12433,64 @@ function nsgMore(summary, inner) {
   return `<details class="more"><summary>${nsgEsc(summary)}</summary>${inner}</details>`;
 }
 
-/** An inline slider with "less" and "more" at its ends; the number stays hidden. */
+/**
+ * The plain word a screen reader hears for a card slider, whose number is hidden on screen:
+ * the lowest third of the range is 'low', the middle third 'medium', the top third 'high'.
+ */
+function nsgBand(value, R) {
+  const v = Number(value), lo = R && isFinite(R.min) ? R.min : 0, hi = R && isFinite(R.max) ? R.max : 1;
+  if (!isFinite(v) || !(hi > lo)) return 'medium';
+  const f = (v - lo) / (hi - lo);
+  return f < 1 / 3 ? 'low' : f < 2 / 3 ? 'medium' : 'high';
+}
+
+/** The settings the guide itself shows (push, chatter) or that only change the viewing (speed). */
+const NSG_OWN_KEYS = ['I_bg', 'noise', 'speed'];
+
+/**
+ * The other settings that differ from the model's defaults: chemicals, cell types, the Advanced
+ * numbers. Changed in All controls or by the Scenario hand-off, they still act while the guide shows,
+ * so the guide card says so, with its undo.
+ * @returns {string[]} the changed keys of params, in the defaults' order
+ */
+function nsgChanged(params, defaults) {
+  if (!params || !defaults) return [];
+  const out = [];
+  for (const k of Object.keys(defaults)) {
+    if (NSG_OWN_KEYS.includes(k)) continue;
+    const a = params[k], b = defaults[k];
+    if (typeof b === 'number' ? !(typeof a === 'number' && Math.abs(a - b) < 1e-9) : a !== b) out.push(k);
+  }
+  return out;
+}
+
+/** An inline slider with "less" and "more" at its ends; the number stays hidden (a word band is read out instead). */
 function nsgSlider(id, label, R, value, hint) {
   return `<div class="ns-push">
-      <label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>
+      <div class="ns-push-head"><label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>${hint || ''}</div>
       <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
-        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}">
+        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}" aria-valuetext="${nsgBand(value, R)}">
         <span class="ns-push-end" aria-hidden="true">more</span></div>
-      ${hint || ''}
     </div>`;
 }
 
-/** Step 1's More (also the More of the All controls card): what the dots are, and what the push does. */
-function nsgMoreWhat() {
+/**
+ * Step 1's More (also the More of the All controls card): what the dots are, and what the push does.
+ * The All controls card adds how to read the plots, which only it shows.
+ */
+function nsgMoreWhat(all) {
   return nsgMore('More: what this is', `
         <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
         to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
         <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
         "Push on the cells" is a steady background current into every cell, like an experimenter's electrode
         (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.</p>
-        <p>With the chatter from step 3 at zero, the push alone has to pass about 4 before any cell fires.
-        Pushed high, firing climbs toward the model's ceiling and the cells start to fire in step.</p>
+        <p>With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires.
+        Pushed high, the cells fire more often and start to fire more in step.</p>${all ? `
+        <p>In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top),
+        columns are time, the newest on the right. Click a row to follow that cell in the trace under
+        "More plots", which shows the same events as a continuous voltage <em>v</em> with its recovery
+        variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.</p>` : ''}
         <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
         <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`);
 }
@@ -12459,7 +12499,8 @@ function nsgMoreWhat() {
  * The card for one place in the guide, or for 'all'. Pure: returns {title, html}.
  * @param {number|'all'} view
  * @param {object} s  pushR / noiseR ranges, push / noise values, pushHint and panelHint (html, may be ''),
- *   show ('e'|'i'|''), lit ({i, exc, pinned} or null), touch (true when there is no hover)
+ *   show ('e'|'i'|''), lit ({i, exc, pinned} or null), touch (true when there is no hover),
+ *   changed (true when nsgChanged() found other settings moved away from their defaults)
  */
 function nsgCard(view, s) {
   const toy = `<p class="ns-toy">${NSG_TOY}</p>`;
@@ -12474,29 +12515,36 @@ function nsgCard(view, s) {
       ${toy}
       ${push}
       <div class="ns-open-row">${open}<button class="link-btn nsg-quiet" type="button" id="nsg-restart">Start the guide again</button></div>
-      ${nsgMoreWhat()}`,
+      ${nsgMoreWhat(true)}`,
     };
   }
 
   const n = nsgParseLevel(String(view));
+  // On the last step Next stays where it was, switched off (aria-disabled keeps it focusable, so a
+  // double click or a held Enter from step 3 lands on it and does nothing); Start over is a quiet link
+  // beside All controls, never under the reader's pointer.
   const nav = (last) => `<div class="nsg-nav" id="nsg-nav">
       <span class="nsg-count">Step ${n} of ${NSG_COUNT}</span>
       ${n > 1 ? '<button class="text-btn" type="button" id="nsg-back">‹ Back</button>' : ''}
-      ${last ? '<button class="text-btn" type="button" id="nsg-again">Start over</button>'
-    : '<button class="text-btn" type="button" id="nsg-next">Next ›</button>'}
+      <button class="text-btn${last ? ' nsg-off' : ''}" type="button" id="nsg-next"${last ? ' aria-disabled="true"' : ''}>Next ›</button>
     </div>`;
-  const links = `<div class="ns-open-row">${open}${s.panelHint || ''}</div>`;
+  const again = n === NSG_COUNT ? '<button class="link-btn" type="button" id="nsg-again">Start over</button>' : '';
+  const links = `<div class="ns-open-row">${open}${again}${s.panelHint || ''}</div>`;
+  // settings changed in All controls (or by a hand-off) still act here: say so, with the way back
+  const changed = s.changed
+    ? '<p class="nsg-state nsg-changed">Some settings in All controls are changed. <button class="link-btn" type="button" id="nsg-reset-rest">Put them back</button></p>'
+    : '';
 
   if (n === 1) {
     return {
       title: 'Each dot is a model brain cell',
       html: `
       <p>When a dot flashes, that cell just sent a signal.</p>
-      ${toy}
+      ${toy}${changed}
       ${push}
       ${nav(false)}
       ${links}
-      ${nsgMoreWhat()}`,
+      ${nsgMoreWhat(false)}`,
     };
   }
 
@@ -12508,7 +12556,7 @@ function nsgCard(view, s) {
       title: 'Excite cells and calm cells',
       html: `
       <p>120 cells excite the cells they connect to, and 30 calm them down.</p>
-      ${toy}
+      ${toy}${changed}
       <div class="nsg-showrow" role="group" aria-label="Show one group"><span class="nsg-lab">Show:</span>${btn('e', 'excite cells')}${btn('i', 'calm cells')}</div>
       <p class="nsg-state" aria-live="polite">${only
     ? `Only the ${only} cells are lit. <button class="link-btn" type="button" id="nsg-show-all">Show all cells</button>`
@@ -12533,7 +12581,7 @@ function nsgCard(view, s) {
       title: 'The rest of the brain chatters too',
       html: `
       <p>Real cells also get a steady murmur of signals from the rest of the brain.</p>
-      ${toy}
+      ${toy}${changed}
       ${push}
       ${nsgSlider('nsg-chatter', 'Chatter from the rest of the brain', s.noiseR, s.noise, '')}
       <p class="nsg-try">Try: turn both down, and the network goes quiet.</p>
@@ -12556,16 +12604,16 @@ function nsgCard(view, s) {
     title: 'The flash record',
     html: `
       <p>Each flash is also written down in the strip: one row per cell, the newest on the right.</p>
-      ${toy}
-      <p class="nsg-try">${s.touch ? 'Tap a row to light its dot.' : 'Point at a row to light its dot.'}</p>
+      ${toy}${changed}
+      <p class="nsg-try">${s.touch ? 'Tap the strip to light a cell\'s dot.' : 'Point at a row to light its dot.'}</p>
       <p class="nsg-state" id="nsg-lit" aria-live="polite">${litLine}</p>
       ${nav(true)}
       ${links}
       ${nsgMore('More: how to read the record', `
-        <p>1 dot = 1 spike, last 3 s. Each row is one cell: the excite cells fill the top rows (amber), the
-        calm cells the bottom ones (blue).</p>
-        <p>An upright stripe means many cells fired together. Push hard and the record turns to stripes:
-        that is the network's own rhythm, not a drawing glitch.</p>
+        <p>1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the
+        excite cells fill the top rows (amber), the calm cells the bottom ones (blue).</p>
+        <p>An upright stripe means many cells fired together. With little chatter and a hard push the record
+        turns to stripes: that is the network's own rhythm, not a drawing glitch.</p>
         <p class="muted">All controls adds the membrane trace, the population rate and the phase portrait
         under "More plots"; click a row there to follow that cell.</p>`)}`,
   };
@@ -12594,8 +12642,10 @@ const NS_DISC_DIST = 1.15;        // world units in front of the camera (the bra
 const NS_DISC_HFRAC = 0.4;        // disc DIAMETER: at most this fraction of the stage height…
 const NS_DISC_WFRAC = 0.55;       // …and at most this fraction of its width
 const NS_DISC_DOT = 1.1;          // dot size relative to the cell spacing (1 = a straight scale-down)
-const NS_CTL_H = 46;              // px kept free under the disc for its Pause button
+const NS_CTL_H = 58;              // px kept free under the disc for its Pause button (NS_CTL_GAP + the button)
+const NS_CTL_GAP = 20;            // px between the disc's bottom ring and the top of Pause
 const NS_GHOST = 0.9;             // how far the brain fades behind the disc (scene.setGhost)
+const NS_DOT_REST = 0.1;          // a dot's brightness at rest; a flash adds up to 1.5 on top, so a flash stands out
 const NS_PUSH_HINT_KEY = 'cg.neurons.hint.push';   // the one-time "More push, more flashes." line
 
 /* Hypothesis card: 3 s of simulated time on each side of the profile change. */
@@ -12797,14 +12847,27 @@ function nsRenderPanel() {
 
 function nsSetVal(id, text) { const el = nsEl(id + '-val'); if (el) el.textContent = text; }
 
+/**
+ * True while something sits over the guide (the help drawer, the glossary popover, the view menu) or
+ * the focus is in the side panel: then ← and → belong to that, not to Back and Next.
+ */
+function nsOverGuide() {
+  try {
+    if (isDrawerOpen()) return true;
+    const pop = nsEl('glossary-popover'), menu = nsEl('view-menu');
+    if ((pop && !pop.hidden) || (menu && !menu.hidden)) return true;
+    const ae = document.activeElement;
+    return !!(ae && ae.closest && ae.closest('#side-panel, #how-drawer, #glossary-popover, #view-controls'));
+  } catch (err) { return false; }
+}
+
 /** Run or pause the network; the panel's button and the one by the disc always say the same thing. */
 function nsSetRunning(on) {
   ns.running = !!on;
   for (const id of ['ns-toggle', 'ns-pause']) {
     const b = nsEl(id);
     if (!b) continue;
-    b.textContent = ns.running ? 'Pause' : 'Resume';
-    b.setAttribute('aria-pressed', ns.running ? 'false' : 'true');
+    b.textContent = ns.running ? 'Pause' : 'Resume';   // the label says the state; no aria-pressed on top of it
   }
 }
 
@@ -12816,6 +12879,7 @@ function nsPushInput(e) {
   const v = parseFloat(e.target.value);
   if (!isFinite(v) || !ns.params) return;
   ns.params.I_bg = v;
+  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg));
   const panel = nsEl('ns-I_bg');
   if (panel) panel.value = String(v);
   nsSetVal('ns-I_bg', String(Math.round(v * 100) / 100));
@@ -12833,17 +12897,21 @@ function nsChatterInput(e) {
   const v = parseFloat(e.target.value);
   if (!isFinite(v) || !ns.params) return;
   ns.params.noise = v;
+  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise));
   const panel = nsEl('ns-noise');
   if (panel) panel.value = String(v);
   nsSetVal('ns-noise', String(Math.round(v * 100) / 100));
 }
 
-/** The one-time line's slot: reserved (but blank) until the first move, so the card never jumps under a finger. */
+/**
+ * The one-time line's place: at the end of the slider's label row, blank until the first move. It
+ * takes no line of its own, so there is no empty gap before the move and nothing jumps under a finger.
+ */
 function nsPushHintHtml() {
   let seen = false;
   try { seen = localStorage.getItem(NS_PUSH_HINT_KEY) === 'seen'; } catch (err) { seen = true; }
   if (seen && !ns.pushHintNow) return '';
-  return `<p class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? 'More push, more flashes.' : ''}</p>`;
+  return `<span class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? 'More push, more flashes.' : ''}</span>`;
 }
 
 function nsWirePanel(body) {
@@ -12874,11 +12942,11 @@ function nsWirePanel(body) {
   // Their words live in the guide's More folds, so moving them never swaps the card away.
   bindSlider('ns-I_bg', 'I_bg', '', (v) => {
     const push = nsEl('ns-push');
-    if (push) push.value = String(v);
+    if (push) { push.value = String(v); push.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg)); }
   });
   bindSlider('ns-noise', 'noise', '', (v) => {
     const chat = nsEl('nsg-chatter');
-    if (chat) chat.value = String(v);
+    if (chat) { chat.value = String(v); chat.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise)); }
   });
   nsOn(nsEl('nsg-restart-panel'), 'click', nsRestartGuide);
 
@@ -12941,10 +13009,11 @@ function nsRenderCard() {
     pushR: R.I_bg, push: p.I_bg,
     noiseR: R.noise, noise: p.noise,
     pushHint: (view === 1 || view === 'all') ? nsPushHintHtml() : '',
-    panelHint: uiPanelHintHtml('neurons'),
+    panelHint: nsPanelHint(view),
     show: ns.show,
     lit: nsLitInfo(),
     touch: nsTouch(),
+    changed: nsgChanged(p, NSIM_DEFAULTS).length > 0,
   });
   const ex = nsEl('explain-panel');
   const ae = document.activeElement;
@@ -12952,8 +13021,33 @@ function nsRenderCard() {
   ns.lastExplainKey = 'guide:' + view;
   explain({ title: card.title, html: card.html });
   if (!had) return;
-  const same = { 'nsg-show-all': 'nsg-show-' + (ns.show || 'e'), 'nsg-unlit': 'nsg-again' };
-  nsFocus(nsEl(had) || nsEl(same[had] || '') || nsEl('nsg-next') || nsEl('nsg-again') || nsEl('nsg-back'));
+  const same = { 'nsg-show-all': 'nsg-show-' + (ns.show || 'e') };
+  nsFocus(nsEl(had) || nsEl(same[had] || '') || nsEl('nsg-next') || nsEl('nsg-back'));
+}
+
+/**
+ * The one-visit "Your lists and controls are here." line goes on the first card that shows it, and
+ * only there: once the reader has moved on (Next, or All controls), it has done its job.
+ */
+function nsPanelHint(view) {
+  if (ns.hintView === undefined) ns.hintView = uiPanelHintHtml('neurons') ? view : null;
+  return ns.hintView === view ? uiPanelHintHtml('neurons') : '';
+}
+
+/**
+ * "Put them back" on a guide card: the chemicals, cell types and Advanced numbers return to the
+ * model's defaults (the guide's own push and chatter, and the speed, stay as the reader set them).
+ */
+function nsResetRest() {
+  if (!ns.params) return;
+  for (const k of nsgChanged(ns.params, NSIM_DEFAULTS)) {
+    if (!NSG_OWN_KEYS.includes(k)) ns.params[k] = NSIM_DEFAULTS[k];
+  }
+  nsHypCancel('the settings were put back');
+  nsRenderPanel();                     // the panel's sliders, selects and the Advanced switch follow
+  nsRenderCard();
+  nsFocus(nsEl('nsg-next') || nsEl('ns-push'));   // the pressed link is gone: keep the keyboard on the card
+  toast('Settings put back to their defaults.');
 }
 
 /** Undo whatever a guide step turned on (a dimmed group, a lit cell, the flash record). */
@@ -12966,6 +13060,7 @@ function nsClearStep() {
     app.classList.toggle('nsg-guide', ns.view !== 'all');   // the guide's card may grow taller (30-neurons.css)
   }
   nsPlaceRecord(null);
+  nsRecordWords(false);
   if (!ns.full) showNeuronPlots(false);
 }
 
@@ -12975,6 +13070,7 @@ function nsApplyStep() {
   if (ns.view === 4 && !ns.full) {
     const app = nsEl('app');
     if (app) app.classList.add('nsg-record');
+    nsRecordWords(true);
     showNeuronPlots(true);
     nsPlaceRecord(ns.discNdc || nsDiscAnchor());
     nsRelayoutPlots();
@@ -13040,11 +13136,12 @@ function nsCardClick(e) {
   if (!t) return;
   if (t.hasAttribute('data-open-panel')) { nsChooseAll(true); return; }   // panels.js opens the panel itself
   switch (t.id) {
-    case 'nsg-next': nsGo(nsgStepBy(ns.view, 1)); break;
+    case 'nsg-next': if (t.getAttribute('aria-disabled') !== 'true') nsGo(nsgStepBy(ns.view, 1)); break;
     case 'nsg-back': nsGo(nsgStepBy(ns.view, -1)); break;
     case 'nsg-again': nsGo(1); break;
     case 'nsg-restart': nsRestartGuide(); break;
-    case 'nsg-home': nsRenderCard(); nsFocus(nsEl('nsg-restart')); break;
+    case 'nsg-home': nsRenderCard(); nsFocus(nsEl('ns-push')); break;
+    case 'nsg-reset-rest': nsResetRest(); break;
     case 'nsg-show-e': case 'nsg-show-i': {
       const k = t.id.slice(-1);
       ns.show = ns.show === k ? '' : k;
@@ -13052,7 +13149,7 @@ function nsCardClick(e) {
       break;
     }
     case 'nsg-show-all': ns.show = ''; nsRenderCard(); break;
-    case 'nsg-unlit': nsSetLit(-1, false); nsFocus(nsEl('nsg-again')); break;
+    case 'nsg-unlit': nsSetLit(-1, false); nsFocus(nsEl('plot-raster')); break;
     default: break;
   }
 }
@@ -13145,7 +13242,8 @@ function nsFollow(i) {
 
 /** The quiet way back from a panel control's explanation to the cells (the All controls card). */
 function nsBackRow() {
-  return '<div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">‹ Back to the cells</button></div>';
+  return `<p class="ns-toy">${NSG_TOY}</p>
+      <div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">‹ Back to the cells</button></div>`;
 }
 
 function nsExplainMod(m) {
@@ -13280,6 +13378,19 @@ function nsUpdatePlotFade() {
   if (!box) return;
   const more = box.scrollHeight - box.clientHeight - box.scrollTop;
   box.classList.toggle('ns-fade', box.scrollHeight - box.clientHeight > 4 && more > 4);
+}
+
+/** Guide step 4 shows the record under its plain name; All controls keeps 'Spikes' and its legend. */
+const NS_RECORD_GUIDE = { label: 'Flash record', legend: '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>one row per cell</span>' };
+
+/** Name the record for the guide (plain words) or for All controls (the science words). */
+function nsRecordWords(guide) {
+  const cv = nsEl('plot-raster');
+  const head = cv && cv.parentNode ? cv.parentNode.querySelector(':scope > .ns-plot-head') : null;
+  if (!head) return;
+  const lab = head.querySelector('.plot-label'), leg = head.querySelector('.ns-legend');
+  if (lab) lab.textContent = guide ? NS_RECORD_GUIDE.label : 'Spikes';
+  if (leg) leg.innerHTML = guide ? NS_RECORD_GUIDE.legend : NS_LEGENDS['plot-raster'];
 }
 
 const NS_LEGENDS = {
@@ -13591,7 +13702,7 @@ function nsPlaceControls(lay) {
   const el = ns.ctl;
   if (!el || !lay) return;
   el.style.left = Math.round(lay.cx) + 'px';
-  el.style.top = Math.round(lay.cy + lay.d / 2 + 8) + 'px';
+  el.style.top = Math.round(lay.cy + lay.d / 2 + NS_CTL_GAP) + 'px';
 }
 
 function nsBuildOverlay(app) {
@@ -13626,7 +13737,7 @@ function nsBuildOverlay(app) {
       x = Math.cos(a); y = Math.sin(a);
     }
     unit[i * 3] = x; unit[i * 3 + 1] = y; unit[i * 3 + 2] = exc ? 1 : 1.25;
-    mesh.setColorAt(i, col.set(exc ? NS_COL_E : NS_COL_I).multiplyScalar(0.18));
+    mesh.setColorAt(i, col.set(exc ? NS_COL_E : NS_COL_I).multiplyScalar(NS_DOT_REST));
   }
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   scene.addOverlay(mesh);
@@ -13651,7 +13762,7 @@ function nsUpdateOverlay(dt) {
   for (let i = 0; i < net.N; i++) {
     const a = (ns.act[i] *= decay);
     if (i === ns.lit) c.setRGB(1, 1, 1).multiplyScalar(0.75 + 0.6 * a);
-    else c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar((0.18 + 1.5 * a) * (net.isExc[i] ? dim.e : dim.i));
+    else c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar((NS_DOT_REST + 1.5 * a) * (net.isExc[i] ? dim.e : dim.i));
     mesh.setColorAt(i, c);
   }
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -13972,7 +14083,8 @@ function nsMountControls() {
   const el = document.createElement('div');
   el.className = 'ns-stage-ctl';
   el.innerHTML = '<button class="text-btn" id="ns-pause" type="button" title="Pause or resume the cells (Space)">Pause</button>';
-  host.appendChild(el);
+  const card = nsEl('explain-panel');
+  if (card && card.parentNode === host) host.insertBefore(el, card); else host.appendChild(el);   // Tab order follows the screen
   ns.ctl = el;
   nsOn(nsEl('ns-pause'), 'click', () => nsSetRunning(!ns.running));
 }
@@ -14141,7 +14253,8 @@ const NeuronsMode = {
       return true;
     }
     // ← / → are Back / Next while the guide is on the card (sliders and the record keep their own arrows)
-    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ns.view !== 'all' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ns.view !== 'all' && !e.altKey && !e.ctrlKey && !e.metaKey
+      && !nsOverGuide()) {
       const to = nsgStepBy(ns.view, e.key === 'ArrowRight' ? 1 : -1);
       if (to !== ns.view) nsGo(to);
       return true;
