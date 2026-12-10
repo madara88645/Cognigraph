@@ -116,6 +116,8 @@ export const I18N_TR_ATLAS = {
     'Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bu yüzden bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
   'Simplified: real jobs are shared across many parts, and the coloured borders are approximate.':
     'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır, renkli sınırlar da yaklaşıktır.',
+  'No single famous case here. What we know comes mostly from brain scans, from people with damage or illness here, and from studies in animals.':
+    'Burada tek bir ünlü vaka yok. Bildiklerimiz çoğunlukla beyin taramalarından, bu bölgesi hasar görmüş ya da hastalanmış kişilerden ve hayvan çalışmalarından geliyor.',
   'About this model': 'Bu model hakkında',
   'Ask AI about this': 'Yapay zekâya sor',
   'In the frontal lobe, at the front of the brain.': 'Beynin ön tarafında, frontal lobda.',

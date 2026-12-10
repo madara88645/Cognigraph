@@ -137,6 +137,8 @@ test('How we know always exists and carries the honesty line; empty pages are le
     assert.equal(p.ids[0], 'where', r.id);
     assert.match(p.text.know, /Simplified: real jobs are shared across many parts, and the coloured borders are approximate\./);
     assert.match(p.text.know, /About this model/);
+    // the tab's first line always answers "how we know": the region's own evidence, or the plain general answer
+    assert.ok(p.text.know.startsWith(r.famous_case_or_evidence ? text(r.famous_case_or_evidence) : 'No single famous case here.'), `${r.id}: How we know opens on evidence`);
     assert.doesNotMatch(p.text.know, /Ask AI about this/, `${r.id}: Ask only with a key`);
     for (const id of p.ids) assert.ok(p.text[id].length > 0, `${r.id}: empty ${id}`);
   }

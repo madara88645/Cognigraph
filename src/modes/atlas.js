@@ -310,7 +310,9 @@ export function atlasSections(r, ctx = {}) {
     ].join('') });
   }
   out.push({ id: 'know', label: i18nTC('atlas tab', 'How we know'), html: [
-    r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
+    // a part with no famous case still gets a plain answer, so the tab never promises evidence and shows none
+    r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>`
+      : `<p>${i18nT('No single famous case here. What we know comes mostly from brain scans, from people with damage or illness here, and from studies in animals.')}</p>`,
     `<p class="muted">${i18nT('Simplified: real jobs are shared across many parts, and the coloured borders are approximate.')}</p>`,
     atlasDrawingNote(r, ctx.anatomy),
     `<p class="atlas-tab-act"><button class="link-btn atlas-about" type="button">${i18nT('About this model')}</button>`
