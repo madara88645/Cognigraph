@@ -471,6 +471,13 @@ export async function createScene(canvas, opts = {}) {
   const creditEl = brainMountCredit(host, anatomy);
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
+  // scene.setGhost(): the backdrop itself, laid over the brain (after it, before the overlays at
+  // renderOrder 999), so the brain fades into a faint ghost. Hidden at 0, the default.
+  const ghostVeil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+    map: backdrop, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
+  }));
+  ghostVeil.renderOrder = 900; ghostVeil.visible = false; ghostVeil.frustumCulled = false; ghostVeil.position.z = -0.1;
+  camera.add(ghostVeil);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
   {
     const grids = new Map();   // the atlas hemispheres share one index/position buffer
@@ -1455,6 +1462,15 @@ export async function createScene(canvas, opts = {}) {
     },
     get idleRotate() { return idleRotate; },
 
+    /** Ghost the brain behind the overlays: 0 (default) = untouched, 1 = gone. Neurons sets it and resets it to 0 on exit. */
+    setGhost(v) {
+      const g = Math.max(0, Math.min(1, Number(v) || 0));
+      ghostVeil.material.opacity = g;
+      ghostVeil.visible = g > 0;
+      return g;
+    },
+    get ghost() { return ghostVeil.visible ? ghostVeil.material.opacity : 0; },
+
     /**
      * How strongly the thirteen cortical patches are coloured at rest: 0..1, or 'atlas' /
      * 'quiet' for the two tuned looks. Default
@@ -1601,6 +1617,10 @@ export async function createScene(canvas, opts = {}) {
         idleRamp = 0;
       }
       controls.update();
+      if (ghostVeil.visible) {   // fill the view exactly, so the backdrop lines up with scene.background
+        const vh = 2 * 0.1 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02;
+        ghostVeil.scale.set(vh * camera.aspect, vh, 1);
+      }
 
       // pulses
       for (let i = pulses.length - 1; i >= 0; i--) {

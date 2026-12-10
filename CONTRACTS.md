@@ -57,6 +57,7 @@ scene.onHover(cb(id|null, {x,y}))               // pointermove; cheap (throttled
 scene.pulse(fromId, toId, {color, duration}) -> Promise   // one traveling particle along a curve between centroids
 scene.addOverlay(obj3d) / scene.removeOverlay(obj3d)      // modes may add custom objects (Neurons uses this)
 scene.setIdleRotate(on)                          // slow camera drift when idle (scene default on); main.js sets it on only in Plasticity, welcome.js only behind the first-run card (never under reduced motion)
+scene.setGhost(0..1) ; scene.ghost              // fade the brain behind the overlays (default 0 = untouched); Neurons only, reset to 0 on its exit
 scene.update(dt) ; scene.render()               // called every frame by main.js
 scene.anatomy -> 'atlas'|'procedural'           // read-only: which brain geometry is on screen
 scene.regionPoints(id) -> Vector3[]             // a few points on the region's outer edge (fit these to keep a whole region on screen)
