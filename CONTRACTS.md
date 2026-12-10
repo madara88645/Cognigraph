@@ -24,6 +24,7 @@ The deliverable is `dist/index.html` (the whole app in one file) plus one data f
 | Owner | Files |
 |---|---|
 | Orchestrator | `build.py`, `src/head.html`, `src/body.html`, `src/styles/00-base.css`, `src/main.js`, `src/ui/panels.js`, `tests/build.test.mjs`, `tests/data-counts.test.mjs`, `CONTRACTS.md`, `tools/` |
+| Language (Phase 6) | `src/lib/i18n.js`, `src/lib/i18n-data.js`, `src/lib/i18n-tr-*.js`, `src/styles/05-i18n.css`, `tests/i18n.test.mjs`; every other file wraps its own strings with `i18nT` (see "Phase 6") |
 | Worker A — brain & atlas | `src/lib/noise.js`, `src/brain/geometry.js`, `src/brain/parcellation.js`, `src/brain/scene.js`, `src/modes/atlas.js`, `src/styles/10-brain.css`, `src/styles/11-atlas.css`, `tests/noise.test.mjs`, `tests/parcellation.test.mjs`, `tests/scene-contract.test.mjs` |
 | Worker B — content, pathways, neurons, scenario | `src/data/*.js`, `src/ui/glossary.js`, `src/modes/pathways.js`, `src/modes/neurons-core.js`, `src/modes/neurons-guide.js`, `src/modes/neurons-ui.js`, `src/modes/scenario.js`, `src/llm/*.js`, `src/data/howitworks.js`, `src/styles/20-pathways.css`, `src/styles/30-neurons.css`, `src/styles/40-scenario.css`, `tests/glossary.test.mjs`, `tests/neurons-core.test.mjs`, `tests/neurons-guide.test.mjs`, `tests/pathways-data.test.mjs`, `tests/classify-local.test.mjs`, `tests/openrouter.test.mjs` |
 
@@ -196,6 +197,36 @@ One primary action per screen, science words one click away, nothing important o
 | File | Prefix | Role |
 |---|---|---|
 | `src/modes/neurons-guide.js` | `nsg` / `NSG_` | pure guide: card text per step (`nsgCard`), the stored place, step maths, group dim factors, raster row → cell, changed-settings check (node-tested); `neurons-ui.js` renders and wires it |
+
+## Phase 6 — Turkish (language support, 2026-12)
+The whole app reads in English or Turkish. English is the source language and the lookup key, and with English chosen every string is exactly what it was.
+
+| File | Prefix | Role |
+|---|---|---|
+| `src/lib/i18n.js` | `i18n` / `I18N_` | core: the page language, `i18nT` / `i18nTC` / `i18nK` / `i18nTK`, `i18nN`, `i18nLower` / `i18nUpper`, `i18nList`, the first-visit rule `i18nPickLang`, the boot `i18nInit`, the skeleton walker `i18nApplyStatic` (and its pure twin `i18nStaticKeys`), `i18nSetLang`, the Settings picker `i18nSettingsHtml`, the merged dictionary |
+| `src/lib/i18n-data.js` | `i18n` / `I18N_` | the content overlay: the field whitelist `I18N_FIELDS`, the never-overlay list `I18N_NEVER`, `i18nOverlayList`, `i18nApplyData` (display lookups for names, groups and connections arrive with the content passes) |
+| `src/lib/i18n-tr-*.js` | `I18N_TR_` | the Turkish tables: plain object literals keyed by the English text, no calls. `i18n-tr-shell.js` (`I18N_TR_SHELL`) holds the shell; each content area adds its own file, and the core merges every table in `i18nDict()` |
+| `src/styles/05-i18n.css` | `.i18n-*` | the language picker |
+| `tests/i18n.test.mjs` | — | core, first-visit rule, literal lint, coverage, placeholder and markup parity, typography, overlay whitelist, the shell in Turkish |
+
+The i18n files live in `src/lib/` (first in the bundle, already in every directory list), so neither `build.py` nor the test helpers change.
+
+**Storage.** `cg.lang` (`'en'` | `'tr'`) is written only by the Settings picker. `cg.lang.resume` (`{mode, settings}`) is a one-shot written just before the reload that switches language and removed when it is read.
+
+**Choosing.** `i18nInit()` is the first line of `boot()` in `main.js`, before `createScene` and `initUI`. A stored choice wins. With none, a browser language starting with `tr` gets Turkish and everyone else English; an automated browser (`navigator.webdriver`) with no stored choice gets English, so browser tests read the same on any machine. The automatic choice is not stored. The language goes on the root element and on `#app` (`lang`), so CSS uppercase gives İ / I correctly and screen readers switch voice. In Turkish the boot walker translates the skeleton (`src/body.html` text and `title` / `aria-label` / `placeholder`; `body.html` itself is not edited) and lays the Turkish data over the English. Nothing in the test path calls `i18nInit`, so unit tests are English.
+
+**Switching reloads the page.** Drawer tabs, caches, the data overlay and labels made at mode entry are built once, so a live switch could leave English and Turkish mixed. The picker is the first section of Settings: a bilingual heading ("Language · Dil" / "Dil · Language") and two radios, each language written in its own words. Changing it stores `cg.lang` and `cg.lang.resume` and reloads; boot comes back to the same mode with Settings open and a toast ("Language: English" / "Dil: Türkçe"). If storage is blocked nothing changes and a toast says so.
+
+**How to add a string.**
+1. Wrap the English where it is used: `i18nT('Next step ›')`, or with values `i18nT('Step {n} of {total}', { n, total })`. The first argument is always a string literal (`'…'`, `"…"`, or a backtick literal without `${`); a test lints this. Values go in `{camelName}` placeholders; escape them yourself when they go into HTML. Inline markup (`strong`, `em`, `code`, `span.term`) may stay inside the key.
+2. Add the Turkish to the matching `src/lib/i18n-tr-*.js` table, keyed by the same English (whitespace does not matter: keys are collapsed). The test fails on a key with no Turkish entry, on a Turkish entry no code uses, and on a Turkish entry whose placeholders or tags differ from the English.
+3. One key per sentence or label, never per fragment: Turkish word order differs, so build whole sentences with placeholders, and choose between two whole keys for singular and plural.
+4. Never call `i18nT` at module top level (it would always give English): a top-level table marks its literals with `i18nK('…')` and is translated where it is read with `i18nTK(value)`. Use `i18nTC('context', 'Off')` only when one short English word needs two Turkish words.
+5. Never pass an LLM prompt through `i18nT`; prompts take a language argument instead.
+6. Text that code compares or parses (region `name`, `group`, `key_connections`, glossary `term`, `NEUROMOD_DEFS.confidence`, any `modulator`, stored ids such as the Leitner slugs) stays English; translate it where it is shown.
+7. Turkish style: plain everyday words first and the science word second where the English does the same, the informal "sen", established terms (hipokampus, amigdala, sinaps, nöron, dopamin…), ç ğ ı İ ö ş ü everywhere, ’ before a suffix (Broca’nın), decimal comma (`i18nN`), hedges kept as hedges.
+
+Text that describes the brain still follows `scene.anatomy`, in both languages. Strings that live in `src/brain/` (the loading note, the credit summary and its lines, the schematic-brain notes in `scene.js`) are still English: whoever next edits those files routes them through `i18nT` and adds the Turkish keys in the same commit.
 
 ## Verification rules (both workers)
 - `python3 build.py && node --test 'tests/*.test.mjs'` must pass before you report.
