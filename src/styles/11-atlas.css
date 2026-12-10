@@ -77,3 +77,20 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-state { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
 .atlas-state .atlas-lesion-line { margin: 8px 0 0; }
 
+/* "Tell me more" open: the card grows upward to the top bar; only the tab page scrolls */
+#explain-panel[data-card="region-open"] {
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 14px);
+}
+#explain-panel[data-card="region-open"] #explain-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-width: none; }
+#explain-panel[data-card="region-open"] .atlas-tabs { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel > :last-child { margin-bottom: 0; }
+.atlas-tabs .ui-tabpanel { font-size: 14.5px; color: var(--ink-2); }
+.atlas-tabs .ui-tabpanel .muted { font-size: var(--fs-sm); }
+.atlas-tabs .atlas-h { font: 500 var(--fs-xs) var(--font); letter-spacing: 0; text-transform: none; color: var(--ink-3); margin: 12px 0 6px; }
+.atlas-tabs .atlas-view { margin: -4px 0 10px; }
+.atlas-tab-act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 10px 0; }
+.atlas-tab-act .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+.atlas-kv { grid-template-columns: auto 1fr; gap: 6px 14px; }
+

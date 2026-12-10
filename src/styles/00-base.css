@@ -166,6 +166,15 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .explain-close:hover::before { background: rgba(255,255,255,0.12); }
 .explain-close:hover { color: var(--ink); }
 .explain-close svg { position: relative; }
+/* tabs (uiTabs): one underline row, one panel */
+.ui-tablist { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
+.ui-tablist::-webkit-scrollbar { display: none; }
+.ui-tab { flex: none; border: 0; background: none; padding: 6px 0 7px; margin-bottom: -1px; font: 500 var(--fs-sm) var(--font); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ui-tab:hover { color: var(--ink); }
+.ui-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ui-tab:focus-visible { outline-offset: 0; }
+.ui-tabpanel { padding-top: 12px; }
+.ui-tabpanel:focus-visible { outline-offset: -2px; }
 .explain-close:focus-visible { outline-offset: -5px; }
 
 /* ---- badges ---- */

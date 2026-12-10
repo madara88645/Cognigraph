@@ -72,3 +72,104 @@ test('the state line stays on the card while it applies', () => {
   s.run('__app.lesions.clear(); atlasLesionMode = true');
   assert.match(text(s.card('broca').body), /Switching off is on: tap a part to see what breaks · Turn it off/);
 });
+
+test('tabs: arrows wrap, Home and End jump, any other key is not the tab row\'s', () => {
+  const s = scope();
+  const k = (i, key, n = 4) => s.run(`uiTabsKeyIndex(${i}, ${JSON.stringify(key)}, ${n})`);
+  assert.equal(k(0, 'ArrowRight'), 1);
+  assert.equal(k(3, 'ArrowRight'), 0);
+  assert.equal(k(0, 'ArrowLeft'), 3);
+  assert.equal(k(2, 'Home'), 0);
+  assert.equal(k(1, 'End'), 3);
+  for (const key of ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'l', 'Tab']) assert.equal(k(1, key), -1, key);
+  assert.equal(k(0, 'ArrowRight', 0), -1);
+});
+
+test('a place sentence for every one of the 28 parts, from shared strings only', () => {
+  const s = scope();
+  const regions = s.run('REGIONS');
+  const all = new Set();
+  for (const r of regions) {
+    const t = s.run(`atlasPlaceText(REGIONS.find((x) => x.id === ${JSON.stringify(r.id)}))`);
+    assert.ok(t && t.length > 10, `${r.id}: no place text`);
+    all.add(t.replace(' Usually only on the left side.', ''));
+    assert.equal(/Usually only on the left side\./.test(t), /language-dominant/.test(r.group), r.id);
+  }
+  assert.ok(all.size <= 11, `${all.size} place sentences: they are shared, not per region`);
+  assert.equal(s.run('atlasPlaceText(REGIONS.find((x) => x.id === "insula"))'), 'Hidden inside a deep fold at the side of the brain.');
+  assert.equal(s.run('atlasPlaceText(REGIONS.find((x) => x.id === "cerebellum"))'), 'Under the back of the brain.');
+});
+
+/** The four pages for one region, as {id: visible text}, plus the raw html. */
+function pages(s, id, ctx = '{}') {
+  const list = s.run(`atlasSections(REGIONS.find((x) => x.id === ${JSON.stringify(id)}), ${ctx})`);
+  const out = { ids: list.map((x) => x.id), html: {}, text: {} };
+  for (const p of list) { out.html[p.id] = p.html; out.text[p.id] = text(p.html); }
+  return out;
+}
+
+test('Where and If it stops are plain: no science text on them', () => {
+  const s = scope();
+  for (const r of s.run('REGIONS')) {
+    const p = pages(s, r.id);
+    // dashed chips for connections outside the 28 carry science text by design; take them out first
+    const where = text(p.html.where.replace(/<span class="atlas-chip is-plain">[^<]*<\/span>/g, ''));
+    const stops = p.text.stops || '';
+    for (const sci of [r.name, r.one_liner, r.lesion_effects, r.approx_location, ...(r.functions || [])].filter(Boolean)) {
+      assert.ok(!where.includes(sci), `${r.id}: science text on Where: ${sci}`);
+      assert.ok(!stops.includes(sci), `${r.id}: science text on If it stops: ${sci}`);
+    }
+    for (const c of r.key_connections || []) {
+      const id = s.run(`atlasMatchRegion(${JSON.stringify(c)})`);
+      if (id && id !== r.id) {
+        assert.ok(!where.includes(c), `${r.id}: a matched connection shows its science phrase: ${c}`);
+        assert.match(p.html.where, new RegExp(`title="${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "'")}"`), `${r.id}: ${c} is the chip's tooltip`);
+      }
+    }
+  }
+});
+
+test('How we know always exists and carries the honesty line; empty pages are left out', () => {
+  const s = scope();
+  for (const r of s.run('REGIONS')) {
+    const p = pages(s, r.id);
+    assert.ok(p.ids.includes('know'), r.id);
+    assert.equal(p.ids[0], 'where', r.id);
+    assert.match(p.text.know, /Simplified: real jobs are shared across many parts, and the coloured borders are approximate\./);
+    assert.match(p.text.know, /About this model/);
+    assert.doesNotMatch(p.text.know, /Ask AI about this/, `${r.id}: Ask only with a key`);
+    for (const id of p.ids) assert.ok(p.text[id].length > 0, `${r.id}: empty ${id}`);
+  }
+  assert.match(pages(s, 'v1', '{ keyed: true }').text.know, /Ask AI about this/);
+  assert.match(pages(s, 'broca', '{ lesioned: true }').text.stops, /Switch back on/);
+  assert.match(pages(s, 'broca').text.stops, /Switch it off and see.*Real injuries are never this clean\./);
+  assert.match(pages(s, 'hippocampus', '{ view: { glass: 1 } }').text.where, /The outer layer is see-through/);
+});
+
+test('everything the old "More" fold had is still on some page', () => {
+  const s = scope();
+  for (const r of s.run('REGIONS')) {
+    const all = Object.values(pages(s, r.id, '{ anatomy: "atlas" }').text).join(' ');
+    for (const f of [r.one_liner, r.approx_location, r.lesion_plain, r.lesion_effects, r.famous_case_or_evidence, ...(r.functions || [])].filter(Boolean)) {
+      assert.ok(all.includes(text(f)), `${r.id}: lost ${f.slice(0, 40)}`);
+    }
+    assert.ok(all.includes(s.run(`atlasPlaceText(REGIONS.find((x) => x.id === ${JSON.stringify(r.id)}))`)), `${r.id}: the group, as a place`);
+    for (const c of r.key_connections || []) {
+      const id = s.run(`atlasMatchRegion(${JSON.stringify(c)})`);
+      const name = id && id !== r.id ? s.run(`atlasPlain(REGIONS.find((x) => x.id === ${JSON.stringify(id)}))`) : c;
+      assert.ok(all.includes(name), `${r.id}: connection ${c}`);
+    }
+  }
+  for (const id of ['v4', 'mt_v5', 'ffa', 'locus_coeruleus', 'insula']) {
+    assert.match(pages(s, id, '{ anatomy: "atlas" }').text.know, /Drawing note|Where it is/, `${id}: drawing note`);
+  }
+});
+
+test('the open card shows the textbook name under the title and a tab row in place of the fold', () => {
+  const s = scope();
+  const c = s.card('broca', 'atlasOpen = true');
+  assert.match(c.body, /<p class="atlas-sub" aria-hidden="true">Broca&#39;s Area<\/p>|<p class="atlas-sub" aria-hidden="true">Broca's Area<\/p>/);
+  assert.match(c.body, /aria-expanded="true"[^>]*><span>Show less<\/span>/);
+  assert.match(c.body, /<div id="atlas-more" class="atlas-tabs"><\/div>/);
+  s.run('atlasOpen = false');
+});

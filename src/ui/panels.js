@@ -362,3 +362,85 @@ export function hoverLabel(text, pos) {
   if (!text) { el.hidden = true; return; }
   el.textContent = text; el.hidden = false; el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
 }
+
+/* ---------- tabs (WAI-ARIA tablist) ---------- */
+
+/**
+ * Which tab a key moves to: Left/Right wrap, Home/End jump to the ends; -1 for any other key.
+ * Pure, so it is node-tested.
+ */
+export function uiTabsKeyIndex(i, key, n) {
+  if (!(n > 0)) return -1;
+  if (key === 'ArrowRight') return (i + 1) % n;
+  if (key === 'ArrowLeft') return (i - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return -1;
+}
+
+/**
+ * A row of tabs and one tab panel inside `host`. sections: [{id, label, html}], where html is trusted
+ * app markup or a function returning it (read each time its tab is shown; glossary terms get linked).
+ * opts: {selected, label (the tablist's accessible name), idPrefix, onSelect(id), focus}.
+ * Arrow keys, Home and End work only while focus is on a tab, and switching a tab redraws only the panel.
+ * Returns {select(id, focus)}.
+ */
+export function uiTabs(host, sections, opts = {}) {
+  if (!host || !sections || !sections.length) return null;
+  const pre = opts.idPrefix || 'ui-tab';
+  let cur = sections.some((s) => s.id === opts.selected) ? opts.selected : sections[0].id;
+  host.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'ui-tablist';
+  list.setAttribute('role', 'tablist');
+  if (opts.label) list.setAttribute('aria-label', opts.label);
+  const panel = document.createElement('div');
+  panel.className = 'ui-tabpanel';
+  panel.id = pre + '-panel';
+  panel.setAttribute('role', 'tabpanel');
+  panel.tabIndex = 0;
+  const tabs = sections.map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ui-tab';
+    b.id = pre + '-' + s.id;
+    b.dataset.tab = s.id;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panel.id);
+    b.textContent = s.label;
+    list.appendChild(b);
+    return b;
+  });
+  host.appendChild(list);
+  host.appendChild(panel);
+  function select(id, focus) {
+    const i = sections.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    cur = id;
+    tabs.forEach((b, j) => {
+      b.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      b.tabIndex = j === i ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[i].id);
+    const s = sections[i];
+    const html = typeof s.html === 'function' ? s.html() : (s.html || '');
+    panel.innerHTML = (typeof linkTerms === 'function') ? linkTerms(html) : html;
+    panel.scrollTop = 0;
+    if (focus) uiFocus(tabs[i]);
+    if (typeof opts.onSelect === 'function') opts.onSelect(id);
+  }
+  list.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
+    if (b && b.dataset.tab !== cur) select(b.dataset.tab, true);
+  });
+  list.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    const n = uiTabsKeyIndex(i, e.key, tabs.length);
+    if (n < 0) return;
+    e.preventDefault();
+    select(sections[n].id, true);
+  });
+  select(cur, !!opts.focus);
+  return { select, get selected() { return cur; } };
+}
