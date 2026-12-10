@@ -135,10 +135,12 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
   position: absolute; right: 12px; bottom: 14px; width: var(--explain-w); max-height: 50vh;
   padding: 18px var(--sp-5) 18px; overflow-y: auto; z-index: 15; box-sizing: border-box;
 }
-.explain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* the badge (often an honesty line) is never cut: only the kicker takes the ellipsis, and if both still
+   do not fit, the badge moves to its own line */
+.explain-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; max-width: 100%; }
 #explain-ask { padding: 3px 10px; font-size: var(--fs-xs); }
-.explain-kicker { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; min-width: 0;
+.explain-kicker { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; min-width: 0; flex: 1 1 8em;
   /* one line, sentence case; a long line ends in an ellipsis instead of pushing the badge away */
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 #explain-title { font-family: var(--display); font-weight: 300; font-size: var(--fs-xl); letter-spacing: 0; line-height: 1.15; margin-bottom: 8px; text-wrap: balance; }
