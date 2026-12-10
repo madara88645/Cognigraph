@@ -21,18 +21,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CORTICAL_IDS } from '../brain/parcellation.js';
 import { plgStrands, plgGlow, PLG_STRANDS } from '../learn/plasticity-graph.js';
 
 const PLS_C = Object.freeze({
   accent: 0xec8fd0,     // the plasticity accent: the fibres
   warm: 0xffc37a,       // a link that just grew (the flush while it changes)
-  added: 0xffb8c8,      // threads a step added: only a little warmer than the pink they sit among
+  added: 0xffb38a,      // threads a step added: a clearly warmer peach among the pink (the legend shows the same)
   cool: 0x7aa7ff,       // a link that just shrank
   slate: 0x9aa9e6,      // a weaker link, settled
   muted: 0x8a8ea6,      // a change that was held back ("no change")
   off: 0x5a5e66,        // switched off
-  body: 0xb9afc2,       // the specimens: pale milk glass
+  body: 0xeee3e8,       // the specimens: warm porcelain
+  bodyDim: 0xb7b2c4,    // a dimmer whole-story area
+  brainHl: 0xec8fd0,    // the brain view's own highlight: a specimen wears it while still in the brain
   bodyOff: 0x5a5e66,
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
@@ -52,10 +55,11 @@ const PLS_TONE = 'neutral';
 const PLS_BLOOM = { strength: 0.42, radius: 0.42, threshold: 0.9 };
 const PLS_BLOOM_BRAIN = { strength: 0.35, radius: 0.40, threshold: 0.85 };
 const PLS_SPEC_SCALE = { wide: 1.22, narrow: 1.08 };
-// the specimens' porcelain: a satin glaze, no wet highlight (folds read as gentle cavity shading)
-const PLS_MAT = { rough: 0.55, coat: 0.25 };
+// the specimens' porcelain: a soft glaze with a present but gentle highlight; the folds read as cavity
+// shading. env: the studio's reflections (scene.environmentIntensity is what three applies to a scene
+// environment); glow: the faint inner light at rest
+const PLS_MAT = { rough: 0.38, coat: 0.25, coatRough: 0.3, sheen: 0.35, env: 1.0, glow: 0.12 };
 const PLS_HOME_BACK = { wait: 2.6, dur: 1.2 };
-const PLS_REACH_OFF = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45];   // rays beside the centre line (× radius)
 /**
  * The extraction, as one timeline P (0 = the brain view, 1 = the stage). The conductor moves P at
  * 1/3.6 per second out and 1/1.8 back, so every beat below is a window of P and the film can stop
@@ -229,7 +233,7 @@ void main() {
     float nNew = max(uCount - uBase, 0.0);
     float fr = nNew / max(uCount, 1.0);
     float isNew = step(0.5, floor((vT + 1.0) * fr + 0.001) - floor(vT * fr + 0.001)) * step(vT + 0.001, uCount) * uNewMix;
-    vec3 base = mix(uCol, uColNew, isNew * 0.7);
+    vec3 base = mix(uCol, uColNew, isNew * 0.9);
     base = mix(base, uTintCol, uTint * 0.55);
     float pinch = mix(0.4, 1.0, pow(sin(3.14159265 * vU), 0.7));
     float br = uBright * (0.72 + 0.28 * vJit) * mix(0.5, 1.0, pinch);
@@ -293,8 +297,9 @@ const PLS_SOCKET_FS = `
 uniform vec3 uCol; uniform float uA;
 varying vec3 vN; varying vec3 vV;
 void main() {
-  float e = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
-  gl_FragColor = vec4(uCol * (0.12 + e) * uA, 1.0);
+  // the silhouette only (a fine rose line), never a filled patch
+  float e = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 4.0);
+  gl_FragColor = vec4(uCol * e * uA, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -324,12 +329,13 @@ export function plsOpen(sc, opts = {}) {
     a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(),
     e: new THREE.Vector3(), f: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Quaternion(),
     pos: new THREE.Vector3(), tgt: new THREE.Vector3(), sph: new THREE.Spherical(), sph2: new THREE.Spherical(),
-    size: new THREE.Vector2(), white: new THREE.Color(0xfff3f8),
+    size: new THREE.Vector2(), white: new THREE.Color(0xfff3f8), hl: new THREE.Color(PLS_C.brainHl),
   };
   const scene = new THREE.Scene();
   pls.scene = scene;
-  scene.environmentIntensity = 0.55;
-  scene.fog = new THREE.Fog(PLS_C.bgOut, PLS_DIST - 1.0, PLS_DIST + 5.5);
+  scene.environmentIntensity = PLS_MAT.env;
+  // depth fog only behind the composition (the specimens themselves stay at full brightness)
+  scene.fog = new THREE.Fog(PLS_C.bgOut, PLS_DIST + 1.2, PLS_DIST + 8);
   pls.cam = new THREE.PerspectiveCamera(PLS_FOV.wide, 1, 0.1, 80);
   pls.root = new THREE.Group();
   scene.add(pls.root);
@@ -351,11 +357,13 @@ export function plsOpen(sc, opts = {}) {
   scene.add(pls.bg);
 
   // light: the environment does the fill; a warm key from upper left in front; two rims from behind
-  const key = new THREE.DirectionalLight(0xfff1e0, 1.35);
+  const key = new THREE.DirectionalLight(0xfff1e0, 1.9);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 3.2);
   const rim2 = new THREE.DirectionalLight(0xffa8dc, 2.2);
-  for (const l of [key, rim, rim2]) { scene.add(l); scene.add(l.target); }
-  pls.lights = { key, rim, rim2 };
+  const top = new THREE.DirectionalLight(0xcfe0ff, 0.5);    // a cool light from behind and above
+  const fill = new THREE.DirectionalLight(0xe6e9ff, 0.3);   // a faint front fill from the right
+  for (const l of [key, rim, rim2, top, fill]) { scene.add(l); scene.add(l.target); }
+  pls.lights = { key, rim, rim2, top, fill };
 
   // drag to turn: our own controls on the same canvas; the brain's are off while we are up
   const canvas = sc.renderer.domElement;
@@ -521,8 +529,25 @@ export function plsFrameBand(band, W, H) {
   L.key.position.copy(C).addScaledVector(R, -4).addScaledVector(Y, 5).addScaledVector(F, 4); L.key.target.position.copy(C);
   L.rim.position.copy(C).addScaledVector(R, 3.5).addScaledVector(Y, 2.5).addScaledVector(F, -5); L.rim.target.position.copy(C);
   L.rim2.position.copy(C).addScaledVector(R, -4).addScaledVector(Y, -1.5).addScaledVector(F, -3.5); L.rim2.target.position.copy(C);
+  L.top.position.copy(C).addScaledVector(Y, 6).addScaledVector(F, -3); L.top.target.position.copy(C);
+  L.fill.position.copy(C).addScaledVector(R, 5).addScaledVector(Y, 0.5).addScaledVector(F, 4); L.fill.target.position.copy(C);
   pls.bg.material.uniforms.uC.value.set(bx / W, 1 - by / H);
   pls.bg.material.uniforms.uAsp.value.set(W / Math.max(W, H) * 1.25, H / Math.max(W, H) * 1.25);
+}
+
+/**
+ * Where an area sits in the brain as the home view shows it: its shape's centre on the stage's right
+ * (x) and down (y) axes, in world units about the brain's middle. The conductor orders and mirrors the
+ * picture by it, so the areas lift out toward the side they already sit on (no path crosses another).
+ * Null before the frame is known or without a brain.
+ */
+export function plsHomeXY(id) {
+  if (!pls.on || !pls.frame || !pls.sc || !pls.sc.brain) return null;
+  const sh = plsShape(id);
+  if (!sh || !sh.centre) return null;
+  const f = pls.frame;
+  const d = pls.v.a.copy(sh.centre).sub(f.bc);
+  return { x: d.dot(f.R), y: -d.dot(f.U) };
 }
 
 /** CSS px (x, y) in the band plus a depth (world units toward the camera) → world point. */
@@ -577,8 +602,8 @@ function plsPatchShape(id) {
     if (Math.abs(rid.getX(a) - ci) < 0.5 && Math.abs(rid.getX(bb) - ci) < 0.5 && Math.abs(rid.getX(c) - ci) < 0.5) sel.push(a, bb, c);
   }
   if (sel.length < 3 * 80) return null;
-  // erode the border once or twice: thin slivers along a region's edge would read as torn flaps
-  for (let pass = 0; pass < 2; pass++) {
+  // erode the border up to three times: thin slivers along a region's edge would read as torn flaps
+  for (let pass = 0; pass < 3; pass++) {
     const ec = new Map();
     const ek = (a, c) => (a < c ? a + ':' + c : c + ':' + a);
     for (let t = 0; t < sel.length; t += 3) for (let k = 0; k < 3; k++) { const key = ek(sel[t + k], sel[t + (k + 1) % 3]); ec.set(key, (ec.get(key) || 0) + 1); }
@@ -589,6 +614,22 @@ function plsPatchShape(id) {
       const nOn = (rim.has(sel[t]) ? 1 : 0) + (rim.has(sel[t + 1]) ? 1 : 0) + (rim.has(sel[t + 2]) ? 1 : 0);
       if (nOn < 2) kept.push(sel[t], sel[t + 1], sel[t + 2]);
     }
+    if (kept.length < 3 * 60) break;
+    sel.length = 0; for (const x of kept) sel.push(x);
+  }
+  // a point where two stretches of the border touch (a bow tie) would give the rim two outward ways
+  // at once and stand up as a fin: the triangles round it go
+  for (let pass = 0; pass < 4; pass++) {
+    const ec = new Map();
+    const ek = (a, c) => (a < c ? a + ':' + c : c + ':' + a);
+    for (let t = 0; t < sel.length; t += 3) for (let k = 0; k < 3; k++) { const key = ek(sel[t + k], sel[t + (k + 1) % 3]); ec.set(key, (ec.get(key) || 0) + 1); }
+    const deg = new Map();
+    for (const [key, c] of ec) if (c === 1) for (const v of key.split(':')) deg.set(+v, (deg.get(+v) || 0) + 1);
+    const bad = new Set();
+    for (const [v, d] of deg) if (d > 2) bad.add(v);
+    if (!bad.size) break;
+    const kept = [];
+    for (let t = 0; t < sel.length; t += 3) if (!bad.has(sel[t]) && !bad.has(sel[t + 1]) && !bad.has(sel[t + 2])) kept.push(sel[t], sel[t + 1], sel[t + 2]);
     if (kept.length < 3 * 60) break;
     sel.length = 0; for (const x of kept) sel.push(x);
   }
@@ -672,6 +713,51 @@ function plsPatchShape(id) {
     }
     Q.set(tmp);
   }
+  // 2b. The few rows next to the border, smoothed much more (fading out over six rows): a fold that
+  //     runs into the cut edge (the walls of a sulcus along a thin strip such as the body-sense or
+  //     movement area) otherwise stands up there as a torn fin once the slab is given its rim
+  const ring = new Uint8Array(n).fill(255);
+  let front = [];
+  for (let i = 0; i < n; i++) if (onB[i]) { ring[i] = 0; front.push(i); }
+  for (let d = 1; d <= 6 && front.length; d++) {
+    const nx = [];
+    for (const i of front) for (const j of nb[i]) if (ring[j] === 255) { ring[j] = d; nx.push(j); }
+    front = nx;
+  }
+  // a thin strip (the body-sense or movement area: nearly every point within six rows of the cut) is
+  // smoothed through and through, a little more: its folds then read in the shading (aCav, taken from
+  // the unsmoothed surface) and not as a sawtooth of sulcal walls seen edge-on
+  let deep = 0;
+  for (let i = 0; i < n; i++) if (ring[i] === 255) deep++;
+  const strip = deep < 0.2 * n;
+  for (let it = 0; it < (strip ? 100 : 0); it++) {
+    const lam = it % 2 ? -0.53 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const o = 3 * i;
+      tmp[o] = Q[o]; tmp[o + 1] = Q[o + 1]; tmp[o + 2] = Q[o + 2];
+      if (onB[i] || !nb[i].size) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of nb[i]) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; }
+      const c = nb[i].size;
+      tmp[o] += lam * (sx / c - Q[o]); tmp[o + 1] += lam * (sy / c - Q[o + 1]); tmp[o + 2] += lam * (sz / c - Q[o + 2]);
+    }
+    Q.set(tmp);
+  }
+  for (let it = 0; it < (strip ? 64 : 40); it++) {
+    const lam = it % 2 ? -0.53 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const o = 3 * i;
+      tmp[o] = Q[o]; tmp[o + 1] = Q[o + 1]; tmp[o + 2] = Q[o + 2];
+      const rg = ring[i];
+      if (rg === 0 || rg > 6 || !nb[i].size) continue;
+      const wgt = 1 - (rg - 1) / 6;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of nb[i]) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; }
+      const c = nb[i].size;
+      tmp[o] += lam * wgt * (sx / c - Q[o]); tmp[o + 1] += lam * wgt * (sy / c - Q[o + 1]); tmp[o + 2] += lam * wgt * (sz / c - Q[o + 2]);
+    }
+    Q.set(tmp);
+  }
   // per-vertex normals of the smoothed sheet, and the area-weighted mean (the patch's outward face)
   const mean = new THREE.Vector3();
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3(), cr = new THREE.Vector3(), ab = new THREE.Vector3();
@@ -689,7 +775,16 @@ function plsPatchShape(id) {
   // 3. A closed slab: the sheet, a back copy pushed inward, and a rounded rim joining them. The rim has
   //    its own points (top edge, a bulge at mid depth, bottom edge), so its shading never bleeds into
   //    the face: a clean porcelain edge all the way round.
-  const th = rad * 0.13;
+  // the slab's thickness: from its size, but never more than a third of its width (a long thin strip
+  // given the thickness of a round patch stands up as a wall of fins along its rim)
+  let areaS = 0, perim = 0;
+  for (let t = 0; t < tris.length; t += 3) {
+    pa.fromArray(Q, 3 * tris[t]); pb.fromArray(Q, 3 * tris[t + 1]); pc.fromArray(Q, 3 * tris[t + 2]);
+    cr.subVectors(pc, pb); ab.subVectors(pa, pb); areaS += 0.5 * cr.cross(ab).length();
+  }
+  for (const e of bEdges) { pa.fromArray(Q, 3 * e.a); pb.fromArray(Q, 3 * e.b); perim += pa.distanceTo(pb); }
+  const width = perim > 0 ? 2 * areaS / perim : rad;
+  const th = Math.min(rad * 0.13, width * 0.33);
   const out = new Float32Array(3 * n);     // outward, in the sheet, at each border point
   for (const e of bEdges) {
     pa.fromArray(Q, 3 * e.a); pb.fromArray(Q, 3 * e.b); pc.fromArray(Q, 3 * e.o);
@@ -722,7 +817,7 @@ function plsPatchShape(id) {
     cr.fromArray(out, 3 * i);
     if (cr.lengthSq() > 1e-12) cr.normalize();
     for (let ring = 0; ring < 3; ring++) {
-      const d = ring * 0.5, bulge = ring === 1 ? 0.28 : 0;
+      const d = ring * 0.5, bulge = ring === 1 ? (strip ? 0.12 : 0.28) : 0;
       const o = 3 * (R0 + 3 * r + ring);
       all[o] = Q[3 * i] - mean.x * th * d + cr.x * th * bulge;
       all[o + 1] = Q[3 * i + 1] - mean.y * th * d + cr.y * th * bulge;
@@ -807,12 +902,118 @@ function plsStructShape(id) {
   const mw = best.matrixWorld.clone();
   const c = best.geometry.boundingSphere.center.clone().applyMatrix4(mw);
   const r = best.geometry.boundingSphere.radius * mw.getMaxScaleOnAxis();
+  const own = plsCalmStruct(best.geometry);
+  if (own) return { geo: own, owned: true, matrix: mw, centre: c, radius: r, face: null, kind: 'struct' };
   return { geo: best.geometry, owned: false, matrix: mw, centre: c, radius: r, face: null, kind: 'struct' };
+}
+
+/**
+ * A deep structure's own copy, calmed for the close look of the stage: Taubin smoothing (no shrink) takes
+ * the voxel stair-steps out, and the thinnest end of a long curved body (the caudate's tail, a frayed
+ * thread at this size) is trimmed off and its opening closed with a small cap. Null if the mesh is not
+ * indexed (the shared geometry is then drawn as it is).
+ */
+function plsCalmStruct(src) {
+  const idx0 = src.index, pos0 = src.getAttribute('position');
+  if (!idx0 || !pos0 || pos0.count < 60) return null;
+  const n = pos0.count, I = idx0.array;
+  const Q = new Float32Array(pos0.array.length === 3 * n ? pos0.array : Array.from({ length: 3 * n }, (_, k) => pos0.getComponent(Math.floor(k / 3), k % 3)));
+  const nb = Array.from({ length: n }, () => new Set());
+  for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3]; nb[a].add(b); nb[b].add(a); }
+  // the graph distance (edge length) from one vertex to all: the body's length runs end to end
+  const dist = (from) => {
+    const d = new Float64Array(n).fill(Infinity);
+    d[from] = 0;
+    // a small binary heap (Dijkstra)
+    const hv = [], hd = [];
+    const push = (v, x) => { hv.push(v); hd.push(x); let i = hv.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= hd[i]) break; [hv[p], hv[i]] = [hv[i], hv[p]]; [hd[p], hd[i]] = [hd[i], hd[p]]; i = p; } };
+    const pop = () => { const v = hv[0], x = hd[0]; const lv = hv.pop(), lx = hd.pop(); if (hv.length) { hv[0] = lv; hd[0] = lx; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hv.length && hd[l] < hd[m]) m = l; if (r < hv.length && hd[r] < hd[m]) m = r; if (m === i) break; [hv[m], hv[i]] = [hv[i], hv[m]]; [hd[m], hd[i]] = [hd[i], hd[m]]; i = m; } } return [v, x]; };
+    push(from, 0);
+    while (hv.length) {
+      const [v, x] = pop();
+      if (x > d[v]) continue;
+      for (const j of nb[v]) {
+        const nd = x + Math.hypot(Q[3 * j] - Q[3 * v], Q[3 * j + 1] - Q[3 * v + 1], Q[3 * j + 2] - Q[3 * v + 2]);
+        if (nd < d[j]) { d[j] = nd; push(j, nd); }
+      }
+    }
+    return d;
+  };
+  const far = (d) => { let bi = 0, bd = -1; for (let i = 0; i < n; i++) if (d[i] !== Infinity && d[i] > bd) { bd = d[i]; bi = i; } return [bi, bd]; };
+  const [A] = far(dist(0));
+  const dA = dist(A);
+  const [B, L] = far(dA);
+  const dB = dist(B);
+  // a long body (length well over its bounding size) whose ends differ in girth: trim the thin end
+  const rad = (src.boundingSphere || (src.computeBoundingSphere(), src.boundingSphere)).radius;
+  let keep = null;
+  if (L > 2.2 * rad) {
+    let nA = 0, nB = 0;
+    for (let i = 0; i < n; i++) { if (dA[i] < 0.12 * L) nA++; if (dB[i] < 0.12 * L) nB++; }
+    const dT = nA < nB ? dA : dB;
+    if (Math.min(nA, nB) < 0.6 * Math.max(nA, nB)) { keep = new Uint8Array(n); for (let i = 0; i < n; i++) keep[i] = dT[i] >= 0.1 * L ? 1 : 0; }
+  }
+  // Taubin smoothing over the whole body
+  const tmp = new Float32Array(Q.length);
+  for (let it = 0; it < 12; it++) {
+    const lam = it % 2 ? -0.53 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const o = 3 * i;
+      tmp[o] = Q[o]; tmp[o + 1] = Q[o + 1]; tmp[o + 2] = Q[o + 2];
+      if (!nb[i].size) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of nb[i]) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; }
+      const c = nb[i].size;
+      tmp[o] += lam * (sx / c - Q[o]); tmp[o + 1] += lam * (sy / c - Q[o + 1]); tmp[o + 2] += lam * (sz / c - Q[o + 2]);
+    }
+    Q.set(tmp);
+  }
+  const index = [];
+  for (let t = 0; t < I.length; t += 3) if (!keep || (keep[I[t]] && keep[I[t + 1]] && keep[I[t + 2]])) index.push(I[t], I[t + 1], I[t + 2]);
+  let P = Q;
+  if (keep) {
+    // close each opening the trim left with a fan from its centre, the rim pulled in a little first
+    const ec = new Map();
+    for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = index[t + k], b = index[t + (k + 1) % 3];
+      const key = a < b ? a * n + b : b * n + a;
+      const e = ec.get(key);
+      if (e) e.c++; else ec.set(key, { c: 1, a, b });
+    }
+    const nextOf = new Map();
+    for (const e of ec.values()) if (e.c === 1) nextOf.set(e.b, e.a);   // the cap runs against the rim's own winding
+    const extra = [];
+    const seen = new Set();
+    for (const s0 of nextOf.keys()) {
+      if (seen.has(s0)) continue;
+      const loop = [];
+      let v = s0;
+      while (v != null && !seen.has(v) && loop.length < 4000) { seen.add(v); loop.push(v); v = nextOf.get(v); }
+      if (loop.length < 3) continue;
+      let cx = 0, cy = 0, cz = 0;
+      for (const i of loop) { cx += Q[3 * i]; cy += Q[3 * i + 1]; cz += Q[3 * i + 2]; }
+      cx /= loop.length; cy /= loop.length; cz /= loop.length;
+      const ci = n + extra.length / 3;
+      extra.push(cx, cy, cz);
+      for (let k = 0; k < loop.length; k++) index.push(loop[k], loop[(k + 1) % loop.length], ci);
+    }
+    if (extra.length) { P = new Float32Array(Q.length + extra.length); P.set(Q); P.set(extra, Q.length); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
 /** An abstract, smooth pebble (deterministic per id) for an area with no clean shape of its own. */
 function plsPebble(id) {
-  const geo = new THREE.IcosahedronGeometry(1, 5);
+  // welded (an icosahedron comes with one vertex per face corner: its normals would show every facet)
+  const raw = new THREE.IcosahedronGeometry(1, 5);
+  raw.deleteAttribute('normal'); raw.deleteAttribute('uv');
+  const geo = mergeVertices(raw, 1e-4);
+  raw.dispose();
   const p = geo.getAttribute('position');
   const h1 = plsHash(id) * 6.28, h2 = plsHash(id + 'b') * 6.28;
   const v = new THREE.Vector3();
@@ -844,11 +1045,11 @@ function plsSpecMaterial(sh) {
   const cav = !!(sh && sh.geo && sh.geo.getAttribute && sh.geo.getAttribute('aCav'));
   const opts = {
     color: PLS_C.body, roughness: PLS_MAT.rough, metalness: 0, transparent: true, depthWrite: true,
-    clearcoat: PLS_MAT.coat, clearcoatRoughness: 0.4, sheen: 0.4, sheenColor: new THREE.Color(0xffcdea), sheenRoughness: 0.6,
-    envMapIntensity: 0.75, side: THREE.FrontSide,
+    clearcoat: PLS_MAT.coat, clearcoatRoughness: PLS_MAT.coatRough, sheen: PLS_MAT.sheen, sheenColor: new THREE.Color(0xffd6e8), sheenRoughness: 0.55,
+    envMapIntensity: PLS_MAT.env, side: THREE.FrontSide,
   };
   if (tier === 'high') { opts.iridescence = 0.22; opts.iridescenceIOR = 1.3; opts.iridescenceThicknessRange = [220, 480]; }
-  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: PLS_MAT.rough, transparent: true, envMapIntensity: 0.8 }) : new THREE.MeshPhysicalMaterial(opts);
+  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: PLS_MAT.rough, transparent: true, envMapIntensity: PLS_MAT.env }) : new THREE.MeshPhysicalMaterial(opts);
   const u = {
     uRimCol: { value: new THREE.Color(PLS_C.rim) }, uRim: { value: 0.9 },
     uGlowCol: { value: new THREE.Color(PLS_C.glow) }, uGlow: { value: 0.08 },
@@ -870,7 +1071,7 @@ function plsSpecMaterial(sh) {
       + sh2.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
         float plsFold = mix(1.0, smoothstep(0.0, 0.85, vPlsCav), uFold);
-        diffuseColor.rgb *= mix(0.75, 1.0, plsFold);`)
+        diffuseColor.rgb *= mix(0.66, 1.0, plsFold);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float plsNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
         totalEmissiveRadiance += uRimCol * pow(1.0 - plsNdv, 3.0) * uRim
@@ -1190,46 +1391,54 @@ function plsBrainCamRestore() {
 /* ---------- per frame ---------- */
 
 /**
- * How far from a specimen's centre its surface is, along a world direction (world units, at its scale
- * now). Found by a ray from outside toward the centre against the real mesh, and cached per link end in
- * the shape's own frame, so it is only cast again when that direction turns by more than a few degrees
- * (a glide or a page change), never every frame. A miss (a concave shape) falls back to most of the
- * bounding radius.
+ * Where a bundle meets a specimen: a real point of its surface that faces the other end (world, at its
+ * pose now, written to out). Among the shape's own points, the one that reaches furthest toward the
+ * other area wins, less a penalty for sitting off to the side of the line between them, so a thin strip
+ * or a curved hub is met on its own tissue, never in the air beside it. Cached per link end in the
+ * shape's own frame and only searched again when that direction turns by more than a few degrees (a
+ * glide or a page change), never every frame.
  */
-function plsReach(s, dirW, L, end) {
+function plsReach(s, dirW, L, end, out) {
   const V = pls.v;
-  const sc = s.outer.scale.x;
   V.q.copy(s.outer.quaternion).invert();
   V.c.copy(dirW).applyQuaternion(V.q);   // the direction in the shape's own frame
-  const c = L.reach || (L.reach = [{ d: null, r: 0, id: '' }, { d: null, r: 0, id: '' }]);
+  const c = L.reach || (L.reach = [{ d: null, p: null, id: '' }, { d: null, p: null, id: '' }]);
   const e = c[end];
   if (!e.d || e.id !== s.id || e.d.dot(V.c) < 0.996) {
-    if (!e.d) e.d = new THREE.Vector3();
+    if (!e.d) { e.d = new THREE.Vector3(); e.p = new THREE.Vector3(); }
     e.d.copy(V.c); e.id = s.id;
-    let r = s.sh.radius * 0.62;
-    try {
-      s.outer.updateMatrixWorld(true);
-      const R = s.sh.radius * sc;
-      const ray = V.ray || (V.ray = new THREE.Raycaster());
-      // the centre line first, then a few lines beside it (a thin or hollow shape can let the middle one
-      // through): the surface point nearest the other shape wins
-      V.b.crossVectors(pls.frame.F, dirW);
-      if (V.b.lengthSq() < 1e-8) V.b.copy(pls.frame.U); else V.b.normalize();
-      let best = -1;
-      for (const off of PLS_REACH_OFF) {
-        V.d.copy(s.outer.position).addScaledVector(dirW, R * 2.2).addScaledVector(V.b, off * R);
-        V.e.copy(dirW).negate();
-        ray.set(V.d, V.e);
-        ray.near = 0; ray.far = R * 4.4;
-        const hit = ray.intersectObject(s.mesh, false);
-        if (hit.length) best = Math.max(best, R * 2.2 - hit[0].distance);
-        if (best > 0 && off === 0) break;
-      }
-      if (best > 0) r = best / sc;
-    } catch (err) { /* keep the fallback */ }
-    e.r = plsClamp(r, s.sh.radius * 0.15, s.sh.radius);
+    const pts = plsSurfacePts(s.sh);
+    const dx = V.c.x, dy = V.c.y, dz = V.c.z;
+    let best = -Infinity, bi = -1;
+    for (let i = 0; i < pts.length; i += 3) {
+      const x = pts[i], y = pts[i + 1], z = pts[i + 2];
+      const d = x * dx + y * dy + z * dz;
+      const lat = Math.sqrt(Math.max(0, x * x + y * y + z * z - d * d));
+      const sc = d - 0.6 * lat;
+      if (sc > best) { best = sc; bi = i; }
+    }
+    if (bi >= 0) e.p.set(pts[bi], pts[bi + 1], pts[bi + 2]);
+    else e.p.copy(V.c).multiplyScalar(s.sh.radius * 0.6);
   }
-  return e.r * sc;
+  return out.copy(e.p).applyQuaternion(s.outer.quaternion).multiplyScalar(s.outer.scale.x).add(s.outer.position);
+}
+
+/** A shape's surface points relative to its centre, in its own frame (at most ~4000, made once). */
+function plsSurfacePts(sh) {
+  if (sh.pts) return sh.pts;
+  const pos = sh.geo.getAttribute('position');
+  const n = pos.count, step = Math.max(1, Math.ceil(n / 4000));
+  const out = new Float32Array(3 * Math.ceil(n / step));
+  const v = new THREE.Vector3();
+  let o = 0;
+  for (let i = 0; i < n; i += step) {
+    v.fromBufferAttribute(pos, i);
+    if (sh.matrix) v.applyMatrix4(sh.matrix);
+    v.sub(sh.centre);
+    out[o++] = v.x; out[o++] = v.y; out[o++] = v.z;
+  }
+  sh.pts = o === out.length ? out : out.subarray(0, o);
+  return sh.pts;
 }
 
 /** Pose everything for this frame (after plsNode/plsLink), then render. Call after the brain's camera moved. */
@@ -1300,7 +1509,7 @@ export function plsRender(dt) {
     const sh = s.sh, i = s.idx;
     const k = s.rw / Math.max(sh.radius, 1e-4);
     // this area's own beats (staggered by its order)
-    let vis = 1, rel = 1, trv = 1, rot = 1, glow = 0, sock = 0, land = 1, over = 0;
+    let vis = 1, rel = 1, trv = 1, rot = 1, glow = 0, sock = 0, land = 1, over = 0, inBrain = 0;
     if (isFilm) {
       const a = FL.relA + stagger * i;
       vis = plsWin(P, FL.visA + 0.02 * i, FL.visB + 0.02 * i);
@@ -1315,6 +1524,7 @@ export function plsRender(dt) {
       glow = FL.glow * plsWin(P, 0.02, 0.18) * (1 - plsWin(P, a + 0.1, a + 0.45));
       sock = plsWin(P, a, a + 0.08) * (1 - plsWin(P, a + 0.18, a + 0.45));
       lastLand = Math.max(lastLand, FL.camB + stagger * i);
+      inBrain = 1 - plsWin(P, a, a + 0.3);
     }
     // an area joining or leaving the step between pages rises into its spot from below and behind it
     // (or sinks away that way), fading as it goes: a path that never crosses another specimen
@@ -1324,14 +1534,11 @@ export function plsRender(dt) {
       glow = Math.max(glow, 0.35 * Math.sin(Math.PI * aw));
       land = Math.min(land, 1 - aw);
     }
-    // where: from its true place, out along its own line, then on to the composition. The line is bent
-    // toward where the area lands (dot >= 0.7 with that way), so no path rises and then falls back
+    // where: from its true place, out along its release line, then on to the composition. The release line is half its own outward way, half straight toward its spot on the stage, so a
+    // path never rises one way and then comes back over the others
     V.e.subVectors(s.pos, sh.centre);
-    if (V.e.lengthSq() > 1e-10) {
-      V.e.normalize();
-      V.f.copy(s.out);
-      for (let it = 0; it < 8 && V.f.dot(V.e) < 0.7; it++) V.f.lerp(V.e, 0.35).normalize();
-    } else V.f.copy(s.out);
+    if (V.e.lengthSq() > 1e-10) V.f.copy(s.out).add(V.e.normalize()).normalize();
+    else V.f.copy(s.out);
     V.d.copy(sh.centre).addScaledVector(V.f, (f.bsz || 1) * 0.2 * rel);
     s.outer.position.copy(V.d).lerp(s.pos, trv).addScaledVector(f.F, over * 0.012 * f.D);
     if (aw > 0) {
@@ -1348,13 +1555,16 @@ export function plsRender(dt) {
     const uu = m.userData.u;
     if (s.off) { m.color.setHex(PLS_C.bodyOff); m.roughness = 0.9; uu.uRim.value = 0; uu.uGlow.value = 0; uu.uHatch.value = 1; uu.uFold.value = 0.5; if ('clearcoat' in m) m.clearcoat = 0.2; if ('sheen' in m) m.sheen = 0; }
     else {
-      m.color.setHex(s.top < 1 ? 0x9a96a8 : PLS_C.body); m.roughness = PLS_MAT.rough;
+      m.color.setHex(s.top < 1 ? PLS_C.bodyDim : PLS_C.body); m.roughness = PLS_MAT.rough;
       if ('clearcoat' in m) m.clearcoat = PLS_MAT.coat;
-      if ('sheen' in m) m.sheen = 0.4;
+      if ('sheen' in m) m.sheen = PLS_MAT.sheen;
       uu.uRim.value = 0.7 * s.top; uu.uHatch.value = 0; uu.uFold.value = 1;
-      uu.uGlow.value = (0.03 + 0.05 * s.top) * breath + glow;
-      // lit from within: the light runs from the usual faint pink toward a warm white as it swells
-      uu.uGlowCol.value.setHex(PLS_C.glow).lerp(V.white, plsClamp(glow / FL.glow, 0, 1) * 0.7);
+      uu.uGlow.value = PLS_MAT.glow * (0.4 + 0.6 * s.top) * breath + glow;
+      // lit from within: the light runs from the usual faint rose toward a warm white as it swells
+      uu.uGlowCol.value.setHex(PLS_C.glow).lerp(V.white, plsClamp(glow / FL.glow, 0, 1) * 0.5);
+      // while it is still in the brain it wears the brain view's own highlight colour, and turns to
+      // porcelain only as it comes loose: no swap of colour at either end of the film
+      if (inBrain > 0.001) { m.color.lerp(V.hl, inBrain * 0.85); uu.uGlowCol.value.lerp(V.hl, inBrain); }
     }
     uu.uHatchPx.value = 9 * renderer.getPixelRatio();
     // a light pool on the floor just under and behind it, so the shape itself hides most of it and the
@@ -1365,7 +1575,7 @@ export function plsRender(dt) {
     // the socket outline at its true place
     const sa = sock * (1 - 0.6 * plsLin(veil, 0.5, 1)) * (s.off ? 0.4 : 1);
     s.sock.visible = sa > 0.004;
-    s.sockMat.uniforms.uA.value = 0.55 * sa;
+    s.sockMat.uniforms.uA.value = 0.6 * sa;
   }
 
   // ---- links: the curve between the two specimens' faces, lifted toward the viewer
@@ -1383,10 +1593,10 @@ export function plsRender(dt) {
     dir.multiplyScalar(1 / dist);
     // each end on the shape's real surface (where the centre line meets it), a few px inside it, so
     // the bundle plugs into the tissue instead of stopping short in the air
-    const into = f.s * 4;
-    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, Math.max(0, plsReach(a, dir, L, 0) - into));
+    const into = f.s * 5;
+    const P0 = plsReach(a, dir, L, 0, u0.uP0.value).addScaledVector(dir, -into);
     V.f.copy(dir).negate();
-    const P3 = u0.uP3.value.copy(pb).addScaledVector(V.f, Math.max(0, plsReach(b, V.f, L, 1) - into));
+    const P3 = plsReach(b, V.f, L, 1, u0.uP3.value).addScaledVector(V.f, -into);
     const span = P0.distanceTo(P3);
     const side = V.b.crossVectors(f.F, dir).normalize();   // in the picture plane, across the link
     // a link the layout bends (a loop, a skip past a middle area, a two-way pair) bows by as much in

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   plgStrands, plgGlow, plgSlot, PLG_STRANDS, plgPlace, plgBoxCost, plgBoxOverlap, plgEase, plgWin, plgPiece, plgLayers,
-  plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgControl, plgDistToQuad, plgQuadAt, PLG_PAIR_BEND,
+  plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgControl, plgDistToQuad, plgQuadAt, PLG_PAIR_BEND, plgSettle,
 } from '../src/learn/plasticity-graph.js';
 import { PLX_ARCHETYPES, PLX_PLAIN_NAMES } from '../src/data/plasticity-examples.js';
 import { plmSimulate } from '../src/learn/plasticity-model.js';
@@ -310,4 +310,31 @@ test('plgBoxCost / plgPlace: a readout keeps off other bundles and a name off ot
   // a spot cut by the screen edge loses to one a little further away
   const edge = plgPlace([{ key: 'x', w: 60, h: 20, cands: [{ x: -30, y: 10, cost: 0 }, { x: 10, y: 10, cost: 3000 }] }], { bounds, pad: 0 });
   assert.equal(edge.x.i, 1);
+});
+
+test('plgSettle keeps the spots of areas that stay and slides the group as one', () => {
+  const box = { x: 0, y: 0, w: 1000, h: 500 };
+  const opt = { r: 40, labelRoom: 30, labelW: 120 };
+  const prev = { a: { x: 300, y: 150 }, b: { x: 300, y: 330 }, c: { x: 700, y: 240 } };
+  const next = { a: { x: 300, y: 235 }, b: { x: 700, y: 150 }, c: { x: 700, y: 330 } };
+  const out = plgSettle(prev, next, ['a', 'b', 'c'], box, opt);
+  // nothing moves relative to the others (a uniform slide at most)
+  const dx = out.a.x - prev.a.x, dy = out.a.y - prev.a.y;
+  for (const id of ['b', 'c']) { assert.equal(out[id].x - prev[id].x, dx); assert.equal(out[id].y - prev[id].y, dy); }
+  // with no previous picture, or nothing kept, it is the fresh layout
+  assert.deepEqual(plgSettle(null, next, ['a', 'b', 'c'], box, opt), next);
+  assert.deepEqual(plgSettle({ z: { x: 1, y: 1 } }, next, ['a', 'b', 'c'], box, opt), next);
+});
+
+test('plgSettle places an arriving area from the fresh layout, and falls back when it would overlap', () => {
+  const box = { x: 0, y: 0, w: 1000, h: 500 };
+  const opt = { r: 40, labelRoom: 30, labelW: 120 };
+  // b arrives on a free spot: a keeps its place relative to b's fresh spot after the slide
+  const out = plgSettle({ a: { x: 500, y: 200 } }, { a: { x: 300, y: 200 }, b: { x: 700, y: 200 } }, ['a', 'b'], box, opt);
+  assert.ok(Math.abs((out.b.x - out.a.x) - 200) < 1e-9);
+  // b's fresh spot lands on a's kept spot: the fresh layout is used instead (no overlap)
+  const next = { a: { x: 300, y: 200 }, b: { x: 700, y: 200 } };
+  const out2 = plgSettle({ a: { x: 700, y: 200 } }, next, ['a', 'b'], box, opt);
+  assert.ok(Math.abs(out2.a.x - out2.b.x) >= 2 * 60 || Math.abs(out2.a.y - out2.b.y) >= 2 * 40 + 30);
+  for (const id of ['a', 'b']) { assert.ok(out2[id].x >= 40 && out2[id].x <= 960); }
 });

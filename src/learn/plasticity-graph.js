@@ -226,6 +226,58 @@ export function plgLayout(ids, links, box, opt = {}) {
   return { pos, orient, cols: n, rows: orient === 'g' ? seq.length : rows, layer, back: rk.back, r };
 }
 
+/**
+ * Keep a picture calm from one step to the next: the areas that stay keep the spots they had (prev),
+ * an area that arrives takes its spot from the fresh layout (next), and the group is then slid as one so
+ * it stays centred in the box (a uniform glide, never a reshuffle). Only if that leaves two areas (with
+ * their names) overlapping or one outside the box does it fall back to the fresh layout, mirrored
+ * top-to-bottom when that moves the staying areas less.
+ * @param {Object<string,{x,y}>|null} prev  spots on the step before
+ * @param {Object<string,{x,y}>} next      the fresh layout for this step
+ * @param {string[]} ids
+ * @param {{x,y,w,h}} box  where the centres (and the names under them) must fit
+ * @param {{r:number, labelRoom?:number, labelW?:number, gap?:number}} opt
+ * @returns {Object<string,{x,y}>}
+ */
+export function plgSettle(prev, next, ids, box, opt = {}) {
+  const r = plgNum(opt.r, 22), lab = plgNum(opt.labelRoom, 0), hx = Math.max(r, plgNum(opt.labelW, 0) / 2), gap = plgNum(opt.gap, 10);
+  const bx = plgNum(box && box.x, 0), by = plgNum(box && box.y, 0), bw = plgNum(box && box.w, 0), bh = plgNum(box && box.h, 0);
+  const copy = (src) => { const o = {}; for (const id of ids) if (src[id]) o[id] = { x: src[id].x, y: src[id].y }; return o; };
+  if (!prev) return copy(next);
+  const kept = ids.filter((id) => prev[id] && next[id]);
+  if (!kept.length) return copy(next);
+  const inside = (p) => p.x >= bx + r - 0.5 && p.x <= bx + bw - r + 0.5 && p.y >= by + r - 0.5 && p.y <= by + bh - r - lab + 0.5;
+  const ok = (pos) => {
+    for (let i = 0; i < ids.length; i++) {
+      const a = pos[ids[i]];
+      if (!a || !inside(a)) return false;
+      for (let j = i + 1; j < ids.length; j++) {
+        const b = pos[ids[j]];
+        const ox = Math.abs(a.x - b.x) < 2 * hx + gap;
+        const oy = Math.abs(a.y - b.y) < 2 * r + lab + gap;
+        if (ox && oy) return false;
+      }
+    }
+    return true;
+  };
+  const cand = {};
+  for (const id of ids) { const p = prev[id] && next[id] ? prev[id] : next[id]; if (p) cand[id] = { x: p.x, y: p.y }; }
+  // slide the group so its spread is centred in the box (both ways), if it still fits
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const id of ids) { const p = cand[id]; if (!p) continue; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const dx = (bx + bw / 2) - (x0 + x1) / 2, dy = (by + (bh - lab) / 2) - (y0 + y1) / 2;
+  const slid = {};
+  for (const id of ids) if (cand[id]) slid[id] = { x: cand[id].x + dx, y: cand[id].y + dy };
+  if (ok(slid)) return slid;
+  if (ok(cand)) return cand;
+  // fall back: the fresh layout, or its mirror image top to bottom, whichever moves the staying areas less
+  const cy = by + (bh - lab) / 2;
+  const flip = {};
+  for (const id of ids) if (next[id]) flip[id] = { x: next[id].x, y: 2 * cy - next[id].y };
+  const cost = (pos) => kept.reduce((s2, id) => s2 + Math.hypot(pos[id].x - prev[id].x, pos[id].y - prev[id].y), 0);
+  return ok(flip) && cost(flip) < cost(next) ? flip : copy(next);
+}
+
 /* ---------- curves ---------- */
 
 /** Point on the quadratic curve s → (control c) → e at t. */

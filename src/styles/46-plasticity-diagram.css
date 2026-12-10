@@ -33,12 +33,12 @@
 .pld-legend { position: absolute; z-index: 15; pointer-events: none; display: block;
   color: var(--ink-2); font-size: 12.5px; line-height: 1.45; text-align: center;
   width: max-content; /* centred on the card: without it, it shrinks to the room right of its left edge */ }
-.pld-key { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; margin: 1px 9px; vertical-align: middle; }
+.pld-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin: 1px 8px; vertical-align: middle; }
 .pld-key svg { flex: none; }
 .pld-key { transition: opacity 0.3s ease; }
 .pld-key[style*="visibility: hidden"] { opacity: 0; }
 /* the one caption: its own quiet second line, no wider than the card */
-.pld-cap { display: block; color: var(--ink-3); font-size: 11.5px; margin: 2px auto 0; }
+.pld-cap { display: block; color: var(--ink-3); font-size: 11.5px; margin: 2px auto 0; text-wrap: balance; }
 
 /* the whole-story map (top right, under the credit line) */
 .pld-map { position: absolute; right: 16px; top: 100px; z-index: 16; width: 168px; height: 64px; box-sizing: border-box;

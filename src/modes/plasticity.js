@@ -25,7 +25,8 @@ import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden,
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
 
 const PLAS_ACCENT = 0xec8fd0;
-const PLAS_HOLE = [22, 24, 40];   // rgb: the dark place an area leaves in the brain when it lifts out
+const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
+const PLAS_HOLE = [44, 54, 88];   // rgb: the quiet glass-slate place an area leaves in the brain when it lifts out (not a dark bruise)
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
 // story level: even the best-supported story mixes findings in people with animal work, hence "Partly"
@@ -41,6 +42,7 @@ const plas = {
   docListeners: [],
   text: '',
   ctl: null,             // AbortController of the in-flight generation
+  arcIn: null,           // s since the Diagram → Brain film landed (the brain's links fading back in), or null
   scen: null,            // the scenario being shown (validated; may still be growing while streaming)
   meta: null,            // {source:'llm'|'local', model, partial, template}
   sim: null,
@@ -366,12 +368,23 @@ function plasDiagramFrame(dt) {
   if (want && !pldIsOn()) pldShow(false);
   else if (!want && pldIsOn() && !pldDropping()) { pldClose(); plasBrainBack(); }
   plasSyncSwitch();
+  // after the areas have dropped back into the brain, its own links fade in over 0.3 s (no pop)
+  if (plas.arcIn != null) {
+    if (pldIsOn()) plas.arcIn = null;
+    else {
+      plas.arcIn += dt;
+      const x = Math.min(1, plas.arcIn / PLAS_ARC_IN);
+      plvSetVeil(1 - x * x * (3 - 2 * x));
+      if (x >= 1) plas.arcIn = null;
+    }
+  }
   if (pldIsOn()) pldFrame(dt);
 }
 
 function plasDiagramCtx() {
   return {
     plas, app: plas.app, plain: plasPlain, lesioned: plasLesioned, brainVeil: plasBrainVeil,
+    brainLand: () => { plas.arcIn = 0; },
     toggleWhole: () => { plas.dwhole = !plas.dwhole; },
     cardHtmls: () => plas.pages.map((pg, i) => plasPageHtml(plas.scen, pg, plasPageOpts(i))),
   };

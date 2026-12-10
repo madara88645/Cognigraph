@@ -145,14 +145,15 @@ function brainStep01(e0, e1, x) {
  * is drawn as a full-screen quad with uv 0..1, so a square texture stretches to the
  * viewport and the vignette comes out as an ellipse.
  */
-function brainMakeBackdrop(size = 512) {
+function brainMakeBackdrop(size = 512, tone = false) {
   const cv = document.createElement('canvas');
   cv.width = size; cv.height = size;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = BRAIN_BG_STOPS[BRAIN_BG_STOPS.length - 1][1];
+  const col = (hex) => (tone ? brainToneHex(hex) : hex);
+  ctx.fillStyle = col(BRAIN_BG_STOPS[BRAIN_BG_STOPS.length - 1][1]);
   ctx.fillRect(0, 0, size, size);
   const g = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.02, size * 0.5, size * 0.5, size * 0.68);
-  for (const [stop, hex] of BRAIN_BG_STOPS) g.addColorStop(stop, hex);
+  for (const [stop, hex] of BRAIN_BG_STOPS) g.addColorStop(stop, col(hex));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(cv);
@@ -161,6 +162,28 @@ function brainMakeBackdrop(size = 512) {
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   return tex;
+}
+
+/**
+ * An sRGB hex colour as three's NeutralToneMapping (at BRAIN_EXPOSURE) would show it. With bloom the
+ * whole frame, backdrop included, goes through the OutputPass tone map; without bloom three draws an
+ * sRGB background texture untouched. The no-bloom tiers paint their backdrop from these colours, so
+ * the navy is the same on every tier (and the Diagram film does not turn grey on the reduced tier).
+ */
+function brainToneHex(hex) {
+  const c = new THREE.Color(hex);   // linear working space
+  let r = c.r * BRAIN_EXPOSURE, g = c.g * BRAIN_EXPOSURE, b = c.b * BRAIN_EXPOSURE;
+  const x = Math.min(r, g, b);
+  const off = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  r -= off; g -= off; b -= off;
+  const start = 0.8 - 0.04, peak = Math.max(r, g, b);
+  if (peak >= start) {
+    const d = 1 - start, np = 1 - d * d / (peak + d - start), k = np / peak;
+    r *= k; g *= k; b *= k;
+    const t = 1 - 1 / (0.15 * (peak - np) + 1);
+    r += (np - r) * t; g += (np - g) * t; b += (np - b) * t;
+  }
+  return '#' + c.setRGB(r, g, b).getHexString();
 }
 
 /** Soft round falloff, alpha only: the ground glow's texture. */
@@ -406,6 +429,7 @@ export async function createScene(canvas, opts = {}) {
 
   const scene = new THREE.Scene();
   const backdrop = brainMakeBackdrop();
+  const backdropFlat = brainMakeBackdrop(512, true);   // the same navy for the tiers without bloom
   scene.background = backdrop;                              // soft navy vignette, not a flat black
   scene.environmentIntensity = BRAIN_ENV_INTENSITY;
   // No fog: an opaque specimen has nothing behind it to fade into, and fog only greys it.
@@ -1181,10 +1205,14 @@ export async function createScene(canvas, opts = {}) {
     bloomPass = null;
   }
 
+  /** The vignette for this tier: tone-mapped by the bloom chain, or painted pre-mapped without it. */
+  function brainSyncBackdrop() { scene.background = bloomOn ? backdrop : backdropFlat; }
+
   function brainApplyQuality(nextTier) {
     tier = nextTier;
     bloomOn = tier === 'high';
     if (bloomOn) brainEnsureComposer();
+    brainSyncBackdrop();
     const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     brainResize();
