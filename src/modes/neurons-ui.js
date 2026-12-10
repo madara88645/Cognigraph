@@ -7,6 +7,8 @@ import { createNetwork, nsimStep, nsimSanitize, resetNetwork, nsimBufferCap, nsi
 import { explain, setSidePanel, showNeuronPlots, toast, uiPanelHintHtml, uiNarrow, setPanelCollapsed, isDrawerOpen } from '../ui/panels.js';
 import { nsgCard, nsgDim, nsgRowAt, nsgLoadLevel, nsgSaveLevel, nsgStepBy, nsgBand, nsgChanged, NSG_OWN_KEYS, NSG_TOY } from './neurons-guide.js';
 import { askMount } from '../ui/ask.js';
+import { i18nT, i18nTK } from '../lib/i18n.js';
+import { i18nModName, i18nNeuroConfidence } from '../lib/i18n-data.js';
 
 const NS_ACCENT = 0xf5b74a;
 const NS_COL_E = '#f5b74a';       // excitatory: amber (mode accent)
@@ -159,16 +161,16 @@ function nsModBlock(m) {
   const val = ns.params[m.key === 'ach' ? 'achD' : m.key];
   return `<div class="ns-mod" data-mod="${m.key}">
       <div class="ns-mod-head">
-        <span class="ns-mod-name">${nsEsc(m.name)}</span>
-        <span class="badge ${badge.cls}" title="${nsEsc(badge.label)}">${nsEsc(badge.label)}</span>
+        <span class="ns-mod-name">${nsEsc(i18nModName(m))}</span>
+        <span class="badge ${badge.cls}" title="${nsEsc(i18nTK(badge.label))}">${nsEsc(i18nTK(badge.label))}</span>
       </div>
       ${nsSliderRow('ns-' + m.key, 'level', val, R, '')}
-      <p class="ns-short"><span class="ns-lead">Here:</span> ${nsEsc(m.short || m.sim)}</p>
+      <p class="ns-short"><span class="ns-lead">${i18nT('Here:')}</span> ${nsEsc(m.short || m.sim)}</p>
       <details class="ns-why">
         <summary>why</summary>
         <div class="ns-two">
-          <p><span class="ns-lead">In real circuits:</span> ${nsEsc(m.real)}</p>
-          <p><span class="ns-lead">In this simulation:</span> the slider ${nsEsc(m.sim)}</p>
+          <p><span class="ns-lead">${i18nT('In real circuits:')}</span> ${nsEsc(m.real)}</p>
+          <p><span class="ns-lead">${i18nT('In this simulation:')}</span> ${i18nT('the slider {sim}', { sim: nsEsc(m.sim) })}</p>
         </div>
       </details>
     </div>`;
@@ -636,16 +638,16 @@ function nsExplainMod(m) {
   const def = nsModDef(m.modulator);
   const badge = neuroConfidenceBadge(def.confidence);
   explain({
-    title: m.name,
-    badge: badge.label,
+    title: i18nModName(m),
+    badge: i18nTK(badge.label),
     badgeClass: badge.cls,
     html: `
-      <p><span class="ns-lead">Here:</span> ${nsEsc(m.short || m.sim)}</p>
-      ${nsFold('Real circuits vs this simulation', `
-        <p><span class="ns-lead">In real circuits:</span> ${nsEsc(m.real)}</p>
-        <p><span class="ns-lead">In this simulation:</span> the slider ${nsEsc(m.sim)}</p>
+      <p><span class="ns-lead">${i18nT('Here:')}</span> ${nsEsc(m.short || m.sim)}</p>
+      ${nsFold(i18nT('Real circuits vs this simulation'), `
+        <p><span class="ns-lead">${i18nT('In real circuits:')}</span> ${nsEsc(m.real)}</p>
+        <p><span class="ns-lead">${i18nT('In this simulation:')}</span> ${i18nT('the slider {sim}', { sim: nsEsc(m.sim) })}</p>
         <p class="muted">Parameters touched: <span class="mono">${nsEsc(m.param)}</span></p>
-        <p class="muted">${nsEsc(def.confidence || '')}</p>`)}
+        <p class="muted">${nsEsc(i18nNeuroConfidence(def))}</p>`)}
       <div class="note">${nsEsc(m.caution || '')}</div>
       ${nsBackRow()}`,
   });

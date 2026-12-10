@@ -6,6 +6,8 @@
 import { GLOSSARY } from '../data/glossary.js';
 import { openDrawer } from './panels.js';
 import { askMount } from './ask.js';
+import { i18nT, i18nLang } from '../lib/i18n.js';
+import { i18nGlossary } from '../lib/i18n-data.js';
 
 const GL_MAX_PER_TERM = 2;
 /** Terms opened in the popover, so Learn can put them at the front of the queue. Local, per browser. */
@@ -18,7 +20,9 @@ let glInited = false;
 
 /* ---------- index ---------- */
 
-function glKey(s) { return String(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+function glKey(s) { return glFold(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+/** In Turkish, dotted and dotless i are one letter for matching (İnsula / insula, Işık / ışık). */
+function glFold(s) { return i18nLang() === 'tr' ? String(s).replace(/[İIı]/g, 'i') : String(s); }
 function glEscapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function glEscapeAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 function glUnescapeAttr(s) { return String(s).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&'); }
@@ -42,14 +46,20 @@ function glAliases(term) {
 }
 
 function glBuildIndex(entries) {
-  const map = new Map();       // alias key -> {term, definition}
-  const byTerm = new Map();    // term key  -> {term, definition}
+  const map = new Map();       // alias key -> {term, definition, key}
+  const byTerm = new Map();    // term key  -> {term, definition, key}
   const aliases = [];
+  const tr = i18nLang() === 'tr';
   for (const e of entries) {
     if (!e || !e.term) continue;
-    const rec = { term: e.term, definition: e.plain_definition || '' };
+    // key: the English term (data-term, the "seen" log, the Leitner ids); term: the one shown
+    const key = e.key || e.term;
+    const rec = { term: e.term, definition: e.plain_definition || '', key };
     byTerm.set(glKey(e.term), rec);
-    for (const a of glAliases(e.term)) {
+    if (key !== e.term) byTerm.set(glKey(key), rec);
+    const forms = glAliases(key);
+    if (tr) for (const a of [e.term, ...(e.aliases || [])]) if (!forms.some((x) => glKey(x) === glKey(a))) forms.push(a);
+    for (const a of forms) {
       const k = glKey(a);
       if (map.has(k)) continue;            // first term wins a shared alias
       map.set(k, rec);
@@ -58,6 +68,7 @@ function glBuildIndex(entries) {
   }
   // longest first so "working memory" beats "memory" at the same position
   aliases.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  if (tr) return { map, byTerm, aliases, re: glTurkishRe(aliases), tr: true };
   const body = aliases.map(glEscapeRe).join('|');
   const re = body
     ? new RegExp('(^|[^A-Za-z0-9_])((?:' + body + ')s?)(?![A-Za-z0-9_])', 'gi')
@@ -65,14 +76,29 @@ function glBuildIndex(entries) {
   return { map, byTerm, aliases, re };
 }
 
+/**
+ * Turkish adds suffixes to the word itself (nöronların, sinapsta, Broca’nın), so a term matches at a
+ * left word boundary plus up to eight lower-case letters, an apostrophe allowed before them. The four
+ * i's are one letter, because case-insensitive matching keeps İ/i and I/ı apart.
+ */
+function glTurkishRe(aliases) {
+  if (!aliases.length) return null;
+  const body = aliases.map((a) => glEscapeRe(a).replace(/[iİıI]/g, '[iİıI]')).join('|');
+  return new RegExp('(^|[^\\p{L}\\p{N}_])((?:' + body + ')(?:[\'’]?\\p{Ll}{0,8}))(?![\\p{L}\\p{N}_])', 'giu');
+}
+
 function glGetIndex() {
-  if (!glIndex) glIndex = glBuildIndex(GLOSSARY);
+  if (!glIndex) glIndex = glBuildIndex(i18nGlossary(GLOSSARY));
   return glIndex;
 }
 
 function glLookupAlias(idx, hit) {
   const k = glKey(hit);
-  return idx.map.get(k) || (k.endsWith('s') ? idx.map.get(k.slice(0, -1)) : null) || null;
+  const rec = idx.map.get(k) || (k.endsWith('s') ? idx.map.get(k.slice(0, -1)) : null) || null;
+  if (rec || !idx.tr) return rec;
+  // Turkish: the longest alias the hit starts with ("nöronların" -> "nöron")
+  for (const a of idx.aliases) { const ak = glKey(a); if (k.startsWith(ak)) return idx.map.get(ak) || null; }
+  return null;
 }
 
 /* ---------- linker ---------- */
@@ -83,11 +109,11 @@ function glLinkText(text, idx, counts) {
   return text.replace(idx.re, (full, pre, hit) => {
     const rec = glLookupAlias(idx, hit);
     if (!rec) return full;
-    const k = glKey(rec.term);
+    const k = glKey(rec.key || rec.term);
     const c = counts.get(k) || 0;
     if (c >= GL_MAX_PER_TERM) return full;
     counts.set(k, c + 1);
-    return pre + '<span class="term" data-term="' + glEscapeAttr(rec.term) + '">' + hit + '</span>';
+    return pre + '<span class="term" data-term="' + glEscapeAttr(rec.key || rec.term) + '">' + hit + '</span>';
   });
 }
 
@@ -191,8 +217,8 @@ function glShow(el) {
   const term = el.getAttribute('data-term') || el.textContent || '';
   const rec = glossaryLookup(term);
   document.getElementById('gp-term').textContent = rec ? rec.term : term;
-  document.getElementById('gp-def').textContent = rec ? rec.definition : 'No definition recorded for this term yet.';
-  if (rec) glLogSeen(rec.term);
+  document.getElementById('gp-def').textContent = rec ? rec.definition : i18nT('No definition recorded for this term yet.');
+  if (rec) glLogSeen(rec.key || rec.term);
   pop.hidden = false;
   pop.style.left = '0px'; pop.style.top = '0px';
 

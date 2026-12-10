@@ -7,7 +7,8 @@
 import { NEUROMOD_DEFS, NEURON_PRESETS, ACCURACY_PITFALLS, NEURON_MODEL } from './neuro.js';
 import { GLOSSARY } from './glossary.js';
 import { registerDrawerTab } from '../ui/panels.js';
-import { i18nK, i18nTK } from '../lib/i18n.js';
+import { i18nT, i18nK, i18nTK, i18nLang, i18nDec } from '../lib/i18n.js';
+import { i18nGlossary, i18nNeuroConfidence, i18nModName, i18nPreset, i18nModelNote } from '../lib/i18n-data.js';
 
 function howEsc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -20,16 +21,16 @@ function howEsc(s) {
 export function neuroConfidenceBadge(confidence) {
   const t = String(confidence || '').toLowerCase();
   if (t.startsWith('low') || t.includes('pedagogical metaphor')) {
-    return { cls: 'low', label: 'Metaphor' };
+    return { cls: 'low', label: i18nK('Metaphor') };
   }
   if (t.includes('weaker mapping') || t.includes('must be labeled a metaphor')) {
-    return { cls: 'mid', label: 'Simplified' };
+    return { cls: 'mid', label: i18nK('Simplified') };
   }
   if (t.includes('well-supported / direct') || t.includes('direct mechanism')) {
-    return { cls: 'ok', label: 'Direct mechanism' };
+    return { cls: 'ok', label: i18nK('Direct mechanism') };
   }
-  if (t.startsWith('well-supported')) return { cls: 'ok', label: 'Well supported' };
-  return { cls: 'mid', label: 'Simplified' };
+  if (t.startsWith('well-supported')) return { cls: 'ok', label: i18nK('Well supported') };
+  return { cls: 'mid', label: i18nK('Simplified') };
 }
 
 /**
@@ -85,16 +86,16 @@ export const NEUROMOD_UI = [
 
 function howTiming() {
   return `
-    <p>Every Pathways step carries an <strong>approximate latency</strong>: how long after the trigger
-    that stage is typically engaged.</p>
+    <p>${i18nT(`Every Pathways step carries an <strong>approximate latency</strong>: how long after the trigger
+    that stage is typically engaged.`)}</p>
     <ul>
-      <li>They are <strong>group averages</strong> from specific lab paradigms, not constants a brain obeys.</li>
-      <li>The same person varies by tens of milliseconds from trial to trial.</li>
-      <li>Each step's <em>How we know</em> line names its evidence, or says the timing is estimated.</li>
-      <li>Two journeys (motor learning, sleep) run over minutes to nights and are marked <strong>schematic</strong>.</li>
-      <li>Playback is not real time: each step is held 0.9-2.5 s on screen, schematic steps a flat 1.8 s.</li>
-      <li>Markers still sit at their true latency along the track, even when the dwell time does not match.</li>
-      <li>Regions do not switch on and off, and the travelling dot links two hubs — it is not a spike.</li>
+      <li>${i18nT('They are <strong>group averages</strong> from specific lab paradigms, not constants a brain obeys.')}</li>
+      <li>${i18nT('The same person varies by tens of milliseconds from trial to trial.')}</li>
+      <li>${i18nT("Each step's <em>How we know</em> line names its evidence, or says the timing is estimated.")}</li>
+      <li>${i18nT('Two journeys (motor learning, sleep) run over minutes to nights and are marked <strong>schematic</strong>.')}</li>
+      <li>${i18nT('Playback is not real time: each step is held 0.9-2.5 s on screen, schematic steps a flat 1.8 s.')}</li>
+      <li>${i18nT('Markers still sit at their true latency along the track, even when the dwell time does not match.')}</li>
+      <li>${i18nT('Regions do not switch on and off, and the travelling dot links two hubs — it is not a spike.')}</li>
     </ul>`;
 }
 
@@ -102,37 +103,38 @@ function howEquations() {
   const eq = 'dv/dt = 0.04 v² + 5 v + 140 − u + I\ndu/dt = a (b v − u)\nif v ≥ 30 mV:   v ← c,   u ← u + d';
   const presets = Object.keys(NEURON_PRESETS).map((k) => {
     const p = NEURON_PRESETS[k];
-    return `<li><strong>${howEsc(k)}</strong> — ${howEsc(p.name)}: a=${p.a}, b=${p.b}, c=${p.c}, d=${p.d}. <span class="muted">${howEsc(p.note)}</span></li>`;
+    const shown = i18nPreset(k, p);
+    return `<li><strong>${howEsc(k)}</strong> — ${howEsc(shown.name)}: a=${i18nDec(p.a)}, b=${i18nDec(p.b)}, c=${i18nDec(p.c)}, d=${i18nDec(p.d)}. <span class="muted">${howEsc(shown.note)}</span></li>`;
   }).join('');
   return `
-    <p>Neurons mode runs 150 point neurons on the <strong>Izhikevich (2003)</strong> model: two equations
-    per neuron, plus one reset rule.</p>
+    <p>${i18nT(`Neurons mode runs 150 point neurons on the <strong>Izhikevich (2003)</strong> model: two equations
+    per neuron, plus one reset rule.`)}</p>
     <div class="eq">${howEsc(eq)}</div>
     <ul>
-      <li><strong>v</strong> — membrane voltage in mV. Crossing +30 mV counts as a <span class="term" data-term="Action potential">spike</span>.</li>
-      <li><strong>u</strong> — a slow negative feedback term. Plainest word for it: tiredness.</li>
-      <li><strong>I</strong> — everything driving the cell: background current, synapses, noise.</li>
-      <li><strong>0.04 v² + 5 v + 140</strong> — a curve fit, not an ion channel.</li>
-      <li><strong>a</strong> — how fast u chases v. Small = bursting, large = fast spiking.</li>
-      <li><strong>b</strong> — how strongly sub-threshold wobbles recruit u.</li>
-      <li><strong>c</strong> — the voltage v snaps back to after a spike.</li>
-      <li><strong>d</strong> — how big a jump u takes per spike, so how much it adapts.</li>
+      <li>${i18nT('<strong>v</strong> — membrane voltage in mV. Crossing +30 mV counts as a <span class="term" data-term="Action potential">spike</span>.')}</li>
+      <li>${i18nT('<strong>u</strong> — a slow negative feedback term. Plainest word for it: tiredness.')}</li>
+      <li>${i18nT('<strong>I</strong> — everything driving the cell: background current, synapses, noise.')}</li>
+      <li>${i18nT('<strong>0.04 v² + 5 v + 140</strong> — a curve fit, not an ion channel.')}</li>
+      <li>${i18nT('<strong>a</strong> — how fast u chases v. Small = bursting, large = fast spiking.')}</li>
+      <li>${i18nT('<strong>b</strong> — how strongly sub-threshold wobbles recruit u.')}</li>
+      <li>${i18nT('<strong>c</strong> — the voltage v snaps back to after a spike.')}</li>
+      <li>${i18nT('<strong>d</strong> — how big a jump u takes per spike, so how much it adapts.')}</li>
     </ul>
-    <div class="note">This model is <strong>phenomenological</strong>: unlike Hodgkin-Huxley it is fitted to
-    reproduce spike patterns cheaply, so no variable in it maps onto a measured ion current.</div>
+    <div class="note">${i18nT(`This model is <strong>phenomenological</strong>: unlike Hodgkin-Huxley it is fitted to
+    reproduce spike patterns cheaply, so no variable in it maps onto a measured ion current.`)}</div>
     <details class="how-fold">
-      <summary>Named cell types are just four numbers</summary>
+      <summary>${i18nT('Named cell types are just four numbers')}</summary>
       <ul>${presets}</ul>
     </details>
     <details class="how-fold">
-      <summary>How it is integrated</summary>
-      <p>Each 1 ms tick is split into two 0.5 ms half-steps for v, with u updated once per tick —
+      <summary>${i18nT('How it is integrated')}</summary>
+      <p>${i18nT(`Each 1 ms tick is split into two 0.5 ms half-steps for v, with u updated once per tick —
       Izhikevich's own trick for taming the v² term. The threshold is tested after every sub-step, v is
-      floored at −100 mV, and any non-finite value is reset to rest rather than spreading NaN.</p>
-      <p>Synaptic currents decay exponentially (5 ms excitatory, 10 ms inhibitory) and always arrive one
+      floored at −100 mV, and any non-finite value is reset to rest rather than spreading NaN.`)}</p>
+      <p>${i18nT(`Synaptic currents decay exponentially (5 ms excitatory, 10 ms inhibitory) and always arrive one
       tick late: zero delay in a recurrent network produces lockstep synchrony that is a numerical
-      artefact, not biology.</p>
-      <p class="muted">${howEsc(String(NEURON_MODEL.default_params.description).split('Population:')[0].trim())}</p>
+      artefact, not biology.`)}</p>
+      <p class="muted">${howEsc(i18nModelNote(String(NEURON_MODEL.default_params.description).split('Population:')[0].trim()))}</p>
     </details>`;
 }
 
@@ -141,55 +143,55 @@ function howMetaphor() {
     const def = NEUROMOD_DEFS.find((d) => d.modulator === m.modulator) || {};
     const badge = neuroConfidenceBadge(def.confidence);
     return `<div class="how-mod">
-      <div class="how-mod-head"><strong>${howEsc(m.name)}</strong><span class="badge ${badge.cls}">${howEsc(badge.label)}</span></div>
+      <div class="how-mod-head"><strong>${howEsc(i18nModName(m))}</strong><span class="badge ${badge.cls}">${howEsc(i18nTK(badge.label))}</span></div>
       <p>${howEsc(m.caution)}</p>
       <details class="how-fold">
-        <summary>Real circuits vs this simulation</summary>
-        <p><span class="muted">In real circuits:</span> ${howEsc(m.real)}</p>
-        <p><span class="muted">Here:</span> the slider ${howEsc(m.sim)}</p>
-        <p class="muted">${howEsc(def.confidence || '')}</p>
+        <summary>${i18nT('Real circuits vs this simulation')}</summary>
+        <p><span class="muted">${i18nT('In real circuits:')}</span> ${howEsc(m.real)}</p>
+        <p><span class="muted">${i18nT('Here:')}</span> ${i18nT('the slider {sim}', { sim: howEsc(m.sim) })}</p>
+        <p class="muted">${howEsc(i18nNeuroConfidence(def))}</p>
       </details>
     </div>`;
   }).join('');
   const pitfalls = ACCURACY_PITFALLS.map((p) => `<li>${howEsc(p)}</li>`).join('');
   return `
-    <p>Not every knob is equally well grounded. The badges say which is which, and they are not decoration.</p>
+    <p>${i18nT('Not every knob is equally well grounded. The badges say which is which, and they are not decoration.')}</p>
     ${sliders}
-    <h3>What this is not</h3>
+    <h3>${i18nT('What this is not')}</h3>
     <ul>
-      <li>The 150 neurons are a generic toy population, not any named circuit.</li>
-      <li>Nothing in the raster is an amygdala, a memory, a decision or a feeling.</li>
-      <li>The 3D brain shows where the parts sit, not what a real brain is doing: its lights come from the teaching model, never from a measurement.</li>
+      <li>${i18nT('The 150 neurons are a generic toy population, not any named circuit.')}</li>
+      <li>${i18nT('Nothing in the raster is an amygdala, a memory, a decision or a feeling.')}</li>
+      <li>${i18nT('The 3D brain shows where the parts sit, not what a real brain is doing: its lights come from the teaching model, never from a measurement.')}</li>
     </ul>
     <details class="how-fold">
-      <summary>Misconceptions this project tries not to repeat (${ACCURACY_PITFALLS.length})</summary>
+      <summary>${i18nT('Misconceptions this project tries not to repeat ({n})', { n: ACCURACY_PITFALLS.length })}</summary>
       <ul class="how-pitfalls">${pitfalls}</ul>
     </details>`;
 }
 
 function howGlossary() {
-  const sorted = GLOSSARY.slice().sort((a, b) => a.term.localeCompare(b.term, 'en'));
+  const sorted = i18nGlossary(GLOSSARY).slice().sort((a, b) => a.term.localeCompare(b.term, i18nLang()));
   const items = sorted.map((g) => `<div class="gl-entry"><dt>${howEsc(g.term)}</dt><dd>${howEsc(g.plain_definition)}</dd></div>`).join('');
   return `
-    <h3>Glossary (${sorted.length} terms)</h3>
-    <p class="muted">Every term here is clickable wherever it appears in the app.</p>
+    <h3>${i18nT('Glossary ({n} terms)', { n: sorted.length })}</h3>
+    <p class="muted">${i18nT('Every term here is clickable wherever it appears in the app.')}</p>
     <dl class="gl-list" data-nolink>${items}</dl>`;
 }
 
 function howScenario() {
   return `
     <ul>
-      <li><strong>No key:</strong> a keyword heuristic matches your words against the eight Pathways and a
-      small emotion lexicon. English only; the rationale lists the words it matched.</li>
-      <li><strong>With your OpenRouter key:</strong> one request, strict JSON, 3-6 ordered steps, six 0-1
-      values, a hedged rationale and a confidence.</li>
-      <li><strong>Checked:</strong> unknown region ids dropped, numbers clamped, text truncated, broken
-      JSON recovered or rejected. Diagnostic-sounding wording gets an extra warning.</li>
-      <li><strong>Not checked:</strong> whether any of it is true. Every result is labelled <em>not evidence</em>.</li>
-      <li><strong>Never runs:</strong> text about self-harm or a request to diagnose stops the mode before
-      the key is even read.</li>
-      <li><strong>What is sent:</strong> one POST to openrouter.ai with the system prompt, your sentence and
-      the model id. Nothing else, ever.</li>
+      <li>${i18nT(`<strong>No key:</strong> a keyword heuristic matches your words against the eight Pathways and a
+      small emotion lexicon. English only; the rationale lists the words it matched.`)}</li>
+      <li>${i18nT(`<strong>With your OpenRouter key:</strong> one request, strict JSON, 3-6 ordered steps, six 0-1
+      values, a hedged rationale and a confidence.`)}</li>
+      <li>${i18nT(`<strong>Checked:</strong> unknown region ids dropped, numbers clamped, text truncated, broken
+      JSON recovered or rejected. Diagnostic-sounding wording gets an extra warning.`)}</li>
+      <li>${i18nT('<strong>Not checked:</strong> whether any of it is true. Every result is labelled <em>not evidence</em>.')}</li>
+      <li>${i18nT(`<strong>Never runs:</strong> text about self-harm or a request to diagnose stops the mode before
+      the key is even read.`)}</li>
+      <li>${i18nT(`<strong>What is sent:</strong> one POST to openrouter.ai with the system prompt, your sentence and
+      the model id. Nothing else, ever.`)}</li>
     </ul>`;
 }
 

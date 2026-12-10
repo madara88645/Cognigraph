@@ -3,12 +3,14 @@
 // holds each step long enough to read it (plpHoldSeconds). Plain words first; the science under "More".
 import { PATHWAYS } from '../data/pathways.js';
 import { REGIONS } from '../data/regions.js';
-import { MOD_BADGE_LABEL, modTiming, modWorstBadge } from '../data/modulation.js';
+import { MOD_BADGE_LABEL, MOD_WORDS, modTiming, modWorstBadge } from '../data/modulation.js';
 import { registerHowTabs } from '../data/howitworks.js';
 import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
 import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
+import { i18nT, i18nK, i18nTK, i18nLang, i18nList, i18nDec, i18nLower } from '../lib/i18n.js';
+import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
@@ -21,9 +23,9 @@ const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather t
 
 /** How each evidence tier is shown: badge class, the plain words on the badge, and the science name. */
 const PW_TIER = {
-  human_direct: { cls: 'ok', label: 'Measured in people', sci: 'Human recording' },
-  animal_inferred: { cls: 'mid', label: 'Mostly animal studies', sci: 'Animal model' },
-  estimated: { cls: 'low', label: 'Educated guess', sci: 'Estimated' },
+  human_direct: { cls: 'ok', label: i18nK('Measured in people'), sci: i18nK('Human recording') },
+  animal_inferred: { cls: 'mid', label: i18nK('Mostly animal studies'), sci: i18nK('Animal model') },
+  estimated: { cls: 'low', label: i18nK('Educated guess'), sci: i18nK('Estimated') },
 };
 
 /** Pathways whose steps are close enough to the Stroop task to sit beside a personal measurement. */
@@ -76,9 +78,11 @@ function pwRegion(id) { return REGIONS.find((r) => r.id === id) || null; }
 function pwShortName(id) {
   const r = pwRegion(id);
   if (!r) return id;
-  const paren = r.name.match(/\(([^()]{1,12})\)\s*$/);
-  if (paren) return paren[1];
-  return r.name
+  const name = i18nRegionName(r);
+  const paren = name.match(/\(([^()]{1,12})\)\s*$/);
+  // a Turkish gloss in brackets ("Beyincik (serebellum)") is not an abbreviation: only one with a capital or digit is
+  if (paren && (i18nLang() !== 'tr' || /[A-Z0-9]/.test(paren[1]))) return paren[1];
+  return name
     .replace(/\s*\([^()]*\)\s*$/, '')
     .replace(/^(Primary |Visual Area |Middle Temporal Area )/, '')
     .replace(/ Cortex$/, '');
@@ -91,7 +95,7 @@ function pwStepLabel(step) {
 }
 
 /** Everyday name first ("Face area"); the science name lives in the tooltip and under "More". */
-function pwPlainName(id) { return PLX_PLAIN_NAMES[id] || pwShortName(id); }
+function pwPlainName(id) { return i18nPlainName(id, PLX_PLAIN_NAMES[id]) || pwShortName(id); }
 
 function pwPlainLabel(step) {
   const names = step.region_ids.map(pwPlainName);
@@ -148,18 +152,18 @@ function pwAnyScaled(p) {
 }
 
 function pwMsText(p, step, i) {
-  if (pwIsSchematic(p)) return 'schematic order';
+  if (pwIsSchematic(p)) return i18nT('schematic order');
   const ms = (typeof i === 'number') ? pwEffMs(p, i) : step.approx_ms;
   return '~' + ms + ' ms';
 }
 
 /** "about 0.17 s in": the same number as the ms readout, in words a beginner reads without converting. */
 function pwWhenText(p, i) {
-  if (pwIsSchematic(p)) return 'order only, not real time';
+  if (pwIsSchematic(p)) return i18nT('order only, not real time');
   const ms = pwEffMs(p, i);
   const sec = ms / 1000;
   const shown = sec < 0.1 ? sec.toFixed(2) : (Math.round(sec * 100) / 100).toString();
-  return 'about ' + shown + ' s in (a rough average)';
+  return i18nT('about {s} s in (a rough average)', { s: i18nDec(shown) });
 }
 
 /**
@@ -249,7 +253,7 @@ function pwCaveatHtml(text) {
   const tail = all.slice(2);
   return `<div class="note pw-caveat">${pwEsc(head)}${tail.length ? `
     <details class="pw-more pw-caveat-more">
-      <summary>The rest of the caveat</summary>
+      <summary>${i18nT('The rest of the caveat')}</summary>
       ${tail.map((line) => `<p>${pwEsc(line)}</p>`).join('')}
     </details>` : ''}</div>`;
 }
@@ -259,15 +263,11 @@ function pwDownstreamLine(p, i, names) {
   const later = [];
   pwBreakMap(p).dimmed.forEach((k) => { if (k > i) later.push(k + 1); });
   later.sort((a, b) => a - b);
-  if (!later.length) return 'The later steps still run, but whatever this region contributes is missing from them.';
-  const one = later.length === 1;
-  const list = one
-    ? 'step ' + later[0] + ' is'
-    : 'steps ' + later.slice(0, -1).join(', ') + ' and ' + later[later.length - 1] + ' are';
-  const tail = one
-    ? 'it leans on the same region, or it is where the sequence was meant to arrive'
-    : 'they lean on the same region, or they are where the sequence was meant to arrive';
-  return `With ${names} out, ${list} dimmed on the timeline: ${tail}.`;
+  if (!later.length) return i18nT('The later steps still run, but whatever this region contributes is missing from them.');
+  if (later.length === 1) {
+    return i18nT('With {names} out, step {n} is dimmed on the timeline: it leans on the same region, or it is where the sequence was meant to arrive.', { names, n: later[0] });
+  }
+  return i18nT('With {names} out, steps {list} are dimmed on the timeline: they lean on the same region, or they are where the sequence was meant to arrive.', { names, list: i18nList(later) });
 }
 
 /** Repair every lesion from inside Pathways (Atlas owns the set; this only empties it). */
@@ -282,14 +282,14 @@ function pwResetLesions() {
   pwBuildTimeline();
   pwPaintPlayhead(pw.duration > 0 ? pw.elapsed / pw.duration : 0);
   if (pw.pathway && !pw.external) pwExplainStep();
-  toast('All regions switched back on');
+  toast(i18nT('All regions switched back on'));
 }
 
 /* ---------- evidence tier + personal measurement ---------- */
 
 function pwTierBadge(step) {
   const t = PW_TIER[step && step.evidence_tier] || PW_TIER.estimated;
-  return `<span class="badge ${t.cls} pw-tier" title="${pwEsc(step && step.tier_reason || '')}">${t.label}</span>`;
+  return `<span class="badge ${t.cls} pw-tier" title="${pwEsc(step && step.tier_reason || '')}">${i18nTK(t.label)}</span>`;
 }
 
 function pwMeasurement() {
@@ -302,9 +302,9 @@ function pwMeasureHtml(p) {
   if (!p || PW_MEASURE_PATHWAYS.indexOf(p.id) < 0) return '';
   const m = pwMeasurement();
   if (!m) return '';
-  return `<div class="pw-yours">Your Stroop interference: <span class="mono">${Math.round(m.interference)} ms</span> (n=${m.n}).</div>
-    <div class="note pw-soft">That is a reaction-time cost from a colour-word task, not a stage latency — shown for
-      interest, not for comparison with the ms above. One session on one keyboard, and not diagnostic.</div>`;
+  return `<div class="pw-yours">${i18nT('Your Stroop interference: <span class="mono">{ms} ms</span> (n={n}).', { ms: Math.round(m.interference), n: m.n })}</div>
+    <div class="note pw-soft">${i18nT(`That is a reaction-time cost from a colour-word task, not a stage latency — shown for
+      interest, not for comparison with the ms above. One session on one keyboard, and not diagnostic.`)}</div>`;
 }
 
 /** Marker position along the track, 0..1 — true latency spacing, or even for schematic pathways. */
@@ -364,11 +364,11 @@ function pwRenderPanel() {
     const { broken, dimmed } = pwBreakMap(p);
     const n = pwLesionSet() ? pwLesionSet().size : 0;
     const chip = n ? `<div class="pw-lesion-chip">
-        <span class="badge danger">${n} region${n === 1 ? '' : 's'} switched off in Atlas</span>
-        <button class="text-btn pw-lesion-reset" type="button">Switch back on</button>
+        <span class="badge danger">${n === 1 ? i18nT('{n} region switched off in Atlas', { n }) : i18nT('{n} regions switched off in Atlas', { n })}</span>
+        <button class="text-btn pw-lesion-reset" type="button">${i18nT('Switch back on')}</button>
       </div>` : '';
     steps = `
-      <h3>Steps</h3>
+      <h3>${i18nT('Steps')}</h3>
       ${chip}
       <div class="list" id="pw-steps">${p.steps.map((s, i) => `
         <div class="list-item pw-step${i === pw.index ? ' active' : ''}${broken.has(i) ? ' pw-step-broken' : ''}${dimmed.has(i) ? ' pw-step-dimmed' : ''}" data-step="${i}" role="button" tabindex="0" title="${pwEsc(pwStepLabel(s) + ' · ' + pwMsText(p, s, i))}">
@@ -381,42 +381,42 @@ function pwRenderPanel() {
   const m = pwMeasurement();
   const measure = `
     <details class="more pw-measure-fold"${m ? ' open' : ''}>
-      <summary>Try it on yourself: a one-minute reaction test</summary>
+      <summary>${i18nT('Try it on yourself: a one-minute reaction test')}</summary>
       <p class="muted pw-measure-note">${m
-        ? `Last run: <span class="mono">${Math.round(m.interference)} ms</span> slower on mismatched colour words, over ${m.n} trials.`
-        : 'The Stroop test: name the ink colour, not the word. It runs and stays on this device.'}</p>
-      <button class="text-btn pw-measure" type="button">Start the test</button>
+        ? i18nT('Last run: <span class="mono">{ms} ms</span> slower on mismatched colour words, over {n} trials.', { ms: Math.round(m.interference), n: m.n })
+        : i18nT('The Stroop test: name the ink colour, not the word. It runs and stays on this device.')}</p>
+      <button class="text-btn pw-measure" type="button">${i18nT('Start the test')}</button>
     </details>`;
 
   // The timeline dots are neutral; this colours them by how sure the timing is (Pathways only).
   const tiers = pw.pathway ? `
     <label class="toggle-row pw-tiers-row">
-      <span>Show how sure we are on the timeline</span>
+      <span>${i18nT('Show how sure we are on the timeline')}</span>
       <input type="checkbox" id="pw-show-tiers"${pw.showTiers ? ' checked' : ''}>
     </label>
     <details class="more pw-tiers-more">
-      <summary>More: what the dot colours mean</summary>
-      <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
-      the timing.</p>
-      <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
-      the human number is inferred from it.</p>
-      <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
-      the whole sequence is order only.</p>
+      <summary>${i18nT('More: what the dot colours mean')}</summary>
+      <p>${i18nT(`<span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
+      the timing.`)}</p>
+      <p>${i18nT(`<span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
+      the human number is inferred from it.`)}</p>
+      <p>${i18nT(`<span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
+      the whole sequence is order only.`)}</p>
     </details>` : '';
 
   const body = setSidePanel(`
-    <div class="panel-title">Pathways</div>
+    <div class="panel-title">${i18nT('Pathways')}</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${tiers}
     ${measure}
     <details class="more pw-links-more">
-      <summary>More: keys and links to other modes</summary>
-      <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
-      <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
-      <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
+      <summary>${i18nT('More: keys and links to other modes')}</summary>
+      <p class="muted">${i18nT(`Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
+      <span class="mono">space</span> plays the steps by themselves, at reading pace.`)}</p>
+      <p class="muted">${i18nT(`Switch an area off in Atlas and the steps that use it are marked here. Move the
       Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
-      slow for milliseconds and are marked as order only.</p>
+      slow for milliseconds and are marked as order only.`)}</p>
     </details>`);
 
   const tierBox = body.querySelector('#pw-show-tiers');
@@ -480,9 +480,9 @@ function pwBuildTimeline() {
     m.className = 'tl-marker tl-tier-' + tier + (broken.has(i) ? ' tl-broken' : '') + (dimmed.has(i) ? ' tl-dimmed' : '');
     m.type = 'button';
     m.style.left = (pos * 100) + '%';
-    m.title = `Step ${i + 1}: ${pwPlainLabel(s)} (${pwMsText(pw.pathway, s, i)}) · ${PW_TIER[tier].label}`
+    m.title = i18nT('Step {n}: {label} ({ms}) · {tier}', { n: i + 1, label: pwPlainLabel(s), ms: pwMsText(pw.pathway, s, i), tier: i18nTK(PW_TIER[tier].label) })
       + (s.tier_reason ? ' — ' + s.tier_reason : '')
-      + (broken.has(i) ? ' · switched off, this step is broken' : (dimmed.has(i) ? ' · after a switched-off area' : ''));
+      + (broken.has(i) ? ' · ' + i18nT('switched off, this step is broken') : (dimmed.has(i) ? ' · ' + i18nT('after a switched-off area') : ''));
     m.setAttribute('aria-label', m.title);
     if (withLabels) {
       const cap = document.createElement('span');
@@ -502,7 +502,7 @@ function pwBuildTimeline() {
   head.className = 'tl-playhead';
   track.appendChild(head);
   pw.playhead = head;
-  pwTimelineNote(pwAnyScaled(pw.pathway) ? 'Timing scaled by your Neurons sliders (direction only)' : '');
+  pwTimelineNote(pwAnyScaled(pw.pathway) ? i18nT('Timing scaled by your Neurons sliders (direction only)') : '');
   pwPaintTimelineChrome();
   pwPaintPlayhead(0);
 }
@@ -549,11 +549,11 @@ function pwSyncTransport() {
   const play = pwEl('tl-play');
   if (play) {
     play.textContent = pw.playing ? '⏸' : '▶';
-    play.title = pw.playing ? 'Pause (space)' : 'Play the steps by themselves, at reading pace (space)';
-    play.setAttribute('aria-label', pw.playing ? 'Pause' : 'Play the steps by themselves');
+    play.title = pw.playing ? i18nT('Pause (space)') : i18nT('Play the steps by themselves, at reading pace (space)');
+    play.setAttribute('aria-label', pw.playing ? i18nT('Pause') : i18nT('Play the steps by themselves'));
   }
   const auto = pwEl('pw-auto');
-  if (auto) auto.textContent = pw.playing ? 'Stop autoplay' : 'Play by itself';
+  if (auto) auto.textContent = pw.playing ? i18nT('Stop autoplay') : i18nT('Play by itself');
 }
 
 /** Keep the slider semantics of the track in step with the current step (screen readers). */
@@ -564,7 +564,7 @@ function pwSyncTrackAria() {
   track.setAttribute('aria-valuemin', '1');
   track.setAttribute('aria-valuemax', String(n));
   track.setAttribute('aria-valuenow', String(pw.index + 1));
-  track.setAttribute('aria-valuetext', `Step ${pw.index + 1} of ${n}: ${pwPlainLabel(pw.pathway.steps[pw.index])}`);
+  track.setAttribute('aria-valuetext', i18nT('Step {n} of {total}: {label}', { n: pw.index + 1, total: n, label: pwPlainLabel(pw.pathway.steps[pw.index]) }));
 }
 
 /* ---------- playback ---------- */
@@ -643,7 +643,7 @@ function pwExplainStep() {
   const brokenIds = pwBrokenIn(s);
   let brokenHtml = '';
   if (brokenIds.length) {
-    const brokenNames = brokenIds.map((id) => pwPlainName(id)).join(' and ');
+    const brokenNames = brokenIds.map((id) => pwPlainName(id)).reduce((a, b) => i18nT('{a} and {b}', { a, b }));
     // Two sentences on the card by default: the bold lead and the first thing the deficit does.
     // Everything else — the rest of the lesion text and what it costs downstream — folds away.
     const effects = [];
@@ -654,9 +654,9 @@ function pwExplainStep() {
     const lead = effects.length ? effects[0] : '';
     const rest = effects.slice(1);
     brokenHtml = `<div class="note pw-broken">
-      <strong>Switched off: ${pwEsc(brokenNames)}.</strong> ${pwEsc(lead)}
+      <strong>${i18nT('Switched off: {names}.', { names: pwEsc(brokenNames) })}</strong> ${pwEsc(lead)}
       <details class="more pw-broken-more">
-        <summary>What it costs the rest of the sequence</summary>
+        <summary>${i18nT('What it costs the rest of the sequence')}</summary>
         ${rest.map((line) => `<p>${pwEsc(line)}</p>`).join('')}
         <p>${pwEsc(pwDownstreamLine(p, i, brokenNames))}</p>
       </details>
@@ -669,35 +669,36 @@ function pwExplainStep() {
   let timingHtml = '';
   if (t && eff !== s.approx_ms) {
     const worst = modWorstBadge(t.active.map((a) => a.rule));
-    const who = t.active.map((a) => `${a.rule.modulator} ${a.level}`).join(', ');
-    const tip = `${MOD_BADGE_LABEL[worst]} — direction only; the millisecond size of these effects is not established.`;
+    const who = t.active.map((a) => `${i18nTK(MOD_WORDS[a.rule.modulator] || a.rule.modulator)} ${i18nTK(MOD_WORDS[a.level] || a.level)}`).join(', ');
+    const badge = i18nTK(MOD_BADGE_LABEL[worst]);
+    const tip = i18nT('{badge} — direction only; the millisecond size of these effects is not established.', { badge });
     timingHtml = `
       <div class="pw-timing" title="${pwEsc(tip)}">
-        <span>Timing: <span class="mono">~${s.approx_ms} ms</span> → <span class="mono">~${eff} ms</span> · ${pwEsc(who)}</span>
-        <span class="pw-timing-conf">${pwEsc(MOD_BADGE_LABEL[worst].toLowerCase())}</span>
+        <span>${i18nT('Timing: <span class="mono">~{from} ms</span> → <span class="mono">~{to} ms</span> · {who}', { from: s.approx_ms, to: eff, who: pwEsc(who) })}</span>
+        <span class="pw-timing-conf">${pwEsc(i18nLower(badge))}</span>
       </div>
       <details class="more">
-        <summary>Why this moves</summary>
+        <summary>${i18nT('Why this moves')}</summary>
         ${t.active.map((a) => `<p class="muted">${pwEsc(a.rule.why)}</p>`).join('')}
-        <p class="muted">Direction only. The sign of these effects is textbook; the millisecond size is not.</p>
+        <p class="muted">${i18nT('Direction only. The sign of these effects is textbook; the millisecond size is not.')}</p>
       </details>`;
   }
 
-  const sciNames = s.region_ids.map((id) => { const r = pwRegion(id); return r ? r.name : id; }).join(', ');
+  const sciNames = s.region_ids.map((id) => { const r = pwRegion(id); return r ? i18nRegionName(r) : id; }).join(', ');
   const tier = PW_TIER[s.evidence_tier] || PW_TIER.estimated;
   // The plain caveat opens and closes the walk; in between, the badge and "a rough average" carry it.
   const caveatPlain = (i === 0 || last) && p.caveat_plain ? `<div class="note pw-caveat">${pwEsc(p.caveat_plain)}</div>` : '';
   const actions = last
-    ? `<button class="text-btn" type="button" id="pw-back">‹ Back</button>
-       <button class="text-btn primary" type="button" id="pw-again">Start again</button>
-       <button class="link-btn pw-other" type="button" id="pw-other">Pick another moment</button>`
-    : `${i > 0 ? '<button class="text-btn" type="button" id="pw-back">‹ Back</button>' : ''}
-       <button class="text-btn primary pw-next" type="button" id="pw-next">Next step ›</button>`;
+    ? `<button class="text-btn" type="button" id="pw-back">${i18nT('‹ Back')}</button>
+       <button class="text-btn primary" type="button" id="pw-again">${i18nT('Start again')}</button>
+       <button class="link-btn pw-other" type="button" id="pw-other">${i18nT('Pick another moment')}</button>`
+    : `${i > 0 ? `<button class="text-btn" type="button" id="pw-back">${i18nT('‹ Back')}</button>` : ''}
+       <button class="text-btn primary pw-next" type="button" id="pw-next">${i18nT('Next step ›')}</button>`;
 
   // parts switched off in Atlas stay named on the card with their undo, even with the panel folded
   const off = pwLesionSet() ? pwLesionSet().size : 0;
   const offLine = off && !pw.external
-    ? `<p class="pw-lesion-line">${off} switched off in Atlas · <button class="link-btn pw-lesion-card-reset" type="button">Switch back on</button></p>`
+    ? `<p class="pw-lesion-line">${i18nT('{n} switched off in Atlas', { n: off })} · <button class="link-btn pw-lesion-card-reset" type="button">${i18nT('Switch back on')}</button></p>`
     : '';
   // the card is redrawn on every step: a keyboard reader's focus moves to the button that does the same job
   const ae = document.activeElement;
@@ -705,10 +706,10 @@ function pwExplainStep() {
 
   explain({
     title,
-    badge: brokenIds.length ? 'Switched off in Atlas' : tier.label,
+    badge: brokenIds.length ? i18nT('Switched off in Atlas') : i18nTK(tier.label),
     badgeClass: brokenIds.length ? 'danger' : tier.cls,
     html: `
-      <p class="pw-stepline">Step ${i + 1} of ${n} · ${pwEsc(pwWhenText(p, i))}</p>
+      <p class="pw-stepline">${i18nT('Step {n} of {total}', { n: i + 1, total: n })} · ${pwEsc(pwWhenText(p, i))}</p>
       <p class="pw-lede">${pwEsc(pwPlainText(s))}</p>
       ${brokenHtml}
       ${timingHtml}
@@ -717,18 +718,18 @@ function pwExplainStep() {
       ${offLine}
       <div class="explain-actions">${actions}</div>
       <details class="more">
-        <summary>More: the science words</summary>
-        <p class="more-h">Science names</p>
+        <summary>${i18nT('More: the science words')}</summary>
+        <p class="more-h">${i18nT('Science names')}</p>
         <p>${pwEsc(sciNames)} · <span class="mono">${pwEsc(pwMsText(p, s, i))}</span></p>
-        <p class="more-h">What happens</p>
+        <p class="more-h">${i18nT('What happens')}</p>
         <p>${pwEsc(s.what_happens)}</p>
-        ${s.why_it_matters ? `<p class="more-h">Why it matters</p><p>${pwEsc(s.why_it_matters)}</p>` : ''}
-        ${s.evidence_or_method ? `<p class="more-h">How we know · ${pwEsc(tier.label)}</p>
+        ${s.why_it_matters ? `<p class="more-h">${i18nT('Why it matters')}</p><p>${pwEsc(s.why_it_matters)}</p>` : ''}
+        ${s.evidence_or_method ? `<p class="more-h">${i18nT('How we know')} · ${pwEsc(i18nTK(tier.label))}</p>
         <p class="muted">${pwEsc(s.evidence_or_method)}</p>
-        <p class="muted"><strong>${pwEsc(tier.sci)}:</strong> ${pwEsc(s.tier_reason || '')}</p>` : ''}
-        <p class="more-h">How sure is this?</p>
+        <p class="muted"><strong>${pwEsc(i18nTK(tier.sci))}:</strong> ${pwEsc(s.tier_reason || '')}</p>` : ''}
+        <p class="more-h">${i18nT('How sure is this?')}</p>
         <p class="muted">${pwEsc(p.accuracy_caveats)}</p>
-        <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step · <span class="mono">space</span> plays by itself.</p>
+        <p class="muted">${i18nT('Keys: <span class="mono">←</span> <span class="mono">→</span> step · <span class="mono">space</span> plays by itself.')}</p>
       </details>`,
   });
   pwWireCard();
@@ -785,7 +786,7 @@ function pwGoTo(i, opts = {}) {
   pwPaintPlayhead(0);
   pwSyncTrackAria();
   const scaled = !pwIsSchematic(p) && pwEffMs(p, next) !== p.steps[next].approx_ms;
-  pwReadout(pwIsSchematic(p) ? 'schematic' : pwMsText(p, p.steps[next], next) + (scaled ? ' · scaled' : ''));
+  pwReadout(pwIsSchematic(p) ? i18nT('schematic') : pwMsText(p, p.steps[next], next) + (scaled ? ' · ' + i18nT('scaled') : ''));
 }
 
 function pwFrameStep(step) {
@@ -813,7 +814,7 @@ function pwStepBy(delta) {
 }
 
 function pwTogglePlay() {
-  if (!pw.pathway) { toast('Pick a moment first.'); return; }
+  if (!pw.pathway) { toast(i18nT('Pick a moment first.')); return; }
   if (!pw.playing && pw.index >= pw.pathway.steps.length - 1) pwGoTo(0, { pulse: false, force: true });
   pw.playing = !pw.playing;
   pwSyncTransport();
@@ -827,13 +828,13 @@ function pwIntro() {
   // panel; on phones (where the panel would cover the brain) it unfolds them as chips on the card.
   const others = PATHWAYS.filter((p) => p.id !== PW_FIRST);
   const picks = others.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
-  const more = `All moments (${others.length} more)`;
+  const more = i18nT('All moments ({n} more)', { n: others.length });
   explain({
-    title: 'Watch your brain recognise a friend',
+    title: i18nT('Watch your brain recognise a friend'),
     html: `
-      <p class="pw-lede">You glance across a room and know a face in under half a second. Press Start to see
-      which parts join in.</p>
-      <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">Start</button></div>
+      <p class="pw-lede">${i18nT(`You glance across a room and know a face in under half a second. Press Start to see
+      which parts join in.`)}</p>
+      <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">${i18nT('Start')}</button></div>
       <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>${more}</button>${uiPanelHintHtml('pathways')}</div>
       <button class="link-btn pw-all-chips only-narrow" type="button" aria-expanded="false" aria-controls="pw-picks">${more}</button>
       <div class="pw-picks" id="pw-picks">${picks}</div>`,
@@ -917,7 +918,7 @@ export function pwPlayExternal(pathwayLike, opts = {}) {
   pw.pathway = {
     id: pathwayLike.id || 'scenario-transient',
     timeline: (allMs && increasing && spread > 0 && spread <= 120000) ? 'ms' : 'schematic',
-    title: pathwayLike.title || 'Scenario',
+    title: pathwayLike.title || i18nT('Scenario'),
     scenario_sentence: pathwayLike.scenario_sentence || '',
     steps,
     accuracy_caveats: pathwayLike.accuracy_caveats || '',
@@ -1020,16 +1021,16 @@ export const PathwaysMode = {
 
   onPick(id, app) {
     if (!id) return;
-    if (!pw.pathway) { const r = pwRegion(id); if (r) toast(`${pwPlainName(id)} — pick a moment to see it in a sequence.`); return; }
+    if (!pw.pathway) { const r = pwRegion(id); if (r) toast(i18nT('{name} — pick a moment to see it in a sequence.', { name: pwPlainName(id) })); return; }
     const i = pw.pathway.steps.findIndex((s) => s.region_ids.indexOf(id) >= 0);
     if (i >= 0) { pw.playing = false; pwSyncTransport(); pwGoTo(i, { force: true }); }
-    else toast(`${pwPlainName(id)} is not part of ${pw.pathway.title}.`);
+    else toast(i18nT('{name} is not part of {moment}.', { name: pwPlainName(id), moment: pw.pathway.title }));
   },
 
   onHover(id, app, pos) {
     const r = id ? pwRegion(id) : null;
     // Plain name only (the science names sit under the card's "More"); a part with no plain name keeps its own.
-    hoverLabel(r ? (PLX_PLAIN_NAMES[id] || r.name) : null, pos);
+    hoverLabel(r ? (i18nPlainName(id, PLX_PLAIN_NAMES[id]) || i18nRegionName(r)) : null, pos);
   },
 
   onKey(e) {

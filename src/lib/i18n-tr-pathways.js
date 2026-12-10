@@ -1,0 +1,481 @@
+// Turkish for Pathways (Phase 6): the mode's own words (I18N_TR_PATHWAYS, keyed by the English text),
+// the eight moments laid over PATHWAYS at boot (I18N_TRD_PATHWAYS, by pathway id, steps in order), and
+// the timing reasons laid over MODULATION (I18N_TRD_MODULATION, by "pathway#step#modulator").
+// Hedges stay hedges: "estimated", "probably", "thought to", "debated" keep a Turkish hedge.
+// Only plain object literals: no top-level calls.
+
+export const I18N_TR_PATHWAYS = {
+  // ---- evidence badges (PW_TIER) and the timing badges (modulation.js)
+  'Measured in people': 'İnsanlarda ölçüldü',
+  'Human recording': 'İnsanda kayıt',
+  'Mostly animal studies': 'Çoğunlukla hayvan çalışmaları',
+  'Animal model': 'Hayvan modeli',
+  'Educated guess': 'Bilgiye dayalı tahmin',
+  'Estimated': 'Tahmini',
+  'Well supported': 'İyi destekleniyor',
+  'Simplified': 'Basitleştirilmiş',
+  'dopamine': 'dopamin',
+  'acetylcholine': 'asetilkolin',
+  'noradrenaline': 'noradrenalin',
+  'serotonin': 'serotonin',
+  'gaba': 'GABA',
+  'cortisol': 'kortizol',
+  'high': 'yüksek',
+  'low': 'düşük',
+  'typical': 'olağan',
+
+  // ---- timing words
+  'schematic order': 'şematik sıra',
+  'schematic': 'şematik',
+  'scaled': 'ayarlandı',
+  'order only, not real time': 'yalnızca sıra, gerçek zaman değil',
+  'about {s} s in (a rough average)': 'yaklaşık {s} sn sonra (kabaca bir ortalama)',
+  'Timing scaled by your Neurons sliders (direction only)': 'Süreler Nöronlar kaydırıcılarına göre ayarlandı (yalnızca yön)',
+  '{badge} — direction only; the millisecond size of these effects is not established.': '{badge} — yalnızca yön; bu etkilerin milisaniye olarak büyüklüğü bilinmiyor.',
+  'Timing: <span class="mono">~{from} ms</span> → <span class="mono">~{to} ms</span> · {who}': 'Süre: <span class="mono">~{from} ms</span> → <span class="mono">~{to} ms</span> · {who}',
+  'Why this moves': 'Bu süre neden değişiyor',
+  'Direction only. The sign of these effects is textbook; the millisecond size is not.': 'Yalnızca yön. Bu etkilerin yönü ders kitabı bilgisidir; milisaniye olarak büyüklüğü öyle değil.',
+
+  // ---- the step card
+  'Step {n} of {total}': 'Adım {n} / {total}',
+  'Step {n} of {total}: {label}': 'Adım {n} / {total}: {label}',
+  'Step {n}: {label} ({ms}) · {tier}': 'Adım {n}: {label} ({ms}) · {tier}',
+  'switched off, this step is broken': 'kapalı, bu adım bozuk',
+  'after a switched-off area': 'kapalı bir bölgeden sonra',
+  '‹ Back': '‹ Geri',
+  'Start again': 'Baştan başla',
+  'Pick another moment': 'Başka bir an seç',
+  'Next step ›': 'Sonraki adım ›',
+  'Switched off in Atlas': 'Atlas’ta kapalı',
+  '{n} switched off in Atlas': 'Atlas’ta {n} bölge kapalı',
+  'Switch back on': 'Yeniden aç',
+  'More: the science words': 'Ayrıntılar: bilimsel terimler',
+  'Science names': 'Bilimsel adlar',
+  'What happens': 'Ne oluyor',
+  'Why it matters': 'Neden önemli',
+  'How we know': 'Bunu nereden biliyoruz',
+  'How sure is this?': 'Ne kadar emin olabiliriz?',
+  'Keys: <span class="mono">←</span> <span class="mono">→</span> step · <span class="mono">space</span> plays by itself.':
+    'Tuşlar: <span class="mono">←</span> <span class="mono">→</span> adım · <span class="mono">boşluk</span> kendiliğinden oynatır.',
+  'The rest of the caveat': 'Uyarının devamı',
+  '{a} and {b}': '{a} ve {b}',
+  'Switched off: {names}.': 'Kapalı: {names}.',
+  'What it costs the rest of the sequence': 'Dizinin geri kalanına etkisi',
+  'The later steps still run, but whatever this region contributes is missing from them.':
+    'Sonraki adımlar yine çalışır, ama bu bölgenin kattığı her şey onlarda eksik kalır.',
+  'With {names} out, step {n} is dimmed on the timeline: it leans on the same region, or it is where the sequence was meant to arrive.':
+    '{names} devre dışıyken zaman çizelgesinde {n}. adım soluk görünür: ya aynı bölgeye dayanıyor ya da dizinin varacağı yer orası.',
+  'With {names} out, steps {list} are dimmed on the timeline: they lean on the same region, or they are where the sequence was meant to arrive.':
+    '{names} devre dışıyken zaman çizelgesinde {list}. adımlar soluk görünür: ya aynı bölgeye dayanıyorlar ya da dizinin varacağı yer orası.',
+  'All regions switched back on': 'Tüm bölgeler yeniden açıldı',
+  'Your Stroop interference: <span class="mono">{ms} ms</span> (n={n}).': 'Senin Stroop gecikmen: <span class="mono">{ms} ms</span> (n={n}).',
+  'That is a reaction-time cost from a colour-word task, not a stage latency — shown for interest, not for comparison with the ms above. One session on one keyboard, and not diagnostic.':
+    'Bu, bir aşamanın gecikmesi değil, renk-sözcük görevinden gelen bir tepki süresi farkı; yukarıdaki ms değerleriyle karşılaştırmak için değil, merak için gösteriliyor. Tek klavyede tek bir oturum, tanı koymaz.',
+
+  // ---- the side panel
+  '{n} region switched off in Atlas': 'Atlas’ta {n} bölge kapalı',
+  '{n} regions switched off in Atlas': 'Atlas’ta {n} bölge kapalı',
+  'Try it on yourself: a one-minute reaction test': 'Kendinde dene: bir dakikalık tepki testi',
+  'Last run: <span class="mono">{ms} ms</span> slower on mismatched colour words, over {n} trials.':
+    'Son deneme: {n} denemede, rengi uymayan sözcüklerde <span class="mono">{ms} ms</span> daha yavaş.',
+  'The Stroop test: name the ink colour, not the word. It runs and stays on this device.':
+    'Stroop testi: sözcüğü değil, mürekkebin rengini söyle. Bu cihazda çalışır, bu cihazda kalır.',
+  'Start the test': 'Testi başlat',
+  'Show how sure we are on the timeline': 'Ne kadar emin olduğumuzu zaman çizelgesinde göster',
+  'More: what the dot colours mean': 'Ayrıntılar: nokta renkleri ne anlama geliyor',
+  '<span class="badge ok">Measured in people</span> a recording in people backs the area and roughly the timing.':
+    '<span class="badge ok">İnsanlarda ölçüldü</span> insanlarda yapılmış bir kayıt bölgeyi ve kabaca zamanlamayı destekliyor.',
+  '<span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and the human number is inferred from it.':
+    '<span class="badge mid">Çoğunlukla hayvan çalışmaları</span> asıl destek maymun ya da kemirgen çalışmalarından geliyor; insandaki sayı bunlardan çıkarsanıyor.',
+  '<span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or the whole sequence is order only.':
+    '<span class="badge low">Bilgiye dayalı tahmin</span> adım gerçek, ama zamanlaması eldeki verilerden tahmin ediliyor ya da dizinin tamamı yalnızca sırayı gösteriyor.',
+  'More: keys and links to other modes': 'Ayrıntılar: tuşlar ve öteki modlarla bağlantılar',
+  'Keys: <span class="mono">←</span> <span class="mono">→</span> step · <span class="mono">space</span> plays the steps by themselves, at reading pace.':
+    'Tuşlar: <span class="mono">←</span> <span class="mono">→</span> adım · <span class="mono">boşluk</span> adımları okuma hızında kendiliğinden oynatır.',
+  'Switch an area off in Atlas and the steps that use it are marked here. Move the Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too slow for milliseconds and are marked as order only.':
+    'Atlas’ta bir bölgeyi kapatırsan onu kullanan adımlar burada işaretlenir. Nöronlar’daki kaydırıcıları oynatırsan adım süreleri de onlarla birlikte kayar (yalnızca yön). Sekiz andan ikisi milisaniyeyle ölçülemeyecek kadar yavaştır ve yalnızca sıra olarak işaretlenmiştir.',
+
+  // ---- transport (the ▶ button and the track)
+  'Pause (space)': 'Duraklat (boşluk)',
+  'Play the steps by themselves, at reading pace (space)': 'Adımları okuma hızında kendiliğinden oynat (boşluk)',
+  'Pause': 'Duraklat',
+  'Play the steps by themselves': 'Adımları kendiliğinden oynat',
+  'Stop autoplay': 'Otomatik oynatmayı durdur',
+  'Play by itself': 'Kendi kendine oynat',
+  'Pick a moment first.': 'Önce bir an seç.',
+
+  // ---- the opening card and the toasts
+  'All moments ({n} more)': 'Tüm anlar ({n} tane daha)',
+  'Watch your brain recognise a friend': 'Beyninin bir arkadaşını tanıyışını izle',
+  'You glance across a room and know a face in under half a second. Press Start to see which parts join in.':
+    'Odaya bir göz atarsın ve bir yüzü yarım saniyeden kısa sürede tanırsın. Hangi bölgelerin devreye girdiğini görmek için Başla’ya bas.',
+  'Start': 'Başla',
+  '{name} — pick a moment to see it in a sequence.': '{name}: bir dizinin içinde görmek için bir an seç.',
+  '{name} is not part of {moment}.': '{name}, “{moment}” anında yer almıyor.',
+};
+
+/** The eight moments, by pathway id. `steps` lists the five steps in order (same count as the English). */
+export const I18N_TRD_PATHWAYS = {
+  recognize_face: {
+    title: 'Bir yüzü tanımak',
+    scenario_sentence: 'Kalabalık bir odaya göz gezdirirken bir arkadaşının yüzünü anında tanırsın.',
+    steps: [
+      {
+        what_happens: 'Yüz, retina ve talamus üzerinden birincil görme korteksine ulaşır; burası retinotopik bir haritada kenarları, kontrastı ve yönelimi çıkarır.',
+        plain: 'Yüzden gelen ışık, beynin arkasındaki ana görme alanına ulaşır. Bu alan önce basit kenarları ve kontrastları seçer.',
+        why_it_matters: 'Bu, herhangi bir şeyi görmenin korteksteki ilk aşamasıdır: sağlam bir V1 olmadan yüzün bilinçli bir görsel imgesi oluşamaz.',
+        evidence_or_method: 'İnsanda görsel uyarılmış potansiyel (C1 bileşeni) ve makak maymunlarında LGN/V1 gecikmeleri (maymunlarda başlangıç ~20-30 ms; insanlardaki daha uzun iletim mesafesi ~50-70 ms’ye işaret eder).',
+        tier_reason: 'İnsanda C1 görsel uyarılmış potansiyeli; makak verisi yalnızca iletim tahminini destekler.',
+      },
+      {
+        what_happens: 'Ventral akımdaki V4 alanı rengi ve orta düzey biçimi inceltir; yüzün biçimini arka plandan ayırmaya başlar.',
+        plain: 'Renk görme alanı rengi ve kaba biçimi ekler; böylece yüz odada öne çıkmaya başlar.',
+        why_it_matters: 'Yüze özgü işlemenin dayandığı biçim ve renk iskeletini kurar.',
+        evidence_or_method: 'Makaklarda biçime ve renge ayarlı V4 tek hücre yanıtlarının zamanlaması; insandaki kesin gecikme çıkarsanmıştır, girişimsiz yöntemlerle doğrudan ölçülmemiştir.',
+        tier_reason: 'Makak V4 tek hücre zamanlaması; insandaki gecikme çıkarsanmış, ölçülmemiş.',
+      },
+      {
+        what_happens: 'Fusiform yüz alanı yüzün yapısını bir bütün olarak kodlar ve onu öteki nesne türlerinden ayırır.',
+        plain: 'Yüz alanı bu örüntüyü bir yüz olarak tanır: ayrı ayrı göz, burun ve ağız değil, tek bir bütün.',
+        why_it_matters: 'Bu, beynin yüz biçimine ayrılmış uzmanlığıdır; buradaki hasar, görme başka açılardan normal olsa bile prosopagnoziye yol açar.',
+        evidence_or_method: 'N170 ERP bileşeni (oksipito-temporal elektrotlar); eşzamanlı fMRI-EEG, fusiform girusu/FFA’yı başlıca katkıcı olarak gösterir, ama büyük olasılıkla tek katkıcı değildir (Gao ve ark., 2019, Psychophysiology); oksipital yüz alanı ve üst temporal oluk da işin içindedir.',
+        tier_reason: 'İnsanda N170 ERP’si ve eşzamanlı fMRI-EEG kaynak çalışması (Gao ve ark., 2019).',
+      },
+      {
+        what_happens: 'İç temporal lob kimliği depolanmış anılarla karşılaştırırken amigdala onun duygusal önemini etiketler.',
+        plain: 'Hafıza merkezi yüzü tanıdığın yüzlerle karşılaştırır, duygu merkezi de bu kişinin senin için ne kadar önemli olduğunu işaretler.',
+        why_it_matters: 'Bir şeyin yüz OLDUĞUNU tanımak ile KİMİN yüzü olduğunu tanımak ayrı adımlardır ve birbirinden bağımsız olarak bozulabilir.',
+        evidence_or_method: 'Tanıdık yüz tanıma üzerine fMRI çalışmaları iç temporal/hipokampal bölgeleri işaret eder; zamanlama tek bir keskin ERP işaretinden değil, MEG ve kafa içi kayıtlardaki tanıdıklık etkilerinden tahmin edilmiştir.',
+        tier_reason: 'İnsan fMRI’ı aşamanın yerini gösterir, ama 300 ms rakamı tahminidir.',
+      },
+      {
+        what_happens: 'Prefrontal bölgeler kimliği ve duygusal etiketi bilinçli, adı söylenebilir bir tanımaya dönüştürür: “Bu benim arkadaşım Alex.”',
+        plain: 'Öndeki alanlar her şeyi bir araya getirip yüksek sesle söyleyebileceğin bir düşünceye çevirir: “Bu benim arkadaşım Alex.”',
+        why_it_matters: 'Bu adım görsel ve bellek eşleşmesini kullanılabilir, anlatılabilir bir sosyal tanımaya çevirir.',
+        evidence_or_method: 'Kişi tanıma üzerine fMRI/EEG çalışmaları prefrontal bütünleştirmeyi işaret eder; bu son aşama, dizide zamanlaması en az kesinlikle belirlenen adımdır.',
+        tier_reason: 'İnsan fMRI ve EEG’si aşamayı destekler; zamanlaması en az kesin olanıdır.',
+      },
+    ],
+    accuracy_caveats: 'Milisaniye değerleri laboratuvardaki EEG/MEG/fMRI görevlerinden alınmış grup ortalamalarıdır, gerçek tek bir bakışın ölçümü değildir. N170 (3. adım) bir yüzü fark etmeyi gösterir, kimin yüzü olduğunu bilmeyi değil; 4. ve 5. adımlar yerleşik bileşenler değil, tahminlerdir.',
+    caveat_plain: 'Süreler laboratuvar çalışmalarından kabaca ortalamalardır, gerçek bir bakışın ölçümü değildir. Son iki adım bilgiye dayalı tahmindir.',
+  },
+  recall_word: {
+    title: 'Bir sözcüğü ya da adı hatırlamak',
+    scenario_sentence: 'Eski bir sınıf arkadaşının adını hatırlamaya çalışıyorsun.',
+    steps: [
+      {
+        what_happens: 'Bir hatırlama ipucu (“Adı neydi?”), prefrontal ve parietal denetim bölgelerinin yürüttüğü planlı bir aramayı başlatır.',
+        plain: '“Adı neydi?” gibi bir soru, beynin önündeki ve yanındaki planlama alanlarının yönettiği bir aramayı başlatır.',
+        why_it_matters: 'Hatırlama etkin bir arama sürecidir: başarılı olabilir, başarısız olabilir ya da “dilimin ucunda” durumundaki gibi takılabilir.',
+        evidence_or_method: 'Yönlendirilmiş bellek araması üzerine fMRI çalışmaları, hatırlama çabası sırasında dorsolateral prefrontal ve parietal bölgelerin devreye girdiğini gösterir.',
+        tier_reason: 'İnsan fMRI’ı aramayı gösterir; 200 ms’lik başlangıç bir tahmindir.',
+      },
+      {
+        what_happens: 'Hipokampus örüntü tamamlama yapar: kısmi bir ipucu, kortekse yayılmış bellek izinin tamamını yeniden etkinleştirir.',
+        plain: 'Hafıza merkezi küçük ipucunu kullanıp anının tamamını geri getirir; tek bir notanın bütün bir şarkıyı hatırlatması gibi.',
+        why_it_matters: 'Bu hesaplama, küçük bir ipucunun (bir yüz, bir ortam) bütün bir anının kilidini açmasını sağlar.',
+        evidence_or_method: 'Hesaplamalı bellek modelleri (Marr, 1971; O’Reilly ve McClelland, 1994) ile hipokampus lezyon ve görüntüleme çalışmaları; insandaki kesin zamanlama bu hesaplama için doğrudan ölçülmemiş, ERP “eski/yeni” etkilerinden çıkarsanmıştır.',
+        tier_reason: 'Hesaplamalı modeller ve lezyon çalışmaları; insandaki zamanlama çıkarsanmış, ölçülmemiş.',
+      },
+      {
+        what_happens: 'Prefrontal korteks bir tanıdıklık sinyali (“Bu kişiyi tanıyorum”) üretir; bu sinyal, hipokampus tam hatırlamayı bitirmeden önce gelebilir.',
+        plain: '“Bu kişiyi tanıyorum” hissi, adın kendisinden önce gelebilir.',
+        why_it_matters: 'Tanıdıklık ve tam hatırlama, güvenilirlikleri farklı, birbirinden ayrılabilen bellek süreçleridir.',
+        evidence_or_method: 'Tanıdıklıkla ilişkili frontal/erken eski-yeni ERP etkisi (FN400), ipucundan kabaca 300-500 ms sonra (Rugg ve Curran, 2007 derlemesi); bu adımın kabuk altındaki bir aktarma istasyonunu değil de prefrontal korteksi anmasının nedeni bu frontal kafa derisi sinyalidir.',
+        tier_reason: 'İnsanda frontal eski/yeni ERP, 300-500 ms (Rugg ve Curran, 2007).',
+      },
+      {
+        what_happens: 'Hatırlama başarılı olursa, daha geç gelen bir parietal sinyal tam hatırlamayı işaretler ve bağlamın ayrıntılarını geri getirir.',
+        plain: 'Arama işe yararsa ayrıntılar da geri gelir: nerede tanıştığınız, o sırada ne yaptığın.',
+        why_it_matters: 'Belirsiz tanıdıklığı zengin, ayrıntılı hatırlamadan ayırır; bazı anıların bağlamıyla birlikte “bir anda” geri gelirken bazılarının neden belirsiz kaldığını açıklar.',
+        evidence_or_method: 'Hatırlamayla ilişkili parietal eski/yeni ERP etkisi, ipucundan kabaca 500-800 ms sonra (Rugg ve Curran, 2007).',
+        tier_reason: 'İnsanda parietal eski/yeni ERP, 500-800 ms (Rugg ve Curran, 2007).',
+      },
+      {
+        what_happens: 'Dil alanları geri getirilen kavramı gerçek sözcüğe ya da ada dönüştürür ve konuşmaya hazırlar.',
+        plain: 'Dil alanları hatırlanan fikri gerçek sözcüğe çevirir ve söylemeye hazırlar.',
+        why_it_matters: 'Bu sözcük bulma adımı, “dilimin ucunda” takılmalarının tam yaşandığı yerdir: kavram ya da yüz bilinir, ama sözcüğün biçimine ulaşılamaz.',
+        evidence_or_method: 'Dilin ucu araştırmaları (Brown ve McNeill, 1966) ve başarılı sözcük bulmada sol insula/frontal bölgeleri işaret eden beyin görüntüleme çalışmaları.',
+        tier_reason: 'İnsanda dilin ucu çalışmaları aşamayı adlandırır; 800 ms bir tahmindir.',
+      },
+    ],
+    accuracy_caveats: 'Hatırlama süreleri kontrol noktaları değil, ortalaması alınmış ERP pencereleridir ve anının ne kadar iyi öğrenildiğine göre büyük ölçüde değişir. Broca ve Wernicke alanları yalnızca öğretmek için klasik biçimde etiketlenmiştir: sözcük bulma, frontal, temporal ve parietal lobları kapsayan dağınık bir ağa dayanır (Tremblay ve Dick, 2016).',
+    caveat_plain: 'Süreler kabaca laboratuvar ortalamalarıdır ve adı ne kadar iyi bildiğine göre çok değişir. Gerçek sözcük bulma iki alanla değil, geniş bir ağla olur.',
+  },
+  fear_response: {
+    title: 'Ani bir tehdide korku tepkisi',
+    scenario_sentence: 'Önündeki patikada yılan olabilecek bir şey görüyorsun.',
+    steps: [
+      {
+        what_happens: 'Sahnenin kaba, düşük çözünürlüklü bir hâli, kabuk altındaki hızlı bir kestirmeden, talamus üzerinden amigdalaya doğru gider.',
+        plain: 'Gördüğünün kaba, bulanık bir hâli, aktarma istasyonundan duygu merkezine giden hızlı bir kestirmeden geçer.',
+        why_it_matters: 'Bu “hızlı ama kaba” yol, ne gördüğünü bilinçli olarak tanımadan önce koruyucu bir tepkiyi tetikleyebilir.',
+        evidence_or_method: 'MEG gama bandı çalışması, tehdit içeren bir yüzden kabaca 10-20 ms sonra talamus/hipotalamusun devreye girdiğini bildiriyor (Luo ve ark., 2007, NeuroImage 34(2):839-847). Aynı yöntemden gelen daha hızlı bir amigdala rakamı dışarıda bırakıldı: küçük, derin bir yapının yerini MEG ile belirlemek tartışmalıdır; talamustan amigdalaya giden kestirme de kemirgenlerde yol izleme çalışmalarıyla gösterilmiş, insanlarda ise yalnızca çıkarsanmıştır.',
+        tier_reason: 'İnsan MEG’i (Luo ve ark., 2007); derin kaynakların yerini belirlemek tartışmalıdır.',
+      },
+      {
+        what_happens: 'Amigdala bu kaba girdiyi tehdit açısından değerlendirir ve şimdiden bir savunma tepkisi başlatabilir.',
+        plain: 'Duygu merkezi o kaba resimde tehlike var mı diye bakar ve sen ne gördüğünü bilmeden bir tepki başlatabilir.',
+        why_it_matters: 'Görsel analiz bitmeden harekete geçmenin sağladığı bu hız avantajının uyum sağlayıcı olduğu düşünülüyor: yanlış alarm, ölümcül bir gecikmeden iyidir.',
+        evidence_or_method: 'İnsanda amigdaladan kafa içi kayıtlar, korkulu yüzlere yanıtların uyarandan ~74-88 ms sonra başladığını gösterir (Méndez-Bértolo ve ark., 2016, Nature Neuroscience).',
+        tier_reason: 'İnsanda kafa içi amigdala kayıtları, 74-88 ms (Mendez-Bertolo ve ark., 2016).',
+      },
+      {
+        what_happens: 'Amigdala hipotalamusu devreye sokar; hipotalamus da sempatik “savaş ya da kaç” zincirini başlatır: stres hormonları, kalp hızı, kaslara giden kan.',
+        plain: 'Beden denetim merkezi “savaş ya da kaç” tepkisini başlatır: stres hormonları, hızlanan kalp, kaslara giden kan.',
+        why_it_matters: 'Bu adım, nasıl tepki vereceğine bilinçli olarak karar vermeden önce bir beyin sinyalini bedende hissedilen korkuya çevirir.',
+        evidence_or_method: 'Amigdala-hipotalamus-beyin sapı korku devresi esas olarak hayvanlardaki lezyon ve uyarım çalışmalarıyla ortaya konmuştur (LeDoux ve arkadaşları); bu otonom zincirin insandaki kesin milisaniye zamanlaması girişimsiz yöntemlerle doğrudan ölçülemez ve burada tahmin edilmiştir.',
+        tier_reason: 'Hayvanlarda lezyon ve uyarım çalışmalarından amigdala-hipotalamus korku devresi.',
+      },
+      {
+        what_happens: 'Aynı anda daha yavaş kortikal “ana yol” ayrıntılı analizi bitirir: gerçek bir yılan mı, kıvrık bir dal mı?',
+        plain: 'Bu arada görme alanlarından geçen daha yavaş, ayrıntılı yol meseleyi çözer: gerçek bir yılan mı, kıvrık bir dal mı?',
+        why_it_matters: 'Bu daha yavaş ama daha isabetli yol, amigdalanın başlattığı hızlı alarmı bastırabilir ya da doğrulayabilir.',
+        evidence_or_method: 'Standart görsel nesne tanıma zamanlaması; tam nesne sınıflandırmasına ait ERP etkileri genellikle ~150-250 ms’de ortaya çıkar.',
+        tier_reason: 'Genel bir insan nesne tanıma ERP penceresi; bu sahnenin ölçümü değil.',
+      },
+      {
+        what_happens: 'Ayrıntı zararsız derse, ventromedial prefrontal korteks amigdalayı yatıştırmaya yardım eder; insula ve ACC de bedenden gelen sinyalleri kaydeder.',
+        plain: 'Yalnızca bir dalsa beynin ön kısmı duygu merkezini sakinleştirmeye yardım eder; başka alanlar da hızla çarpan kalbini fark eder.',
+        why_it_matters: 'Bu düzenleme adımı bazı kaygı bozukluklarında bozulur: yeterli prefrontal “fren” olmadan aşırı etkin bir amigdala süreğen ya da aşırı korkuya yol açabilir.',
+        evidence_or_method: 'vmPFC-amigdala işlevsel bağlantısı ve bunun korkuyu düzenleme/söndürmedeki rolü insan fMRI çalışmalarında belgelenmiştir (örneğin Phelps ve ark., 2004, Neuron); ama bu düzenleme adımının milisaniye düzeyindeki zamanlaması kesin olarak belirlenmemiştir.',
+        tier_reason: 'İnsan fMRI’ı düzenlemeyi destekler; milisaniye zamanlaması belirlenmemiştir.',
+      },
+    ],
+    accuracy_caveats: 'Amigdalaya giden hızlı kabuk altı “alt yol”, kemirgenlerde yol izleme çalışmalarıyla gösterilmiştir; insanlarda yalnızca çıkarsanmıştır ve hâlâ hararetle tartışılmaktadır. Burada kullanılan amigdala rakamı kafa içi kayıtlardaki 74-88 ms’lik başlangıçtır; hipotalamus ve otonom zamanlamalar insanlarda ölçülmemiş, eldeki verilerden tahmin edilmiştir.',
+    caveat_plain: 'Hızlı kestirme sıçanlarda iyi gösterilmiştir, ama insanlarda yalnızca çıkarsanmıştır ve hâlâ tartışmalıdır. Sürelerin bazıları tahminidir.',
+  },
+  making_decision: {
+    title: 'Karar vermek',
+    scenario_sentence: 'Bir otomatın önünde iki atıştırmalık arasında karar vermeye çalışıyorsun.',
+    steps: [
+      {
+        what_happens: 'İki seçenekle ilgili görsel bilgi işlenir ve onları karşılaştırmak için uzamsal dikkat ayrılır.',
+        plain: 'İki atıştırmalığı da görürsün; karşılaştırabilmen için dikkatin ikisi arasında gidip gelir.',
+        why_it_matters: 'Algılamadığın seçenekleri tartamazsın: karar sürecine neyin gireceğini dikkat belirler.',
+        evidence_or_method: 'Standart görsel gecikme (V1 ~50-70 ms) ve parietal dikkatin devreye girmesi.',
+        tier_reason: 'Standart görsel gecikme ile parietal dikkat birleştirilmiş; birlikte ölçülmemiş.',
+      },
+      {
+        what_happens: 'Ventromedial prefrontal/orbitofrontal korteks, geçmiş deneyime ve o anki duruma göre her seçeneğe öznel bir değer verir.',
+        plain: 'Değer alanı, geçmiş deneyimine ve ne kadar acıktığına bakarak her atıştırmalığa bir “ne kadar istiyorum” puanı verir.',
+        why_it_matters: 'Bu “ortak para birimi” hesabı, birbirinden tamamen farklı şeyleri (şekerleme mi cips mi) tek bir iç değer ölçeğinde karşılaştırmanı sağlar.',
+        evidence_or_method: 'Makak OFC’sinde göreli öznel değeri kodlayan tek nöron kayıtları (Padoa-Schioppa ve Assad, 2006, Nature) ve değerle ilişkili insan fMRI çalışmaları (Rangel ve arkadaşları).',
+        tier_reason: 'Değer için makak OFC tek hücre kayıtları; insan fMRI’ı zamanlama vermez.',
+      },
+      {
+        what_happens: 'Dorsolateral prefrontal korteks seçenekleri çalışma belleğinde tutarken ACC birbirine yakın değerler arasındaki çatışmayı izler.',
+        plain: 'Planlama alanları iki seçeneği de aklında tutar; hata denetim alanı da ikisinin birbirine fazla yakın olduğunu fark eder.',
+        why_it_matters: 'Başa baş kararlar ölçülebilir biçimde daha uzun sürer ve çatışma izleme etkinliğini artırır; zor kararların neden yorucu geldiği buradan anlaşılır.',
+        evidence_or_method: 'ACC çatışma izleme literatürü (Botvinick ve ark., 2001) ve karar zorlaştıkça uzayan P300 gecikmesi.',
+        tier_reason: 'İnsanda P300 gecikmesi karar zorluğunu izler; ACC çatışma modeli (Botvinick, 2001).',
+      },
+      {
+        what_happens: 'Her seçenek lehine kanıtlar, biri bir eşiği aşana kadar striatum ve parietal devrelerde birikir (sürüklenme-yayılma benzeri bir süreç).',
+        plain: 'Her atıştırmalık lehine kanıtlar birikir, ta ki bir taraf devrilme noktasını geçene kadar.',
+        why_it_matters: 'Klasik hız-doğruluk dengesini açıklar: acele etmek eşiği düşürür ve hataları artırır; düşünüp taşınmak doğruluğu zaman pahasına artırır.',
+        evidence_or_method: 'Merkezi-parietal pozitiflik (CPP), zorluğa bağlı olarak kabaca 250-500 ms içinde kanıtın eşiğe kadar birikimini izler (O’Connell ve ark., 2012, Nature Neuroscience); sürüklenme-yayılma modellemesi (Ratcliff ve McKoon, 2008).',
+        tier_reason: 'İnsanda merkezi-parietal pozitiflik kanıt birikimini izler (O’Connell ve ark., 2012).',
+      },
+      {
+        what_happens: 'Eşik aşılınca birincil motor korteks seçilen eylemi yürütür ve el atıştırmalığa uzanır.',
+        plain: 'Hareket alanı komutu gönderir ve elin atıştırmalığa uzanır.',
+        why_it_matters: 'Bu, geri dönüşü olmayan karar anıdır: bundan önce “karar” içeride hâlâ değiştirilebilir.',
+        evidence_or_method: 'Karara bağlanmayı hareketin başlamasıyla ilişkilendiren motor uyarılmış potansiyel ve tepki süresi çalışmaları.',
+        tier_reason: 'İnsanda tepki süresi ve motor potansiyel çalışmaları var, ama hiçbiri 500 ms’yi kesinleştirmiyor.',
+      },
+    ],
+    accuracy_caveats: 'Bu rakamlar laboratuvardaki basit iki seçenekli kararlardan gelir. Daha çok seçenekli, sosyal bağlamı olan ya da riski daha yüksek gerçek seçimler çok daha uzun sürer; rakamlar zorluğa ve kişinin ne kadar emin olduğuna göre değişir.',
+    caveat_plain: 'Bu rakamlar laboratuvardaki basit iki seçenekli görevlerden gelir. Daha çok seçenekli ya da riski yüksek gerçek seçimler çok daha uzun sürer.',
+  },
+  reading_sentence: {
+    title: 'Bir cümle okumak',
+    scenario_sentence: 'Şu cümleyi okuyorsun: “Yorgun kedi gidip yumuşak…” ve sonrasında ne geleceğini tahmin ediyorsun.',
+    steps: [
+      {
+        what_happens: 'Görme korteksi basılı harflerin temel biçimlerini kaydeder.',
+        plain: 'Ana görme alanı basılı harflerin biçimlerini alır.',
+        why_it_matters: 'Okuma, harf ya da sözcük bilgisi devreye girmeden önce saf görme olarak başlar.',
+        evidence_or_method: 'Standart V1 görsel uyarılmış potansiyel gecikmesi.',
+        tier_reason: 'Standart V1 uyarılmış potansiyel gecikmesi; okuma için ölçülmemiş, genel değer olarak aktarılmış.',
+      },
+      {
+        what_happens: 'Fusiform girusun bir parçası, yani “görsel sözcük biçimi alanı”, harf dizisini yazı tipi ne olursa olsun tanıdık bir sözcük biçimi olarak tanır.',
+        plain: 'Yüz alanının hemen yanındaki bir bölge, harfleri yazı tipi ne olursa olsun bildiğin bir sözcük olarak tanır.',
+        why_it_matters: 'Usta okurların tanıdık sözcükleri her harfi tek tek seslendirmek yerine neredeyse anında bütün olarak tanımasının nedeni budur.',
+        evidence_or_method: 'Görsel sözcük biçimi alanı çalışmaları (Dehaene ve Cohen, 2011, Trends in Cognitive Sciences), yüze duyarlı N170 kaynağına komşu ama ondan ayrı bir bölgede ~150-200 ms penceresinde sözcüğe seçici yanıtlar bildirir.',
+        tier_reason: 'İnsanda 150-200 ms penceresinde sözcük biçimi yanıtları (Dehaene ve Cohen, 2011).',
+      },
+      {
+        what_happens: 'Wernicke alanı ve yakındaki temporal bölgeler sözcüğün anlamını getirir; beklenmedik bir sonraki sözcük ayırt edici bir iz bırakır.',
+        plain: 'Sözcük alanı sözcüğün ne anlama geldiğini bulur. Şaşırtıcı bir sonraki sözcük, beynin sinyallerinde belirgin bir iz bırakır.',
+        why_it_matters: 'Beynin sözcükleri tek tek işlemek yerine gelecek sözcükleri bağlamdan etkin biçimde tahmin ettiğini gösterir.',
+        evidence_or_method: 'Anlamca beklenmedik sözcüklerde daha büyük olan, ~400 ms’de tepe yapan N400 ERP bileşeni (Kutas ve Hillyard, 1980, Science).',
+        tier_reason: 'İnsanda 400 ms civarında tepe yapan N400 ERP’si (Kutas ve Hillyard, 1980).',
+      },
+      {
+        what_happens: 'Broca alanı cümlenin dilbilgisini çözümler ve sesli okuyorsan söyleyiş planını hazırlar.',
+        plain: 'Konuşma alanı cümlenin dilbilgisini çözer ve sesli okuyorsan nasıl söyleyeceğini planlar.',
+        why_it_matters: 'Dilbilgisi işleme ve konuşma planlama sözcük anlamından ayrılabilir; Broca afazisi olan hastaların anlamı kavrayıp akıcı, dilbilgisine uygun cümle kurmakta zorlanması bundandır.',
+        evidence_or_method: 'Sözdizimsel ERP etkileri (örneğin dilbilgisel yeniden çözümlemeyle ilişkili P600) ve klasik Broca afazisi lezyon-belirti eşleştirmesi.',
+        tier_reason: 'İnsanda P600 sözdizimsel ERP’si ve klasik afazi lezyon-belirti eşleştirmesi.',
+      },
+      {
+        what_happens: 'Sesli okuyorsan birincil motor korteks (ağız ve yüz bölgesi) konuşmanın söyleyişini yürütür.',
+        plain: 'Sesli okuyorsan hareket alanı dudaklarını, dilini ve çeneni oynatır.',
+        why_it_matters: 'Dildeki planı fiziksel sese çevirir.',
+        evidence_or_method: 'Söyleyiş planlamasını izleyen standart motor yürütme zamanlaması.',
+        tier_reason: 'Standart söyleyiş zamanlaması; bu adımın 600 ms’sini destekleyen bir ölçüm yok.',
+      },
+    ],
+    accuracy_caveats: 'Bu, etkili sıralamalardan biridir; gerçek okuma aynı anda paralel bir ses yolu da çalıştırır ve aşamalar örtüşebilir ya da atlanabilir. Broca/Wernicke ayrımı öğretmek için klasik biçimde etiketlenmiştir, ama modern afazi araştırmaları onu eskimiş sayar (Tremblay ve Dick, 2016; Dronkers ve ark., 2007).',
+    caveat_plain: 'Bu yaygın açıklamalardan biridir; gerçek okuma aynı anda seslere dayanan bir yol da kullanır. İki klasik dil alanı bir öğretim basitleştirmesidir.',
+  },
+  motor_skill_learning: {
+    title: 'Yeni bir hareket becerisi öğrenmek',
+    scenario_sentence: 'Birkaç antrenman boyunca yeni bir tenis servisi çalışıyorsun.',
+    steps: [
+      {
+        what_happens: 'İlk denemeler yavaş ve zahmetlidir: prefrontal ve parietal denetim bölgeleri hareketin her parçasını yönlendirir.',
+        plain: 'İlk servislerin yavaş ve dikkatlidir: planlama alanları hareketin her parçasını yönetir.',
+        why_it_matters: 'Hareketlerin kendisi basit olsa bile yepyeni bir becerinin neden zihnen yorucu geldiğini açıklar: henüz uzmanlaşmış bir motor devre değil, çaba isteyen genel amaçlı denetim kullanıyorsun.',
+        evidence_or_method: 'Doyon ve ark. (2003, 2018) motor dizi öğrenme modelleri, prefrontal ve ilişkisel bölgelerin güçlü katılımıyla erken bir “hızlı öğrenme” evresi tanımlar.',
+        tier_reason: 'Şematik: aşama sırası insan motor öğrenme modellerinden; sayı zaman değildir.',
+      },
+      {
+        what_happens: 'Beyincik beklenen duyusal sonucu gerçekte olanla karşılaştırır ve aradaki uyuşmazlığı bir düzeltmeye çevirir.',
+        plain: 'Denge ve zaman merkezi beklediğinle olanı karşılaştırır ve aradaki farkı bir düzeltmeye çevirir.',
+        why_it_matters: 'Denemeden denemeye bu hata düzeltme, motor öğrenmenin temel mekanizmasıdır; anında geri bildirimin öğrenmeyi neden çarpıcı biçimde hızlandırdığını açıklar.',
+        evidence_or_method: 'Motor öğrenmede beyincikteki iç/ileri model kuramı (Wolpert, Miall ve Kawato, 1998, Trends in Cognitive Sciences).',
+        tier_reason: 'Şematik: beyincik ileri model kuramı; ölçülmüş bir gecikme değil, bir açıklama.',
+      },
+      {
+        what_happens: 'Dizi güvenilir hâle geldikçe denetim, bütün hareketi öğrenilmiş tek bir parça olarak kodlayan striatuma kayar.',
+        plain: 'Servis oturdukça eylem seçme merkezi bütün hareketi tek bir parça olarak saklamaya başlar.',
+        why_it_matters: 'Bu parçalara toplama, alıştırılmış bir servisin sonunda ayrı kararlar değil tek bir akıcı hareket gibi gelmesinin nedenidir.',
+        evidence_or_method: 'Otomatikleşmeyle birlikte striatumda ilişkiselden duyu-motora kayma ve eylem dizilerinin parçalara toplanması (Yin ve Knowlton, 2006, Nature Reviews Neuroscience; Graybiel, 1998).',
+        tier_reason: 'Şematik: ilişkiselden duyu-motora kayma esas olarak kemirgen kayıtlarından gelir.',
+      },
+      {
+        what_happens: 'Substantia nigradan gelen dopamin işe yarayan örüntüleri pekiştirir ve onların arkasındaki korteks-striatum bağlantılarını güçlendirir.',
+        plain: '“Bu işe yaradı” anlamına gelen kimyasal bir sinyal, iyi servislerin arkasındaki bağlantıları güçlendirir.',
+        why_it_matters: 'Bu ödüle dayalı güçlenme, becerilerin net bir başarı/başarısızlık geri bildirimiyle neden daha hızlı geliştiğini açıklar.',
+        evidence_or_method: 'Nigrostriatal dopaminin pekiştirmeli öğrenmedeki ve korteks-striatum plastisitesindeki rolü (Schultz, 1998 ve sonraki çalışmalar).',
+        tier_reason: 'Şematik: dopaminin pekiştirme sinyalleri maymun ve kemirgen kayıtlarında gösterilmiştir.',
+      },
+      {
+        what_happens: 'Yeterince pratikle beceri büyük ölçüde otomatik işler; prefrontal bölgelerin bilinçli katılımı en aza iner.',
+        plain: 'Yeterince pratikle servis çoğunlukla kendi kendine işler, pek düşünmene gerek kalmaz.',
+        why_it_matters: 'Prosedürel anılar çok dayanıklı olmalarıyla bilinir: ağır bildirimsel bellek hasarından bile sağ çıkarlar; bu da olgulardan ve olaylardan farklı depolandıklarını gösterir.',
+        evidence_or_method: 'Amnezik hasta H.M., pratik yaptığına dair hiçbir açık anısı olmamasına rağmen yeni motor becerileri (örneğin ayna izleme) normal hızda öğrendi ve korudu (Milner, 1962; Corkin, 1968).',
+        tier_reason: 'Şematik: insan amnezi vakaları becerinin korunduğunu gösterir, ama hiç zamanlama vermez.',
+      },
+    ],
+    accuracy_caveats: 'Beceri öğrenme antrenmanlar ve haftalar boyunca gelişir; bu yüzden buradaki sayılar ölçülmüş gecikmeler değil, ŞEMATİK bir animasyon sırasıdır. Hızlı/yavaş evre modeli genel olarak desteklenir ama basitleştirilmiştir: gerçek devreler işi temiz biçimde birbirine devretmez, öğrenme boyunca örtüşür.',
+    caveat_plain: 'Bu haftalar içinde olur; adımlar gerçek süreleri değil, yalnızca sırayı gösterir. Gerçek devreler bu düzenli devir teslimin düşündürdüğünden daha çok örtüşür.',
+  },
+  attention_shift: {
+    title: 'Dikkati ani bir olaya çevirmek',
+    scenario_sentence: 'Araba sürerken önündeki yola birden bir top yuvarlanıyor.',
+    steps: [
+      {
+        what_happens: 'Ani hareket ve kontrast değişimi, görme korteksinde göze çarpan, uyarandan gelen bir olay olarak kaydedilir.',
+        plain: 'Ani hareket, sen daha üzerine düşünmeden ana görme alanında göze çarpar.',
+        why_it_matters: 'Ani, yüksek kontrastlı, hareketli uyaranlar, sen bakmaya bilinçli olarak “karar vermeden” görsel işleme kaynaklarını kendiliğinden kapar.',
+        evidence_or_method: 'Standart erken görsel yanıt gecikmesi (V1 ~50-70 ms); kabuk altındaki göze çarpma devreleri (üst kolikulus/pulvinar, burada ayrıca modellenmedi) de bu yakalamaya katkı verir.',
+        tier_reason: 'Standart erken görsel gecikme; araba sürerken ölçülmemiş, genel değer olarak aktarılmış.',
+      },
+      {
+        what_happens: 'MT/V5 nesnenin hareket yönünü ve hızını hızla hesaplar.',
+        plain: 'Hareket görme alanı topun hangi yöne ve ne hızla gittiğini bulur.',
+        why_it_matters: 'Hızlı hareket hesabı, hareketli bir tehlikenin şu an nerede olduğunu değil, birazdan nerede olacağını tahmin etmek için şarttır.',
+        evidence_or_method: 'Primat elektrofizyolojisinde MT/V5’in harekete seçici yanıt gecikmeleri, genellikle 80-120 ms aralığında.',
+        tier_reason: 'Primat MT elektrofizyolojisi, 80-120 ms; insandaki gecikme çıkarsanmıştır.',
+      },
+      {
+        what_happens: 'Dikkat yakalanır ve topa yönelir; bu, kafa derisinin karşı tarafında, yana kaymış bir sinyal olarak görülür.',
+        plain: 'Dikkatin bir anda topa kayar.',
+        why_it_matters: 'Dikkatin bu “kapılması” büyük ölçüde otomatiktir ve bastırması zordur; başka bir şeye odaklanmışken bile ani tehlikelere tepki vermemizi sağlar.',
+        evidence_or_method: 'N2pc ERP bileşeni (dikkatle ilişkili, yana kaymış negatiflik), başlangıçtan kabaca 200-250 ms sonra tepe yapar (Eimer, 1996; Luck ve Hillyard, 1994).',
+        tier_reason: 'İnsanda N2pc ERP’si, 200-250 ms (Luck ve Hillyard, 1994; Eimer, 1996).',
+      },
+      {
+        what_happens: 'Locus coeruleus ani bir noradrenalin patlaması ateşler ve beyin genelinde kortikal devrelerin kazancını yükseltir.',
+        plain: 'Uyanıklık kaynağı beyne kimyasal bir sinyal dalgası yollar; her şeyin sesini açar gibi.',
+        why_it_matters: 'Bu, ani uyanıklık “sarsıntısının” sinirsel temelidir: beynin tamamının kısa bir süre daha tetikte bir moda geçmesi.',
+        evidence_or_method: 'Ani locus coeruleus etkinliğini dikkat/yönelme ve P300 bileşenine bağlayan uyarlanabilir kazanç kuramı (Aston-Jones ve Cohen, 2005, Annual Review of Neuroscience); büyük ölçüde hayvan elektrofizyolojisine dayanır, insan kanıtı daha dolaylıdır (göz bebeği büyümesi, fMRI’dan dolaylı ölçüler).',
+        tier_reason: 'Locus coeruleus kazanç kuramı büyük ölçüde hayvan elektrofizyolojisine dayanır (Aston-Jones ve Cohen, 2005).',
+      },
+      {
+        what_happens: 'Anterior singulat korteks süren eylemi geçersiz kılmaya yardım ederken motor korteks frenlemeyi yürütür.',
+        plain: 'Hata denetim alanı yaptığın şeyi durdurmana yardım eder, hareket alanı da frene basar.',
+        why_it_matters: 'Bu çatışma çözme/geçersiz kılma adımı, artık uygunsuz olan bir eyleme devam etmek yerine hızlı ve uygun bir davranış düzeltmesine izin verir.',
+        evidence_or_method: 'Çatışma deneylerinde ACC’nin eylemi izleme ve geçersiz kılmadaki rolü (Botvinick ve ark., 2001); sürüş simülatörü çalışmaları, fren tepkilerinde salt algının gecikmesinin üstünde ek bir tepki süresi bildirir.',
+        tier_reason: 'Çatışma modeli ve simülatör tepki süreleri; bu adımın 350 ms’si tahminidir.',
+      },
+    ],
+    accuracy_caveats: 'Bu, laboratuvardaki bir dikkat yakalama etkisini gerçek bir sürüş sahnesine uygular. Sık alıntılanan fren tepki süreleri kabaca 0,7-1,5 saniyedir; dolayısıyla bu bölge bölge döküm doğrulanmış bir ayrıştırma değil, bir örnektir.',
+    caveat_plain: 'Bu, laboratuvardaki bir dikkat testini gerçek bir yola uygular. Gerçekte frene basmak yaklaşık bir saniye sürer; yani bu döküm bir örnektir.',
+  },
+  sleep_consolidation: {
+    title: 'Uyku ve anıların pekişmesi',
+    scenario_sentence: 'Akşam sınava çalışıyorsun, uyuyorsun ve ertesi sabah konuyu daha iyi hatırlıyorsun.',
+    steps: [
+      {
+        what_happens: 'Sen çalışırken hipokampus yeni epizodik izleri hızla, çoğu zaman tek bir karşılaşmada bağlar.',
+        plain: 'Sen çalışırken hafıza merkezi öğrendiklerini hızla, çoğu zaman tek seferde saklar.',
+        why_it_matters: 'Bu hızlı bağlama yeteneği yeni olguları dakikalar içinde öğrenmeni sağlar, ama bu taze izler başta kırılgandır ve hipokampusa bağlıdır.',
+        evidence_or_method: 'Tamamlayıcı Öğrenme Sistemleri kuramı (McClelland, McNaughton ve O’Reilly, 1995): hızlı öğrenen hipokampus, yavaş öğrenen neokorteks.',
+        tier_reason: 'Şematik: tamamlayıcı öğrenme sistemleri kuramı; ölçülmüş bir gecikme değil, bir çerçeve.',
+      },
+      {
+        what_happens: 'NREM yavaş dalga uykusunda talamus uyku iğcikleri üretir: duyusal girdiyi dışarıda tutan ~12-15 Hz’lik kısa patlamalar.',
+        plain: 'Derin uykuda aktarma istasyonu kısa etkinlik patlamaları yapar; sesleri ve öteki girdileri dışarıda tutar.',
+        why_it_matters: 'İğciklerin, bellek aktarımı için kortikal ve hipokampal etkinliği eşzamanlamaya yardım eden bir zaman penceresi açtığına inanılıyor.',
+        evidence_or_method: 'Uyku iğciği ile bellek arasındaki ilişkiler Diekelmann ve Born’da (2010, Nature Reviews Neuroscience) derlenmiştir.',
+        tier_reason: 'Şematik: insanda iğcik-bellek ilişkileri gerçek, ama bu aralıklar zamanı göstermez.',
+      },
+      {
+        what_happens: 'Hipokampus keskin dalga dalgacıkları ateşler: günün etkinlik örüntülerini sıkıştırılmış biçimde yeniden oynatan ~150-250 Hz’lik kısa patlamalar.',
+        plain: 'Hafıza merkezi günün etkinliğini hızlandırılmış olarak tekrar tekrar oynatır.',
+        why_it_matters: 'Bu yeniden oynatmanın, günün deneyimlerinin depolanmak üzere tekrar edildiği asıl mekanizma olduğu düşünülüyor: beynin geri kalanına oynatılan hızlandırılmış bir özet.',
+        evidence_or_method: 'Uykuda hipokampusun keskin dalga dalgacıklarıyla yeniden oynatması kemirgenlerde kapsamlı biçimde belgelenmiştir (Wilson ve McNaughton, 1994, Science); insandaki kafa içi kayıt ve fMRI kanıtları da aynı yöne işaret eder.',
+        tier_reason: 'Şematik: yeniden oynatma kemirgenlerde gösterilmiş, insanda kafa içi kanıtlar aynı yönde.',
+      },
+      {
+        what_happens: 'Dalgacıklar kortikal yavaş salınımlara (~1 Hz) ve talamik iğciklere kilitlenir; aktarımın zamanlamasını belirlediği düşünülen üçlü bir eşleşme.',
+        plain: 'Bu tekrarlar yavaş beyin dalgalarıyla ve aktarma istasyonunun patlamalarıyla hizalanır. Bu zamanlamanın anıyı aktarmaya yardım ettiği düşünülüyor.',
+        why_it_matters: 'Bu eşleşmenin kesinliği (dalgacıklar iğciklerin, iğcikler de yavaş salınımların yükselen evrelerinin içinde), bazı çalışmalarda bir gecede ne kadarının akılda kalacağını öngörür.',
+        evidence_or_method: 'Yavaş salınım-iğcik-dalgacık eşleşmesi literatürü (Staresina ve ark., 2015, Nature Neuroscience).',
+        tier_reason: 'Şematik: insanda eşleşme kanıtı var (Staresina ve ark., 2015), ama geçen süre yok.',
+      },
+      {
+        what_happens: 'Tekrar tekrar oynatıldıkça iz neokortikal ağlara yayılır ve hipokampusa daha az dayanır.',
+        plain: 'Birçok tekrardan sonra anı muhtemelen dış katmana yayılır ve hafıza merkezine daha az dayanır.',
+        why_it_matters: 'Bu “sistem pekiştirmesi”, eski anıların hipokampus hasarından neden sağ çıkabildiğini (H.M.’de olduğu gibi), çok yeni anıların ise neden çıkamadığını açıklar.',
+        evidence_or_method: 'Sistem pekiştirmesi kuramı ve hipokampal amnezi hastalarında zamana göre derecelenen geriye dönük amnezi (Squire ve Alvarez, 1995); korteksin hiç tamamen hipokampustan bağımsız hâle gelip gelmediği hâlâ tartışmalıdır (çoklu iz kuramı rakip bir açıklama sunar).',
+        tier_reason: 'Şematik: sistem pekiştirmesi milisaniyeler değil, geceler ve yıllar boyunca sürer.',
+      },
+    ],
+    accuracy_caveats: 'Buradaki tüm değerler geçen süre değil, ŞEMATİK sıra ve aralıktır: pekişme bütün geceler ve sonraki geceler boyunca sürer. REM’in kendine özgü nedensel rolü hâlâ tartışmalıdır ve bilerek dışarıda bırakılmıştır; sistem pekiştirmesi de çoklu iz kuramıyla yarışır.',
+    caveat_plain: 'Bu birçok gece sürer; adımlar yalnızca sırayı gösterir. Anıların hafıza merkezinden hiç bağımsızlaşıp bağımsızlaşmadığı ve rüyaların katkısı hâlâ tartışmalı.',
+  },
+};
+
+/** The one-sentence reason of each timing rule, by "pathway#step#modulator" (see i18nModKey). */
+export const I18N_TRD_MODULATION = {
+  'attention_shift#2#noradrenaline': 'Ani bir locus coeruleus patlaması korteksin kazancını yükseltir; böylece onun sürdüğü parietal dikkat yakalama yanıtı daha erken gelir.',
+  'attention_shift#4#noradrenaline': 'Uyanık olmak fren tepki sürelerini kısaltır, ama sürenin karar verme ile hareket arasında nasıl paylaştığı burada tahminidir.',
+  'making_decision#3#noradrenaline': 'Daha yüksek uyanıklık kanıt birikiminin kazancını artırır; böylece karar eşiği biraz daha erken aşılır.',
+  'recognize_face#1#acetylcholine': 'Asetilkolin duyusal ayarı keskinleştirir ve görme korteksinde sinyal-gürültü oranını iyileştirir.',
+  'recognize_face#2#acetylcholine': 'Dikkatle bağlantılı asetilkolin kazancı, ventral akımda kategoriye seçici yanıtları hızlandırır.',
+  'reading_sentence#1#acetylcholine': 'Aynı keskinleşme, görsel sözcük biçimi adımının tanıdık bir harf dizisine kilitlenmesine yardım eder.',
+  'reading_sentence#0#acetylcholine': 'Asetilkolinin en erken kortikal yanıt üzerindeki etkileri küçüktür ve çoğunlukla hayvan kayıtlarından gelir.',
+  'recall_word#1#cortisol': 'Akut kortizol hipokampusun hatırlamasını güvenilir biçimde bozar; stres altında hatırlamanın takılması bu yüzdendir.',
+  'recall_word#3#cortisol': 'Stres ayrıntılı hatırlamayı basit tanıdıklıktan daha çok vurur; bu yüzden en çok sonraki parietal adım uzar.',
+  'recall_word#4#cortisol': 'Stres altında dilin ucu takılmaları bu sözcük biçimi adımında toplanır, ama gecikme tahminidir.',
+  'making_decision#3#dopamine': 'Striatumdaki dopamin bir eylemin ne kadar gürbüz seçileceğini belirler; bu yüzden düşük düzey seçimin kendisini yavaşlatır.',
+  'making_decision#4#dopamine': 'Düşük nigrostriatal dopamin hareketin başlamasını geciktirir; Parkinson hastalığında görülen bradikinezi budur.',
+  'fear_response#1#gaba': 'Amigdaladaki GABA-A reseptörlerine etki eden benzodiazepinler tehdit yanıtının büyüklüğünü köreltir; bunu bir gecikme saymak verinin ötesine geçen bir tahmindir.',
+  'making_decision#2#gaba': 'Baskılayıcı etkinliği artırmak çalışma belleğini ve çatışma izlemeyi ağırlaştırır; ne kadar ağırlaştırdığını henüz kimse kesin olarak bilmiyor.',
+};

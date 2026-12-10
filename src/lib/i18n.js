@@ -7,6 +7,10 @@
 // reads the stored choice and the browser language. Choosing another language in Settings stores it
 // and reloads the page (see CONTRACTS.md, "Phase 6"). No top-level side effects here.
 import { I18N_TR_SHELL } from './i18n-tr-shell.js';
+import { I18N_TR_PATHWAYS } from './i18n-tr-pathways.js';
+import { I18N_TR_ATLAS } from './i18n-tr-atlas.js';
+import { I18N_TR_GLOSSARY } from './i18n-tr-glossary.js';
+import { I18N_TR_HOW } from './i18n-tr-how.js';
 import { i18nApplyData } from './i18n-data.js';
 
 /** The reader's own choice, 'en' | 'tr'. Written only by the Settings picker. */
@@ -34,7 +38,7 @@ export function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;
@@ -88,6 +92,9 @@ export function i18nN(x, digits = 0) {
   const s = Number(x).toFixed(digits);
   return i18nCur === 'tr' ? s.replace('.', ',') : s;
 }
+
+/** A number already written the English way ("0.17"): the decimal comma in Turkish ("0,17"). */
+export function i18nDec(s) { return i18nCur === 'tr' ? String(s).replace('.', ',') : String(s); }
 
 /** Case changes that know Turkish dotted and dotless i (İ ↔ i, I ↔ ı). */
 export function i18nLower(s) { return String(s).toLocaleLowerCase(i18nCur === 'tr' ? 'tr' : 'en'); }

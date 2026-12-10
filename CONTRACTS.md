@@ -204,10 +204,11 @@ The whole app reads in English or Turkish. English is the source language and th
 | File | Prefix | Role |
 |---|---|---|
 | `src/lib/i18n.js` | `i18n` / `I18N_` | core: the page language, `i18nT` / `i18nTC` / `i18nK` / `i18nTK`, `i18nN`, `i18nLower` / `i18nUpper`, `i18nList`, the first-visit rule `i18nPickLang`, the boot `i18nInit`, the skeleton walker `i18nApplyStatic` (and its pure twin `i18nStaticKeys`), `i18nSetLang`, the Settings picker `i18nSettingsHtml`, the merged dictionary |
-| `src/lib/i18n-data.js` | `i18n` / `I18N_` | the content overlay: the field whitelist `I18N_FIELDS`, the never-overlay list `I18N_NEVER`, `i18nOverlayList`, `i18nApplyData` (display lookups for names, groups and connections arrive with the content passes) |
-| `src/lib/i18n-tr-*.js` | `I18N_TR_` | the Turkish tables: plain object literals keyed by the English text, no calls. `i18n-tr-shell.js` (`I18N_TR_SHELL`) holds the shell; each content area adds its own file, and the core merges every table in `i18nDict()` |
+| `src/lib/i18n-data.js` | `i18n` / `I18N_` | the content overlay: the field whitelist `I18N_FIELDS`, the never-overlay list `I18N_NEVER`, `i18nOverlayList`, `i18nApplyData` (lays the Turkish over REGIONS, PATHWAYS, MODULATION, NEUROMOD_UI and ACCURACY_PITFALLS once at boot, Turkish only), and the display lookups for fields that are never overlaid: `i18nRegionName`, `i18nPlainName`, `i18nGroup`, `i18nConn`, `i18nRegionKeywords` (Atlas search), `i18nGlossary`, `i18nNeuroConfidence`, `i18nModName`, `i18nPreset`, `i18nModelNote` |
+| `src/lib/i18n-tr-*.js` | `I18N_TR_` / `I18N_TRD_` | the Turkish tables: plain object literals, no calls. `I18N_TR_*` are dictionaries keyed by the English text (`I18N_TR_SHELL`, `I18N_TR_PATHWAYS`, `I18N_TR_ATLAS`, `I18N_TR_GLOSSARY`, `I18N_TR_HOW`) and the core merges every one in `i18nDict()`. `I18N_TRD_*` are data tables keyed by id (region id, pathway id, `pathway#step#modulator`, glossary English term, modulator key, preset key) and read only by `i18n-data.js`; the `D` keeps them out of the dictionary checks. Files: `i18n-tr-shell.js`, `-regions.js`, `-pathways.js`, `-atlas.js`, `-glossary.js`, `-how.js` |
 | `src/styles/05-i18n.css` | `.i18n-*` | the language picker |
 | `tests/i18n.test.mjs` | — | core, first-visit rule, literal lint, coverage, placeholder and markup parity, typography, overlay whitelist, the shell in Turkish |
+| `tests/i18n-tr-content.test.mjs` | — | the data tables: every id covered, only whitelisted fields, equal array lengths, plain-layer lengths and abbreviations, plain names fit the 110 px label, typography, hedges kept, the Turkish overlay in the bundle leaves every field code reads unchanged, Turkish glossary linking with suffixes |
 
 The i18n files live in `src/lib/` (first in the bundle, already in every directory list), so neither `build.py` nor the test helpers change.
 
@@ -224,7 +225,8 @@ The i18n files live in `src/lib/` (first in the bundle, already in every directo
 4. Never call `i18nT` at module top level (it would always give English): a top-level table marks its literals with `i18nK('…')` and is translated where it is read with `i18nTK(value)`. Use `i18nTC('context', 'Off')` only when one short English word needs two Turkish words.
 5. Never pass an LLM prompt through `i18nT`; prompts take a language argument instead.
 6. Text that code compares or parses (region `name`, `group`, `key_connections`, glossary `term`, `NEUROMOD_DEFS.confidence`, any `modulator`, stored ids such as the Leitner slugs) stays English; translate it where it is shown.
-7. Turkish style: plain everyday words first and the science word second where the English does the same, the informal "sen", established terms (hipokampus, amigdala, sinaps, nöron, dopamin…), ç ğ ı İ ö ş ü everywhere, ’ before a suffix (Broca’nın), decimal comma (`i18nN`), hedges kept as hedges.
+7. Data text (a region's `plain`, a step's `what_happens`, …) is not wrapped: add it to the `I18N_TRD_*` table for that data, keyed by id, and only for fields in `I18N_FIELDS`. A new data id without a Turkish entry fails `i18n-tr-content.test.mjs`.
+8. Turkish style: plain everyday words first and the science word second where the English does the same, the informal "sen", established terms (hipokampus, amigdala, sinaps, nöron, dopamin…), ç ğ ı İ ö ş ü everywhere, ’ before a suffix (Broca’nın), decimal comma (`i18nN`), hedges kept as hedges.
 
 Text that describes the brain still follows `scene.anatomy`, in both languages. Strings that live in `src/brain/` (the loading note, the credit summary and its lines, the schematic-brain notes in `scene.js`) are still English: whoever next edits those files routes them through `i18nT` and adds the Turkish keys in the same commit.
 
