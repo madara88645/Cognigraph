@@ -23,11 +23,17 @@ import { CORTICAL_IDS } from './parcellation.js';
 // is panned along the camera's screen-RIGHT axis by BRAIN_HOME_PAN, which slides the brain
 // LEFT until the frontal pole clears the panel. On narrow / portrait screens brainHomePose()
 // drops that pan, backs off until the whole brain fits the WIDTH, and lifts the brain into the
-// top half, which is what the bottom sheet leaves free.
+// top half, which is what the bottom sheet leaves free. Where the side panel is still a left
+// column (a portrait tablet, wider than BRAIN_SHEET_MAX_W) it fits the strip right of the panel.
 const BRAIN_HOME_POS = [4.038, 0.992, 1.569];
 const BRAIN_HOME_TARGET = [0.009, -0.17, -0.065];
 const BRAIN_HOME_PAN = 0.064;
 const BRAIN_HOVER_HZ = 30;
+// Layout facts the narrow home pose needs (src/styles/00-base.css): up to 760 px wide the side
+// panel is an overlay sheet; above that it is a column of --panel-w (290 px up to 1000 px wide,
+// 340 px above) starting 12 px from the left edge, plus a 12 px gap before the free canvas.
+const BRAIN_SHEET_MAX_W = 760;
+function brainPanelClearPx(cssW) { return (cssW > 1000 ? 340 : 290) + 24; }
 
 // Deep structures are lit, not self-lit, until you touch them. Selection adds a modest
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
@@ -104,6 +110,8 @@ const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
 const BRAIN_MEDIAL_PATCH = 0.5;
 // Mean downward normal above which a patch over the cerebellum counts as hidden too.
 const BRAIN_VENTRAL_PATCH = 0.45;
+// Mean backward-facing normal above which a patch counts as hidden too (see the loop below).
+const BRAIN_POSTERIOR_PATCH = 0.35;
 
 // Folia drawn on the atlas cerebellum: grooves per full turn round the folia axis.
 const BRAIN_FOLIA_COUNT = 130;
@@ -482,12 +490,15 @@ export async function createScene(canvas, opts = {}) {
     const nrm = h.geometry.attributes.normal;
     for (const [id, list] of h.patchVerts) {
       if (!list.length) continue;
-      let sum = 0, down = 0;
+      let sum = 0, down = 0, back = 0;
       for (let k = 0; k < list.length; k++) {
         if (med) sum += med.getX(list[k]);
-        if (nrm) down -= nrm.getY(list[k]);
+        if (nrm) { down -= nrm.getY(list[k]); back -= nrm.getZ(list[k]); }
       }
       if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+      // A patch that faces the back of the head (V1 on the atlas brain: the occipital pole and
+      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps.
+      if (nrm && back / list.length > BRAIN_POSTERIOR_PATCH) deepIds.add(id);
       const c = h.patchCentroid.get(id);
       if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
         const w = h.mesh.localToWorld(c.clone());
@@ -1066,7 +1077,14 @@ export async function createScene(canvas, opts = {}) {
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const tanH = tanV * Math.max(0.2, aspect);
     const d0 = pos.distanceTo(target);
-    const d = Math.min(controls.maxDistance - 0.5, Math.max(d0, 1.42 / tanH));
+    // Tablet portrait (and other narrow-but-not-phone windows): the side panel is still a
+    // column on the left, not a bottom sheet, so fit the brain into the strip to its right
+    // and centre it there instead of hiding the frontal lobe under the list.
+    const cssW = canvas.clientWidth || window.innerWidth || 0;
+    const blocked = cssW > BRAIN_SHEET_MAX_W ? brainPanelClearPx(cssW) : 0;
+    const free = blocked > 0 ? Math.max(0.4, (cssW - blocked) / cssW) : 1;
+    const d = Math.min(controls.maxDistance - 0.5, Math.max(d0, 1.42 / (tanH * free)));
+    if (blocked > 0) shift.addScaledVector(right, -(blocked / cssW) * d * tanH);  // brain right by half the panel
     if (aspect < 0.8) shift.addScaledVector(up, -0.33 * d * tanV);     // brain into the top half
     target.add(shift);
     pos.copy(target).addScaledVector(fwd, -d);
@@ -1150,7 +1168,8 @@ export async function createScene(canvas, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
-    const wide = camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall');
+    const wide = (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
+      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W ? '+panel' : '');
     if (atHome && !fly && wide !== lastAspectWide) {
       const home = brainHomePose(camera.aspect);
       camera.position.copy(home.pos); controls.target.copy(home.target);
@@ -1262,9 +1281,23 @@ export async function createScene(canvas, opts = {}) {
         if (camDir.lengthSq() < 1e-6) camDir.set(0, 0.4, 1);
         camDir.normalize();
       }
+      const d = Math.min(controls.maxDistance, dist);
+      // On a tall screen the bottom card covers the lower half, so aim a little BELOW the
+      // region: it then lands in the top half, where the home pose puts the brain too.
+      // Where the side panel is still a left column on a narrow window (portrait tablet), aim
+      // left of the region too, so it lands in the middle of the strip the panel leaves free.
+      if (camera.aspect < 1.15) {
+        const fwd = camDir.clone().negate();
+        const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
+        const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+        const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const cssW = canvas.clientWidth || window.innerWidth || 0;
+        if (cssW > BRAIN_SHEET_MAX_W) p.addScaledVector(right, -(brainPanelClearPx(cssW) / cssW) * d * tanV * camera.aspect);
+        if (camera.aspect < 0.8) p.addScaledVector(up, -0.33 * d * tanV);
+      }
       brainNoteInteraction();
       atHome = false;
-      brainStartFly(p.clone().add(camDir.multiplyScalar(Math.min(controls.maxDistance, dist))), p, duration, options.ease);
+      brainStartFly(p.clone().add(camDir.multiplyScalar(d)), p, duration, options.ease);
     },
 
     /**

@@ -1,6 +1,6 @@
 # CogniGraph
 
-An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph). One HTML file, no backend; an LLM key is optional.
+An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph). One HTML page plus one brain-model file, no backend; an LLM key is optional.
 
 - **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation), one step at a time: each step names the brain areas in everyday words ("Face area", "Memory hub") with one plain sentence, you press *Next step* when you are ready, and ▶ plays at reading pace. The science names, timings and evidence are one click away under "More".
 - **Atlas** — 28 regions (13 cortical patches + 15 modelled structures), each with a one-line everyday description; function, connections, what breaks when damaged and famous cases sit under "More". *Switch off regions* lets you knock regions out.
@@ -13,13 +13,15 @@ An interactive, fully client-side 3D brain for learning cognitive neuroscience (
 
 First visit shows a skippable *Start here* card (remembered as `cg.welcome.v1`; About → "Show the start screen again"). Rendering quality and the see-through slider live under the eye button. On phones the six modes sit in one dropdown.
 
+**The brain model.** The shape of the brain comes from two open brain atlases, 3D maps made from scans of real human brains (see *Credits* below; a small credit line over the brain opens to the full citation). On it sit 28 simplified teaching regions in invented colours: 13 areas on the outer layer and 15 deeper parts. The outer layer is solid until a deep part matters, then it turns into a see-through "glass" shell. If the model cannot load (for example when only `index.html` is copied somewhere), the app falls back to a simpler brain drawn by code and says so in its credit line and in How it works → Rendering.
+
 Every technical term is clickable, and the **How it works** drawer (?) separates physiology from metaphor.
 
 > Educational simulation. Not medical software. Regions are simplified hubs, not the whole story.
 
 ## Run
 
-Open `dist/index.html` in a browser (needs internet for Three.js from jsdelivr and fonts), or serve `dist/`:
+Open `dist/index.html` in a browser (needs internet for Three.js from jsdelivr and fonts), or serve `dist/`. Keep `dist/brain-mesh.js` next to it: that file is the brain model (about 1.8 MB). Without it you get the fallback brain.
 
 ```bash
 python3 -m http.server 8765 --directory dist
@@ -27,7 +29,7 @@ python3 -m http.server 8765 --directory dist
 
 ## Develop
 
-Source lives in `src/` as small ES modules; `build.py` (stdlib only) concatenates them into the single `dist/index.html`.
+Source lives in `src/` as small ES modules; `build.py` (stdlib only) concatenates them into `dist/index.html` and writes the brain model from `src/assets/brain-mesh.bin` to `dist/brain-mesh.js`. Both files are committed, and CI fails if either differs from a fresh build. `tools/bake_brain.py` is the offline script that made the mesh from the atlases; you do not need it to build.
 
 ```bash
 python3 build.py && node --test 'tests/*.test.mjs'

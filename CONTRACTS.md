@@ -1,7 +1,7 @@
 # CogniGraph v2 (codename NeuroScope) — module contracts & working rules
 
 Read this before touching anything. The orchestrator owns the skeleton; two workers own disjoint files.
-The deliverable is ONE file: `dist/index.html`, produced by `python3 build.py` from `src/`.
+The deliverable is `dist/index.html` (the whole app in one file) plus one data file next to it, `dist/brain-mesh.js` (the anatomical brain mesh); `python3 build.py` produces both from `src/`. Without `brain-mesh.js` the app still runs, on the procedural brain.
 
 ## Build model (why the code looks the way it does)
 - `build.py` concatenates `src/head.html` → `<style>` (all `src/styles/*.css`, sorted) → `src/body.html`
@@ -88,6 +88,8 @@ The fallback is silent from our code: at most one `console.warn`, never a `conso
 | `src/assets/brain-mesh.bin` | — | the baked binary (not JS; only `build.py` reads it) |
 
 **Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, under the top bar on the right, in every mode and at every width; it opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
+
+**Words about the brain follow `scene.anatomy` too.** Any text that describes how the brain itself was made (the Atlas intro card's "More about this model", the insula and approximated-region notes in Atlas region cards, the Rendering drawer tab, which `main.js` registers with `atlasRegisterRenderingTab(app.scene.anatomy)`) has an `'atlas'` wording (shape from open atlases of real brains, colours are simplified teaching regions, V4 / MT/V5 / FFA approximate, locus coeruleus an enlarged hand-placed marker) and a `'procedural'` wording (drawn by code, proportional, not MNI). Do not write "not scanned" or "drawn by code" anywhere that shows with the atlas brain.
 
 **Other scene additions.** `scene.setRegionTint(0..1 | 'atlas' | 'quiet')` sets how strongly the 13 cortical patches are coloured at rest (`main.js` asks for 'atlas' in the Atlas and 'quiet' elsewhere). `scene.creditElement` is the credit node. Cortex picking uses a uniform triangle grid (`brainBuildTriGrid`), not three's per-triangle `Mesh.raycast`.
 

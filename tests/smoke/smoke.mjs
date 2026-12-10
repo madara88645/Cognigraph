@@ -21,7 +21,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = path.join(ROOT, 'dist', 'index.html');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// macOS Chrome by default; set CG_CHROME to another Chrome/Chromium binary (e.g. Playwright's) elsewhere.
+const CHROME = process.env.CG_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const HTTP_PORT = 8799;
 const CDP_PORT = 9789;
 const BOOT_TIMEOUT_MS = 30000;
@@ -276,9 +277,12 @@ async function runSuite(page, label) {
     document.querySelector('#pw-list .pw-item').click();
     await window.__smoke.frames(2);
     document.getElementById('tl-play').click();
-    await window.__smoke.sleep(13000);
-    const active = document.querySelector('#pw-steps .pw-step.active');
-    const i = active ? parseInt(active.dataset.step, 10) : -1;
+    // wait 13 s of APP time, not wall time: the app caps each frame at 0.1 s, so on a software
+    // renderer (a few frames a second) 13 wall seconds are only 2-3 app seconds
+    const t0 = window.NeuroScope.time, wall0 = Date.now();
+    const stepNow = () => { const a = document.querySelector('#pw-steps .pw-step.active'); return a ? parseInt(a.dataset.step, 10) : -1; };
+    while (stepNow() < 1 && window.NeuroScope.time - t0 < 13 && Date.now() - wall0 < 55000) await window.__smoke.sleep(250);
+    const i = stepNow();
     document.getElementById('tl-play').click();
     await window.__smoke.frames(2);
     if (i < 1) throw new Error('playback did not advance on its own (step ' + i + ')');

@@ -676,8 +676,18 @@ function nsDiscAnchor() {
   try {
     if (panel && !panel.classList.contains('collapsed')) left = panel.getBoundingClientRect().right;
   } catch (err) { /* fall back to the gutter */ }
-  const x = Math.min(left + NS_DISC_GAP, W * 0.42);
-  const y = H * NS_DISC_Y;
+  let x = Math.min(left + NS_DISC_GAP, W * 0.42);
+  let y = H * NS_DISC_Y;
+  if (W <= 760) {
+    // Phones: the side panel is an overlay (not a column) and the Explain card is a bottom sheet
+    // that covers 78 % down. Sit at the left edge, just above the card, so the disc stays seen.
+    const r = (NS_DISC_FRAC * H) / 2;
+    x = 12 + r + 8;
+    const ex = document.getElementById('explain-panel');
+    let top = H;
+    try { if (ex && !ex.hidden) { const b = ex.getBoundingClientRect(); if (b.height > 0) top = b.top; } } catch (err) { /* keep H */ }
+    y = Math.max(H * 0.3, Math.min(y, top - r - 14));
+  }
   return { x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 };
 }
 

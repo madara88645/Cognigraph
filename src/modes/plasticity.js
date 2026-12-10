@@ -738,6 +738,20 @@ function plasHighlight(pg) {
   for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
+/**
+ * The end card shows every link of the story, so every region the story touches stays in focus.
+ * (Clearing the highlights here would leave the see-through brain showing ALL deep structures in
+ * their own colours, a rainbow that has nothing to do with the story.)
+ */
+function plasHighlightStory() {
+  const sc = plas.app && plas.app.scene;
+  if (!sc) return;
+  sc.clearHighlights();
+  const ids = new Set();
+  for (const l of (plas.scen && plas.scen.links) || []) { ids.add(l.from); ids.add(l.to); }
+  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
+}
+
 /** The strip of the view the story card leaves free: {top, bottom, h} in px (bottom = the card's top). */
 function plasFreeBand() {
   const H = (typeof window !== 'undefined' && window.innerHeight) || 900;
@@ -925,7 +939,7 @@ function plasFinish() {
   plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
   plvSetAllActivity(0.35);
   plasTags(null, true);
-  if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
+  if (plas.app && plas.app.scene) { plasHighlightStory(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
   plasRenderCard();
   if (plasFrameStale()) plasFrame(false);   // the end card is taller: keep the regions above it
   plasRefreshDetails();

@@ -687,6 +687,8 @@ export function plvSetTags(list) {
     if (t) old.delete(d.key);
     else {
       const el = document.createElement('span');
+      // hidden until plvUpdateTags has placed it: unplaced, it would flash in the top-left corner
+      el.style.visibility = 'hidden';
       box.appendChild(el);
       t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
     }

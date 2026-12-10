@@ -158,7 +158,7 @@ function howMetaphor() {
     <ul>
       <li>The 150 neurons are a generic toy population, not any named circuit.</li>
       <li>Nothing in the raster is an amygdala, a memory, a decision or a feeling.</li>
-      <li>The 3D brain is a schematic solid, not an anatomical scan.</li>
+      <li>The 3D brain shows where the parts sit, not what a real brain is doing: its lights come from the teaching model, never from a measurement.</li>
     </ul>
     <details class="how-fold">
       <summary>Misconceptions this project tries not to repeat (${ACCURACY_PITFALLS.length})</summary>

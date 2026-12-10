@@ -34,7 +34,7 @@ async function boot() {
   if (typeof initGlossary === 'function') initGlossary(app);
   // drawer tabs are registered at boot so the ? button shows all of them before any mode has been visited
   // (all files share one module scope after the build, so plain identifiers resolve; typeof guards keep stubs harmless)
-  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(); } catch (e) { console.warn('rendering tab', e); }
+  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(app.scene.anatomy); } catch (e) { console.warn('rendering tab', e); }
   try { if (typeof registerHowTabs === 'function') registerHowTabs(); } catch (e) { console.warn('how tabs', e); }
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
   try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }

@@ -1911,7 +1911,7 @@ function howMetaphor() {
     <ul>
       <li>The 150 neurons are a generic toy population, not any named circuit.</li>
       <li>Nothing in the raster is an amygdala, a memory, a decision or a feeling.</li>
-      <li>The 3D brain is a schematic solid, not an anatomical scan.</li>
+      <li>The 3D brain shows where the parts sit, not what a real brain is doing: its lights come from the teaching model, never from a measurement.</li>
     </ul>
     <details class="how-fold">
       <summary>Misconceptions this project tries not to repeat (${ACCURACY_PITFALLS.length})</summary>
@@ -7644,11 +7644,17 @@ function regionIdForDirection(dir, side = 'right') {
 // is panned along the camera's screen-RIGHT axis by BRAIN_HOME_PAN, which slides the brain
 // LEFT until the frontal pole clears the panel. On narrow / portrait screens brainHomePose()
 // drops that pan, backs off until the whole brain fits the WIDTH, and lifts the brain into the
-// top half, which is what the bottom sheet leaves free.
+// top half, which is what the bottom sheet leaves free. Where the side panel is still a left
+// column (a portrait tablet, wider than BRAIN_SHEET_MAX_W) it fits the strip right of the panel.
 const BRAIN_HOME_POS = [4.038, 0.992, 1.569];
 const BRAIN_HOME_TARGET = [0.009, -0.17, -0.065];
 const BRAIN_HOME_PAN = 0.064;
 const BRAIN_HOVER_HZ = 30;
+// Layout facts the narrow home pose needs (src/styles/00-base.css): up to 760 px wide the side
+// panel is an overlay sheet; above that it is a column of --panel-w (290 px up to 1000 px wide,
+// 340 px above) starting 12 px from the left edge, plus a 12 px gap before the free canvas.
+const BRAIN_SHEET_MAX_W = 760;
+function brainPanelClearPx(cssW) { return (cssW > 1000 ? 340 : 290) + 24; }
 
 // Deep structures are lit, not self-lit, until you touch them. Selection adds a modest
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
@@ -7725,6 +7731,8 @@ const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
 const BRAIN_MEDIAL_PATCH = 0.5;
 // Mean downward normal above which a patch over the cerebellum counts as hidden too.
 const BRAIN_VENTRAL_PATCH = 0.45;
+// Mean backward-facing normal above which a patch counts as hidden too (see the loop below).
+const BRAIN_POSTERIOR_PATCH = 0.35;
 
 // Folia drawn on the atlas cerebellum: grooves per full turn round the folia axis.
 const BRAIN_FOLIA_COUNT = 130;
@@ -8103,12 +8111,15 @@ async function createScene(canvas, opts = {}) {
     const nrm = h.geometry.attributes.normal;
     for (const [id, list] of h.patchVerts) {
       if (!list.length) continue;
-      let sum = 0, down = 0;
+      let sum = 0, down = 0, back = 0;
       for (let k = 0; k < list.length; k++) {
         if (med) sum += med.getX(list[k]);
-        if (nrm) down -= nrm.getY(list[k]);
+        if (nrm) { down -= nrm.getY(list[k]); back -= nrm.getZ(list[k]); }
       }
       if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+      // A patch that faces the back of the head (V1 on the atlas brain: the occipital pole and
+      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps.
+      if (nrm && back / list.length > BRAIN_POSTERIOR_PATCH) deepIds.add(id);
       const c = h.patchCentroid.get(id);
       if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
         const w = h.mesh.localToWorld(c.clone());
@@ -8687,7 +8698,14 @@ async function createScene(canvas, opts = {}) {
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const tanH = tanV * Math.max(0.2, aspect);
     const d0 = pos.distanceTo(target);
-    const d = Math.min(controls.maxDistance - 0.5, Math.max(d0, 1.42 / tanH));
+    // Tablet portrait (and other narrow-but-not-phone windows): the side panel is still a
+    // column on the left, not a bottom sheet, so fit the brain into the strip to its right
+    // and centre it there instead of hiding the frontal lobe under the list.
+    const cssW = canvas.clientWidth || window.innerWidth || 0;
+    const blocked = cssW > BRAIN_SHEET_MAX_W ? brainPanelClearPx(cssW) : 0;
+    const free = blocked > 0 ? Math.max(0.4, (cssW - blocked) / cssW) : 1;
+    const d = Math.min(controls.maxDistance - 0.5, Math.max(d0, 1.42 / (tanH * free)));
+    if (blocked > 0) shift.addScaledVector(right, -(blocked / cssW) * d * tanH);  // brain right by half the panel
     if (aspect < 0.8) shift.addScaledVector(up, -0.33 * d * tanV);     // brain into the top half
     target.add(shift);
     pos.copy(target).addScaledVector(fwd, -d);
@@ -8771,7 +8789,8 @@ async function createScene(canvas, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
-    const wide = camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall');
+    const wide = (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
+      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W ? '+panel' : '');
     if (atHome && !fly && wide !== lastAspectWide) {
       const home = brainHomePose(camera.aspect);
       camera.position.copy(home.pos); controls.target.copy(home.target);
@@ -8883,9 +8902,23 @@ async function createScene(canvas, opts = {}) {
         if (camDir.lengthSq() < 1e-6) camDir.set(0, 0.4, 1);
         camDir.normalize();
       }
+      const d = Math.min(controls.maxDistance, dist);
+      // On a tall screen the bottom card covers the lower half, so aim a little BELOW the
+      // region: it then lands in the top half, where the home pose puts the brain too.
+      // Where the side panel is still a left column on a narrow window (portrait tablet), aim
+      // left of the region too, so it lands in the middle of the strip the panel leaves free.
+      if (camera.aspect < 1.15) {
+        const fwd = camDir.clone().negate();
+        const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
+        const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+        const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const cssW = canvas.clientWidth || window.innerWidth || 0;
+        if (cssW > BRAIN_SHEET_MAX_W) p.addScaledVector(right, -(brainPanelClearPx(cssW) / cssW) * d * tanV * camera.aspect);
+        if (camera.aspect < 0.8) p.addScaledVector(up, -0.33 * d * tanV);
+      }
       brainNoteInteraction();
       atHome = false;
-      brainStartFly(p.clone().add(camDir.multiplyScalar(Math.min(controls.maxDistance, dist))), p, duration, options.ease);
+      brainStartFly(p.clone().add(camDir.multiplyScalar(d)), p, duration, options.ease);
     },
 
     /**
@@ -10328,9 +10361,7 @@ function atlasRegionCard(r, app) {
     damageOnCard ? '' : damage,
     r.lesion_plain && r.lesion_effects ? `<p class="more-h">Damage, in science words</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
     r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
-    r.id === 'insula'
-      ? '<p class="muted">Drawing note: the insula is shown here as a small exposed patch. In a real brain it is completely buried inside the lateral sulcus, hidden by the frontal, parietal and temporal opercula.</p>'
-      : '',
+    atlasDrawingNote(r, app),
     '</details>',
   ].join('');
   explain({
@@ -10359,6 +10390,27 @@ function atlasLesionCard(r, app) {
   });
 }
 
+/** True when the brain on screen is the atlas-derived mesh, not the procedural fallback. */
+function atlasIsRealShape(app) { return !!(app && app.scene && app.scene.anatomy === 'atlas'); }
+
+// What is approximate about one region's drawing, in the region card's "More". The wording
+// follows the brain on screen: the atlas mesh and the procedural fallback differ.
+const ATLAS_APPROX_NOTES = {
+  v4: 'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).',
+  mt_v5: 'MT/V5 has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
+  ffa: 'The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
+  locus_coeruleus: 'The locus coeruleus is a few millimetres long and neither atlas labels it, so it is an enlarged marker placed by hand in the brainstem.',
+};
+function atlasDrawingNote(r, app) {
+  if (atlasIsRealShape(app)) {
+    if (r.id === 'insula') return '<p class="muted">Where it is: the insula is buried inside a deep fold at the side of the brain (the lateral sulcus), hidden by the lobes around it. That is why the outer layer turns see-through to show it.</p>';
+    return ATLAS_APPROX_NOTES[r.id] ? `<p class="muted">Drawing note: ${ATLAS_APPROX_NOTES[r.id]}</p>` : '';
+  }
+  return r.id === 'insula'
+    ? '<p class="muted">Drawing note: the insula is shown here as a small exposed patch. In a real brain it is completely buried inside the lateral sulcus, hidden by the frontal, parietal and temporal opercula.</p>'
+    : '';
+}
+
 function atlasIntroCard(app) {
   explain({
     title: 'Explore the brain',
@@ -10368,7 +10420,9 @@ function atlasIntroCard(app) {
       '<div class="note">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
       '<details class="more"><summary>More about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
-      '<p class="muted">Positions are proportionally plausible, not MNI coordinates. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
+      atlasIsRealShape(app)
+        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is an enlarged marker placed by hand, because it is too small to see. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
+        : '<p class="muted">This is the simple fallback brain, drawn by code: positions are proportionally plausible, not MNI coordinates. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
       '</details>',
     ].join(''),
   });
@@ -10435,7 +10489,7 @@ const AtlasMode = {
   accent: 0xa98ef2,
 
   enter(app) {
-    atlasRegisterRenderingTab();
+    atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
       `<div class="panel-sub">${REGIONS.length} parts of the brain. Click one to see what it does.</div>`,
@@ -10546,12 +10600,24 @@ const AtlasMode = {
 
 /* ------------------------------------------------ "How this works" drawer tab */
 
-function atlasRegisterRenderingTab() {
-  registerDrawerTab('rendering', 'Rendering', [
+function atlasRegisterRenderingTab(anatomy) {
+  registerDrawerTab('rendering', 'Rendering', anatomy === 'atlas' ? [
     '<ul>',
+    '<li><strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.</li>',
+    '<li><strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.</li>',
+    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is an enlarged marker placed by hand.</li>',
+    '<li><strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.</li>',
+    '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
+    '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
+    '<li><strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.</li>',
+    '</ul>',
+    '<p class="muted">If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.</p>',
+  ].join('') : [
+    '<ul>',
+    '<li><strong>This is the simple fallback brain.</strong> The model made from real brain scans could not load (or <code>?brain=procedural</code> is in the address), so this one is used instead.</li>',
     '<li><strong>Nothing here was scanned.</strong> Every surface is drawn by code when the page opens — about 108,000 triangles of spheres, tubes and one lathe-turned stem.</li>',
     '<li><strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.</li>',
-    '<li><strong>The outer surface is see-through</strong> so you can look inside it. The <strong>Cortex</strong> slider decides how see-through.</li>',
+    '<li><strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.</li>',
     '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
     '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
     '<li><strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.</li>',
@@ -11973,8 +12039,18 @@ function nsDiscAnchor() {
   try {
     if (panel && !panel.classList.contains('collapsed')) left = panel.getBoundingClientRect().right;
   } catch (err) { /* fall back to the gutter */ }
-  const x = Math.min(left + NS_DISC_GAP, W * 0.42);
-  const y = H * NS_DISC_Y;
+  let x = Math.min(left + NS_DISC_GAP, W * 0.42);
+  let y = H * NS_DISC_Y;
+  if (W <= 760) {
+    // Phones: the side panel is an overlay (not a column) and the Explain card is a bottom sheet
+    // that covers 78 % down. Sit at the left edge, just above the card, so the disc stays seen.
+    const r = (NS_DISC_FRAC * H) / 2;
+    x = 12 + r + 8;
+    const ex = document.getElementById('explain-panel');
+    let top = H;
+    try { if (ex && !ex.hidden) { const b = ex.getBoundingClientRect(); if (b.height > 0) top = b.top; } } catch (err) { /* keep H */ }
+    y = Math.max(H * 0.3, Math.min(y, top - r - 14));
+  }
   return { x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 };
 }
 
@@ -14132,6 +14208,8 @@ function plvSetTags(list) {
     if (t) old.delete(d.key);
     else {
       const el = document.createElement('span');
+      // hidden until plvUpdateTags has placed it: unplaced, it would flash in the top-left corner
+      el.style.visibility = 'hidden';
       box.appendChild(el);
       t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
     }
@@ -15529,6 +15607,20 @@ function plasHighlight(pg) {
   for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
+/**
+ * The end card shows every link of the story, so every region the story touches stays in focus.
+ * (Clearing the highlights here would leave the see-through brain showing ALL deep structures in
+ * their own colours, a rainbow that has nothing to do with the story.)
+ */
+function plasHighlightStory() {
+  const sc = plas.app && plas.app.scene;
+  if (!sc) return;
+  sc.clearHighlights();
+  const ids = new Set();
+  for (const l of (plas.scen && plas.scen.links) || []) { ids.add(l.from); ids.add(l.to); }
+  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
+}
+
 /** The strip of the view the story card leaves free: {top, bottom, h} in px (bottom = the card's top). */
 function plasFreeBand() {
   const H = (typeof window !== 'undefined' && window.innerHeight) || 900;
@@ -15716,7 +15808,7 @@ function plasFinish() {
   plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
   plvSetAllActivity(0.35);
   plasTags(null, true);
-  if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
+  if (plas.app && plas.app.scene) { plasHighlightStory(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
   plasRenderCard();
   if (plasFrameStale()) plasFrame(false);   // the end card is taller: keep the regions above it
   plasRefreshDetails();
@@ -16848,7 +16940,7 @@ async function boot() {
   if (typeof initGlossary === 'function') initGlossary(app);
   // drawer tabs are registered at boot so the ? button shows all of them before any mode has been visited
   // (all files share one module scope after the build, so plain identifiers resolve; typeof guards keep stubs harmless)
-  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(); } catch (e) { console.warn('rendering tab', e); }
+  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(app.scene.anatomy); } catch (e) { console.warn('rendering tab', e); }
   try { if (typeof registerHowTabs === 'function') registerHowTabs(); } catch (e) { console.warn('how tabs', e); }
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
   try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
