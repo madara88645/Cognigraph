@@ -10549,7 +10549,7 @@ const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
  * Modes that open with the side panel folded. A mode is listed here only once its card carries a
  * visible "open the panel" link on every width; unlisted modes keep opening the panel on desktop.
  */
-const UI_PANEL_FOLD = { atlas: true, scenario: true, neurons: true };
+const UI_PANEL_FOLD = { pathways: true, atlas: true, scenario: true, neurons: true };
 /** What the ☰ opens in each mode (its aria-label and title). */
 const UI_PANEL_LABEL = { pathways: 'All moments', atlas: 'All 28 parts', neurons: 'All controls', scenario: 'Examples & settings', plasticity: 'Details' };
 /** The reader's own panel choice per folded mode, 'open' | 'closed'; desktop widths only. */
@@ -13765,7 +13765,6 @@ function pwRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Pathways</div>
-    <div class="panel-sub">Pick a moment, then step through it at your own pace.</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${measure}`);
@@ -14138,7 +14137,8 @@ function pwTogglePlay() {
 }
 
 function pwIntro() {
-  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop).
+  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop);
+  // on desktop the card's "All moments" link opens the folded panel with the list.
   const picks = PATHWAYS.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
   explain({
     title: 'Watch a moment, step by step',
@@ -14146,6 +14146,7 @@ function pwIntro() {
       <p class="pw-lede">Pick an everyday moment. Each step lights up one part of the brain and says, in plain
       words, what it does. You move on when you are ready.</p>
       <div class="pw-picks">${picks}</div>
+      <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>All moments</button>${uiPanelHintHtml('pathways')}</div>
       <div class="note pw-caveat">Teaching sequences, not recordings. A lit area is a major hub, not the whole
       story, and the times are rough averages.</div>
       <details class="more">

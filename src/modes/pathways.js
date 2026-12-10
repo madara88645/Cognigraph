@@ -8,7 +8,7 @@ import { registerHowTabs } from '../data/howitworks.js';
 import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
-import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone } from '../ui/panels.js';
+import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
@@ -389,7 +389,6 @@ function pwRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Pathways</div>
-    <div class="panel-sub">Pick a moment, then step through it at your own pace.</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${measure}`);
@@ -762,7 +761,8 @@ function pwTogglePlay() {
 }
 
 function pwIntro() {
-  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop).
+  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop);
+  // on desktop the card's "All moments" link opens the folded panel with the list.
   const picks = PATHWAYS.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
   explain({
     title: 'Watch a moment, step by step',
@@ -770,6 +770,7 @@ function pwIntro() {
       <p class="pw-lede">Pick an everyday moment. Each step lights up one part of the brain and says, in plain
       words, what it does. You move on when you are ready.</p>
       <div class="pw-picks">${picks}</div>
+      <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>All moments</button>${uiPanelHintHtml('pathways')}</div>
       <div class="note pw-caveat">Teaching sequences, not recordings. A lit area is a major hub, not the whole
       story, and the times are rough averages.</div>
       <details class="more">

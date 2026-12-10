@@ -18,7 +18,7 @@ const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
  * Modes that open with the side panel folded. A mode is listed here only once its card carries a
  * visible "open the panel" link on every width; unlisted modes keep opening the panel on desktop.
  */
-const UI_PANEL_FOLD = { atlas: true, scenario: true, neurons: true };
+const UI_PANEL_FOLD = { pathways: true, atlas: true, scenario: true, neurons: true };
 /** What the ☰ opens in each mode (its aria-label and title). */
 const UI_PANEL_LABEL = { pathways: 'All moments', atlas: 'All 28 parts', neurons: 'All controls', scenario: 'Examples & settings', plasticity: 'Details' };
 /** The reader's own panel choice per folded mode, 'open' | 'closed'; desktop widths only. */
