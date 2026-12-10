@@ -10935,7 +10935,10 @@ function welcomeOpen() {
   // the brain turns slowly behind the card only; every mode but Plasticity stands still
   const sc = wel.app && wel.app.scene;
   wel.turnedBefore = !!(sc && sc.idleRotate);
-  if (sc && sc.setIdleRotate) sc.setIdleRotate(true);
+  // …unless the system asks for less motion
+  let still = false;
+  try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { /* old browser */ }
+  if (sc && sc.setIdleRotate && !still) sc.setIdleRotate(true);
   w.hidden = false;
   welEl('app').classList.add('welcome-on');
   const first = welEl('welcome-watch');
