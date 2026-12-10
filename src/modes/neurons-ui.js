@@ -288,10 +288,9 @@ function nsExplainIntro() {
     html: `
       <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
       is scripted. Each dot in the spikes plot is one cell firing once.</p>
+      <div class="explain-actions ns-open-row"><button class="text-btn primary" type="button" data-open-panel>All controls</button>${uiPanelHintHtml('neurons')}</div>
       <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
       together; it never thinks or remembers.</div>
-      <button class="text-btn primary" type="button" data-open-panel>All controls</button>
-      ${uiPanelHintHtml('neurons')}
       ${nsMore('How to read the plots', `
         <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
         neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which

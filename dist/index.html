@@ -797,6 +797,9 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .ns-hyp-pending { color: var(--ink-3); font-style: italic; }
 .ns-hyp-why { font-size: 11.5px; line-height: 1.4; color: var(--ink-3); margin-top: 4px; }
 .ns-hyp-progress:not(:empty) { font-size: 10.5px; color: var(--ink-3); margin-top: 4px; opacity: .85; }
+/* the opening card: the panel link and its one-visit hint share one row, so the caveat below stays in view */
+.ns-open-row { margin: 10px 0 0; }
+.ns-open-row .panel-hint { margin: 0; }
 
 
 /* ==== 40-scenario.css ==== */
@@ -12572,10 +12575,9 @@ function nsExplainIntro() {
     html: `
       <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
       is scripted. Each dot in the spikes plot is one cell firing once.</p>
+      <div class="explain-actions ns-open-row"><button class="text-btn primary" type="button" data-open-panel>All controls</button>${uiPanelHintHtml('neurons')}</div>
       <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
       together; it never thinks or remembers.</div>
-      <button class="text-btn primary" type="button" data-open-panel>All controls</button>
-      ${uiPanelHintHtml('neurons')}
       ${nsMore('How to read the plots', `
         <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
         neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which
