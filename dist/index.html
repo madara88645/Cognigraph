@@ -154,7 +154,9 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .explain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #explain-ask { padding: 3px 10px; font-size: var(--fs-xs); }
-.explain-kicker { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.explain-kicker { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; min-width: 0;
+  /* one line, sentence case; a long line ends in an ellipsis instead of pushing the badge away */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 #explain-title { font-family: var(--display); font-weight: 300; font-size: var(--fs-xl); letter-spacing: 0; line-height: 1.15; margin-bottom: 8px; text-wrap: balance; }
 #explain-body { color: var(--ink-2); font-size: var(--fs-md); max-width: 62ch; }
 #explain-body ul { padding-left: 18px; margin: 6px 0 10px; }
@@ -1411,13 +1413,13 @@ textarea.sc-input {
     <div class="brand"><button id="panel-open" class="icon-btn" type="button" title="Show controls" aria-label="Show controls">☰</button><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
     <button id="mode-menu-btn" class="mode-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mode-switcher"><span id="mode-menu-label">Pathways</span><span class="mode-menu-caret" aria-hidden="true">▾</span></button>
     <nav id="mode-switcher" aria-label="Mode">
-      <button class="mode-pill" type="button" data-mode="pathways" title="Watch a moment unfold (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
-      <button class="mode-pill" type="button" data-mode="atlas" title="Explore brain regions (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
-      <button class="mode-pill" type="button" data-mode="neurons" title="A small network of model cells (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
-      <button class="mode-pill" type="button" data-mode="scenario" title="Your own moment, in the brain (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
-      <button class="mode-pill" type="button" data-mode="plasticity" title="How practice changes connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
+      <button class="mode-pill" type="button" data-mode="pathways" title="Watch an everyday moment, step by step (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
+      <button class="mode-pill" type="button" data-mode="atlas" title="Click any part to see what it does (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
+      <button class="mode-pill" type="button" data-mode="neurons" title="Watch simple model cells fire together (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
+      <button class="mode-pill" type="button" data-mode="scenario" title="Type a moment, see which parts join in (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
+      <button class="mode-pill" type="button" data-mode="plasticity" title="Watch practice reshape connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
       <span class="mode-sep" aria-hidden="true"></span>
-      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Quick self-test (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
+      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Test yourself on what you have seen (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
     </nav>
     <div class="topbar-right">
       <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -1434,7 +1436,7 @@ textarea.sc-input {
   </aside>
 
   <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
-    <div class="explain-head"><span class="explain-kicker">Explain this</span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>
@@ -10631,6 +10633,10 @@ function setModeChrome(id, mode) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   const name = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-name`);
+  // the card's kicker says, in the tab's own plain words, what this mode is for
+  const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
+  const kicker = document.querySelector('#explain-panel .explain-kicker');
+  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
@@ -10775,7 +10781,7 @@ function hoverLabel(text, pos) {
 
 const WELCOME_KEY = 'cg.welcome.v1';
 
-const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true };
+const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true, turnedBefore: false };
 
 function welEl(id) { return document.getElementById(id); }
 
@@ -10813,6 +10819,10 @@ function welcomeOpen() {
   const side = welEl('side-panel');
   wel.panelWasOpen = !!(side && !side.classList.contains('collapsed'));
   setPanelCollapsed(true);
+  // the brain turns slowly behind the card only; every mode but Plasticity stands still
+  const sc = wel.app && wel.app.scene;
+  wel.turnedBefore = !!(sc && sc.idleRotate);
+  if (sc && sc.setIdleRotate) sc.setIdleRotate(true);
   w.hidden = false;
   welEl('app').classList.add('welcome-on');
   const first = welEl('welcome-watch');
@@ -10829,6 +10839,10 @@ function welcomeClose(restorePanel = true) {
   w.hidden = true;
   welEl('app').classList.remove('welcome-on');
   welRemember();
+  const sc = wel.app && wel.app.scene;
+  // Plasticity gets back exactly what it had; every other mode stands still
+  const turn = !!(wel.app && wel.app.mode && wel.app.mode.id === 'plasticity' && wel.turnedBefore);
+  if (sc && sc.setIdleRotate && sc.idleRotate !== turn) sc.setIdleRotate(turn);
   // give the side panel back on wide screens (it was folded away so the card stands alone)
   if (restorePanel !== false && !uiNarrow() && wel.panelWasOpen) setPanelCollapsed(false);
   const stage = welEl('stage');
@@ -19762,7 +19776,9 @@ function switchMode(id) {
   if (app.mode && app.mode.exit) app.mode.exit(app);
   app.scene.clearHighlights();
   app.mode = app.modes[id];
-  if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  // Nothing turns by itself: only Plasticity keeps the idle drift (the welcome card turns it on while it is up).
+  // Runs after the old mode's exit(), so it also overrides what that exit() left behind.
+  if (app.scene.setIdleRotate) app.scene.setIdleRotate(id === 'plasticity');
   // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would
   // otherwise crop the brain in the next mode. Modes that frame their own view fly from here in enter().
   app.scene.resetView({ ifMoved: true });

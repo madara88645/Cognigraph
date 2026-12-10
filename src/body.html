@@ -3,13 +3,13 @@
     <div class="brand"><button id="panel-open" class="icon-btn" type="button" title="Show controls" aria-label="Show controls">☰</button><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
     <button id="mode-menu-btn" class="mode-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mode-switcher"><span id="mode-menu-label">Pathways</span><span class="mode-menu-caret" aria-hidden="true">▾</span></button>
     <nav id="mode-switcher" aria-label="Mode">
-      <button class="mode-pill" type="button" data-mode="pathways" title="Watch a moment unfold (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
-      <button class="mode-pill" type="button" data-mode="atlas" title="Explore brain regions (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
-      <button class="mode-pill" type="button" data-mode="neurons" title="A small network of model cells (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
-      <button class="mode-pill" type="button" data-mode="scenario" title="Your own moment, in the brain (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
-      <button class="mode-pill" type="button" data-mode="plasticity" title="How practice changes connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
+      <button class="mode-pill" type="button" data-mode="pathways" title="Watch an everyday moment, step by step (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
+      <button class="mode-pill" type="button" data-mode="atlas" title="Click any part to see what it does (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
+      <button class="mode-pill" type="button" data-mode="neurons" title="Watch simple model cells fire together (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
+      <button class="mode-pill" type="button" data-mode="scenario" title="Type a moment, see which parts join in (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
+      <button class="mode-pill" type="button" data-mode="plasticity" title="Watch practice reshape connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
       <span class="mode-sep" aria-hidden="true"></span>
-      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Quick self-test (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
+      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Test yourself on what you have seen (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
     </nav>
     <div class="topbar-right">
       <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -26,7 +26,7 @@
   </aside>
 
   <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
-    <div class="explain-head"><span class="explain-kicker">Explain this</span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>

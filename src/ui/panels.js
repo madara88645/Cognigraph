@@ -107,6 +107,10 @@ export function setModeChrome(id, mode) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   const name = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-name`);
+  // the card's kicker says, in the tab's own plain words, what this mode is for
+  const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
+  const kicker = document.querySelector('#explain-panel .explain-kicker');
+  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
