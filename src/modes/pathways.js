@@ -543,7 +543,7 @@ function pwSelect(id) {
   // One steady view for the whole moment: the camera does not fly around between steps, and the idle
   // drift stops so the lit regions stay where the reader found them.
   if (pw.app && pw.app.scene) {
-    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); } catch (err) { /* ignore */ }
+    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); hoverLabel(null); } catch (err) { /* ignore */ }
   }
   pwGoTo(0, { pulse: false, force: true });
 }
@@ -699,7 +699,6 @@ function pwHome() {
   pw.index = 0;
   if (pw.app && pw.app.scene) {
     pw.app.scene.clearHighlights();
-    if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(true);
   }
   showTimeline(false);
   pwBuildTimeline();
@@ -737,11 +736,12 @@ function pwFrameStep(step) {
   try {
     const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
     if (under.length === step.region_ids.length) {
-      if (pw.under !== under[0] && sc.flyTo) sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' });
+      if (pw.under !== under[0] && sc.flyTo) { sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
       pw.under = under[0];
     } else if (pw.under) {
       pw.under = null;
       if (sc.resetView) sc.resetView();
+      hoverLabel(null);   // the camera moved under the pointer: a name left from before would point at the wrong part
     }
   } catch (err) { /* framing is a nicety; a missing region must never break a step */ }
 }
