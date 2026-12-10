@@ -463,3 +463,15 @@ test('the Neurons disc is pinned after the camera moves, so it never lags off th
   const anchor = nu.slice(nu.indexOf('function nsAnchorOverlay'), nu.indexOf('function nsCameraFovRad'));
   assert.ok(/cam\.updateMatrixWorld\(\)/.test(anchor), 'unproject needs the camera matrix of this frame');
 });
+
+test('fold-scale crease shading is measured from the geometry at load, not baked', () => {
+  const src = read('src/brain/scene.js');
+  assert.ok(/function brainCavity\(geo\)/.test(src), 'no load-time cavity measure');
+  assert.ok(/setAttribute\('cav'/.test(src) && /attribute float cav;/.test(src), 'cavity is not wired into the cortex shader');
+  // the crease goes on after the selection and lesion fills, so a lit region keeps its folds
+  const sel = src.indexOf("'diffuseColor.rgb = mix(diffuseColor.rgb, bLesCol, bLes);'");
+  const crease = src.indexOf('uCreaseCol, cCr');
+  assert.ok(sel > 0 && crease > sel, 'the crease line must be applied after the selection fill');
+  // and it occludes the room light and the highlight, not only the albedo
+  assert.ok(/reflectedLight\.indirectSpecular \*= cAo/.test(src), 'creases still catch the environment highlight');
+});

@@ -12017,7 +12017,7 @@ const BRAIN_EXPOSURE = 1.0;
 // Image-based light from three's RoomEnvironment through PMREM. This is what gives a matte
 // surface soft shading in every direction; without it a fold that faces away from the key is
 // flat black.
-const BRAIN_ENV_INTENSITY = 0.42;
+const BRAIN_ENV_INTENSITY = 0.28;
 // No post-processing. Every tier draws straight to the multisampled canvas: the bloom chain's
 // half-float composite made the high tier (the one real laptops get) about 40% milkier than the
 // direct path that headless reviews saw, added nothing visible in the glass views, and cost frame
@@ -12067,9 +12067,19 @@ const BRAIN_GLASS_FOCUS = 0.3;
 // the rest of the cortex greyed while a region is in focus.
 const BRAIN_FOCUS_GREY = 0.70;
 // Resting patch colour: a hint in the narrating modes, clearly separated regions in the Atlas.
-const BRAIN_TINT_QUIET = 0.10;
+const BRAIN_TINT_QUIET = 0.04;
 const BRAIN_TINT_ATLAS = 0.55;
-const BRAIN_HATCH_PX = 9;                            // CSS px between lesion hatch lines
+const BRAIN_HATCH_PX = 9;
+// Crease line (fold-scale cavity): how strongly, and towards what, a crease floor goes.
+const BRAIN_CREASE = 1.0;
+// The key: brighter and further round to the side than before, so every gyrus has a lit
+// flank and a shaded flank (a terminator) instead of being lit flat from the front.
+const BRAIN_KEY = 2.4;
+// Moist, not chalky: a little tighter than the old 0.62, the highlight kept out of grooves.
+const BRAIN_CORTEX_ROUGHNESS = 0.44;
+// One confident tissue tone, a step darker than the old pastel so lit crowns do not clip white.
+const BRAIN_CORTEX_COLOR = 0x989cab;
+const BRAIN_CREASE_COLOR = 0x1c1d33;                            // CSS px between lesion hatch lines
 const BRAIN_LESION_GREY = 0x5a5f6e;
 const BRAIN_LESION_INK = 0xc2475a;
 // Every structure except the cerebellum lies under the cortex and needs glass to be seen.
@@ -12112,6 +12122,81 @@ function brainFoliaFrame(geo) {
   c.z = b.max.z - 0.18 * (b.max.z - b.min.z);
   c.y = b.min.y + 0.55 * (b.max.y - b.min.y);
   return { centre: c };
+}
+
+/**
+ * Fold-scale cavity, measured from the geometry at load (no baked extras, so a denser mesh
+ * gets finer creases for free). Two scales, both signed (+ convex crown, - concave crease):
+ *   fine:   discrete mean curvature 2 (p - mean(ring)) . n / mean(|edge|^2), lightly smoothed —
+ *           the narrow line where two gyral banks meet, the thing the depth term is too wide for;
+ *   medium: how far the vertex stands off a 6-pass relaxed copy along its normal — the groove.
+ * Each is scaled by its own 92nd percentile of |value|, so the result is resolution-free.
+ * Returns a Float32Array in about [-1.6, 1.6].
+ */
+function brainCavity(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+  const index = geo.getIndex();
+  const n = P.length / 3;
+  const out = new Float32Array(n);
+  if (!index || !N) return out;
+  const idx = index.array;
+  const deg = new Uint32Array(n);
+  for (let t = 0; t < idx.length; t++) deg[idx[t]] += 2;
+  const start = new Uint32Array(n + 1);
+  for (let i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
+  const adj = new Uint32Array(start[n]);
+  const fill = start.slice(0, n);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    adj[fill[a]++] = b; adj[fill[a]++] = c; adj[fill[b]++] = a;
+    adj[fill[b]++] = c; adj[fill[c]++] = a; adj[fill[c]++] = b;
+  }
+  const fine = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0, z = 0, r2 = 0;
+    const s = start[i], e = start[i + 1];
+    const px = P[3 * i], py = P[3 * i + 1], pz = P[3 * i + 2];
+    for (let k = s; k < e; k++) {
+      const j = adj[k], dx = P[3 * j] - px, dy = P[3 * j + 1] - py, dz = P[3 * j + 2] - pz;
+      x += dx; y += dy; z += dz; r2 += dx * dx + dy * dy + dz * dz;
+    }
+    // mean(ring) - p points INTO a convex bump, so flip the sign: + crown, - crease
+    fine[i] = r2 > 0 ? -2 * (x * N[3 * i] + y * N[3 * i + 1] + z * N[3 * i + 2]) / r2 : 0;
+  }
+  const smooth = (arr, passes) => {
+    const tmp = new Float32Array(n);
+    for (let p = 0; p < passes; p++) {
+      for (let i = 0; i < n; i++) {
+        let s2 = 0; const s = start[i], e = start[i + 1];
+        for (let k = s; k < e; k++) s2 += arr[adj[k]];
+        tmp[i] = 0.5 * arr[i] + 0.5 * s2 / Math.max(1, e - s);
+      }
+      arr.set(tmp);
+    }
+    return arr;
+  };
+  smooth(fine, 1);
+  let S = Float32Array.from(P), T = new Float32Array(P.length);
+  for (let p = 0; p < 6; p++) {
+    for (let i = 0; i < n; i++) {
+      let x = 0, y = 0, z = 0; const s = start[i], e = start[i + 1];
+      for (let k = s; k < e; k++) { const j = adj[k]; x += S[3 * j]; y += S[3 * j + 1]; z += S[3 * j + 2]; }
+      const inv = 1 / Math.max(1, e - s);
+      T[3 * i] = x * inv; T[3 * i + 1] = y * inv; T[3 * i + 2] = z * inv;
+    }
+    const sw = S; S = T; T = sw;
+  }
+  const med = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    med[i] = (P[3 * i] - S[3 * i]) * N[3 * i] + (P[3 * i + 1] - S[3 * i + 1]) * N[3 * i + 1] + (P[3 * i + 2] - S[3 * i + 2]) * N[3 * i + 2];
+  }
+  const scale = (arr) => {
+    const a = Float32Array.from(arr, Math.abs).sort();
+    return 1 / (a[Math.floor(n * 0.92)] || 1);
+  };
+  const kf = scale(fine), km = scale(med);
+  for (let i = 0; i < n; i++) out[i] = Math.max(-1.6, Math.min(1.6, 0.6 * fine[i] * kf + 0.4 * med[i] * km));
+  return out;
 }
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
@@ -12443,7 +12528,7 @@ async function createScene(canvas, opts = {}) {
   // of the camera, so the brain is lit the same way from every side you orbit to, which is
   // what a specimen photograph does. No hemisphere light: it is flat ambient, and ambient is
   // what fills the grooves in.
-  const key = new THREE.DirectionalLight(0xfff1e6, 2.1); key.position.set(2.6, 3.4, 2.2); camera.add(key);
+  const key = new THREE.DirectionalLight(0xfff1e6, BRAIN_KEY); key.position.set(3.6, 2.4, 0.8); camera.add(key);
   const rim = new THREE.DirectionalLight(0x9fb6ff, 1.25); rim.position.set(-3.6, 1.8, -9.0); camera.add(rim);
 
   /* ---------------------------------------------------------------- ground glow */
@@ -12663,6 +12748,16 @@ async function createScene(canvas, opts = {}) {
     if (rid) for (let i = 0; i < n; i++) xr[i] = deepPatchIdx.has(rid.getX(i)) ? 1 : 0;
     h.geometry.setAttribute('xray', new THREE.BufferAttribute(xr, 1));
   }
+  // Fold-scale cavity for the crease shading, measured once per shared surface (the two
+  // hemispheres share their position buffer; the mirror does not change curvature).
+  {
+    const cavBy = new Map();
+    for (const h of brain.hemispheres) {
+      const key = h.geometry.attributes.position;
+      if (!cavBy.has(key)) cavBy.set(key, new THREE.BufferAttribute(brainCavity(h.geometry), 1));
+      h.geometry.setAttribute('cav', cavBy.get(key));
+    }
+  }
 
   // Depth pre-pass for the glass shell: the shell's own nearest layer writes depth first, so
   // the blended pass draws ONE layer of glass instead of every fold stacked behind it. It is
@@ -12731,7 +12826,7 @@ async function createScene(canvas, opts = {}) {
     uRimColor: { value: new THREE.Color(0x8fa6ff) },
     // At rest the thirteen patches are only a hint; colour appears on selection.
     uTintMix: { value: BRAIN_TINT_QUIET },
-    uSulcusAO: { value: 0.70 },                                // how dark a groove floor gets
+    uSulcusAO: { value: 0.52 },                                // how dark a groove floor gets
     uMedialFade: { value: 0.0 },                               // glass only (set per frame)
     uHiPulse: { value: 0.0 },                                  // selection breathing, set per frame
     uFocus: { value: 0.0 },                                    // 1 while a region is selected
@@ -12741,7 +12836,11 @@ async function createScene(canvas, opts = {}) {
     uLesGrey: { value: new THREE.Color(BRAIN_LESION_GREY) },
     uLesInk: { value: new THREE.Color(BRAIN_LESION_INK) },
     uHatch: hatchPx,
+    uCrease: { value: BRAIN_CREASE },
+    uCreaseCol: { value: new THREE.Color(BRAIN_CREASE_COLOR) },
   };
+  brain.cortexMaterial.roughness = BRAIN_CORTEX_ROUGHNESS;
+  if (anatomy === 'atlas') brain.cortexMaterial.color.setHex(BRAIN_CORTEX_COLOR);
   brain.cortexMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, cortexUniforms);
     shader.vertexShader = shader.vertexShader
@@ -12752,6 +12851,7 @@ async function createScene(canvas, opts = {}) {
         'attribute float medial;',
         'attribute float depth;',
         'attribute float curv;',
+        'attribute float cav;',
         'attribute vec3 hlColor;',
         'attribute vec4 tint;',
         'varying float vHi;',
@@ -12759,12 +12859,13 @@ async function createScene(canvas, opts = {}) {
         'varying float vMed;',
         'varying float vDep;',
         'varying float vCurv;',
+        'varying float vCav;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
       ].join('\n'))
       .replace('#include <begin_vertex>', [
         '#include <begin_vertex>',
-        'vHi = highlight; vLes = lesion; vHlCol = hlColor; vTint = tint; vMed = medial; vDep = depth; vCurv = curv;',
+        'vHi = highlight; vLes = lesion; vHlCol = hlColor; vTint = tint; vMed = medial; vDep = depth; vCurv = curv; vCav = cav;',
       ].join('\n'));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', [
@@ -12787,6 +12888,9 @@ async function createScene(canvas, opts = {}) {
         'varying float vMed;',
         'varying float vDep;',
         'varying float vCurv;',
+        'varying float vCav;',
+        'uniform float uCrease;',
+        'uniform vec3 uCreaseCol;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
       ].join('\n'))
@@ -12808,7 +12912,11 @@ async function createScene(canvas, opts = {}) {
         'float bLw = clamp(vLes * 1.8, 0.0, 1.0);',
         'float bLes = bLw * bFill;',
         // --- resting tint: a hint, gone while something else is in focus ------------------
-        'diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, uTintMix * vTint.a * (1.0 - uFocus));',
+        // The patch hue at the TISSUE's own lightness: a region reads as coloured tissue, not
+        // as a pastel coat of paint over it (a light tint used to lift the whole patch).
+        'float tL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
+        'vec3 tCol = vTint.rgb * (tL / max(dot(vTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, uTintMix * vTint.a * (1.0 - uFocus));',
         // --- baked fold shading ------------------------------------------------------------
         // Groove floors dark and cool, crowns lifted and warm, convex ridges a touch brighter.
         // bSul: 1 on a sulcal floor, 0 on a crown, from the depth baked off the final mesh
@@ -12818,6 +12926,11 @@ async function createScene(canvas, opts = {}) {
         'float bAo = mix(1.06, 1.0 - uSulcusAO, bSul) * mix(0.82, 1.06, bCv);',
         'vec3 bTone = mix(vec3(1.03, 1.0, 0.965), vec3(0.80, 0.87, 1.10), bSul);',
         'diffuseColor.rgb *= bAo * bTone;',
+        // --- crease shading (fold scale, from brainCavity) --------------------------------
+        // A narrow, dark, cool line where two gyral banks meet and a slightly lighter crown.
+        // Two orders of magnitude sharper than the depth term above, which only knows "groove".
+        'float cCr = smoothstep(-0.10, 0.60, -vCav) * uCrease;',
+        'float cCw = smoothstep(0.10, 1.00, vCav);',
         // --- focus: the rest of the cortex goes grey while a region is selected ------------
         'float bLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
         'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bLum) * 0.82, uFocus * (1.0 - bHi) * ' + BRAIN_FOCUS_GREY.toFixed(2) + ');',
@@ -12831,10 +12944,20 @@ async function createScene(canvas, opts = {}) {
         'float bHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
         'vec3 bLesCol = mix(uLesGrey * mix(1.0, 0.55, bSul), uLesInk, bHatch * 0.85);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, bLesCol, bLes);',
+        // crease line last, so a selected or lesioned patch keeps its folds instead of a flat fill
+        'diffuseColor.rgb *= mix(vec3(1.0), uCreaseCol, cCr * (1.0 - 0.35 * bHi)) * (1.0 + 0.12 * cCw);',
         'totalEmissiveRadiance += uLesInk * (bEdge * bLw * 0.9 * (1.0 - bW));',
         // --- fresnel rim: a cool edge that separates the silhouette from the page ----------
         'float bFres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
         'totalEmissiveRadiance += uRimColor * (uRim * bFres) * (1.0 - 0.8 * bSul) * (1.0 - bLes);',
+      ].join('\n'))
+      .replace('#include <aomap_fragment>', [
+        '#include <aomap_fragment>',
+        // cavity occlusion: a crease and a groove floor see little of the room and no highlight
+        'float cAo = (1.0 - 0.80 * cCr) * mix(1.0, 0.55, bSul);',
+        'reflectedLight.indirectDiffuse *= cAo;',
+        'reflectedLight.indirectSpecular *= cAo * cAo;',
+        'reflectedLight.directSpecular *= cAo * (1.0 - 0.5 * bSul);',
       ].join('\n'))
       .replace('#include <opaque_fragment>', [
         '#include <opaque_fragment>',
