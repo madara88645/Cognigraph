@@ -14,13 +14,27 @@ export const UI_NARROW_PX = 760;
 /** "How it works" topic order. Unlisted tabs keep their registration order, in the middle. */
 const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
 
+/**
+ * Modes that open with the side panel folded. A mode is listed here only once its card carries a
+ * visible "open the panel" link on every width; unlisted modes keep opening the panel on desktop.
+ */
+const UI_PANEL_FOLD = {};
+/** What the ☰ opens in each mode (its aria-label and title). */
+const UI_PANEL_LABEL = { pathways: 'All moments', atlas: 'All 28 parts', neurons: 'All controls', scenario: 'Examples & settings', plasticity: 'Details' };
+/** The reader's own panel choice per folded mode, 'open' | 'closed'; desktop widths only. */
+export const UI_PANEL_KEY = 'cg.panel.';
+/** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
+const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
+let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+
 export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
 export function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
   document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); uiCloseWelcome(); switchMode(b.dataset.mode); }));
-  $('side-panel-toggle').addEventListener('click', () => setPanelCollapsed(true));
-  $('panel-open').addEventListener('click', () => setPanelCollapsed(false));
+  // the three ways a reader opens or folds the panel themselves; only these are remembered
+  $('side-panel-toggle').addEventListener('click', () => { setPanelCollapsed(true); uiPanelRemember(false); });
+  $('panel-open').addEventListener('click', () => { setPanelCollapsed(false); uiPanelRemember(true); });
   if (uiNarrow()) setPanelCollapsed(true);
   $('help-btn').addEventListener('click', () => (isDrawerOpen() && !uiDrawerIsSettings() ? closeDrawer() : openDrawer()));
   $('how-close').addEventListener('click', closeDrawer);
@@ -44,6 +58,7 @@ export function initUI(app, switchMode) {
     if (!b) return;
     e.preventDefault();
     setPanelCollapsed(false);
+    uiPanelRemember(true);
   });
   // "Show intro again" buttons live in drawer tabs that are re-rendered, so they are delegated
   document.addEventListener('click', (e) => {
@@ -114,6 +129,9 @@ export function setModeChrome(id, mode) {
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
+  const opener = $('panel-open');
+  if (opener) { const l = UI_PANEL_LABEL[id] || 'Show controls'; opener.setAttribute('aria-label', l); opener.title = l; }
+  uiPanelAppliedFor = null;   // the new mode's first setSidePanel() decides folded or open
   showTimeline(false); showNeuronPlots(false);
   // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
   const app = $('app');
@@ -135,8 +153,48 @@ export function setSidePanel(content) {
   const body = $('side-panel-body');
   body.innerHTML = '';
   if (typeof content === 'string') body.innerHTML = content; else if (content) body.appendChild(content);
-  if (!uiNarrow() && !uiWelcomeOpen()) setPanelCollapsed(false);
+  const id = uiModeId();
+  if (!uiNarrow() && !uiWelcomeOpen()) {
+    if (!UI_PANEL_FOLD[id] || uiPanelStored(id) === 'open') setPanelCollapsed(false);
+    else if (uiPanelAppliedFor !== id) setPanelCollapsed(true);
+    // otherwise a re-render keeps whatever is showing (a hand-off may have opened it for the reader)
+  }
+  uiPanelAppliedFor = id;
   return body;
+}
+
+function uiModeId() { return (appRef && appRef.mode && appRef.mode.id) || ($('app') && $('app').dataset.mode) || ''; }
+
+/** The stored choice, re-read on every call: 'open', 'closed' or null. */
+function uiPanelStored(id) {
+  try { return localStorage.getItem(UI_PANEL_KEY + id); } catch (err) { return null; }
+}
+
+/**
+ * Remember the reader's own open/fold of a folded mode's panel. Called only from the ☰, the ‹ and
+ * [data-open-panel] links; programmatic opens (welcome card, uiPanelDone, hand-offs) never write it.
+ * The choice is stored on desktop widths only: on phones the panel is an overlay that always starts closed.
+ */
+function uiPanelRemember(open) {
+  const id = uiModeId();
+  if (!UI_PANEL_FOLD[id]) return;
+  try {
+    if (open) {
+      localStorage.setItem(UI_PANEL_HINT_KEY + id, 'seen');
+      document.querySelectorAll('.panel-hint').forEach((el) => el.remove());
+    }
+    if (!uiNarrow()) localStorage.setItem(UI_PANEL_KEY + id, open ? 'open' : 'closed');
+  } catch (err) { /* private mode: the panel just starts folded again */ }
+}
+
+/**
+ * The one-time line under a card's panel link, until the reader has opened this mode's panel once.
+ * Returns '' for modes that do not fold, and after that first open.
+ */
+export function uiPanelHintHtml(id) {
+  if (!UI_PANEL_FOLD[id]) return '';
+  try { if (localStorage.getItem(UI_PANEL_HINT_KEY + id) === 'seen') return ''; } catch (err) { return ''; }
+  return '<p class="panel-hint">Your lists and controls are here.</p>';
 }
 
 /** Collapse/expand the side panel; on narrow viewports it is an overlay and starts collapsed. */
