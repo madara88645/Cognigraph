@@ -203,3 +203,25 @@ test('list rows: one everyday name, the textbook name for screen readers, a grey
   assert.equal(s.run('atlasSciHit(REGIONS.find((x) => x.id === "acc"), "cingulate")'), 'Anterior Cingulate Cortex (ACC)');
   assert.equal(s.run('atlasSciHit(REGIONS.find((x) => x.id === "acc"), "")'), '');
 });
+
+test('in Turkish the card, the tabs and the place sentences have no English left', () => {
+  const s = scope();
+  s.run('i18nUse("tr"); i18nApplyData();');
+  const c = s.card('broca');
+  assert.equal(c.title, 'Konuşma alanı');
+  assert.match(text(c.body), /Daha fazla anlat/);
+  const english = /\b(Tell me more|Show less|Where|If it stops|Science words|How we know|Works with|Switch|Simplified|About this model|Real injuries|In the|Deep inside|Usually)\b/;
+  for (const r of s.run('REGIONS')) {
+    const list = s.run(`atlasSections(REGIONS.find((x) => x.id === ${JSON.stringify(r.id)}), { keyed: true, lesioned: true, view: { glass: 1 } })`);
+    for (const p of list) {
+      assert.doesNotMatch(p.label, english, `${r.id}: tab ${p.id}`);
+      const t = text(p.html.replace(/<span class="atlas-chip is-plain">[^<]*<\/span>/g, ''));
+      const m = t.match(english);
+      assert.equal(m, null, `${r.id}/${p.id}: English left: ${m && m[0]}`);
+    }
+  }
+  assert.equal(s.run('atlasPlaceText(REGIONS.find((x) => x.id === "broca"))'), 'Beynin ön tarafında, frontal lobda. Çoğu insanda yalnızca sol tarafta.');
+  s.run('__app.lesions.add("v1")');
+  assert.equal(s.card('v1').title, 'Ana görme alanı');
+  assert.equal(s.document.getElementById('explain-badge').textContent, 'Kapalı');
+});
