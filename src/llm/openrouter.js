@@ -12,6 +12,7 @@
 //     exception, and it only flags diagnostic wording so the UI can add a note.
 import { REGIONS } from '../data/regions.js';
 import { LLM_MODULATORS, LLM_BASELINE, llmMarkLesionedSteps, llmLesionedInSteps } from './classify-local.js';
+import { i18nK } from '../lib/i18n.js';
 
 export const LLM_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 export const LLM_KEY_STORAGE = 'cg.openrouter.key';
@@ -40,10 +41,10 @@ export function llmSamplingParams(model, temperature) {
 
 /** The four models offered in Settings. Ids are just strings — OpenRouter validates them, we don't. */
 export const LLM_MODELS = [
-  { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna — cheap, fast (default)' },
-  { id: 'anthropic/claude-haiku-4.5', label: 'Claude Haiku 4.5 — careful prose' },
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash — fast, long context' },
-  { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B — open weights' },
+  { id: 'openai/gpt-6-luna', label: i18nK('GPT-6 Luna — cheap, fast (default)') },
+  { id: 'anthropic/claude-haiku-4.5', label: i18nK('Claude Haiku 4.5 — careful prose') },
+  { id: 'google/gemini-2.5-flash', label: i18nK('Gemini 2.5 Flash — fast, long context') },
+  { id: 'meta-llama/llama-3.3-70b-instruct', label: i18nK('Llama 3.3 70B — open weights') },
 ];
 
 const LLM_MAX_STEPS = 6;

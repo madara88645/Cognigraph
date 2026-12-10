@@ -6,6 +6,7 @@ import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDon
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
 import { regionColor } from '../brain/geometry.js';
+import { i18nT } from '../lib/i18n.js';
 
 /* ------------------------------------------------------------------ grouping */
 // REGIONS[].group is free text ("frontal lobe (language-dominant hemisphere)"), so the
@@ -537,7 +538,7 @@ export const AtlasMode = {
 /* ------------------------------------------------ "How this works" drawer tab */
 
 export function atlasRegisterRenderingTab(anatomy) {
-  registerDrawerTab('rendering', 'Rendering', anatomy === 'atlas' ? [
+  registerDrawerTab('rendering', i18nT('Rendering'), anatomy === 'atlas' ? [
     '<ul>',
     '<li><strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.</li>',
     '<li><strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.</li>',

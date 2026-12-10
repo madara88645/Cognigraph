@@ -23,6 +23,7 @@ import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
 import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
+import { i18nT } from '../lib/i18n.js';
 
 const PLAS_ACCENT = 0xec8fd0;
 const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
@@ -1367,7 +1368,7 @@ function plasRefreshPageCard() {
 
 export function plasRegisterHowTab() {
   if (typeof registerDrawerTab !== 'function') return;
-  registerDrawerTab('plasticity', 'Plasticity', `
+  registerDrawerTab('plasticity', i18nT('Plasticity'), `
     <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.</p>
     <h3>Real physiology</h3>
     <ul>

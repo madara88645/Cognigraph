@@ -18,6 +18,7 @@ import { PathwaysMode, pwPlayExternal, pwStopExternal } from './pathways.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { nsApplyModulators, nsSetHypothesis } from './neurons-ui.js';
 import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
+import { i18nT, i18nTK, i18nSettingsHtml } from '../lib/i18n.js';
 
 const SC_ACCENT = 0xf28b74;
 const SC_TIMEOUT_MS = 20000;
@@ -638,43 +639,44 @@ async function scRun(text) {
 function scSettingsHtml() {
   const key = llmStoredKey();
   const model = llmStoredModel();
-  const options = LLM_MODELS.map((m) => `<option value="${scEsc(m.id)}"${m.id === model ? ' selected' : ''}>${scEsc(m.label)}</option>`).join('');
-  const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${scEsc(model)} (stored)</option>`;
-  return `
-    <h3>AI connection <span class="muted">(optional)</span></h3>
-    <p>CogniGraph works without AI. With your own OpenRouter key, Scenario and Plasticity write a fresh
-      sequence for whatever you type, and Ask can answer questions about what is on screen.</p>
+  const options = LLM_MODELS.map((m) => `<option value="${scEsc(m.id)}"${m.id === model ? ' selected' : ''}>${scEsc(i18nTK(m.label))}</option>`).join('');
+  const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${i18nT('{model} (stored)', { model: scEsc(model) })}</option>`;
+  // the language picker comes first: a reader who cannot read this page yet must find it at once
+  return `${typeof i18nSettingsHtml === 'function' ? i18nSettingsHtml() : ''}
+    <h3>${i18nT('AI connection <span class="muted">(optional)</span>')}</h3>
+    <p>${i18nT(`CogniGraph works without AI. With your own OpenRouter key, Scenario and Plasticity write a fresh
+      sequence for whatever you type, and Ask can answer questions about what is on screen.`)}</p>
     <label class="sc-field">
-      <span>OpenRouter key</span>
+      <span>${i18nT('OpenRouter key')}</span>
       <input type="password" id="sc-key" class="search" autocomplete="off" spellcheck="false"
-        placeholder="${key ? scEsc(llmMaskKey(key)) + ' — type a new key to replace it' : 'sk-or-v1-…'}">
+        placeholder="${key ? i18nT('{mask} — type a new key to replace it', { mask: scEsc(llmMaskKey(key)) }) : 'sk-or-v1-…'}">
     </label>
     <div class="sc-field-actions">
-      <button class="text-btn primary" id="sc-key-save" type="button">Save key</button>
-      <button class="text-btn" id="sc-key-clear" type="button">Clear key</button>
-      <span class="muted" id="sc-key-status">${key ? 'AI on · ' + scEsc(llmMaskKey(key)) : 'AI off: no key stored.'}</span>
+      <button class="text-btn primary" id="sc-key-save" type="button">${i18nT('Save key')}</button>
+      <button class="text-btn" id="sc-key-clear" type="button">${i18nT('Clear key')}</button>
+      <span class="muted" id="sc-key-status">${key ? i18nT('AI on · {mask}', { mask: scEsc(llmMaskKey(key)) }) : i18nT('AI off: no key stored.')}</span>
     </div>
     <ul class="sc-facts muted">
-      <li>Stored only in this browser (<code>cg.openrouter.key</code>). CogniGraph has no server.</li>
-      <li>Sent only to openrouter.ai, once per Run or question.</li>
-      <li>Shared computer? Clear it when you are done.</li>
+      <li>${i18nT('Stored only in this browser (<code>cg.openrouter.key</code>). CogniGraph has no server.')}</li>
+      <li>${i18nT('Sent only to openrouter.ai, once per Run or question.')}</li>
+      <li>${i18nT('Shared computer? Clear it when you are done.')}</li>
     </ul>
     <details class="more">
-      <summary>Model</summary>
+      <summary>${i18nT('Model')}</summary>
       <label class="sc-field">
-        <span>Model id</span>
+        <span>${i18nT('Model id')}</span>
         <select id="sc-model">${custom}${options}</select>
       </label>
-      <p class="muted">GPT-4o and GPT-4.1 selections, including the dated GPT-4o versions, are replaced with GPT-6 Luna ahead of their OpenRouter retirement on 14 January 2027. Other model choices are kept.</p>
+      <p class="muted">${i18nT('GPT-4o and GPT-4.1 selections, including the dated GPT-4o versions, are replaced with GPT-6 Luna ahead of their OpenRouter retirement on 14 January 2027. Other model choices are kept.')}</p>
     </details>
 
-    <h3>Display</h3>
-    <p class="muted">Rendering quality, the see-through cortex and Reset view live behind the eye button
-      in the corner of the screen.</p>
+    <h3>${i18nT('Display')}</h3>
+    <p class="muted">${i18nT(`Rendering quality, the see-through cortex and Reset view live behind the eye button
+      in the corner of the screen.`)}</p>
 
-    <h3>Your data</h3>
-    <p class="muted">Quiz progress and your Stroop timing are stored in this browser only. Nothing is uploaded.</p>
-    <p><button class="text-btn" type="button" data-welcome-open>Show intro again</button></p>`;
+    <h3>${i18nT('Your data')}</h3>
+    <p class="muted">${i18nT('Quiz progress and your Stroop timing are stored in this browser only. Nothing is uploaded.')}</p>
+    <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show intro again')}</button></p>`;
 }
 
 /**
@@ -705,10 +707,10 @@ function scWireSettingsOnce() {
     if (t.closest('#sc-key-save')) {
       const input = scEl('sc-key');
       const v = input ? String(input.value || '').trim() : '';
-      if (!v) { toast('Paste a key first, or press Clear key.'); return; }
+      if (!v) { toast(i18nT('Paste a key first, or press Clear key.')); return; }
       const ok = llmSetStoredKey(v);
       if (input) input.value = '';
-      toast(ok ? 'Key saved in this browser only.' : 'This browser refused to store the key.');
+      toast(ok ? i18nT('Key saved in this browser only.') : i18nT('This browser refused to store the key.'));
       scRegisterSettings();
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
@@ -718,7 +720,7 @@ function scWireSettingsOnce() {
     }
     if (t.closest('#sc-key-clear')) {
       llmSetStoredKey('');
-      toast('Key cleared from this browser.');
+      toast(i18nT('Key cleared from this browser.'));
       scRegisterSettings();
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
@@ -729,7 +731,7 @@ function scWireSettingsOnce() {
   document.addEventListener('change', (e) => {
     if (!e.target || e.target.id !== 'sc-model') return;
     llmSetStoredModel(e.target.value);
-    toast('Model set to ' + e.target.value + '.');
+    toast(i18nT('Model set to {model}.', { model: e.target.value }));
     scPaintStatus();
     document.dispatchEvent(new CustomEvent('cg-llm-key'));
   });

@@ -15,6 +15,7 @@ import { PATHWAYS } from '../data/pathways.js';
 import { askGrounded, askRegionRecord, askStepRecord } from '../llm/ask.js';
 import { llmStoredKey, llmStoredModel } from '../llm/openrouter.js';
 import { openDrawer, toast } from './panels.js';
+import { i18nT } from '../lib/i18n.js';
 
 const ASK_TIMEOUT_MS = 20000;
 const ASK_UI_MAX_Q = 200;
@@ -275,8 +276,8 @@ function askApply() {
     btn.classList.toggle('active', open);
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.title = askState.keyed
-      ? 'Ask about the record on screen'
-      : 'Ask about the record on screen (needs an OpenRouter key)';
+      ? i18nT('Ask about the record on screen')
+      : i18nT('Ask about the record on screen (needs an OpenRouter key)');
   }
   if (open && askState.keyed) askPaintTarget();
   askMeasure();

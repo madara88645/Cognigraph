@@ -1,6 +1,7 @@
 // Shared UI chrome: mode switcher (pills on desktop, one mode button + menu on phones), explain panel,
 // side panel, drawer ("How it works" and its own "Settings" view), the view menu, toast, keyboard.
 // Owned by the orchestrator. Modes call explain()/setSidePanel()/registerDrawerTab()/toast().
+import { i18nT, i18nK, i18nTK } from '../lib/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const drawerTabs = []; // {id, label, html}
@@ -20,7 +21,7 @@ const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
  */
 const UI_PANEL_FOLD = { pathways: true, atlas: true, scenario: true, neurons: true };
 /** What the ☰ opens in each mode (its aria-label and title). */
-const UI_PANEL_LABEL = { pathways: 'All moments', atlas: 'All 28 parts', neurons: 'All controls', scenario: 'Examples & settings', plasticity: 'Details' };
+const UI_PANEL_LABEL = { pathways: i18nK('All moments'), atlas: i18nK('All 28 parts'), neurons: i18nK('All controls'), scenario: i18nK('Examples & settings'), plasticity: i18nK('Details') };
 /** The reader's own panel choice per folded mode, 'open' | 'closed'; desktop widths only. */
 export const UI_PANEL_KEY = 'cg.panel.';
 /** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
@@ -80,11 +81,11 @@ export function initUI(app, switchMode) {
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
   } catch (err) { /* old browser */ }
-  registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing leaves your device, unless you add your own AI key (OpenRouter) in Settings. The optional reaction test in Pathways is saved only in this browser.</p>
-    <p><strong>Pathways</strong> walks through everyday moments step by step. <strong>Atlas</strong> lets you explore regions and switch them off. <strong>Neurons</strong> is a small network of model cells. <strong>Scenario</strong> turns your own sentence into a sequence. <strong>Plasticity</strong> shows how practice makes connections stronger or weaker. <strong>Quiz</strong> checks what stuck.</p>
-    <p class="muted">Every region is a simplified hub and every time is an average. The other tabs say what is real physiology and what is a metaphor.</p>
-    <p><button class="text-btn" type="button" data-welcome-open>Show the start screen again</button></p>`);
+  registerDrawerTab('about', i18nT('About'), `
+    <p>${i18nT('<strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing leaves your device, unless you add your own AI key (OpenRouter) in Settings. The optional reaction test in Pathways is saved only in this browser.')}</p>
+    <p>${i18nT('<strong>Pathways</strong> walks through everyday moments step by step. <strong>Atlas</strong> lets you explore regions and switch them off. <strong>Neurons</strong> is a small network of model cells. <strong>Scenario</strong> turns your own sentence into a sequence. <strong>Plasticity</strong> shows how practice makes connections stronger or weaker. <strong>Quiz</strong> checks what stuck.')}</p>
+    <p class="muted">${i18nT('Every region is a simplified hub and every time is an average. The other tabs say what is real physiology and what is a metaphor.')}</p>
+    <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show the start screen again')}</button></p>`);
 }
 
 function onKey(e) {
@@ -131,7 +132,7 @@ export function setModeChrome(id, mode) {
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
   const opener = $('panel-open');
-  if (opener) { const l = UI_PANEL_LABEL[id] || 'Show controls'; opener.setAttribute('aria-label', l); opener.title = l; }
+  if (opener) { const l = UI_PANEL_LABEL[id] ? i18nTK(UI_PANEL_LABEL[id]) : i18nT('Show controls'); opener.setAttribute('aria-label', l); opener.title = l; }
   uiPanelAppliedFor = null;   // the new mode's first setSidePanel() decides folded or open
   showTimeline(false); showNeuronPlots(false);
   // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
@@ -206,7 +207,7 @@ export function uiPanelHintHtml(id) {
     } catch (err) { return ''; }
     uiPanelHintNow.add(id);
   }
-  return '<p class="panel-hint">Your lists and controls are here.</p>';
+  return `<p class="panel-hint">${i18nT('Your lists and controls are here.')}</p>`;
 }
 
 function uiFocus(el) {
@@ -304,7 +305,7 @@ export function openDrawer(tabId) {
   const prev = tabs.dataset.active && tabs.dataset.active !== UI_SETTINGS_TAB ? tabs.dataset.active : '';
   const active = settings ? UI_SETTINGS_TAB : (tabId || prev || (how[0] && how[0].id));
   drawer.dataset.view = settings ? 'settings' : 'how';
-  $('how-title').textContent = settings ? 'Settings' : 'How it works';
+  $('how-title').textContent = settings ? i18nT('Settings') : i18nT('How it works');
   tabs.hidden = settings;
   if (!settings) {
     how.forEach((t) => {

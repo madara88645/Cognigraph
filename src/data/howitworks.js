@@ -7,6 +7,7 @@
 import { NEUROMOD_DEFS, NEURON_PRESETS, ACCURACY_PITFALLS, NEURON_MODEL } from './neuro.js';
 import { GLOSSARY } from './glossary.js';
 import { registerDrawerTab } from '../ui/panels.js';
+import { i18nK, i18nTK } from '../lib/i18n.js';
 
 function howEsc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -194,15 +195,15 @@ function howScenario() {
 
 /** The five drawer tabs owned by Worker B. `html` is built on access (see the note at the top). */
 export const HOW_TABS = [
-  { id: 'timing', label: 'Timing model', get html() { return howTiming(); } },
-  { id: 'equations', label: 'Neuron equations', get html() { return howEquations(); } },
-  { id: 'metaphor', label: 'Metaphor vs physiology', get html() { return howMetaphor(); } },
-  { id: 'scenario', label: 'Scenario & LLM', get html() { return howScenario(); } },
-  { id: 'glossary', label: 'Glossary', get html() { return howGlossary(); } },
+  { id: 'timing', label: i18nK('Timing model'), get html() { return howTiming(); } },
+  { id: 'equations', label: i18nK('Neuron equations'), get html() { return howEquations(); } },
+  { id: 'metaphor', label: i18nK('Metaphor vs physiology'), get html() { return howMetaphor(); } },
+  { id: 'scenario', label: i18nK('Scenario & LLM'), get html() { return howScenario(); } },
+  { id: 'glossary', label: i18nK('Glossary'), get html() { return howGlossary(); } },
 ];
 
 /** Idempotent: registerDrawerTab replaces a tab with the same id. Called from both modes' enter(). */
 export function registerHowTabs() {
   if (typeof registerDrawerTab !== 'function') return;
-  for (const t of HOW_TABS) registerDrawerTab(t.id, t.label, t.html);
+  for (const t of HOW_TABS) registerDrawerTab(t.id, i18nTK(t.label), t.html);
 }
