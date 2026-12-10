@@ -18,7 +18,7 @@ export function uiNarrow() { return typeof window !== 'undefined' && window.inne
 
 export function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
-  document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); switchMode(b.dataset.mode); }));
+  document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); uiCloseWelcome(); switchMode(b.dataset.mode); }));
   $('side-panel-toggle').addEventListener('click', () => setPanelCollapsed(true));
   $('panel-open').addEventListener('click', () => setPanelCollapsed(false));
   if (uiNarrow()) setPanelCollapsed(true);
@@ -81,6 +81,11 @@ function onKey(e) {
     closeDrawer(); hidePopover();
     return;
   }
+  // something already handled this key (a list item's own keydown, an overlay): leave it alone
+  if (e.defaultPrevented) return;
+  // Space / Enter on a focused control belong to that control, not to the mode's shortcut
+  if ((e.key === ' ' || e.key === 'Enter' || e.code === 'Space') && e.target && typeof e.target.closest === 'function'
+    && e.target.closest('button, a[href], summary, [role="button"], [role="menuitem"]')) return;
   // the active mode gets first refusal (Quiz uses 1-4 for answers, Pathways uses arrows/space)
   if (appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) { e.preventDefault(); return; }
   // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
@@ -93,6 +98,8 @@ function onKey(e) {
 }
 
 export function setModeChrome(id, mode) {
+  // the first-run card says "you can switch any time from the bar at the top": switching is a choice too
+  uiCloseWelcome();
   $('app').dataset.mode = id;
   document.querySelectorAll('.mode-pill').forEach((b) => {
     const on = b.dataset.mode === id;
@@ -226,6 +233,7 @@ export function closeDrawer() { $('how-drawer').hidden = true; }
 export function hidePopover() { const p = $('glossary-popover'); if (p) p.hidden = true; }
 
 function uiWelcomeOpen() { const w = $('welcome'); return !!(w && !w.hidden); }
+function uiCloseWelcome() { if (uiWelcomeOpen() && typeof welcomeClose === 'function') welcomeClose(); }
 
 /** Position the floating hover label near the cursor. Pass null to hide. */
 export function hoverLabel(text, pos) {

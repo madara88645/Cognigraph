@@ -36,8 +36,8 @@ export const PLL_MECHS = Object.freeze({
   ltd: { dir: 'down', short: 'LTD', name: 'long-term depression (LTD)', plain: 'used less → weaker',
     line: 'A link that is used less, or at the wrong moment, gets weaker.' },
   dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'dopamine-gated (three-factor) learning',
-    plain: 'a good surprise makes it stick', plainDown: 'no surprise → weaker',
-    line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after.' },
+    plain: 'a good surprise makes it stick', plainDown: 'worse than expected → weaker',
+    line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after. A link weakens only when things turn out worse than expected; an outcome that was fully expected changes nothing.' },
   error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'error-driven learning', plain: 'mistakes tune it',
     line: 'A mistake signal weakens the links that led to it.' },
   replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'memory replay and consolidation', plain: 'replayed in sleep',
@@ -84,7 +84,7 @@ export function pllMechSentence(mech, dir) {
   switch (mech) {
     case 'hebbian_ltp': return 'These areas work at the same moment, so the link between them gets stronger.';
     case 'ltd': return 'This link is used less, so it gets weaker.';
-    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'No good surprise comes, so this link gets weaker.';
+    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'Things turn out worse than expected, so this link gets weaker.';
     case 'error_driven': return up ? 'A mistake signal tunes this link, and here it gets stronger.' : 'A mistake signal weakens the link that led to the mistake.';
     case 'replay_consolidation': return 'During sleep the memory hub replays the day, and this link slowly gets stronger.';
     default: return up ? 'This link gets stronger with practice.' : 'This link gets weaker.';
@@ -147,12 +147,12 @@ RULES
 1. kind is one of: fact, skill, habit, association, other. hook: one everyday moment from the reader's life, at most 90 characters, no brain words.
 2. Write 2 to 6 link lines BEFORE the first stage line. A link joins two DIFFERENT allowed ids and should be a real anatomical route (direct, or through one relay). w0 is its starting strength, 0.05 to 0.6; use 0.2 if unsure. role: at most 6 everyday words, no abbreviations.
 3. Then 2 to 6 stage lines in the order they happen. One change per stage where possible, at most two; the FIRST stage has exactly one change. Every change names a link id you already declared. dir is "up" or "down". amount is 0.1 to 1, how big this change is compared with the others. repeats is 1 to 4: how many practice rounds this stage lasts.
-4. Use replay_consolidation only in a stage with "sleep":true. Use dopamine_gated only where a reward or a better-than-expected outcome actually occurs.
+4. Use replay_consolidation only in a stage with "sleep":true. Use dopamine_gated "up" only where a reward or a better-than-expected outcome actually occurs, and dopamine_gated "down" only when the outcome is worse than expected (an expected reward fails to come); a fully expected outcome changes nothing.
 5. label: what the learner is doing, at most 5 everyday words ("You say it back"), never a mechanism name.
 6. plain: at most 2 short sentences and at most 25 words. Say which connection gets stronger or weaker and the everyday reason. In plain NEVER use abbreviations (LTP, LTD, FFA, M1, S1, PFC), Latin or science region names, or the words potentiation, depression, consolidation, synapse, synaptic, cortical, neurotransmitter, dopamine-gated, three-factor or climbing fibre. Call regions by what they do ("memory hub", "movement area", "balance and timing centre") and use "good surprise" and "mistake signal". Write it so a 15-year-old understands it on first reading.
-7. text: 1 or 2 sentences, at most 240 characters. Here give each proper term once, in brackets, after the idea, and name the real regions.
+7. text: 1 or 2 sentences, at most 240 characters. Here give each proper term once, in brackets, after the idea, and name the real regions. Hedge in the same way as rule 9.
 8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
-9. Be honest: hedge with one word ("likely", "roughly") only where the plain sentence would otherwise be untrue. Do not invent numbers of synapses, percentages, concentrations or study results.
+9. Be honest: this is a plausible story, not a finding. Hedge with one word ("likely", "probably") whenever a sentence says what happens in a real brain rather than what the drawing shows. Do not invent numbers of synapses, percentages, concentrations or study results.
 10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
 11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
 }

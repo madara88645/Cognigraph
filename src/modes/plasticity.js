@@ -20,13 +20,14 @@ import { pllStreamPlasticity, pllValidateScenario, pllMechPlain, pllPlainLine, p
 import { plmSimulate } from '../learn/plasticity-model.js';
 import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageSeconds } from '../learn/plasticity-pace.js';
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
-import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
+import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
 
 const PLAS_ACCENT = 0xec8fd0;
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
-const PLAS_TIER_PLAIN = { human_direct: 'Shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
+// story level: even the best-supported story mixes findings in people with animal work, hence "Partly"
+const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
 const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
 const PLAS_AI_BADGE = 'Written by an AI, not checked';
 
@@ -47,7 +48,7 @@ const plas = {
   auto: false, hold: 0, hover: false,
   streaming: false, zoomUsed: false, zoom: null, ownOpen: false, notice: null, whatIf: null,
   mq: null, mqFn: null, reduced: false,
-  card: null, home: null,
+  card: null, home: null, frameBottom: null,
 };
 
 /* ---------- helpers ---------- */
@@ -121,7 +122,7 @@ function plasBlockedWhy(scen, c, lesioned) {
   const l = scen.links[c.k];
   const off = l ? [l.from, l.to].filter((id) => lesioned(id)) : [];
   if (off.length) return `The ${plasPlain(off[0]).toLowerCase()} is switched off in Atlas, so this link can’t change.`;
-  if (c.mech === 'dopamine_gated') return 'Marked, but no good surprise came, so the change fades.';
+  if (c.mech === 'dopamine_gated') return c.want === 'down' ? 'Without the surprise signal, this weakening can’t happen either.' : 'Marked, but no good surprise came, so the change fades.';
   if (c.mech === 'replay_consolidation') return 'Sleep replay needs the memory hub, which is switched off in Atlas.';
   return 'This change was blocked.';
 }
@@ -288,6 +289,7 @@ function plasOnCardClick(e) {
   if (act === 'back') { plasBack(); return; }
   if (act === 'zoom') { plasZoom(); return; }
   if (act === 'cu-next') { plvCloseupNext(); plasRenderCard(); return; }
+  if (act === 'cu-prev') { plvCloseupPrev(); plasRenderCard(); return; }
   if (act === 'cu-home') { plasZoomHome(); return; }
   if (act === 'replay') { plasWhatIfUndo(true); plasStartStory(); return; }
   if (act === 'other') { const a = plasTemplateInfo(); plasPlayExample(a && a.id === 'name' ? 'bike' : 'name'); return; }
@@ -359,7 +361,7 @@ function plasStartHtml() {
   return `
     <div class="plas-body">
       ${n ? `<div class="plas-note${n.kind === 'refusal' ? ' plas-refusal' : ''}">${n.title ? `<strong>${plasEsc(n.title)}</strong> ` : ''}${plasEsc(n.text)}</div>` : ''}
-      <h2 class="plas-title plas-hero">When you practise something, the connections your brain uses get stronger. Watch it happen.</h2>
+      <h2 class="plas-title plas-hero">When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.</h2>
       <div class="plas-choices">${cards}</div>
       <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">Write your own… <span class="plas-small">(needs your own AI key)</span></button>
       ${own}
@@ -388,10 +390,12 @@ function plasEndHtml() {
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
     lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. The small line: with it. The bar: without it. “Same” means the signal did not matter there.</p>`;
+    // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
-      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before) }, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'] });
-    }).join('');
+      return { k, before, after, dir: plpDir(after - before) };
+    }).sort((x, y) => (x.dir === 'none') - (y.dir === 'none') || x.k - y.k)
+      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'] })).join('');
   } else {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
@@ -415,7 +419,7 @@ function plasEndHtml() {
       <p>Evidence: ${plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] || a.evidence_tier)}. ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
       <p>The story is a hand-written example; the app’s simple model worked out every strength.</p>`;
   } else sure = '<p>The app’s simple model worked out every strength.</p>';
-  const other = m.source === 'llm' ? plasBtn('home', 'Try a built-in story', '') : plasBtn('other', a && a.id === 'name' ? 'Try: riding a bike' : 'Try: learning a name', '');
+  const other = m.source === 'llm' ? plasBtn('home', 'Try a built-in story', 'plas-quiet') : plasBtn('other', a && a.id === 'name' ? 'Try: riding a bike' : 'Try: learning a name', 'plas-quiet');
   const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', 'Bring the good surprise back', '') : plasBtn('whatif', 'What if there’s no good surprise?', '')) : '';
   return `
     <div class="plas-head"><span class="plas-step">${plasEsc(plasStoryName())} · the end</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
@@ -430,9 +434,8 @@ function plasEndHtml() {
     </div>
     <div class="plas-foot plas-foot-end">
       ${plasBtn('replay', 'Replay', 'primary')}
-      ${other}
       ${whatIf}
-      ${plasBtn('details', 'Details for the curious', 'plas-quiet')}
+      <span class="plas-foot-links">${other}${plasBtn('details', 'Details for the curious', 'plas-quiet')}</span>
     </div>`;
 }
 
@@ -483,8 +486,9 @@ function plasZoomHtml() {
       </details>
     </div>
     <div class="plas-foot">
-      ${plasBtn('cu-home', 'Back to the brain', last ? 'primary' : '')}
+      ${plasBtn('cu-prev', 'Back', '', step === 0 ? ' disabled' : '')}
       ${last ? '' : plasBtn('cu-next', 'Next', 'primary plas-next')}
+      ${plasBtn('cu-home', 'Back to the brain', last ? 'primary' : 'plas-quiet')}
     </div>`;
 }
 
@@ -734,12 +738,40 @@ function plasHighlight(pg) {
   for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
-/** Ease the camera to frame the story's regions, a little above the story card. */
-function plasFrame() {
+/** The strip of the view the story card leaves free: {top, bottom, h} in px (bottom = the card's top). */
+function plasFreeBand() {
+  const H = (typeof window !== 'undefined' && window.innerHeight) || 900;
+  const r = (el) => (el && el.getBoundingClientRect ? el.getBoundingClientRect() : null);
+  const tb = r(plasEl('topbar'));
+  const cr = r(plas.card);
+  const top = tb && tb.height > 0 ? tb.bottom : 56;
+  const bottom = cr && cr.height > 0 ? cr.top : H * 0.62;
+  return { top, bottom, h: H };
+}
+
+/**
+ * The card has grown taller than the one the camera was framed for, so it may cover a region.
+ * A card that got shorter leaves the regions where they are (no camera move for nothing).
+ */
+function plasFrameStale() {
+  if (plas.frameBottom == null) return false;
+  return plasFreeBand().bottom < plas.frameBottom - 24;
+}
+
+/**
+ * Ease the camera so the story's regions (and their tags) sit in the free strip above the story card,
+ * measured from the card itself: a page with more rows, or the end card, is taller. The pose is
+ * fitted by projecting the regions through a copy of the camera, so it holds for any viewing angle.
+ * initial: the story start, which also turns the view toward the regions (as flyTo does); later
+ * calls keep the reader's viewing direction and only re-aim and, if needed, step back a little.
+ */
+function plasFrame(initial) {
   const sc = plas.app && plas.app.scene;
-  if (!sc || !sc.flyTo || !plv.T) return;
+  const cam = sc && sc.camera, ctl = sc && sc.controls;
+  if (!sc || !plv.T || !cam || !ctl || !sc.flyToPose) return;
   const ids = plasStoryRegions();
   if (!ids.length) return;
+  const T = plv.T;
   const pts = ids.map((id) => sc.centroid(id));
   const mid = pts[0].clone();
   for (let i = 1; i < pts.length; i++) mid.add(pts[i]);
@@ -747,11 +779,44 @@ function plasFrame() {
   let spread = 0;
   for (const p of pts) spread = Math.max(spread, p.distanceTo(mid));
   const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
-  const dist = Math.min(4.4, Math.max(3.1, 2.2 + 1.6 * spread)) * (narrow ? 1.5 : 1);
-  const tanH = Math.tan(((sc.camera && sc.camera.fov) || 40) * Math.PI / 360);
-  // the card covers the lower part of the view: aim below the regions so they sit in the upper part
-  mid.y -= (narrow ? 0.42 : 0.3) * dist * tanH;
-  sc.flyTo(mid, { distance: dist, duration: plas.reduced ? 0.05 : PLP_PACE.frame, ease: 'inOutCubic' });
+  const band = plasFreeBand();
+  const pad = 18;                                     // half a tag, plus a little air
+  const lo = band.top + pad, hi = Math.max(lo + 60, band.bottom - pad);
+  const dir = cam.position.clone().sub(ctl.target);
+  if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
+  dir.normalize();
+  if (initial && mid.length() > 0.55) { dir.lerp(mid.clone().normalize(), 0.55); if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1); dir.normalize(); }
+  let dist = Math.min(4.4, Math.max(3.1, 2.2 + 1.6 * spread)) * (narrow ? 1.5 : 1);
+  const target = mid.clone();
+  // the "▲ stronger" tags sit on the middle of each arc, which can bulge above the regions
+  const fit = pts.slice();
+  if (plas.scen) for (const l of plas.scen.links) {
+    const L = plv.links && plv.links[plas.linkK.get(l.id)];
+    if (L && L.curve && L.curve.getPointAt) fit.push(L.curve.getPointAt(0.5, new T.Vector3()));
+  }
+  const probe = cam.clone();
+  const v = new T.Vector3();
+  for (let it = 0; it < 6; it++) {
+    probe.position.copy(target).addScaledVector(dir, dist);
+    probe.up.copy(cam.up);
+    probe.lookAt(target);
+    probe.updateMatrixWorld(true);
+    let top = Infinity, bot = -Infinity;
+    for (const p of fit) {
+      const y = (1 - v.copy(p).project(probe).y) / 2 * band.h;
+      top = Math.min(top, y); bot = Math.max(bot, y);
+    }
+    const span = bot - top, room = hi - lo;
+    const err = (top + bot) / 2 - (lo + hi) / 2;     // px the regions sit below the middle of the strip
+    const tooBig = span > room && dist < 8;
+    if (!tooBig && Math.abs(err) < 2) break;
+    const tanH = Math.tan(((probe.fov) || 40) * Math.PI / 360);
+    const upW = new T.Vector3().setFromMatrixColumn(probe.matrixWorld, 1).normalize();
+    target.addScaledVector(upW, -(err / band.h) * 2 * dist * tanH);   // aim lower to lift them
+    if (tooBig) dist = Math.min(8, dist * Math.min(1.5, span / room));  // step back so they fit
+  }
+  plas.frameBottom = band.bottom;
+  sc.flyToPose(target.clone().addScaledVector(dir, dist), target, { duration: plas.reduced ? 0.05 : PLP_PACE.frame, ease: 'inOutCubic' });
 }
 
 /** Go to page i. frame: ease the camera first (story start). */
@@ -770,8 +835,10 @@ function plasGoPage(i, frame) {
   plvSetAllActivity(0);
   plasTags(pg, false);
   if (plas.app && plas.app.scene) plas.app.scene.setIdleRotate(false);
-  if (frame) plasFrame();
   plasRenderCard();
+  // frame after the card is drawn: the framing is measured against the card's height
+  if (frame) plasFrame(true);
+  else if (plasFrameStale()) plasFrame(false);
   plasRefreshDetails();
 }
 
@@ -860,6 +927,7 @@ function plasFinish() {
   plasTags(null, true);
   if (plas.app && plas.app.scene) { plas.app.scene.clearHighlights(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
   plasRenderCard();
+  if (plasFrameStale()) plasFrame(false);   // the end card is taller: keep the regions above it
   plasRefreshDetails();
 }
 
@@ -873,6 +941,17 @@ function plasWhatIf() {
   plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'down', 1.6); });
   plasTags(null, true);
   plasRenderCard();
+  if (plasFrameStale()) plasFrame(false);
+}
+
+/** Put the shared dopamine level back after the experiment, without re-simulating (used on exit). */
+function plasWhatIfRestore() {
+  if (!plas.whatIf) return;
+  if (plas.app) {
+    if (!plas.app.modulators) plas.app.modulators = {};
+    plas.app.modulators.dopamine = plas.whatIf.dopamine;
+  }
+  plas.whatIf = null;
 }
 
 function plasWhatIfUndo(silent) {
@@ -921,6 +1000,22 @@ function plasValidateTemplate(a) {
   const v = pllValidateScenario(a, { lesions: plasLesions(), source: 'local' });
   v.title = a.title;
   return v;
+}
+
+/**
+ * Open the start card with "Write your own" filled in (Scenario's "Try Plasticity →" hands its text over).
+ * Call after switching to Plasticity. A story in progress is left for the start screen.
+ */
+export function plasPrefill(text) {
+  const t = String(text == null ? '' : text).trim().slice(0, PLAS_MAX_INPUT);
+  if (!t || !plas.app || plas.streaming) return false;
+  if (plas.view !== 'start') plasGoHome();
+  plas.text = t;
+  plas.ownOpen = true;
+  plasRenderCard();
+  const i = plasEl('plas-input');
+  if (i && i.focus) { try { i.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+  return true;
 }
 
 function plasPlayExample(id) {
@@ -1149,6 +1244,8 @@ export const PlasticityMode = {
 
   exit(app) {
     plasAbort();
+    // the "no good surprise" experiment wrote the shared dopamine level: give it back before leaving
+    plasWhatIfRestore();
     plas.streaming = false;
     plas.auto = false;
     if (plas.mq && plas.mqFn && plas.mq.removeEventListener) plas.mq.removeEventListener('change', plas.mqFn);
@@ -1186,13 +1283,11 @@ export const PlasticityMode = {
   onHover(id, app, pos) { hoverLabel(id ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },
 
   onKey(e) {
-    // let a focused button or summary handle its own Space / Enter
-    const tg = e.target;
-    if (tg && tg.closest && tg.closest('#plas-card') && (tg.tagName === 'BUTTON' || tg.tagName === 'SUMMARY') && (e.key === ' ' || e.key === 'Enter')) return false;
+    // (a focused button keeps its own Space / Enter: panels.js does not ask the mode for those)
     const fwd = e.key === 'ArrowRight' || e.key === ' ' || e.code === 'Space';
     if (plvCloseupActive() && plas.zoom) {
       if (fwd) { if (plvCloseupStep() >= 2) plasZoomHome(); else { plvCloseupNext(); plasRenderCard(); } return true; }
-      if (e.key === 'ArrowLeft') { plasZoomHome(); return true; }
+      if (e.key === 'ArrowLeft') { plvCloseupPrev(); plasRenderCard(); return true; }
       return false;
     }
     if (plas.view === 'page') {
