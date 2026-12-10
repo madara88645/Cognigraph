@@ -11143,6 +11143,9 @@ function atlasConnectionChips(r) {
 /** The honesty line every region card carries, right under the science name. */
 const ATLAS_SIMPLIFIED = '<p class="atlas-simplified">Simplified: real jobs are shared across many parts.</p>';
 
+/** The way back from one part to the opening card, on every region card. */
+const ATLAS_WHOLE_BRAIN = '<div class="explain-actions"><button class="text-btn atlas-whole" type="button">Whole brain</button></div>';
+
 /** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
 function atlasSciLine(r) {
   return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(r.name)}</p>`;
@@ -11161,6 +11164,7 @@ function atlasRegionCard(r, app) {
     ATLAS_SIMPLIFIED,
     `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
     damageOnCard ? damage : '',
+    ATLAS_WHOLE_BRAIN,
     `<details class="more"><summary>More: what it does, where it is${damageOnCard ? '' : ', if it is damaged'}</summary>`,
     r.plain && r.one_liner ? `<p class="more-h">In science words</p><p>${atlasEsc(r.one_liner)}</p>` : '',
     fns ? `<ul>${fns}</ul>` : '',
@@ -11191,6 +11195,7 @@ function atlasLesionCard(r, app) {
       '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
       '<p class="muted">Click it again to switch it back on.</p>',
       atlasLesionLine(app),
+      ATLAS_WHOLE_BRAIN,
       (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>More: the science words, how we know</summary>`
         + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
         + (r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
@@ -11264,6 +11269,17 @@ function atlasResetLesions(app) {
 }
 
 /* ------------------------------------------------------------------ selection */
+
+/** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
+function atlasWholeBrain(app) {
+  app.selection = null;
+  app.scene.clearHighlights();
+  atlasHovered = null;
+  app.scene.resetView({ ifMoved: true });
+  hoverLabel(null);
+  atlasSyncActive(app);
+  atlasIntroCard(app);
+}
 
 function atlasSelect(id, app, { fly = true } = {}) {
   const r = REGIONS.find((x) => x.id === id);
@@ -11355,6 +11371,7 @@ const AtlasMode = {
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
+      if (e.target.closest('.atlas-whole')) { e.preventDefault(); atlasWholeBrain(app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
       e.preventDefault();
