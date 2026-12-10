@@ -288,6 +288,8 @@ function nsExplainIntro() {
     html: `
       <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
       is scripted. Each dot in the spikes plot is one cell firing once.</p>
+      <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
+      together; it never thinks or remembers.</div>
       <button class="text-btn primary" type="button" data-open-panel>All controls</button>
       ${uiPanelHintHtml('neurons')}
       ${nsMore('How to read the plots', `
@@ -296,9 +298,7 @@ function nsExplainIntro() {
         shows the same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>.</p>
         <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Move any slider for its
         own explanation, or open <strong>How it works → Neuron equations</strong> for the maths in plain
-        English.</p>`)}
-      <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
-      together; it never thinks or remembers.</div>`,
+        English.</p>`)}`,
   });
 }
 
