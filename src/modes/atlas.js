@@ -139,7 +139,7 @@ let atlasChipHandler = null;
 let atlasHovered = null;      // region id currently under the cursor (3D hover highlight)
 let atlasOpen = false;        // "Tell me more" is open; kept from part to part, reset by the ✕
 let atlasTab = null;          // the last tab chosen behind "Tell me more"; reset by the ✕
-let atlasViewTimer = 0;       // repaints the view line once the camera has landed
+let atlasViewShown = null;    // the view line last written into the card (null: redraw it)
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -331,7 +331,7 @@ function atlasMountTabs(r, app, focus) {
   const sections = ids.map((x) => ({ ...x, html: () => (atlasSections(r, atlasCtx(r, app)).find((y) => y.id === x.id) || {}).html || '' }));
   uiTabs(host, sections, {
     selected: atlasTab || 'where', label: atlasPlain(r), idPrefix: 'atlas-tab', focus,
-    onSelect: (id) => { atlasTab = id; },
+    onSelect: (id) => { atlasTab = id; atlasViewShown = null; },
   });
 }
 
@@ -357,19 +357,19 @@ function atlasViewLineHtml(app) {
   const line = atlasViewLine(atlasViewState(app));
   return `<p class="atlas-view"${line ? '' : ' hidden'}>${atlasEsc(line)}</p>`;
 }
-/** After the camera has landed (and the shell has turned to glass or not), bring the view line up to date. */
+/**
+ * Keep the view line true to the scene. Called every frame: the shell turns to glass (or back) as the
+ * camera lands, so the line follows what the scene ends up doing; the DOM is touched only on a change.
+ */
 function atlasPaintView(app) {
+  if (!app || !app.selection) return;
+  const line = atlasViewLine(atlasViewState(app));
+  if (line === atlasViewShown) return;
+  atlasViewShown = line;
   const body = document.getElementById('explain-body');
   if (!body) return;
-  const line = atlasViewLine(atlasViewState(app));
   body.querySelectorAll('.atlas-view').forEach((el) => { el.textContent = line; el.hidden = !line; });
 }
-function atlasQueueView(app) {
-  clearTimeout(atlasViewTimer);
-  atlasViewTimer = setTimeout(() => atlasPaintView(app), ATLAS_VIEW_DELAY_MS);
-}
-/** A little longer than the camera flight (0.85 s), so the line describes where it landed. */
-const ATLAS_VIEW_DELAY_MS = 1100;
 
 /** The one expand control: "Tell me more", which turns into "Show less" in place. */
 function atlasMoreBtn(open, quiet) {
@@ -417,6 +417,7 @@ function atlasCardShell(r, app) {
  * cut or see-through, "Tell me more", and the reader's own state line. Everything else waits behind the button.
  */
 function atlasRegionCard(r, app) {
+  atlasViewShown = null;
   const refocus = atlasCardHasFocus();
   const open = atlasOpen;
   const html = [
@@ -441,6 +442,7 @@ function atlasRegionCard(r, app) {
  * break in plain words, one honest muted line, "Switch back on" and the quiet "Tell me more".
  */
 function atlasLesionCard(r, app) {
+  atlasViewShown = null;
   const refocus = atlasCardHasFocus();
   const open = atlasOpen;
   const html = [
@@ -552,7 +554,6 @@ function atlasWholeBrain(app) {
   app.selection = null;
   atlasOpen = false;
   atlasTab = null;
-  clearTimeout(atlasViewTimer);
   app.scene.clearHighlights();
   atlasHovered = null;
   app.scene.resetView({ ifMoved: true });
@@ -570,7 +571,6 @@ function atlasSelect(id, app, { fly = true } = {}) {
   app.scene.highlight(id, 1, AtlasMode.accent);
   if (fly) { app.scene.flyTo(id, { distance: 3.5, duration: 0.85 }); hoverLabel(null); }   // the name under the pointer goes stale as the view moves
   if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
-  atlasQueueView(app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
   if (i >= 0) { atlasCursor = i; atlasPaintCursor(); }
@@ -589,7 +589,6 @@ function atlasToggleLesion(id, app) {
   }
   app.selection = id;
   if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
-  atlasQueueView(app);
   atlasSyncActive(app);
   atlasUpdateLesionChrome(app);
 }
@@ -689,10 +688,9 @@ export const AtlasMode = {
     }
     atlasBody = atlasListEl = atlasSearchEl = atlasLesionBtn = atlasLesionBar = null;
     atlasVisible = []; atlasCursor = -1; atlasHovered = null;
-    clearTimeout(atlasViewTimer);
-  },
+    },
 
-  update() { /* the scene does the smoothing */ },
+  update(dt, app) { atlasPaintView(app); },
 
   onPick(id, app) {
     if (!id) return;

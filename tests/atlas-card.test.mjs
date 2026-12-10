@@ -225,3 +225,15 @@ test('in Turkish the card, the tabs and the place sentences have no English left
   assert.equal(s.card('v1').title, 'Ana görme alanı');
   assert.equal(s.document.getElementById('explain-badge').textContent, 'Kapalı');
 });
+
+test('the view line follows the scene as the camera lands (checked every frame, written only on a change)', () => {
+  const s = scope();
+  s.card('hippocampus');
+  assert.equal(s.run('atlasViewShown'), null, 'a fresh card is redrawn on the next frame');
+  s.run('AtlasMode.update(0.016, __app)');
+  assert.equal(s.run('atlasViewShown'), '');
+  s.run('__app.scene.glass = 0.8; AtlasMode.update(0.016, __app)');
+  assert.equal(s.run('atlasViewShown'), 'The outer layer is see-through so you can look inside.');
+  s.run('__app.selection = null; __app.scene.glass = 0; AtlasMode.update(0.016, __app)');
+  assert.equal(s.run('atlasViewShown'), 'The outer layer is see-through so you can look inside.', 'nothing chosen: left alone');
+});
