@@ -2385,6 +2385,228 @@ const I18N_TRD_PITFALLS = [
 const I18N_TRD_MODEL_NOTE =
   'Her tümleme alt adımı için dt = 0,5 ms; Izhikevich’in kendi önerdiği kararlılık yöntemi kullanılır: v² terimini dizginlemek için v her 1 ms’de iki kez yarım adımlarla (dt = 0,5), u ise tam 1 ms’de bir kez güncellenir (yanlış bilgiler listesine bak). Varsayılan hız: 60 fps’de her animasyon karesi için 4 alt adım (= 2 ms sinirsel zaman); bu da varsayılan olarak gerçek saniye başına ~120 ms sinirsel zaman eder (biyolojik gerçek zamandan ~8 kat yavaş). Bu, 0,25x ile 8x arasında bir “hız” kaydırıcısı olarak sunulur; öğrenciler tek tek atımları görmek için yavaşlatabilir ya da yavaş olguların (uyum, patlama temposu, salınımın birikmesi) hızla açılmasını görmek için hızlandırabilir.';
 
+// ===================== lib/i18n-tr-neurons.js =====================
+// Turkish for Neurons mode (Phase 6): the four-step guide (src/modes/neurons-guide.js) and the
+// stage, All controls panel, plots, status line and hypothesis card (src/modes/neurons-ui.js).
+//   I18N_TR_NEURONS   keyed by the English text, merged into the dictionary by i18nDict()
+// Plain words first, as in the English: "uyaran / sakinleştiren hücreler" on the guide, the science
+// words "uyarıcı / baskılayıcı" in All controls. "Spike" is "atım" (the glossary's "sinir atımı").
+// Only plain object literals: no top-level calls.
+
+const I18N_TR_NEURONS = {
+  // ---- the guide (neurons-guide.js)
+  'A toy network of 150 cells, not a real brain.': 'Gerçek bir beyin değil, 150 hücrelik oyuncak bir ağ.',
+  'medium': 'orta',
+  'Push on the cells': 'Hücrelere itiş',
+  'Chatter from the rest of the brain': 'Beynin geri kalanından gelen uğultu',
+  'less': 'az',
+  'more': 'çok',
+  'More: what this is': 'Ayrıntılar: bu nedir',
+  'Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.':
+    'Belirli bir beyin bölgesi değil: rastgele bağlanmış 150 basit model hücre. 120’si bağlandığı hücreleri uyarır, 30’u onları sakinleştirir. Hiçbir şey önceden yazılmamıştır; ağ hiçbir zaman düşünmez ya da hatırlamaz.',
+  'The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>. "Push on the cells" is a steady background current into every cell, like an experimenter\'s electrode (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.':
+    'Bir hücrenin gönderdiği sinyale <span class="term" data-term="Action potential">sinir atımı</span> denir. “Hücrelere itiş”, bir deneycinin elektrodu gibi her hücreye giden sürekli bir arka plan akımıdır (Tüm kontroller’de Arka plan itişi). Uyaran hücreler itişin tamamını, sakinleştiren hücreler %60’ını alır.',
+  'With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires. Pushed high, the cells fire more often and start to fire more in step.':
+    'Rastgele uğultu (Gürültü) sıfırdayken, herhangi bir hücre ateşlesin diye itişin tek başına yaklaşık 4’ü geçmesi gerekir. İtiş yüksekken hücreler daha sık ateşler ve daha çok aynı anda ateşlemeye başlar.',
+  'In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top), columns are time, the newest on the right. Click a row to follow that cell in the trace under "More plots", which shows the same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.':
+    'Grafiklerde atım kaydı her atım için bir nokta gösterir: satırlar hücrelerdir (uyaran hücreler üstte), sütunlar zamandır, en yenisi sağda. Bir satıra tıklarsan o hücreyi “Diğer grafikler” altındaki izde takip edersin; iz aynı olayları sürekli bir voltaj <em>v</em> ve onun toparlanma değişkeni <em>u</em> olarak gösterir. Kayıt, izlenebilsin diye yavaşlatılmış model zamanının son 3 sn’sini kapsar.',
+  'The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open <strong>How it works → Neuron equations</strong> for the maths in plain English.':
+    'Hücreler iki denklemli <strong>Izhikevich (2003)</strong> modeliyle çalışır. Matematiğin sade bir anlatımı için <strong>Nasıl çalışır → Nöron denklemleri</strong> bölümünü aç.',
+  'Lit: cell {n}, an excite cell.': 'Yanan: {n}. hücre, uyaran bir hücre.',
+  'Lit: cell {n}, a calm cell.': 'Yanan: {n}. hücre, sakinleştiren bir hücre.',
+  'Clear': 'Temizle',
+  'Each dot is a model brain cell': 'Her nokta bir model beyin hücresi',
+  'When a dot flashes, that cell just sent a signal.': 'Bir nokta parladığında o hücre az önce bir sinyal göndermiştir.',
+  'Start the guide again': 'Rehberi baştan başlat',
+  'Next ›': 'İleri ›',
+  'Start over': 'Yeniden başla',
+  'Some settings in All controls are changed.': 'Tüm kontroller’de bazı ayarlar değişmiş.',
+  'Put them back': 'Geri al',
+  'Only the excite cells are lit.': 'Yalnızca uyaran hücreler yanıyor.',
+  'Only the calm cells are lit.': 'Yalnızca sakinleştiren hücreler yanıyor.',
+  'Excite cells and calm cells': 'Uyaran ve sakinleştiren hücreler',
+  '120 cells excite the cells they connect to, and 30 calm them down.':
+    '120 hücre bağlandığı hücreleri uyarır, 30 hücre ise onları sakinleştirir.',
+  'Show one group': 'Tek bir grubu göster',
+  'Show:': 'Göster:',
+  'excite cells': 'uyaranlar',
+  'calm cells': 'sakinleştirenler',
+  'Show all cells': 'Tüm hücreleri göster',
+  'Excite cells are <strong>excitatory</strong>: each spike makes the cells they reach a little more likely to fire. Calm cells are <strong>inhibitory</strong>: they make them less likely.':
+    'Uyaran hücreler <strong>uyarıcıdır</strong>: her atımları, ulaştıkları hücrelerin ateşleme olasılığını biraz artırır. Sakinleştiren hücreler <strong>baskılayıcıdır</strong>: bu olasılığı azaltırlar.',
+  '120 to 30 follows the rough 80/20 split often quoted for the cortex; the real ratio varies by region, layer and species.':
+    '120’ye 30, korteks için sık söylenen kabaca 80/20 oranını izler; gerçek oran bölgeye, katmana ve türe göre değişir.',
+  '<strong>Dale\'s law</strong> holds here: a cell excites every cell it reaches, or calms every one, never a mix.':
+    'Burada <strong>Dale yasası</strong> geçerli: bir hücre ulaştığı her hücreyi ya uyarır ya da sakinleştirir, hiçbir zaman ikisini birden yapmaz.',
+  'Calm cells do more than turn firing down: they also shape <em>when</em> cells fire, which helps groups of cells fire in step.':
+    'Sakinleştiren hücreler ateşlemeyi azaltmaktan fazlasını yapar: hücrelerin <em>ne zaman</em> ateşlediğini de biçimlendirir; bu da hücre gruplarının aynı anda ateşlemesine yardım eder.',
+  'All controls → Cell types lets you give each group a different firing style.':
+    'Tüm kontroller → Hücre türleri ile her gruba farklı bir ateşleme biçimi verebilirsin.',
+  'The rest of the brain chatters too': 'Beynin geri kalanından da uğultu gelir',
+  'Real cells also get a steady murmur of signals from the rest of the brain.':
+    'Gerçek hücreler beynin geri kalanından da sürekli bir sinyal uğultusu alır.',
+  'Try: turn both down, and the network goes quiet.': 'Dene: ikisini de azalt, ağ sessizleşir.',
+  'More: what the chatter is': 'Ayrıntılar: uğultu nedir',
+  'The chatter is random input, drawn fresh for every cell at every moment. It stands in for the thousands of inputs a real cell gets that this model leaves out; it is not a claim that cells are noisy by design.':
+    'Uğultu, her an her hücre için yeniden çekilen rastgele bir girdidir. Gerçek bir hücrenin aldığı ama bu modelin dışarıda bıraktığı binlerce girdinin yerini tutar; hücrelerin doğası gereği gürültülü olduğu iddiası değildir.',
+  'With the chatter at zero and the push low, the network falls silent: nothing is keeping it going.':
+    'Uğultu sıfırda ve itiş düşükken ağ susar: onu çalışır tutan hiçbir şey kalmaz.',
+  'In All controls this slider is called Noise.': 'Tüm kontroller’de bu kaydırıcının adı Gürültü.',
+  'The flash record': 'Parlama kaydı',
+  'Each flash is also written down in the strip: one row per cell, the newest on the right.':
+    'Her parlama şeride de yazılır: her hücre için bir satır, en yenisi sağda.',
+  'Tap the strip to light a cell\'s dot.': 'Bir hücrenin noktasını yakmak için şeride dokun.',
+  'Point at a row to light its dot.': 'Bir satırın noktasını yakmak için üzerine gel.',
+  'More: how to read the record': 'Ayrıntılar: kayıt nasıl okunur',
+  '1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the excite cells fill the top rows (amber), the calm cells the bottom ones (blue).':
+    '1 nokta = 1 atım, son 3 sn (izlenebilsin diye yavaşlatılmış model zamanı). Her satır bir hücredir: uyaran hücreler üst satırları (kehribar), sakinleştiren hücreler alt satırları (mavi) doldurur.',
+  'An upright stripe means many cells fired together. With little chatter and a hard push the record turns to stripes: that is the network\'s own rhythm, not a drawing glitch.':
+    'Dik bir çizgi, birçok hücrenin birlikte ateşlediği anlamına gelir. Uğultu azken ve itiş güçlüyken kayıt çizgilere döner: bu bir çizim hatası değil, ağın kendi ritmidir.',
+  'All controls adds the membrane trace, the population rate and the phase portrait under "More plots"; click a row there to follow that cell.':
+    'Tüm kontroller, “Diğer grafikler” altına zar izini, topluluğun ateşleme hızını ve faz portresini ekler; oradaki bir satıra tıklayarak o hücreyi takip edebilirsin.',
+
+  // ---- All controls panel (neurons-ui.js)
+  'level': 'düzey',
+  'why': 'neden',
+  'warming up…': 'ısınıyor…',
+  'Reset network': 'Ağı sıfırla',
+  'Try this': 'Bunu dene',
+  'Background drive': 'Arka plan itişi',
+  'A steady push into every cell. Turn it up and they fire more.': 'Her hücreye giden sürekli bir itiş. Artırırsan daha çok ateşlerler.',
+  'Noise': 'Gürültü',
+  'Random input, standing in for everything this model leaves out.': 'Rastgele girdi: bu modelin dışarıda bıraktığı her şeyin yerini tutar.',
+  'Speed': 'Hız',
+  'Viewing speed only, not how fast real cells run.': 'Yalnızca izleme hızı; gerçek hücrelerin ne kadar hızlı çalıştığı değil.',
+  'Cell types': 'Hücre türleri',
+  'Excitatory (120)': 'Uyarıcı (120)',
+  'Inhibitory (30)': 'Baskılayıcı (30)',
+  'Dale\'s law is enforced: a cell is excitatory or inhibitory to <em>every</em> target.':
+    'Dale yasası geçerli: bir hücre <em>her</em> hedefi için ya uyarıcıdır ya da baskılayıcı.',
+  'why 80/20': 'neden 80/20',
+  'The 80/20 split is a common cortex-wide approximation, not a constant — real ratios vary by region, layer and species.':
+    '80/20 oranı korteksin geneli için sık kullanılan bir yaklaşıklıktır, bir sabit değil: gerçek oranlar bölgeye, katmana ve türe göre değişir.',
+  'why noise': 'neden gürültü',
+  'A real cortical neuron receives thousands of synaptic inputs this model does not track one by one. The noise term stands in for them — it is not a claim that neurons contain a random-number generator.':
+    'Gerçek bir kortikal nöron, bu modelin tek tek izlemediği binlerce sinaptik girdi alır. Gürültü terimi onların yerini tutar; nöronların içinde bir rastgele sayı üreteci olduğu iddiası değildir.',
+  'Brain chemicals': 'Beyin kimyasalları',
+  'One line each. Open <em>why</em> for the real-circuit story.': 'Her biri için bir satır. Gerçek devrelerdeki hikâye için <em>neden</em> kısmını aç.',
+  'Advanced': 'Gelişmiş',
+  'The model\'s four raw numbers (a, b, c, d). These override the excitatory preset; ranges are clamped to keep the maths stable.':
+    'Modelin dört ham sayısı (a, b, c, d). Bunlar uyarıcı hazır ayarın yerine geçer; hesaplar kararlı kalsın diye aralıklar sınırlıdır.',
+  'a — recovery speed': 'a — toparlanma hızı',
+  'b — sub-threshold coupling': 'b — eşik altı bağlaşım',
+  'c — reset voltage': 'c — sıfırlama voltajı',
+  'd — after-spike jump': 'd — atım sonrası sıçrama',
+  'Use these instead of the preset': 'Hazır ayar yerine bunları kullan',
+  'Resume': 'Sürdür',
+  'More push, more flashes.': 'Daha çok itiş, daha çok parlama.',
+  'the network was reset': 'ağ sıfırlandı',
+  'Network reset to rest.': 'Ağ dinlenme durumuna sıfırlandı.',
+  'the cell type changed': 'hücre türü değişti',
+  'a slider moved mid-measurement': 'ölçüm sürerken bir kaydırıcı oynadı',
+  'the settings were put back': 'ayarlar geri alındı',
+  'Settings put back to their defaults.': 'Ayarlar varsayılan değerlerine döndü.',
+  'Flash record: one row per cell. Up and down arrows light a cell on the disc.':
+    'Parlama kaydı: her hücre için bir satır. Yukarı ve aşağı oklar diskteki bir hücreyi yakar.',
+  'Following neuron #{n} (excitatory).': '#{n} numaralı nöron izleniyor (uyarıcı).',
+  'Following neuron #{n} (inhibitory).': '#{n} numaralı nöron izleniyor (baskılayıcı).',
+  '‹ Back to the cells': '‹ Hücrelere dön',
+  'Parameters touched: <span class="mono">{param}</span>': 'Değişen parametreler: <span class="mono">{param}</span>',
+  'excitatory population': 'uyarıcı topluluk',
+  'inhibitory population': 'baskılayıcı topluluk',
+  'why this matters': 'neden önemli',
+  'Same two equations, four different numbers. One recipe reproduces regular spiking, bursting, chattering, fast spiking and low-threshold spiking without changing anything else.':
+    'Aynı iki denklem, dört farklı sayı. Tek bir tarif, başka hiçbir şeyi değiştirmeden düzenli ateşlemeyi, patlamalı ateşlemeyi, cıvıldamayı, hızlı ateşlemeyi ve düşük eşikli ateşlemeyi üretir.',
+  'This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.':
+    'Bu ayar yalnızca hiperpolarize bir tutma düzeyinden patlama yapar; görmek için arka plan itişini azalt. Bir hazır ayarın ne yaptığı, verdiğin akıma da bağlıdır.',
+  'How fast the recovery variable u chases v. Small a means slow recovery: bursting and adaptation.':
+    'Toparlanma değişkeni u’nun v’yi ne kadar hızlı izlediği. Küçük a yavaş toparlanma demektir: patlama ve uyum.',
+  'How strongly sub-threshold voltage wobbles recruit u. Larger b makes the neuron resonant.':
+    'Eşik altındaki voltaj dalgalanmalarının u’yu ne kadar güçlü harekete geçirdiği. Daha büyük b, nöronu rezonanslı yapar.',
+  'The voltage the neuron snaps back to right after a spike. A less negative c makes bursting easier.':
+    'Nöronun bir atımdan hemen sonra geri döndüğü voltaj. Daha az negatif bir c, patlamayı kolaylaştırır.',
+  'How big a jump u takes after every spike. Larger d means more spike-frequency adaptation.':
+    'u’nun her atımdan sonra yaptığı sıçramanın büyüklüğü. Daha büyük d, daha çok atım sıklığı uyumu demektir.',
+  'Parameter {k} = {v}': 'Parametre {k} = {v}',
+  'fitted parameter': 'eğriye uydurulmuş parametre',
+  'None of these four are biophysical quantities — they are curve-fit numbers, so no term here maps onto a measured ion-channel conductance.':
+    'Bu dördünün hiçbiri biyofiziksel bir nicelik değil: hepsi eğriye uydurulmuş sayılardır, yani buradaki hiçbir terim ölçülmüş bir iyon kanalı iletkenliğine karşılık gelmez.',
+
+  // ---- plots and legends
+  'Spikes': 'Sinir atımları',
+  'Membrane v, u': 'Zar v, u',
+  'Rate': 'Ateşleme hızı',
+  'Flash record': 'Parlama kaydı',
+  '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>one row per cell</span>':
+    '<span class="key"><i class="swatch e"></i>uyaran</span><span class="key"><i class="swatch i"></i>sakinleştiren</span><span class="sep">·</span><span>her hücreye bir satır</span>',
+  '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>1 dot = 1 spike · last 3 s</span>':
+    '<span class="key"><i class="swatch e"></i>uyaran</span><span class="key"><i class="swatch i"></i>sakinleştiren</span><span class="sep">·</span><span>1 nokta = 1 atım · son 3 sn</span>',
+  '<span class="key"><i class="swatch e"></i>voltage</span><span class="key"><i class="swatch i"></i>recovery</span><span class="sep">·</span><span id="ns-follow">neuron #0</span>':
+    '<span class="key"><i class="swatch e"></i>voltaj</span><span class="key"><i class="swatch i"></i>toparlanma</span><span class="sep">·</span><span id="ns-follow">nöron #0</span>',
+  '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>Hz · 10 ms bins · 0-40</span>':
+    '<span class="key"><i class="swatch e"></i>uyaran</span><span class="key"><i class="swatch i"></i>sakinleştiren</span><span class="sep">·</span><span>Hz · 10 ms’lik dilimler · 0-40</span>',
+  '<span class="key"><i class="swatch n"></i>dv/dt=0</span><span class="key"><i class="swatch i"></i>du/dt=0</span><span class="sep">·</span><span>amber = live (v, u)</span>':
+    '<span class="key"><i class="swatch n"></i>dv/dt=0</span><span class="key"><i class="swatch i"></i>du/dt=0</span><span class="sep">·</span><span>kehribar = canlı (v, u)</span>',
+  'cell #{n} (excites)': 'hücre #{n} (uyarır)',
+  'cell #{n} (calms)': 'hücre #{n} (sakinleştirir)',
+
+  // ---- status line
+  'silent': 'sessiz',
+  'nothing is driving it — raise the background current or noise, or lower GABA tone':
+    'onu süren hiçbir şey yok: arka plan akımını ya da gürültüyü artır veya GABA tonusunu azalt',
+  'running away': 'kontrolden çıkıyor',
+  'firing near the model ceiling — this is a runaway regime, not a healthy one':
+    'modelin tavanına yakın ateşleme: bu sağlıklı değil, kontrolden çıkmış bir durum',
+  'firing out of step': 'dağınık ateşliyor',
+  'irregular firing, no global lockstep (asynchronous)': 'düzensiz ateşleme, genel bir eş zamanlılık yok (asenkron)',
+  'excite cells: <span class="mono">{n}</span> spikes a second': 'uyaranlar: saniyede <span class="mono">{n}</span> atım',
+  'calm cells: <span class="mono">{n}</span> a second': 'sakinleştirenler: saniyede <span class="mono">{n}</span>',
+  '{hint}. Excitatory {e} Hz, inhibitory {i} Hz.': '{hint}. Uyarıcı {e} Hz, baskılayıcı {i} Hz.',
+
+  // ---- hypothesis card (each effect completes "… arttı; bu, …")
+  'GABA tone': 'GABA tonusu',
+  'raises the gain on every input (and trims the noise), so firing should rise':
+    'her girdideki kazancı artırır (ve gürültüyü azaltır), yani ateşleme artmalı',
+  'lowers the gain on every input, so firing should fall': 'her girdideki kazancı düşürür, yani ateşleme azalmalı',
+  'scales every inhibitory synapse up, so both rates should fall': 'her baskılayıcı sinapsı güçlendirir, yani iki hız da düşmeli',
+  'weakens every inhibitory synapse, so both rates should rise': 'her baskılayıcı sinapsı zayıflatır, yani iki hız da artmalı',
+  'trims spike-frequency adaptation, so excitatory cells should fire a little more':
+    'atım sıklığı uyumunu azaltır, yani uyarıcı hücreler biraz daha çok ateşlemeli',
+  'restores adaptation, so excitatory cells should fire a little less': 'uyumu geri getirir, yani uyarıcı hücreler biraz daha az ateşlemeli',
+  'adds noise on top of the drive, so firing should get higher and rougher':
+    'itişin üstüne gürültü ekler, yani ateşleme daha yüksek ve daha düzensiz olmalı',
+  'takes that extra noise away, so firing should settle': 'o ek gürültüyü kaldırır, yani ateşleme yatışmalı',
+  'depolarises its target subgroup, so part of the excitatory population should speed up':
+    'hedef alt grubunu depolarize eder, yani uyarıcı topluluğun bir kısmı hızlanmalı',
+  'stops depolarising its target subgroup': 'hedef alt grubunu depolarize etmeyi bırakır',
+  'shifts the E/I set point toward driving inhibitory cells': 'uyarım/baskılama dengesini baskılayıcı hücreleri sürmeye doğru kaydırır',
+  'shifts the E/I set point away from inhibitory cells': 'uyarım/baskılama dengesini baskılayıcı hücrelerden uzağa kaydırır',
+  'Nothing moved far enough to predict a change.': 'Hiçbir şey bir değişiklik öngörecek kadar oynamadı.',
+  '{label} went up, which {effect}.': '{label} arttı; bu, {effect}.',
+  '{label} went down, which {effect}.': '{label} azaldı; bu, {effect}.',
+  '{name} {sign}{pct} %': '{name} {sign}%{pct}',
+  'Baseline first: {s} s of 3 s at the previous settings.': 'Önce başlangıç ölçümü: önceki ayarlarla {s} / 3 sn.',
+  'Watching: {s} s of 3 s with this profile.': 'İzleniyor: bu profille {s} / 3 sn.',
+  'cancelled — {reason}': 'iptal edildi: {reason}',
+  'measuring…': 'ölçülüyor…',
+  'Hypothesis': 'Hipotez',
+  'A toy check, not confirmation': 'Oyuncak bir deneme, doğrulama değil',
+  'Prediction:': 'Tahmin:',
+  'Observed:': 'Gözlenen:',
+  'Scenario profile': 'Senaryo profili',
+
+  // ---- the Scenario hand-off card
+  '{from} → slider {to}': '{from} → kaydırıcı {to}',
+  'Profile applied from Scenario': 'Senaryo’dan gelen profil uygulandı',
+  'not a measurement': 'ölçüm değil',
+  'Showing all controls': 'Tüm kontroller gösteriliyor',
+  'The six sliders now sit where the Scenario result put them.': 'Altı kaydırıcı şimdi Senaryo sonucunun koyduğu yerde duruyor.',
+  'what moved': 'ne değişti',
+  'Nothing here knows what the scenario was. Moving knobs in a generic population does not make it stressed, focused or rewarded.':
+    'Buradaki hiçbir şey senaryonun ne olduğunu bilmiyor. Genel bir toplulukta düğmeleri oynatmak onu stresli, odaklı ya da ödüllendirilmiş yapmaz.',
+  'Pause or resume the cells (Space)': 'Hücreleri duraklat ya da sürdür (Boşluk)',
+};
+
 // ===================== lib/i18n-tr-pathways.js =====================
 // Turkish for Pathways (Phase 6): the mode's own words (I18N_TR_PATHWAYS, keyed by the English text),
 // the eight moments laid over PATHWAYS at boot (I18N_TRD_PATHWAYS, by pathway id, steps in order), and
@@ -3550,7 +3772,7 @@ function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;
@@ -14679,7 +14901,7 @@ const NSG_COUNT = 4;
 /** How bright the other group stays when one group is shown (step 2). */
 const NSG_DIM = 0.15;
 /** The honesty line. It is on every card of this mode, and it is written only here. */
-const NSG_TOY = 'A toy network of 150 cells, not a real brain.';
+const NSG_TOY = i18nK('A toy network of 150 cells, not a real brain.');
 
 /** '1'..'4' or 'all' from storage; anything else (missing, old, broken) starts the guide at step 1. */
 function nsgParseLevel(raw) {
@@ -14739,6 +14961,12 @@ function nsgBand(value, R) {
   return f < 1 / 3 ? 'low' : f < 2 / 3 ? 'medium' : 'high';
 }
 
+/** nsgBand's word in the reader's language (the token itself stays English: code and tests read it). */
+function nsgBandWord(value, R) {
+  const b = nsgBand(value, R);
+  return b === 'low' ? i18nT('low') : b === 'high' ? i18nT('high') : i18nT('medium');
+}
+
 /** The settings the guide itself shows (push, chatter) or that only change the viewing (speed). */
 const NSG_OWN_KEYS = ['I_bg', 'noise', 'speed'];
 
@@ -14759,13 +14987,16 @@ function nsgChanged(params, defaults) {
   return out;
 }
 
+/** The two slider labels, marked as keys here: their call sites stay plain literals (a test pins them). */
+const NSG_SLIDER_LABELS = [i18nK('Push on the cells'), i18nK('Chatter from the rest of the brain')];
+
 /** An inline slider with "less" and "more" at its ends; the number stays hidden (a word band is read out instead). */
 function nsgSlider(id, label, R, value, hint) {
   return `<div class="ns-push">
-      <div class="ns-push-head"><label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>${hint || ''}</div>
-      <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
-        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}" aria-valuetext="${nsgBand(value, R)}">
-        <span class="ns-push-end" aria-hidden="true">more</span></div>
+      <div class="ns-push-head"><label class="ns-push-label" for="${id}">${nsgEsc(i18nTK(label))}</label>${hint || ''}</div>
+      <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">${i18nT('less')}</span>
+        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}" aria-valuetext="${nsgBandWord(value, R)}">
+        <span class="ns-push-end" aria-hidden="true">${i18nT('more')}</span></div>
     </div>`;
 }
 
@@ -14774,20 +15005,31 @@ function nsgSlider(id, label, R, value, hint) {
  * The All controls card adds how to read the plots, which only it shows.
  */
 function nsgMoreWhat(all) {
-  return nsgMore('More: what this is', `
-        <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
-        to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
-        <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
+  return nsgMore(i18nT('More: what this is'), `
+        <p>${i18nT(`Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
+        to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.`)}</p>
+        <p>${i18nT(`The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
         "Push on the cells" is a steady background current into every cell, like an experimenter's electrode
-        (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.</p>
-        <p>With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires.
-        Pushed high, the cells fire more often and start to fire more in step.</p>${all ? `
-        <p>In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top),
+        (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.`)}</p>
+        <p>${i18nT(`With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires.
+        Pushed high, the cells fire more often and start to fire more in step.`)}</p>${all ? `
+        <p>${i18nT(`In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top),
         columns are time, the newest on the right. Click a row to follow that cell in the trace under
         "More plots", which shows the same events as a continuous voltage <em>v</em> with its recovery
-        variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.</p>` : ''}
-        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
-        <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`);
+        variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.`)}</p>` : ''}
+        <p>${i18nT(`The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
+        <strong>How it works → Neuron equations</strong> for the maths in plain English.`)}</p>`);
+}
+
+/**
+ * The line that names the lit cell on step 4 ('' when none). Shared with neurons-ui.js, which
+ * rewrites it in place when the reader points at another row.
+ * @param {{i:number, exc:boolean, pinned:boolean}|null} lit
+ */
+function nsgLitLine(lit) {
+  if (!lit) return '';
+  const line = lit.exc ? i18nT('Lit: cell {n}, an excite cell.', { n: lit.i + 1 }) : i18nT('Lit: cell {n}, a calm cell.', { n: lit.i + 1 });
+  return line + (lit.pinned ? ` <button class="link-btn" type="button" id="nsg-unlit">${i18nT('Clear')}</button>` : '');
 }
 
 /**
@@ -14798,18 +15040,18 @@ function nsgMoreWhat(all) {
  *   changed (true when nsgChanged() found other settings moved away from their defaults)
  */
 function nsgCard(view, s) {
-  const toy = `<p class="ns-toy">${NSG_TOY}</p>`;
+  const toy = `<p class="ns-toy">${i18nTK(NSG_TOY)}</p>`;
   const push = nsgSlider('ns-push', 'Push on the cells', s.pushR, s.push, s.pushHint);
-  const open = `<button class="link-btn" type="button" data-open-panel>All controls</button>`;
+  const open = `<button class="link-btn" type="button" data-open-panel>${i18nT('All controls')}</button>`;
 
   if (view === 'all') {
     return {
-      title: 'Each dot is a model brain cell',
+      title: i18nT('Each dot is a model brain cell'),
       html: `
-      <p>When a dot flashes, that cell just sent a signal.</p>
+      <p>${i18nT('When a dot flashes, that cell just sent a signal.')}</p>
       ${toy}
       ${push}
-      <div class="ns-open-row">${open}<button class="link-btn nsg-quiet" type="button" id="nsg-restart">Start the guide again</button></div>
+      <div class="ns-open-row">${open}<button class="link-btn nsg-quiet" type="button" id="nsg-restart">${i18nT('Start the guide again')}</button></div>
       ${nsgMoreWhat(true)}`,
     };
   }
@@ -14819,22 +15061,22 @@ function nsgCard(view, s) {
   // double click or a held Enter from step 3 lands on it and does nothing); Start over is a quiet link
   // beside All controls, never under the reader's pointer.
   const nav = (last) => `<div class="nsg-nav" id="nsg-nav">
-      <span class="nsg-count">Step ${n} of ${NSG_COUNT}</span>
-      ${n > 1 ? '<button class="text-btn" type="button" id="nsg-back">‹ Back</button>' : ''}
-      <button class="text-btn${last ? ' nsg-off' : ''}" type="button" id="nsg-next"${last ? ' aria-disabled="true"' : ''}>Next ›</button>
+      <span class="nsg-count">${i18nT('Step {n} of {total}', { n, total: NSG_COUNT })}</span>
+      ${n > 1 ? `<button class="text-btn" type="button" id="nsg-back">${i18nT('‹ Back')}</button>` : ''}
+      <button class="text-btn${last ? ' nsg-off' : ''}" type="button" id="nsg-next"${last ? ' aria-disabled="true"' : ''}>${i18nT('Next ›')}</button>
     </div>`;
-  const again = n === NSG_COUNT ? '<button class="link-btn" type="button" id="nsg-again">Start over</button>' : '';
+  const again = n === NSG_COUNT ? `<button class="link-btn" type="button" id="nsg-again">${i18nT('Start over')}</button>` : '';
   const links = `<div class="ns-open-row">${open}${again}${s.panelHint || ''}</div>`;
   // settings changed in All controls (or by a hand-off) still act here: say so, with the way back
   const changed = s.changed
-    ? '<p class="nsg-state nsg-changed">Some settings in All controls are changed. <button class="link-btn" type="button" id="nsg-reset-rest">Put them back</button></p>'
+    ? `<p class="nsg-state nsg-changed">${i18nT('Some settings in All controls are changed.')} <button class="link-btn" type="button" id="nsg-reset-rest">${i18nT('Put them back')}</button></p>`
     : '';
 
   if (n === 1) {
     return {
-      title: 'Each dot is a model brain cell',
+      title: i18nT('Each dot is a model brain cell'),
       html: `
-      <p>When a dot flashes, that cell just sent a signal.</p>
+      <p>${i18nT('When a dot flashes, that cell just sent a signal.')}</p>
       ${toy}${changed}
       ${push}
       ${nav(false)}
@@ -14846,71 +15088,69 @@ function nsgCard(view, s) {
   if (n === 2) {
     const btn = (k, label) => `<button class="text-btn nsg-show${s.show === k ? ' active' : ''}" type="button" id="nsg-show-${k}"
         aria-pressed="${s.show === k ? 'true' : 'false'}"><i class="nsg-sw ${k}" aria-hidden="true"></i>${label}</button>`;
-    const only = s.show === 'e' ? 'excite' : s.show === 'i' ? 'calm' : '';
+    const only = s.show === 'e' ? i18nT('Only the excite cells are lit.') : s.show === 'i' ? i18nT('Only the calm cells are lit.') : '';
     return {
-      title: 'Excite cells and calm cells',
+      title: i18nT('Excite cells and calm cells'),
       html: `
-      <p>120 cells excite the cells they connect to, and 30 calm them down.</p>
+      <p>${i18nT('120 cells excite the cells they connect to, and 30 calm them down.')}</p>
       ${toy}${changed}
-      <div class="nsg-showrow" role="group" aria-label="Show one group"><span class="nsg-lab">Show:</span>${btn('e', 'excite cells')}${btn('i', 'calm cells')}</div>
+      <div class="nsg-showrow" role="group" aria-label="${i18nT('Show one group')}"><span class="nsg-lab">${i18nT('Show:')}</span>${btn('e', i18nT('excite cells'))}${btn('i', i18nT('calm cells'))}</div>
       <p class="nsg-state" aria-live="polite">${only
-    ? `Only the ${only} cells are lit. <button class="link-btn" type="button" id="nsg-show-all">Show all cells</button>`
+    ? `${only} <button class="link-btn" type="button" id="nsg-show-all">${i18nT('Show all cells')}</button>`
     : ''}</p>
       ${nav(false)}
       ${links}
-      ${nsgMore('More: the science words', `
-        <p>Excite cells are <strong>excitatory</strong>: each spike makes the cells they reach a little more
-        likely to fire. Calm cells are <strong>inhibitory</strong>: they make them less likely.</p>
-        <p>120 to 30 follows the rough 80/20 split often quoted for the cortex; the real ratio varies by
-        region, layer and species.</p>
-        <p><strong>Dale's law</strong> holds here: a cell excites every cell it reaches, or calms every one,
-        never a mix.</p>
-        <p>Calm cells do more than turn firing down: they also shape <em>when</em> cells fire, which helps
-        groups of cells fire in step.</p>
-        <p class="muted">All controls → Cell types lets you give each group a different firing style.</p>`)}`,
+      ${nsgMore(i18nT('More: the science words'), `
+        <p>${i18nT(`Excite cells are <strong>excitatory</strong>: each spike makes the cells they reach a little more
+        likely to fire. Calm cells are <strong>inhibitory</strong>: they make them less likely.`)}</p>
+        <p>${i18nT(`120 to 30 follows the rough 80/20 split often quoted for the cortex; the real ratio varies by
+        region, layer and species.`)}</p>
+        <p>${i18nT(`<strong>Dale's law</strong> holds here: a cell excites every cell it reaches, or calms every one,
+        never a mix.`)}</p>
+        <p>${i18nT(`Calm cells do more than turn firing down: they also shape <em>when</em> cells fire, which helps
+        groups of cells fire in step.`)}</p>
+        <p class="muted">${i18nT('All controls → Cell types lets you give each group a different firing style.')}</p>`)}`,
     };
   }
 
   if (n === 3) {
     return {
-      title: 'The rest of the brain chatters too',
+      title: i18nT('The rest of the brain chatters too'),
       html: `
-      <p>Real cells also get a steady murmur of signals from the rest of the brain.</p>
+      <p>${i18nT('Real cells also get a steady murmur of signals from the rest of the brain.')}</p>
       ${toy}${changed}
       ${push}
       ${nsgSlider('nsg-chatter', 'Chatter from the rest of the brain', s.noiseR, s.noise, '')}
-      <p class="nsg-try">Try: turn both down, and the network goes quiet.</p>
+      <p class="nsg-try">${i18nT('Try: turn both down, and the network goes quiet.')}</p>
       ${nav(false)}
       ${links}
-      ${nsgMore('More: what the chatter is', `
-        <p>The chatter is random input, drawn fresh for every cell at every moment. It stands in for the
+      ${nsgMore(i18nT('More: what the chatter is'), `
+        <p>${i18nT(`The chatter is random input, drawn fresh for every cell at every moment. It stands in for the
         thousands of inputs a real cell gets that this model leaves out; it is not a claim that cells are
-        noisy by design.</p>
-        <p>With the chatter at zero and the push low, the network falls silent: nothing is keeping it going.</p>
-        <p class="muted">In All controls this slider is called Noise.</p>`)}`,
+        noisy by design.`)}</p>
+        <p>${i18nT('With the chatter at zero and the push low, the network falls silent: nothing is keeping it going.')}</p>
+        <p class="muted">${i18nT('In All controls this slider is called Noise.')}</p>`)}`,
     };
   }
 
   const lit = s.lit;
-  const litLine = lit
-    ? `Lit: cell ${lit.i + 1}, ${lit.exc ? 'an excite' : 'a calm'} cell.${lit.pinned ? ' <button class="link-btn" type="button" id="nsg-unlit">Clear</button>' : ''}`
-    : '';
+  const litLine = nsgLitLine(lit);
   return {
-    title: 'The flash record',
+    title: i18nT('The flash record'),
     html: `
-      <p>Each flash is also written down in the strip: one row per cell, the newest on the right.</p>
+      <p>${i18nT('Each flash is also written down in the strip: one row per cell, the newest on the right.')}</p>
       ${toy}${changed}
-      <p class="nsg-try">${s.touch ? 'Tap the strip to light a cell\'s dot.' : 'Point at a row to light its dot.'}</p>
+      <p class="nsg-try">${s.touch ? i18nT('Tap the strip to light a cell\'s dot.') : i18nT('Point at a row to light its dot.')}</p>
       <p class="nsg-state" id="nsg-lit" aria-live="polite">${litLine}</p>
       ${nav(true)}
       ${links}
-      ${nsgMore('More: how to read the record', `
-        <p>1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the
-        excite cells fill the top rows (amber), the calm cells the bottom ones (blue).</p>
-        <p>An upright stripe means many cells fired together. With little chatter and a hard push the record
-        turns to stripes: that is the network's own rhythm, not a drawing glitch.</p>
-        <p class="muted">All controls adds the membrane trace, the population rate and the phase portrait
-        under "More plots"; click a row there to follow that cell.</p>`)}`,
+      ${nsgMore(i18nT('More: how to read the record'), `
+        <p>${i18nT(`1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the
+        excite cells fill the top rows (amber), the calm cells the bottom ones (blue).`)}</p>
+        <p>${i18nT(`An upright stripe means many cells fired together. With little chatter and a hard push the record
+        turns to stripes: that is the network's own rhythm, not a drawing glitch.`)}</p>
+        <p class="muted">${i18nT(`All controls adds the membrane trace, the population rate and the phase portrait
+        under "More plots"; click a row there to follow that cell.`)}</p>`)}`,
   };
 }
 
@@ -15040,7 +15280,7 @@ function nsModDef(modulator) { return NEUROMOD_DEFS.find((d) => d.modulator === 
 
 function nsPresetOptions(sel) {
   return Object.keys(NEURON_PRESETS).map((k) => {
-    const p = NEURON_PRESETS[k];
+    const p = i18nPreset(k, NEURON_PRESETS[k]);
     return `<option value="${k}"${k === sel ? ' selected' : ''}>${nsEsc(k)} — ${nsEsc(p.name)}</option>`;
   }).join('');
 }
@@ -15048,7 +15288,7 @@ function nsPresetOptions(sel) {
 function nsSliderRow(id, label, value, range, unit) {
   return `<div class="slider-row">
       <span class="label">${nsEsc(label)}</span>
-      <span class="value mono" id="${id}-val">${value}${unit || ''}</span>
+      <span class="value mono" id="${id}-val">${i18nDec(value)}${unit || ''}</span>
       <input type="range" id="${id}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}">
     </div>`;
 }
@@ -15073,10 +15313,10 @@ function nsModBlock(m) {
         <span class="ns-mod-name">${nsEsc(i18nModName(m))}</span>
         <span class="badge ${badge.cls}" title="${nsEsc(i18nTK(badge.label))}">${nsEsc(i18nTK(badge.label))}</span>
       </div>
-      ${nsSliderRow('ns-' + m.key, 'level', val, R, '')}
+      ${nsSliderRow('ns-' + m.key, i18nT('level'), val, R, '')}
       <p class="ns-short"><span class="ns-lead">${i18nT('Here:')}</span> ${nsEsc(m.short || m.sim)}</p>
       <details class="ns-why">
-        <summary>why</summary>
+        <summary>${i18nT('why')}</summary>
         <div class="ns-two">
           <p><span class="ns-lead">${i18nT('In real circuits:')}</span> ${nsEsc(m.real)}</p>
           <p><span class="ns-lead">${i18nT('In this simulation:')}</span> ${i18nT('the slider {sim}', { sim: nsEsc(m.sim) })}</p>
@@ -15089,49 +15329,49 @@ function nsRenderPanel() {
   const p = ns.params;
   const R = NSIM_RANGES;
   const body = setSidePanel(`
-    <div class="panel-title">Neurons</div>
-    <p class="nsg-panel-restart"><button class="link-btn" type="button" id="nsg-restart-panel">Start the guide again</button></p>
+    <div class="panel-title">${i18nT('Neurons')}</div>
+    <p class="nsg-panel-restart"><button class="link-btn" type="button" id="nsg-restart-panel">${i18nT('Start the guide again')}</button></p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
 
-    <div class="ns-status" id="ns-status">warming up…</div>
+    <div class="ns-status" id="ns-status">${i18nT('warming up…')}</div>
     <div class="ns-transport">
-      <button class="text-btn" id="ns-toggle" type="button">Pause</button>
-      <button class="text-btn" id="ns-reset" type="button">Reset network</button>
+      <button class="text-btn" id="ns-toggle" type="button">${i18nT('Pause')}</button>
+      <button class="text-btn" id="ns-reset" type="button">${i18nT('Reset network')}</button>
     </div>
 
-    <h3>Try this</h3>
-    ${nsSliderRow('ns-I_bg', 'Background drive', p.I_bg, R.I_bg, '')}
-    <p class="muted">A steady push into every cell. Turn it up and they fire more.</p>
-    ${nsSliderRow('ns-noise', 'Noise', p.noise, R.noise, '')}
-    <p class="muted">Random input, standing in for everything this model leaves out.</p>
-    ${nsSliderRow('ns-speed', 'Speed', p.speed, R.speed, '×')}
-    <p class="muted">Viewing speed only, not how fast real cells run.</p>
+    <h3>${i18nT('Try this')}</h3>
+    ${nsSliderRow('ns-I_bg', i18nT('Background drive'), p.I_bg, R.I_bg, '')}
+    <p class="muted">${i18nT('A steady push into every cell. Turn it up and they fire more.')}</p>
+    ${nsSliderRow('ns-noise', i18nT('Noise'), p.noise, R.noise, '')}
+    <p class="muted">${i18nT('Random input, standing in for everything this model leaves out.')}</p>
+    ${nsSliderRow('ns-speed', i18nT('Speed'), p.speed, R.speed, '×')}
+    <p class="muted">${i18nT('Viewing speed only, not how fast real cells run.')}</p>
 
     <details class="more ns-more-group">
-      <summary>Cell types</summary>
+      <summary>${i18nT('Cell types')}</summary>
       <div class="ns-selects">
-        <label>Excitatory (120)<select id="ns-presetE">${nsPresetOptions(p.presetE)}</select></label>
-        <label>Inhibitory (30)<select id="ns-presetI">${nsPresetOptions(p.presetI)}</select></label>
+        <label>${i18nT('Excitatory (120)')}<select id="ns-presetE">${nsPresetOptions(p.presetE)}</select></label>
+        <label>${i18nT('Inhibitory (30)')}<select id="ns-presetI">${nsPresetOptions(p.presetI)}</select></label>
       </div>
-      <p class="muted">Dale's law is enforced: a cell is excitatory or inhibitory to <em>every</em> target.</p>
-      ${nsFold('why 80/20', '<p>The 80/20 split is a common cortex-wide approximation, not a constant — real ratios vary by region, layer and species.</p>')}
-      ${nsFold('why noise', '<p>A real cortical neuron receives thousands of synaptic inputs this model does not track one by one. The noise term stands in for them — it is not a claim that neurons contain a random-number generator.</p>')}
+      <p class="muted">${i18nT('Dale\'s law is enforced: a cell is excitatory or inhibitory to <em>every</em> target.')}</p>
+      ${nsFold(i18nT('why 80/20'), `<p>${i18nT('The 80/20 split is a common cortex-wide approximation, not a constant — real ratios vary by region, layer and species.')}</p>`)}
+      ${nsFold(i18nT('why noise'), `<p>${i18nT('A real cortical neuron receives thousands of synaptic inputs this model does not track one by one. The noise term stands in for them — it is not a claim that neurons contain a random-number generator.')}</p>`)}
     </details>
 
     <details class="more" id="ns-mods">
-      <summary>Brain chemicals</summary>
-      <p class="muted ns-group-note">One line each. Open <em>why</em> for the real-circuit story.</p>
+      <summary>${i18nT('Brain chemicals')}</summary>
+      <p class="muted ns-group-note">${i18nT('One line each. Open <em>why</em> for the real-circuit story.')}</p>
       ${NEUROMOD_UI.map(nsModBlock).join('')}
     </details>
 
     <details class="ns-adv more">
-      <summary>Advanced</summary>
-      <p class="muted">The model's four raw numbers (a, b, c, d). These override the excitatory preset; ranges are clamped to keep the maths stable.</p>
-      ${nsSliderRow('ns-a', 'a — recovery speed', R.a.def, R.a, '')}
-      ${nsSliderRow('ns-b', 'b — sub-threshold coupling', R.b.def, R.b, '')}
-      ${nsSliderRow('ns-c', 'c — reset voltage', R.c.def, R.c, ' mV')}
-      ${nsSliderRow('ns-d', 'd — after-spike jump', R.d.def, R.d, '')}
-      <div class="toggle-row"><span>Use these instead of the preset</span>
+      <summary>${i18nT('Advanced')}</summary>
+      <p class="muted">${i18nT('The model\'s four raw numbers (a, b, c, d). These override the excitatory preset; ranges are clamped to keep the maths stable.')}</p>
+      ${nsSliderRow('ns-a', i18nT('a — recovery speed'), R.a.def, R.a, '')}
+      ${nsSliderRow('ns-b', i18nT('b — sub-threshold coupling'), R.b.def, R.b, '')}
+      ${nsSliderRow('ns-c', i18nT('c — reset voltage'), R.c.def, R.c, ' mV')}
+      ${nsSliderRow('ns-d', i18nT('d — after-spike jump'), R.d.def, R.d, '')}
+      <div class="toggle-row"><span>${i18nT('Use these instead of the preset')}</span>
         <input type="checkbox" id="ns-adv-on"></div>
     </details>`);
 
@@ -15162,7 +15402,7 @@ function nsSetRunning(on) {
   for (const id of ['ns-toggle', 'ns-pause']) {
     const b = nsEl(id);
     if (!b) continue;
-    b.textContent = ns.running ? 'Pause' : 'Resume';   // the label says the state; no aria-pressed on top of it
+    b.textContent = ns.running ? i18nT('Pause') : i18nT('Resume');   // the label says the state; no aria-pressed on top of it
   }
 }
 
@@ -15174,14 +15414,14 @@ function nsPushInput(e) {
   const v = parseFloat(e.target.value);
   if (!isFinite(v) || !ns.params) return;
   ns.params.I_bg = v;
-  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg));
+  e.target.setAttribute('aria-valuetext', nsgBandWord(v, NSIM_RANGES.I_bg));
   const panel = nsEl('ns-I_bg');
   if (panel) panel.value = String(v);
-  nsSetVal('ns-I_bg', String(Math.round(v * 100) / 100));
+  nsSetVal('ns-I_bg', i18nDec(Math.round(v * 100) / 100));
   const hint = nsEl('ns-push-hint');
   if (hint && !ns.pushHintNow) {             // the slot is only rendered while the line is still unseen
     ns.pushHintNow = true;
-    hint.textContent = 'More push, more flashes.';
+    hint.textContent = i18nT('More push, more flashes.');
     hint.classList.add('on');
     try { localStorage.setItem(NS_PUSH_HINT_KEY, 'seen'); } catch (err) { /* private mode: it shows once per visit */ }
   }
@@ -15192,10 +15432,10 @@ function nsChatterInput(e) {
   const v = parseFloat(e.target.value);
   if (!isFinite(v) || !ns.params) return;
   ns.params.noise = v;
-  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise));
+  e.target.setAttribute('aria-valuetext', nsgBandWord(v, NSIM_RANGES.noise));
   const panel = nsEl('ns-noise');
   if (panel) panel.value = String(v);
-  nsSetVal('ns-noise', String(Math.round(v * 100) / 100));
+  nsSetVal('ns-noise', i18nDec(Math.round(v * 100) / 100));
 }
 
 /**
@@ -15206,7 +15446,7 @@ function nsPushHintHtml() {
   let seen = false;
   try { seen = localStorage.getItem(NS_PUSH_HINT_KEY) === 'seen'; } catch (err) { seen = true; }
   if (seen && !ns.pushHintNow) return '';
-  return `<span class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? 'More push, more flashes.' : ''}</span>`;
+  return `<span class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? i18nT('More push, more flashes.') : ''}</span>`;
 }
 
 function nsWirePanel(body) {
@@ -15217,18 +15457,18 @@ function nsWirePanel(body) {
   nsOn(nsEl('ns-reset'), 'click', () => {
     resetNetwork(ns.net);
     nsClearBuffers();
-    nsHypCancel('the network was reset');
-    toast('Network reset to rest.');
+    nsHypCancel(i18nT('the network was reset'));
+    toast(i18nT('Network reset to rest.'));
   });
-  nsOn(nsEl('ns-presetE'), 'change', (e) => { p.presetE = e.target.value; nsHypCancel('the cell type changed'); nsExplainPreset('E', e.target.value); });
-  nsOn(nsEl('ns-presetI'), 'change', (e) => { p.presetI = e.target.value; nsHypCancel('the cell type changed'); nsExplainPreset('I', e.target.value); });
+  nsOn(nsEl('ns-presetE'), 'change', (e) => { p.presetE = e.target.value; nsHypCancel(i18nT('the cell type changed')); nsExplainPreset('E', e.target.value); });
+  nsOn(nsEl('ns-presetI'), 'change', (e) => { p.presetI = e.target.value; nsHypCancel(i18nT('the cell type changed')); nsExplainPreset('I', e.target.value); });
 
   const bindSlider = (id, key, unit, after) => {
     nsOn(nsEl(id), 'input', (e) => {
       const v = parseFloat(e.target.value);
       if (!isFinite(v)) return;
       p[key] = v;
-      nsSetVal(id, (Math.round(v * 100) / 100) + (unit || ''));
+      nsSetVal(id, i18nDec(Math.round(v * 100) / 100) + (unit || ''));
       if (after) after(v);
     });
   };
@@ -15237,11 +15477,11 @@ function nsWirePanel(body) {
   // Their words live in the guide's More folds, so moving them never swaps the card away.
   bindSlider('ns-I_bg', 'I_bg', '', (v) => {
     const push = nsEl('ns-push');
-    if (push) { push.value = String(v); push.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg)); }
+    if (push) { push.value = String(v); push.setAttribute('aria-valuetext', nsgBandWord(v, NSIM_RANGES.I_bg)); }
   });
   bindSlider('ns-noise', 'noise', '', (v) => {
     const chat = nsEl('nsg-chatter');
-    if (chat) { chat.value = String(v); chat.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise)); }
+    if (chat) { chat.value = String(v); chat.setAttribute('aria-valuetext', nsgBandWord(v, NSIM_RANGES.noise)); }
   });
   nsOn(nsEl('nsg-restart-panel'), 'click', nsRestartGuide);
 
@@ -15250,8 +15490,8 @@ function nsWirePanel(body) {
       const v = parseFloat(e.target.value);
       if (!isFinite(v)) return;
       if (m.key === 'ach') { p.achD = v; p.achEE = v; } else { p[m.key] = v; }
-      nsSetVal('ns-' + m.key, Math.round(v * 100) / 100);
-      nsHypCancel('a slider moved mid-measurement');
+      nsSetVal('ns-' + m.key, i18nDec(Math.round(v * 100) / 100));
+      nsHypCancel(i18nT('a slider moved mid-measurement'));
       nsExplainMod(m);
     });
   }
@@ -15267,7 +15507,7 @@ function nsWirePanel(body) {
   for (const k of ['a', 'b', 'c', 'd']) {
     nsOn(nsEl('ns-' + k), 'input', (e) => {
       const v = parseFloat(e.target.value);
-      nsSetVal('ns-' + k, (Math.round(v * 1000) / 1000) + (k === 'c' ? ' mV' : ''));
+      nsSetVal('ns-' + k, i18nDec(Math.round(v * 1000) / 1000) + (k === 'c' ? ' mV' : ''));
       adv();
       nsExplainAdvanced(k, v);
     });
@@ -15338,11 +15578,11 @@ function nsResetRest() {
   for (const k of nsgChanged(ns.params, NSIM_DEFAULTS)) {
     if (!NSG_OWN_KEYS.includes(k)) ns.params[k] = NSIM_DEFAULTS[k];
   }
-  nsHypCancel('the settings were put back');
+  nsHypCancel(i18nT('the settings were put back'));
   nsRenderPanel();                     // the panel's sliders, selects and the Advanced switch follow
   nsRenderCard();
   nsFocus(nsEl('nsg-next') || nsEl('ns-push'));   // the pressed link is gone: keep the keyboard on the card
-  toast('Settings put back to their defaults.');
+  toast(i18nT('Settings put back to their defaults.'));
 }
 
 /** Undo whatever a guide step turned on (a dimmed group, a lit cell, the flash record). */
@@ -15479,7 +15719,7 @@ function nsSetLit(i, pinned) {
   const line = nsEl('nsg-lit');
   if (line) {
     const L = nsLitInfo();
-    line.innerHTML = L ? `Lit: cell ${L.i + 1}, ${L.exc ? 'an excite' : 'a calm'} cell.${L.pinned ? ' <button class="link-btn" type="button" id="nsg-unlit">Clear</button>' : ''}` : '';
+    line.innerHTML = nsgLitLine(L);
   }
 }
 
@@ -15506,7 +15746,7 @@ function nsWireRaster() {
   if (!cv) return;
   const row = (e) => { const r = cv.getBoundingClientRect(); return nsgRowAt(e.clientY - r.top, r.height, ns.net ? ns.net.N : 1); };
   cv.tabIndex = 0;
-  cv.setAttribute('aria-label', 'Flash record: one row per cell. Up and down arrows light a cell on the disc.');
+  cv.setAttribute('aria-label', i18nT('Flash record: one row per cell. Up and down arrows light a cell on the disc.'));
   nsOn(cv, 'pointermove', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(row(e), false); });
   nsOn(cv, 'pointerleave', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(-1, false); });
   nsOn(cv, 'click', (e) => {
@@ -15532,13 +15772,13 @@ function nsFollow(i) {
   const t = ns.plots && ns.plots.trace;
   if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
   nsSetFollowLabel();
-  toast(`Following neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excitatory' : 'inhibitory'}).`);
+  toast(ns.net.isExc[ns.highlight] ? i18nT('Following neuron #{n} (excitatory).', { n: ns.highlight }) : i18nT('Following neuron #{n} (inhibitory).', { n: ns.highlight }));
 }
 
 /** The quiet way back from a panel control's explanation to the cells (the All controls card). */
 function nsBackRow() {
-  return `<p class="ns-toy">${NSG_TOY}</p>
-      <div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">‹ Back to the cells</button></div>`;
+  return `<p class="ns-toy">${i18nTK(NSG_TOY)}</p>
+      <div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">${i18nT('‹ Back to the cells')}</button></div>`;
 }
 
 function nsExplainMod(m) {
@@ -15555,7 +15795,7 @@ function nsExplainMod(m) {
       ${nsFold(i18nT('Real circuits vs this simulation'), `
         <p><span class="ns-lead">${i18nT('In real circuits:')}</span> ${nsEsc(m.real)}</p>
         <p><span class="ns-lead">${i18nT('In this simulation:')}</span> ${i18nT('the slider {sim}', { sim: nsEsc(m.sim) })}</p>
-        <p class="muted">Parameters touched: <span class="mono">${nsEsc(m.param)}</span></p>
+        <p class="muted">${i18nT('Parameters touched: <span class="mono">{param}</span>', { param: nsEsc(m.param) })}</p>
         <p class="muted">${nsEsc(i18nNeuroConfidence(def))}</p>`)}
       <div class="note">${nsEsc(m.caution || '')}</div>
       ${nsBackRow()}`,
@@ -15565,34 +15805,35 @@ function nsExplainMod(m) {
 function nsExplainPreset(which, key) {
   const p = NEURON_PRESETS[key];
   if (!p) return;
+  const shown = i18nPreset(key, p);
   ns.lastExplainKey = 'preset:' + which + key;
   explain({
-    title: `${p.name}`,
-    badge: which === 'E' ? 'excitatory population' : 'inhibitory population',
+    title: `${shown.name}`,
+    badge: which === 'E' ? i18nT('excitatory population') : i18nT('inhibitory population'),
     html: `
-      <p>${nsEsc(p.note)}</p>
-      <p class="mono">a = ${p.a} · b = ${p.b} · c = ${p.c} mV · d = ${p.d}</p>
-      ${nsFold('why this matters', '<p>Same two equations, four different numbers. One recipe reproduces regular spiking, bursting, chattering, fast spiking and low-threshold spiking without changing anything else.</p>')}
-      ${key === 'TC' ? '<div class="note">This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.</div>' : ''}
+      <p>${nsEsc(shown.note)}</p>
+      <p class="mono">a = ${i18nDec(p.a)} · b = ${i18nDec(p.b)} · c = ${i18nDec(p.c)} mV · d = ${i18nDec(p.d)}</p>
+      ${nsFold(i18nT('why this matters'), `<p>${i18nT('Same two equations, four different numbers. One recipe reproduces regular spiking, bursting, chattering, fast spiking and low-threshold spiking without changing anything else.')}</p>`)}
+      ${key === 'TC' ? `<div class="note">${i18nT('This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.')}</div>` : ''}
       ${nsBackRow()}`,
   });
 }
 
 function nsExplainAdvanced(k, v) {
   const copy = {
-    a: 'How fast the recovery variable u chases v. Small a means slow recovery: bursting and adaptation.',
-    b: 'How strongly sub-threshold voltage wobbles recruit u. Larger b makes the neuron resonant.',
-    c: 'The voltage the neuron snaps back to right after a spike. A less negative c makes bursting easier.',
-    d: 'How big a jump u takes after every spike. Larger d means more spike-frequency adaptation.',
+    a: i18nT('How fast the recovery variable u chases v. Small a means slow recovery: bursting and adaptation.'),
+    b: i18nT('How strongly sub-threshold voltage wobbles recruit u. Larger b makes the neuron resonant.'),
+    c: i18nT('The voltage the neuron snaps back to right after a spike. A less negative c makes bursting easier.'),
+    d: i18nT('How big a jump u takes after every spike. Larger d means more spike-frequency adaptation.'),
   };
   ns.lastExplainKey = 'adv:' + k;
   explain({
-    title: `Parameter ${k} = ${Math.round(v * 1000) / 1000}`,
-    badge: 'fitted parameter',
+    title: i18nT('Parameter {k} = {v}', { k, v: i18nDec(Math.round(v * 1000) / 1000) }),
+    badge: i18nT('fitted parameter'),
     badgeClass: 'mid',
     html: `<p>${copy[k]}</p>
-      <div class="note">None of these four are biophysical quantities — they are curve-fit numbers, so no
-      term here maps onto a measured ion-channel conductance.</div>
+      <div class="note">${i18nT(`None of these four are biophysical quantities — they are curve-fit numbers, so no
+      term here maps onto a measured ion-channel conductance.`)}</div>
       ${nsBackRow()}`,
   });
 }
@@ -15614,7 +15855,7 @@ function nsBuildPlotLayout() {
   det.classList.add('ns-more');
 
   const sum = det.querySelector(':scope > summary');
-  if (sum) sum.textContent = 'More plots';
+  if (sum) sum.textContent = i18nT('More plots');
 
   const rate = nsEl('plot-rate');
   const rateBlock = rate && rate.closest ? rate.closest('.plot') : null;
@@ -15623,7 +15864,7 @@ function nsBuildPlotLayout() {
     else det.appendChild(rateBlock);
   }
   // Short labels only: each shares one row with its legend, so a long label pushes the legend out.
-  for (const [id, text] of [['plot-raster', 'Spikes'], ['plot-trace', 'Membrane v, u'], ['plot-rate', 'Rate']]) {
+  for (const [id, text] of [['plot-raster', i18nT('Spikes')], ['plot-trace', i18nT('Membrane v, u')], ['plot-rate', i18nT('Rate')]]) {
     const cv = nsEl(id);
     const lab = cv && cv.parentNode ? cv.parentNode.querySelector('.plot-label') : null;
     if (lab) lab.textContent = text;
@@ -15676,7 +15917,7 @@ function nsUpdatePlotFade() {
 }
 
 /** Guide step 4 shows the record under its plain name; All controls keeps 'Spikes' and its legend. */
-const NS_RECORD_GUIDE = { label: 'Flash record', legend: '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>one row per cell</span>' };
+const NS_RECORD_GUIDE = { label: 'Flash record', labelKey: i18nK('Flash record'), legend: i18nK('<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>one row per cell</span>') };
 
 /** Name the record for the guide (plain words) or for All controls (the science words). */
 function nsRecordWords(guide) {
@@ -15684,15 +15925,15 @@ function nsRecordWords(guide) {
   const head = cv && cv.parentNode ? cv.parentNode.querySelector(':scope > .ns-plot-head') : null;
   if (!head) return;
   const lab = head.querySelector('.plot-label'), leg = head.querySelector('.ns-legend');
-  if (lab) lab.textContent = guide ? NS_RECORD_GUIDE.label : 'Spikes';
-  if (leg) leg.innerHTML = guide ? NS_RECORD_GUIDE.legend : NS_LEGENDS['plot-raster'];
+  if (lab) lab.textContent = guide ? i18nTK(NS_RECORD_GUIDE.labelKey) : i18nT('Spikes');
+  if (leg) leg.innerHTML = guide ? i18nTK(NS_RECORD_GUIDE.legend) : i18nTK(NS_LEGENDS['plot-raster']);
 }
 
 const NS_LEGENDS = {
-  'plot-raster': '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>1 dot = 1 spike · last 3 s</span>',
-  'plot-trace': '<span class="key"><i class="swatch e"></i>voltage</span><span class="key"><i class="swatch i"></i>recovery</span><span class="sep">·</span><span id="ns-follow">neuron #0</span>',
-  'plot-rate': '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>Hz · 10 ms bins · 0-40</span>',
-  'plot-phase': '<span class="key"><i class="swatch n"></i>dv/dt=0</span><span class="key"><i class="swatch i"></i>du/dt=0</span><span class="sep">·</span><span>amber = live (v, u)</span>',
+  'plot-raster': i18nK('<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>1 dot = 1 spike · last 3 s</span>'),
+  'plot-trace': i18nK('<span class="key"><i class="swatch e"></i>voltage</span><span class="key"><i class="swatch i"></i>recovery</span><span class="sep">·</span><span id="ns-follow">neuron #0</span>'),
+  'plot-rate': i18nK('<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>Hz · 10 ms bins · 0-40</span>'),
+  'plot-phase': i18nK('<span class="key"><i class="swatch n"></i>dv/dt=0</span><span class="key"><i class="swatch i"></i>du/dt=0</span><span class="sep">·</span><span>amber = live (v, u)</span>'),
 };
 
 /**
@@ -15718,7 +15959,7 @@ function nsAddLegends() {
       leg.className = 'ns-legend';
       head.appendChild(leg);
     }
-    leg.innerHTML = NS_LEGENDS[id];
+    leg.innerHTML = i18nTK(NS_LEGENDS[id]);
   }
   nsSetFollowLabel();
 }
@@ -15726,7 +15967,7 @@ function nsAddLegends() {
 function nsSetFollowLabel() {
   const el = nsEl('ns-follow');
   if (!el || !ns.net) return;
-  el.textContent = `cell #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excites' : 'calms'})`;
+  el.textContent = ns.net.isExc[ns.highlight] ? i18nT('cell #{n} (excites)', { n: ns.highlight }) : i18nT('cell #{n} (calms)', { n: ns.highlight });
 }
 
 function nsScroll(p, dx) {
@@ -16066,19 +16307,19 @@ function nsUpdateOverlay(dt) {
 /* ---------- status ---------- */
 
 function nsNetworkState() {
-  if (ns.rateE < 0.4 && ns.rateI < 0.4) return { label: 'silent', hint: 'nothing is driving it — raise the background current or noise, or lower GABA tone' };
-  if (ns.rateE > 60 || ns.rateI > 120) return { label: 'running away', hint: 'firing near the model ceiling — this is a runaway regime, not a healthy one' };
-  return { label: 'firing out of step', hint: 'irregular firing, no global lockstep (asynchronous)' };
+  if (ns.rateE < 0.4 && ns.rateI < 0.4) return { label: i18nT('silent'), hint: i18nT('nothing is driving it — raise the background current or noise, or lower GABA tone') };
+  if (ns.rateE > 60 || ns.rateI > 120) return { label: i18nT('running away'), hint: i18nT('firing near the model ceiling — this is a runaway regime, not a healthy one') };
+  return { label: i18nT('firing out of step'), hint: i18nT('irregular firing, no global lockstep (asynchronous)') };
 }
 
 function nsUpdateStatus() {
   if (!ns.statusEl) return;
   const st = nsNetworkState();
   ns.statusEl.innerHTML =
-    `<span class="ns-dot ns-dot-e"></span><span>excite cells: <span class="mono">${Math.round(ns.rateE)}</span> spikes a second</span>` +
-    `<span class="ns-dot ns-dot-i"></span><span>calm cells: <span class="mono">${Math.round(ns.rateI)}</span> a second</span>` +
+    `<span class="ns-dot ns-dot-e"></span><span>${i18nT('excite cells: <span class="mono">{n}</span> spikes a second', { n: Math.round(ns.rateE) })}</span>` +
+    `<span class="ns-dot ns-dot-i"></span><span>${i18nT('calm cells: <span class="mono">{n}</span> a second', { n: Math.round(ns.rateI) })}</span>` +
     `<span class="ns-state">${nsEsc(st.label)}</span>`;
-  ns.statusEl.title = `${st.hint}. Excitatory ${ns.rateE.toFixed(1)} Hz, inhibitory ${ns.rateI.toFixed(1)} Hz.`;
+  ns.statusEl.title = i18nT('{hint}. Excitatory {e} Hz, inhibitory {i} Hz.', { hint: st.hint, e: i18nN(ns.rateE, 1), i: i18nN(ns.rateI, 1) });
 }
 
 /* ---------- hypothesis card (predicted vs observed) ---------- */
@@ -16092,34 +16333,34 @@ function nsUpdateStatus() {
  */
 const NS_HYP_RULES = [
   {
-    key: 'gainNE', label: 'noradrenaline', span: 1, e: 1.0, i: 0.7,
-    up: 'raises the gain on every input (and trims the noise), so firing should rise',
-    down: 'lowers the gain on every input, so firing should fall',
+    key: 'gainNE', label: i18nK('noradrenaline'), span: 1, e: 1.0, i: 0.7,
+    up: i18nK('raises the gain on every input (and trims the noise), so firing should rise'),
+    down: i18nK('lowers the gain on every input, so firing should fall'),
   },
   {
-    key: 'gaba', label: 'GABA tone', span: 2, e: -1.2, i: -0.9,
-    up: 'scales every inhibitory synapse up, so both rates should fall',
-    down: 'weakens every inhibitory synapse, so both rates should rise',
+    key: 'gaba', label: i18nK('GABA tone'), span: 2, e: -1.2, i: -0.9,
+    up: i18nK('scales every inhibitory synapse up, so both rates should fall'),
+    down: i18nK('weakens every inhibitory synapse, so both rates should rise'),
   },
   {
-    key: 'achD', label: 'acetylcholine', span: 1, e: 0.4, i: 0.25,
-    up: 'trims spike-frequency adaptation, so excitatory cells should fire a little more',
-    down: 'restores adaptation, so excitatory cells should fire a little less',
+    key: 'achD', label: i18nK('acetylcholine'), span: 1, e: 0.4, i: 0.25,
+    up: i18nK('trims spike-frequency adaptation, so excitatory cells should fire a little more'),
+    down: i18nK('restores adaptation, so excitatory cells should fire a little less'),
   },
   {
-    key: 'cortisol', label: 'cortisol', span: 1, e: 0.6, i: 0.45,
-    up: 'adds noise on top of the drive, so firing should get higher and rougher',
-    down: 'takes that extra noise away, so firing should settle',
+    key: 'cortisol', label: i18nK('cortisol'), span: 1, e: 0.6, i: 0.45,
+    up: i18nK('adds noise on top of the drive, so firing should get higher and rougher'),
+    down: i18nK('takes that extra noise away, so firing should settle'),
   },
   {
-    key: 'da', label: 'dopamine', span: 1, e: 0.35, i: 0.2,
-    up: 'depolarises its target subgroup, so part of the excitatory population should speed up',
-    down: 'stops depolarising its target subgroup',
+    key: 'da', label: i18nK('dopamine'), span: 1, e: 0.35, i: 0.2,
+    up: i18nK('depolarises its target subgroup, so part of the excitatory population should speed up'),
+    down: i18nK('stops depolarising its target subgroup'),
   },
   {
-    key: 'sero', label: 'serotonin', span: 1, e: 0.15, i: 0.4,
-    up: 'shifts the E/I set point toward driving inhibitory cells',
-    down: 'shifts the E/I set point away from inhibitory cells',
+    key: 'sero', label: i18nK('serotonin'), span: 1, e: 0.15, i: 0.4,
+    up: i18nK('shifts the E/I set point toward driving inhibitory cells'),
+    down: i18nK('shifts the E/I set point away from inhibitory cells'),
   },
 ];
 
@@ -16155,9 +16396,9 @@ function nsPredict(before, after) {
     const w = Math.abs(rule.e * d) + Math.abs(rule.i * d);
     if (w > topWeight) { topWeight = w; top = { rule, up: d > 0 }; }
   }
-  const why = top
-    ? top.rule.label + ' went ' + (top.up ? 'up' : 'down') + ', which ' + (top.up ? top.rule.up : top.rule.down) + '.'
-    : 'Nothing moved far enough to predict a change.';
+  const why = !top ? i18nT('Nothing moved far enough to predict a change.')
+    : top.up ? i18nT('{label} went up, which {effect}.', { label: i18nTK(top.rule.label), effect: i18nTK(top.rule.up) })
+      : i18nT('{label} went down, which {effect}.', { label: i18nTK(top.rule.label), effect: i18nTK(top.rule.down) });
   return { e, i, why };
 }
 
@@ -16178,18 +16419,18 @@ function nsMeanRates(from, to) {
 function nsChangeText(name, base, obs) {
   if (base >= 0.5) {
     const pct = Math.round(((obs - base) / base) * 100);
-    return name + ' ' + (pct >= 0 ? '+' : '\u2212') + Math.abs(pct) + ' %';
+    return i18nT('{name} {sign}{pct} %', { name, sign: pct >= 0 ? '+' : '\u2212', pct: Math.abs(pct) });
   }
-  return name + ' ' + base.toFixed(1) + '\u2192' + obs.toFixed(1) + ' Hz';
+  return name + ' ' + i18nN(base, 1) + '\u2192' + i18nN(obs, 1) + ' Hz';
 }
 
 function nsHypProgressText() {
   const h = ns.hyp;
   if (!h || !ns.net) return '';
   const done = Math.max(0, Math.min(NS_HYP_MS, ns.net.t - h.t0));
-  const s = (done / 1000).toFixed(1);
-  if (h.phase === 'pre') return 'Baseline first: ' + s + ' s of 3 s at the previous settings.';
-  if (h.phase === 'post') return 'Watching: ' + s + ' s of 3 s with this profile.';
+  const s = i18nN(done / 1000, 1);
+  if (h.phase === 'pre') return i18nT('Baseline first: {s} s of 3 s at the previous settings.', { s });
+  if (h.phase === 'post') return i18nT('Watching: {s} s of 3 s with this profile.', { s });
   return '';
 }
 
@@ -16200,18 +16441,18 @@ function nsPaintHypothesis() {
   if (!h) { el.hidden = true; el.innerHTML = ''; return; }
   const pred = 'E ' + nsArrow(h.pred.e) + ' I ' + nsArrow(h.pred.i);
   let observed;
-  if (h.cancelled) observed = '<span class="ns-hyp-pending">cancelled — ' + nsEsc(h.cancelled) + '</span>';
+  if (h.cancelled) observed = '<span class="ns-hyp-pending">' + i18nT('cancelled — {reason}', { reason: nsEsc(h.cancelled) }) + '</span>';
   else if (h.obs && h.base) observed = nsEsc(nsChangeText('E', h.base.e, h.obs.e) + ' ' + nsChangeText('I', h.base.i, h.obs.i));
-  else observed = '<span class="ns-hyp-pending">measuring\u2026</span>';
+  else observed = '<span class="ns-hyp-pending">' + i18nT('measuring\u2026') + '</span>';
 
   el.hidden = false;
   el.innerHTML = `
     <div class="ns-hyp-head">
-      <span class="ns-hyp-kicker">Hypothesis</span>
-      <span class="badge mid">A toy check, not confirmation</span>
+      <span class="ns-hyp-kicker">${i18nT('Hypothesis')}</span>
+      <span class="badge mid">${i18nT('A toy check, not confirmation')}</span>
     </div>
     <div class="ns-hyp-title">${nsEsc(h.title)}</div>
-    <div class="ns-hyp-line"><b>Prediction:</b> ${nsEsc(pred)} \u00b7 <b>Observed:</b> ${observed}</div>
+    <div class="ns-hyp-line"><b>${i18nT('Prediction:')}</b> ${nsEsc(pred)} \u00b7 <b>${i18nT('Observed:')}</b> ${observed}</div>
     <div class="ns-hyp-why">${nsEsc(h.pred.why)}</div>
     <div class="ns-hyp-progress" id="ns-hyp-progress">${nsEsc(nsHypProgressText())}</div>`;
 }
@@ -16263,7 +16504,7 @@ function nsSetHypothesis(card) {
   const history = nsMeanRates(t - NS_HYP_MS, t);
   const usable = history && history.span >= NS_HYP_MIN_SPAN;
   ns.hyp = {
-    title: card.title || 'Scenario profile',
+    title: card.title || i18nT('Scenario profile'),
     pred: nsPredict(before, after),
     base: usable ? history : null,
     obs: null,
@@ -16289,6 +16530,12 @@ const NS_PROFILE_MAP = {
   serotonin: { key: 'sero', to: (v) => v },
   gaba: { key: 'gaba', to: (v) => 0.4 + v * 1.2 },
   cortisol: { key: 'cortisol', to: (v) => v },
+};
+
+/** The profile keys as the "what moved" list names them (English: the key itself). */
+const NS_PROFILE_WORD = {
+  dopamine: i18nK('dopamine'), acetylcholine: i18nK('acetylcholine'), noradrenaline: i18nK('noradrenaline'),
+  serotonin: i18nK('serotonin'), gaba: i18nK('gaba'), cortisol: i18nK('cortisol'),
 };
 
 /**
@@ -16327,7 +16574,7 @@ function nsApplyModulators(profile) {
     if (spec.key === 'ach') { ns.params.achD = v; ns.params.achEE = v; } else { ns.params[spec.key] = v; }
     const el = nsEl('ns-' + spec.key);
     if (el) el.value = String(v);
-    nsSetVal('ns-' + spec.key, v);
+    nsSetVal('ns-' + spec.key, i18nDec(v));
     applied.push({ name, v, profile: Math.round(nsClamp(n, 0, 1) * 100) / 100 });
   }
   if (!applied.length) return false;
@@ -16340,17 +16587,17 @@ function nsApplyModulators(profile) {
   const pick = (src) => keys.reduce((o, k) => { o[k] = src[k]; return o; }, {});
   ns.applied = { beforeParams, before: pick(beforeParams), after: pick(ns.params), profile };
 
-  const rows = applied.map((a) => `<dt>${nsEsc(a.name)}</dt><dd class="mono">${a.profile.toFixed(2)} → slider ${a.v}</dd>`).join('');
+  const rows = applied.map((a) => `<dt>${nsEsc(i18nTK(NS_PROFILE_WORD[a.name] || a.name))}</dt><dd class="mono">${i18nT('{from} → slider {to}', { from: i18nN(a.profile, 2), to: i18nDec(a.v) })}</dd>`).join('');
   explain({
-    title: 'Profile applied from Scenario',
-    badge: 'not a measurement',
+    title: i18nT('Profile applied from Scenario'),
+    badge: i18nT('not a measurement'),
     badgeClass: 'low',
     html: `
-      ${uiNarrow() ? '' : '<p class="muted">Showing all controls</p>'}
-      <p>The six sliders now sit where the Scenario result put them.</p>
-      ${nsFold('what moved', `<dl class="kv">${rows}</dl>`)}
-      <div class="note">Nothing here knows what the scenario was. Moving knobs in a generic population does
-      not make it stressed, focused or rewarded.</div>
+      ${uiNarrow() ? '' : `<p class="muted">${i18nT('Showing all controls')}</p>`}
+      <p>${i18nT('The six sliders now sit where the Scenario result put them.')}</p>
+      ${nsFold(i18nT('what moved'), `<dl class="kv">${rows}</dl>`)}
+      <div class="note">${i18nT(`Nothing here knows what the scenario was. Moving knobs in a generic population does
+      not make it stressed, focused or rewarded.`)}</div>
       ${nsBackRow()}`,
   });
   ns.lastExplainKey = 'scenario-profile';
@@ -16377,7 +16624,7 @@ function nsMountControls() {
   if (!host) return;
   const el = document.createElement('div');
   el.className = 'ns-stage-ctl';
-  el.innerHTML = '<button class="text-btn" id="ns-pause" type="button" title="Pause or resume the cells (Space)">Pause</button>';
+  el.innerHTML = `<button class="text-btn" id="ns-pause" type="button" title="${i18nT('Pause or resume the cells (Space)')}">${i18nT('Pause')}</button>`;
   const card = nsEl('explain-panel');
   if (card && card.parentNode === host) host.insertBefore(el, card); else host.appendChild(el);   // Tab order follows the screen
   ns.ctl = el;
