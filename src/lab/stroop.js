@@ -7,6 +7,7 @@
 //
 // The scoring half (labScoreStroop, labMakeTrials, labRng) is pure and tested; the DOM half is not.
 import { toast } from '../ui/panels.js';
+import { i18nT, i18nK, i18nTK, i18nLang, i18nN } from '../lib/i18n.js';
 
 export const LAB_STROOP_KEY = 'cg.measure.stroop';
 export const LAB_TRIALS = 24;          // scored trials: 12 congruent, 12 incongruent
@@ -15,13 +16,20 @@ export const LAB_RESPONSE_MS = 1500;   // response window; past it the trial is 
 const LAB_FIX_MS = 400;                // fixation cross before each word
 const LAB_FEEDBACK_MS = 320;
 
-/** The four colours, in the fixed key order shown on screen. */
+/**
+ * The four colours, in the fixed key order shown on screen. `word` is the English stimulus; it is drawn
+ * in the reader's language (labWord), because the effect needs words the reader reads without trying.
+ * Congruency is decided by id, never by the word, so the scoring is the same in every language.
+ */
 export const LAB_COLORS = [
-  { id: 'red', word: 'RED', hex: '#ff6b6b', key: 'd' },
-  { id: 'green', word: 'GREEN', hex: '#62d69a', key: 'f' },
-  { id: 'blue', word: 'BLUE', hex: '#6aa8ff', key: 'j' },
-  { id: 'yellow', word: 'YELLOW', hex: '#f2c14e', key: 'k' },
+  { id: 'red', word: i18nK('RED'), hex: '#ff6b6b', key: 'd' },
+  { id: 'green', word: i18nK('GREEN'), hex: '#62d69a', key: 'f' },
+  { id: 'blue', word: i18nK('BLUE'), hex: '#6aa8ff', key: 'j' },
+  { id: 'yellow', word: i18nK('YELLOW'), hex: '#f2c14e', key: 'k' },
 ];
+
+/** A colour word as drawn: the Turkish words are written in capitals in the table (KIRMIZI, YEŞİL, MAVİ, SARI). */
+function labWord(w) { return i18nTK(w); }
 
 /* ---------------- pure: trial list, scoring ---------------- */
 
@@ -156,13 +164,13 @@ function labClearTimer() { if (lab.timer) { clearTimeout(lab.timer); lab.timer =
 
 function labKeyLegend() {
   return LAB_COLORS.map((c) =>
-    `<span class="lab-key"><kbd>${c.key.toUpperCase()}</kbd><span style="color:${c.hex}">${labEsc(c.word)}</span></span>`).join('');
+    `<span class="lab-key"><kbd>${c.key.toUpperCase()}</kbd><span style="color:${c.hex}">${labEsc(labWord(c.word))}</span></span>`).join('');
 }
 
 function labShell(inner) {
   if (!lab.el) return;
   lab.el.innerHTML = `<div class="lab-card">
-    <button class="icon-btn lab-close" type="button" title="Close (Esc)" aria-label="Close">&times;</button>
+    <button class="icon-btn lab-close" type="button" title="${i18nT('Close (Esc)')}" aria-label="${i18nT('Close')}">&times;</button>
     ${inner}
   </div>`;
   const close = lab.el.querySelector('.lab-close');
@@ -172,14 +180,15 @@ function labShell(inner) {
 function labIntro() {
   lab.phase = 'intro';
   labShell(`
-    <div class="lab-head"><h2>Stroop task</h2><span class="badge mid">Your own timing, one session</span></div>
-    <p>A colour word appears. Press the key for the <strong>ink colour</strong>, not the word.</p>
+    <div class="lab-head"><h2>${i18nT('Stroop task')}</h2><span class="badge mid">${i18nT('Your own timing, one session')}</span></div>
+    <p>${i18nT('A colour word appears. Press the key for the <strong>ink colour</strong>, not the word.')}</p>
     <div class="lab-keys">${labKeyLegend()}</div>
-    <p class="muted">${LAB_PRACTICE} practice trials, then ${LAB_TRIALS} scored ones. You have ${(LAB_RESPONSE_MS / 1000).toFixed(1)} s per trial;
-    no answer counts as an error.</p>
-    <div class="note">This measures you on this keyboard right now, not your brain. It is a demonstration, not a test of anything clinical.</div>
-    <div class="lab-actions"><button class="text-btn primary lab-start" type="button">Start</button>
-      <span class="muted">Escape closes.</span></div>`);
+    <p class="muted">${i18nT(`{practice} practice trials, then {trials} scored ones. You have {s} s per trial;
+    no answer counts as an error.`, { practice: LAB_PRACTICE, trials: LAB_TRIALS, s: i18nN(LAB_RESPONSE_MS / 1000, 1) })}</p>
+    ${i18nLang() === 'tr' ? `<p class="muted">${i18nT('The colour words are in Turkish here: the effect is strongest in the language you read without effort. The keys stay D F J K.')}</p>` : ''}
+    <div class="note">${i18nT('This measures you on this keyboard right now, not your brain. It is a demonstration, not a test of anything clinical.')}</div>
+    <div class="lab-actions"><button class="text-btn primary lab-start" type="button">${i18nT('Start')}</button>
+      <span class="muted">${i18nT('Escape closes.')}</span></div>`);
   const start = lab.el.querySelector('.lab-start');
   if (start) start.addEventListener('click', labStart);
 }
@@ -198,7 +207,7 @@ function labFixation() {
   const scoredIndex = lab.i - LAB_PRACTICE + 1;
   labShell(`
     <div class="lab-stage">
-      <div class="lab-progress mono">${practice ? 'practice ' + (lab.i + 1) + '/' + LAB_PRACTICE : scoredIndex + '/' + LAB_TRIALS}</div>
+      <div class="lab-progress mono">${practice ? i18nT('practice {i}/{n}', { i: lab.i + 1, n: LAB_PRACTICE }) : scoredIndex + '/' + LAB_TRIALS}</div>
       <div class="lab-word lab-fix">+</div>
       <div class="lab-keys">${labKeyLegend()}</div>
     </div>`);
@@ -215,8 +224,8 @@ function labStimulus() {
   const scoredIndex = lab.i - LAB_PRACTICE + 1;
   labShell(`
     <div class="lab-stage">
-      <div class="lab-progress mono">${practice ? 'practice ' + (lab.i + 1) + '/' + LAB_PRACTICE : scoredIndex + '/' + LAB_TRIALS}</div>
-      <div class="lab-word" style="color:${ink ? ink.hex : '#fff'}">${labEsc(t.word)}</div>
+      <div class="lab-progress mono">${practice ? i18nT('practice {i}/{n}', { i: lab.i + 1, n: LAB_PRACTICE }) : scoredIndex + '/' + LAB_TRIALS}</div>
+      <div class="lab-word" style="color:${ink ? ink.hex : '#fff'}">${labEsc(labWord(t.word))}</div>
       <div class="lab-keys">${labKeyLegend()}</div>
     </div>`);
   lab.shownAt = performance.now();
@@ -238,7 +247,7 @@ function labAnswer(key) {
     t.correct = !!picked && picked.id === t.ink;
   }
   lab.phase = 'feedback';
-  const mark = t.timeout ? 'too slow' : (t.correct ? 'correct' : 'wrong colour');
+  const mark = t.timeout ? i18nT('too slow') : (t.correct ? i18nT('correct') : i18nT('wrong colour'));
   const cls = t.correct ? 'ok' : 'danger';
   const card = lab.el && lab.el.querySelector('.lab-stage');
   if (card) {
@@ -261,24 +270,24 @@ function labFinish() {
   const ms = (v) => (v == null ? '—' : '~' + v + ' ms');
   const usable = labMeasureUsable(result);
   labShell(`
-    <div class="lab-head"><h2>Your Stroop result</h2><span class="badge ${usable ? 'mid' : 'danger'}">${usable ? 'One session, one device' : 'Too many errors to read'}</span></div>
+    <div class="lab-head"><h2>${i18nT('Your Stroop result')}</h2><span class="badge ${usable ? 'mid' : 'danger'}">${usable ? i18nT('One session, one device') : i18nT('Too many errors to read')}</span></div>
     <dl class="kv">
-      <dt>Congruent</dt><dd class="mono">${ms(result.meanRtCongruent)}</dd>
-      <dt>Incongruent</dt><dd class="mono">${ms(result.meanRtIncongruent)}</dd>
-      <dt>Interference</dt><dd class="mono">${result.interference == null ? '—' : result.interference + ' ms'}</dd>
-      <dt>Accuracy</dt><dd class="mono">${Math.round(result.accuracy * 100)}% of ${result.n}</dd>
+      <dt>${i18nT('Congruent')}</dt><dd class="mono">${ms(result.meanRtCongruent)}</dd>
+      <dt>${i18nT('Incongruent')}</dt><dd class="mono">${ms(result.meanRtIncongruent)}</dd>
+      <dt>${i18nT('Interference')}</dt><dd class="mono">${result.interference == null ? '—' : result.interference + ' ms'}</dd>
+      <dt>${i18nT('Accuracy')}</dt><dd class="mono">${i18nT('{p}% of {n}', { p: Math.round(result.accuracy * 100), n: result.n })}</dd>
     </dl>
-    <p>Interference is the extra time the mismatched word costs you. Pathways now shows it beside the group-average steps in Shifting Attention and Making a Decision.</p>
-    <div class="note">One session on one keyboard, so treat it as your number today, not a measurement of your brain. It is not diagnostic.</div>
+    <p>${i18nT('Interference is the extra time the mismatched word costs you. Pathways now shows it beside the group-average steps in Shifting Attention and Making a Decision.')}</p>
+    <div class="note">${i18nT('One session on one keyboard, so treat it as your number today, not a measurement of your brain. It is not diagnostic.')}</div>
     <div class="lab-actions">
-      <button class="text-btn lab-again" type="button">Run again</button>
-      <button class="text-btn primary lab-done" type="button">Done</button>
+      <button class="text-btn lab-again" type="button">${i18nT('Run again')}</button>
+      <button class="text-btn primary lab-done" type="button">${i18nT('Done')}</button>
     </div>`);
   const again = lab.el.querySelector('.lab-again');
   if (again) again.addEventListener('click', labStart);
   const done = lab.el.querySelector('.lab-done');
   if (done) done.addEventListener('click', () => labCloseStroop());
-  if (typeof toast === 'function' && usable) toast('Stroop result saved on this device.');
+  if (typeof toast === 'function' && usable) toast(i18nT('Stroop result saved on this device.'));
 }
 
 /**

@@ -14,6 +14,7 @@ import { I18N_TR_HOW } from './i18n-tr-how.js';
 import { I18N_TR_NEURONS } from './i18n-tr-neurons.js';
 import { I18N_TR_SCENARIO } from './i18n-tr-scenario.js';
 import { I18N_TR_PLASTICITY } from './i18n-tr-plasticity.js';
+import { I18N_TR_LEARN } from './i18n-tr-learn.js';
 import { i18nApplyData } from './i18n-data.js';
 
 /** The reader's own choice, 'en' | 'tr'. Written only by the Settings picker. */
@@ -41,7 +42,7 @@ export function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO, I18N_TR_PLASTICITY]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO, I18N_TR_PLASTICITY, I18N_TR_LEARN]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;

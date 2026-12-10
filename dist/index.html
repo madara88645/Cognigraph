@@ -2409,6 +2409,125 @@ const I18N_TRD_PITFALLS = [
 const I18N_TRD_MODEL_NOTE =
   'Her tümleme alt adımı için dt = 0,5 ms; Izhikevich’in kendi önerdiği kararlılık yöntemi kullanılır: v² terimini dizginlemek için v her 1 ms’de iki kez yarım adımlarla (dt = 0,5), u ise tam 1 ms’de bir kez güncellenir (yanlış bilgiler listesine bak). Varsayılan hız: 60 fps’de her animasyon karesi için 4 alt adım (= 2 ms sinirsel zaman); bu da varsayılan olarak gerçek saniye başına ~120 ms sinirsel zaman eder (biyolojik gerçek zamandan ~8 kat yavaş). Bu, 0,25x ile 8x arasında bir “hız” kaydırıcısı olarak sunulur; öğrenciler tek tek atımları görmek için yavaşlatabilir ya da yavaş olguların (uyum, patlama temposu, salınımın birikmesi) hızla açılmasını görmek için hızlandırabilir.';
 
+// ===================== lib/i18n-tr-learn.js =====================
+// Turkish for the Quiz (src/modes/learn.js, src/learn/quiz.js) and the Stroop lab (src/lab/stroop.js).
+// Phase 6.
+//   I18N_TR_LEARN   keyed by the English text, merged into the dictionary by i18nDict()
+// The Leitner ids and the stored "seen" terms stay English (they are keys, not text). The Stroop colour
+// words are written here in capitals, as literals: code never upper-cases a Turkish word.
+// Only plain object literals: no top-level calls.
+
+const I18N_TR_LEARN = {
+  // ---- Quiz: the side panel
+  'A quick check on what stuck.': 'Aklında ne kaldı, hızlıca bir bak.',
+  'Skip to next': 'Sonrakine geç',
+  'How this works': 'Bu nasıl çalışır',
+  '{n} question is due.': 'Sırada {n} soru var.',
+  '{n} questions are due.': 'Sırada {n} soru var.',
+  'Box 1: {a} · Box 2: {b} · Box 3: {c}': '1. kutu: {a} · 2. kutu: {b} · 3. kutu: {c}',
+  'Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.':
+    'Doğru cevaplar daha seyrek geri gelir: 2. kutu yarın, 3. kutu dört gün sonra. Yanlış cevaplar 1. kutuya döner ve bu oturumda yeniden gelir.',
+  'Terms you looked up first ({n})': 'Önce baktığın terimler ({n})',
+  'Terms you looked up first': 'Önce baktığın terimler',
+  'Puts the glossary terms you opened at the front of the queue.': 'Sözlükte açtığın terimleri sıranın başına alır.',
+  'Click a dotted term anywhere in the app and it shows up here.': 'Uygulamanın herhangi bir yerinde noktalı altı çizili bir terime tıkla, burada görünsün.',
+  'Kept in this browser only, under <span class="mono">{key}</span>.': 'Yalnızca bu tarayıcıda, <span class="mono">{key}</span> altında saklanır.',
+  'This browser refused to store it, so it will not survive a reload.': 'Bu tarayıcı saklamayı reddetti; sayfa yenilenince kaybolacak.',
+  'Reset progress': 'İlerlemeyi sıfırla',
+  'Terms you looked up come first.': 'Baktığın terimler önce geliyor.',
+  'Back to the full queue.': 'Tüm sıraya dönüldü.',
+  'Boxes cleared. Nothing else was stored.': 'Kutular boşaltıldı. Başka hiçbir şey saklanmamıştı.',
+  'Questions are ready, one at a time.': 'Sorular hazır, birer birer gelecek.',
+  'Nothing due right now.': 'Şu an sırada soru yok.',
+
+  // ---- Quiz: the card
+  'Quick self-test': 'Kendini kısaca sına',
+  'Four-choice questions about the brain areas, moments and words in this app. Press <strong>Start</strong> when you are ready.':
+    'Bu uygulamadaki beyin bölgeleri, anlar ve sözcükler üzerine dört seçenekli sorular. Hazır olunca <strong>Başla</strong>’ya bas.',
+  'Open the quiz': 'Testi aç',
+  'How the boxes work': 'Kutular nasıl çalışır',
+  'Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to box 2 (tomorrow), then box 3 (four days).':
+    'Üç kutu var. Yeni bir soru 1. kutuda durur ve hemen sorulur; doğru bilirsen 2. kutuya (yarın), sonra 3. kutuya (dört gün sonra) geçer.',
+  'Get it wrong and it goes back to box 1, which means it comes back this session. That is the whole system — there is no score to protect.':
+    'Yanlış bilirsen 1. kutuya döner, yani bu oturumda yeniden gelir. Sistemin hepsi bu: korunacak bir puan yok.',
+  'A four-choice question can only check recognition. Being able to pick the right option is not the same as understanding the mechanism.':
+    'Dört seçenekli bir soru yalnızca tanıyıp tanımadığını yoklayabilir. Doğru seçeneği bulabilmek, işleyişi anlamakla aynı şey değil.',
+  'from this app’s data': 'bu uygulamanın verilerinden',
+  'Correct.': 'Doğru.',
+  'Not this time.': 'Bu sefer olmadı.',
+  'It moves up a box.': 'Bir üst kutuya geçiyor.',
+  'It goes back to box 1 and returns later.': '1. kutuya dönüyor ve daha sonra yeniden gelecek.',
+  'or press ↵': 'ya da ↵ tuşuna bas',
+  'Press 1–4, or click.': '1–4 tuşlarına bas ya da tıkla.',
+  'Nothing due right now': 'Şu an sırada soru yok',
+  'Every item you have seen is waiting in box 2 or box 3. The next one is due {when}.':
+    'Gördüğün her soru 2. ya da 3. kutuda bekliyor. Sıradaki {when} gelecek.',
+  'Nothing to do about that — go and read something instead, or reset the boxes in the panel.':
+    'Bunun için yapacak bir şey yok. Bu arada başka bir şey oku ya da paneldeki kutuları sıfırla.',
+  'That item could not be turned into a question.': 'Bu öğeden bir soru çıkarılamadı.',
+  '{name} — answer the question to see where it lights up.': '{name}: nerede yandığını görmek için soruyu cevapla.',
+  'now': 'şimdi',
+  'in {n} minutes': '{n} dakika sonra',
+  'in {n} hour': '{n} saat sonra',
+  'in {n} hours': '{n} saat sonra',
+  'in {n} day': '{n} gün sonra',
+  'in {n} days': '{n} gün sonra',
+
+  // ---- Quiz: the questions (built from the data; only the frame is here)
+  'Which region does this?': 'Bunu hangi bölge yapar?',
+  'What comes next?': 'Sırada ne var?',
+  'What breaks if this is damaged?': 'Burası hasar görürse ne bozulur?',
+  'Which term is this?': 'Bu hangi terim?',
+  'this part': 'bu bölge',
+  'the next part': 'sonraki bölge',
+  'from the region card': 'bölge kartından',
+  'from the pathway': 'yolaktan',
+  'from the glossary': 'sözlükten',
+  'Group: {group}': 'Grup: {group}',
+  'Connects with: {list}': 'Bağlantıları: {list}',
+  'What breaks if the {name} is damaged?': '{name} hasar görürse ne bozulur?',
+  'In "{title}", step {n} is the {name}: {text} Which part does the next step use?':
+    '“{title}” anının {n}. adımında {name} çalışıyor: {text} Sonraki adımda hangi bölge devreye giriyor?',
+  '{title} — step {n}': '{title}: {n}. adım',
+  '{name} · about {ms} ms in': '{name} · yaklaşık {ms} ms sonra',
+
+  // ---- Stroop lab: the colour words (the stimulus) and the screens
+  'RED': 'KIRMIZI',
+  'GREEN': 'YEŞİL',
+  'BLUE': 'MAVİ',
+  'YELLOW': 'SARI',
+  'Stroop task': 'Stroop görevi',
+  'Your own timing, one session': 'Senin süren, tek oturum',
+  'A colour word appears. Press the key for the <strong>ink colour</strong>, not the word.':
+    'Ekrana bir renk adı gelir. Sözcüğün kendisine değil, <strong>yazının rengine</strong> ait tuşa bas.',
+  '{practice} practice trials, then {trials} scored ones. You have {s} s per trial; no answer counts as an error.':
+    'Önce {practice} alıştırma denemesi, sonra puanlanan {trials} deneme. Her deneme için {s} saniyen var; cevap vermezsen hata sayılır.',
+  'The colour words are in Turkish here: the effect is strongest in the language you read without effort. The keys stay D F J K.':
+    'Renk adları burada Türkçe, çünkü bu etki en güçlü, zahmetsizce okuduğun dilde görülür. Tuşlar yine D F J K.',
+  'This measures you on this keyboard right now, not your brain. It is a demonstration, not a test of anything clinical.':
+    'Bu, beynini değil, şu an bu klavyedeki seni ölçer. Bir gösteri; tıbbi hiçbir şeyin testi değil.',
+  'Escape closes.': 'Esc ile kapanır.',
+  'practice {i}/{n}': 'alıştırma {i}/{n}',
+  'too slow': 'çok yavaş',
+  'correct': 'doğru',
+  'wrong colour': 'yanlış renk',
+  'Your Stroop result': 'Stroop sonucun',
+  'One session, one device': 'Tek oturum, tek cihaz',
+  'Too many errors to read': 'Okunamayacak kadar çok hata',
+  'Congruent': 'Uyumlu',
+  'Incongruent': 'Uyumsuz',
+  'Interference': 'Girişim',
+  'Accuracy': 'Doğruluk',
+  '{p}% of {n}': '%{p} ({n} denemede)',
+  'Interference is the extra time the mismatched word costs you. Pathways now shows it beside the group-average steps in Shifting Attention and Making a Decision.':
+    'Girişim, rengiyle uyuşmayan sözcüğün sana kaybettirdiği ek süre. Yolaklar bunu artık “Dikkati ani bir olaya çevirmek” ve “Karar vermek” anlarında, grup ortalamasına dayanan adımların yanında gösteriyor.',
+  'One session on one keyboard, so treat it as your number today, not a measurement of your brain. It is not diagnostic.':
+    'Tek klavyede tek bir oturum. Bunu beyninin ölçümü değil, bugünkü sayın olarak gör. Tanı koymaz.',
+  'Run again': 'Yeniden dene',
+  'Done': 'Tamam',
+  'Stroop result saved on this device.': 'Stroop sonucun bu cihaza kaydedildi.',
+};
+
 // ===================== lib/i18n-tr-neurons.js =====================
 // Turkish for Neurons mode (Phase 6): the four-step guide (src/modes/neurons-guide.js) and the
 // stage, All controls panel, plots, status line and hypothesis card (src/modes/neurons-ui.js).
@@ -4487,7 +4606,7 @@ function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO, I18N_TR_PLASTICITY]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO, I18N_TR_PLASTICITY, I18N_TR_LEARN]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;
@@ -8818,13 +8937,20 @@ const LAB_RESPONSE_MS = 1500;   // response window; past it the trial is an erro
 const LAB_FIX_MS = 400;                // fixation cross before each word
 const LAB_FEEDBACK_MS = 320;
 
-/** The four colours, in the fixed key order shown on screen. */
+/**
+ * The four colours, in the fixed key order shown on screen. `word` is the English stimulus; it is drawn
+ * in the reader's language (labWord), because the effect needs words the reader reads without trying.
+ * Congruency is decided by id, never by the word, so the scoring is the same in every language.
+ */
 const LAB_COLORS = [
-  { id: 'red', word: 'RED', hex: '#ff6b6b', key: 'd' },
-  { id: 'green', word: 'GREEN', hex: '#62d69a', key: 'f' },
-  { id: 'blue', word: 'BLUE', hex: '#6aa8ff', key: 'j' },
-  { id: 'yellow', word: 'YELLOW', hex: '#f2c14e', key: 'k' },
+  { id: 'red', word: i18nK('RED'), hex: '#ff6b6b', key: 'd' },
+  { id: 'green', word: i18nK('GREEN'), hex: '#62d69a', key: 'f' },
+  { id: 'blue', word: i18nK('BLUE'), hex: '#6aa8ff', key: 'j' },
+  { id: 'yellow', word: i18nK('YELLOW'), hex: '#f2c14e', key: 'k' },
 ];
+
+/** A colour word as drawn: the Turkish words are written in capitals in the table (KIRMIZI, YEŞİL, MAVİ, SARI). */
+function labWord(w) { return i18nTK(w); }
 
 /* ---------------- pure: trial list, scoring ---------------- */
 
@@ -8959,13 +9085,13 @@ function labClearTimer() { if (lab.timer) { clearTimeout(lab.timer); lab.timer =
 
 function labKeyLegend() {
   return LAB_COLORS.map((c) =>
-    `<span class="lab-key"><kbd>${c.key.toUpperCase()}</kbd><span style="color:${c.hex}">${labEsc(c.word)}</span></span>`).join('');
+    `<span class="lab-key"><kbd>${c.key.toUpperCase()}</kbd><span style="color:${c.hex}">${labEsc(labWord(c.word))}</span></span>`).join('');
 }
 
 function labShell(inner) {
   if (!lab.el) return;
   lab.el.innerHTML = `<div class="lab-card">
-    <button class="icon-btn lab-close" type="button" title="Close (Esc)" aria-label="Close">&times;</button>
+    <button class="icon-btn lab-close" type="button" title="${i18nT('Close (Esc)')}" aria-label="${i18nT('Close')}">&times;</button>
     ${inner}
   </div>`;
   const close = lab.el.querySelector('.lab-close');
@@ -8975,14 +9101,15 @@ function labShell(inner) {
 function labIntro() {
   lab.phase = 'intro';
   labShell(`
-    <div class="lab-head"><h2>Stroop task</h2><span class="badge mid">Your own timing, one session</span></div>
-    <p>A colour word appears. Press the key for the <strong>ink colour</strong>, not the word.</p>
+    <div class="lab-head"><h2>${i18nT('Stroop task')}</h2><span class="badge mid">${i18nT('Your own timing, one session')}</span></div>
+    <p>${i18nT('A colour word appears. Press the key for the <strong>ink colour</strong>, not the word.')}</p>
     <div class="lab-keys">${labKeyLegend()}</div>
-    <p class="muted">${LAB_PRACTICE} practice trials, then ${LAB_TRIALS} scored ones. You have ${(LAB_RESPONSE_MS / 1000).toFixed(1)} s per trial;
-    no answer counts as an error.</p>
-    <div class="note">This measures you on this keyboard right now, not your brain. It is a demonstration, not a test of anything clinical.</div>
-    <div class="lab-actions"><button class="text-btn primary lab-start" type="button">Start</button>
-      <span class="muted">Escape closes.</span></div>`);
+    <p class="muted">${i18nT(`{practice} practice trials, then {trials} scored ones. You have {s} s per trial;
+    no answer counts as an error.`, { practice: LAB_PRACTICE, trials: LAB_TRIALS, s: i18nN(LAB_RESPONSE_MS / 1000, 1) })}</p>
+    ${i18nLang() === 'tr' ? `<p class="muted">${i18nT('The colour words are in Turkish here: the effect is strongest in the language you read without effort. The keys stay D F J K.')}</p>` : ''}
+    <div class="note">${i18nT('This measures you on this keyboard right now, not your brain. It is a demonstration, not a test of anything clinical.')}</div>
+    <div class="lab-actions"><button class="text-btn primary lab-start" type="button">${i18nT('Start')}</button>
+      <span class="muted">${i18nT('Escape closes.')}</span></div>`);
   const start = lab.el.querySelector('.lab-start');
   if (start) start.addEventListener('click', labStart);
 }
@@ -9001,7 +9128,7 @@ function labFixation() {
   const scoredIndex = lab.i - LAB_PRACTICE + 1;
   labShell(`
     <div class="lab-stage">
-      <div class="lab-progress mono">${practice ? 'practice ' + (lab.i + 1) + '/' + LAB_PRACTICE : scoredIndex + '/' + LAB_TRIALS}</div>
+      <div class="lab-progress mono">${practice ? i18nT('practice {i}/{n}', { i: lab.i + 1, n: LAB_PRACTICE }) : scoredIndex + '/' + LAB_TRIALS}</div>
       <div class="lab-word lab-fix">+</div>
       <div class="lab-keys">${labKeyLegend()}</div>
     </div>`);
@@ -9018,8 +9145,8 @@ function labStimulus() {
   const scoredIndex = lab.i - LAB_PRACTICE + 1;
   labShell(`
     <div class="lab-stage">
-      <div class="lab-progress mono">${practice ? 'practice ' + (lab.i + 1) + '/' + LAB_PRACTICE : scoredIndex + '/' + LAB_TRIALS}</div>
-      <div class="lab-word" style="color:${ink ? ink.hex : '#fff'}">${labEsc(t.word)}</div>
+      <div class="lab-progress mono">${practice ? i18nT('practice {i}/{n}', { i: lab.i + 1, n: LAB_PRACTICE }) : scoredIndex + '/' + LAB_TRIALS}</div>
+      <div class="lab-word" style="color:${ink ? ink.hex : '#fff'}">${labEsc(labWord(t.word))}</div>
       <div class="lab-keys">${labKeyLegend()}</div>
     </div>`);
   lab.shownAt = performance.now();
@@ -9041,7 +9168,7 @@ function labAnswer(key) {
     t.correct = !!picked && picked.id === t.ink;
   }
   lab.phase = 'feedback';
-  const mark = t.timeout ? 'too slow' : (t.correct ? 'correct' : 'wrong colour');
+  const mark = t.timeout ? i18nT('too slow') : (t.correct ? i18nT('correct') : i18nT('wrong colour'));
   const cls = t.correct ? 'ok' : 'danger';
   const card = lab.el && lab.el.querySelector('.lab-stage');
   if (card) {
@@ -9064,24 +9191,24 @@ function labFinish() {
   const ms = (v) => (v == null ? '—' : '~' + v + ' ms');
   const usable = labMeasureUsable(result);
   labShell(`
-    <div class="lab-head"><h2>Your Stroop result</h2><span class="badge ${usable ? 'mid' : 'danger'}">${usable ? 'One session, one device' : 'Too many errors to read'}</span></div>
+    <div class="lab-head"><h2>${i18nT('Your Stroop result')}</h2><span class="badge ${usable ? 'mid' : 'danger'}">${usable ? i18nT('One session, one device') : i18nT('Too many errors to read')}</span></div>
     <dl class="kv">
-      <dt>Congruent</dt><dd class="mono">${ms(result.meanRtCongruent)}</dd>
-      <dt>Incongruent</dt><dd class="mono">${ms(result.meanRtIncongruent)}</dd>
-      <dt>Interference</dt><dd class="mono">${result.interference == null ? '—' : result.interference + ' ms'}</dd>
-      <dt>Accuracy</dt><dd class="mono">${Math.round(result.accuracy * 100)}% of ${result.n}</dd>
+      <dt>${i18nT('Congruent')}</dt><dd class="mono">${ms(result.meanRtCongruent)}</dd>
+      <dt>${i18nT('Incongruent')}</dt><dd class="mono">${ms(result.meanRtIncongruent)}</dd>
+      <dt>${i18nT('Interference')}</dt><dd class="mono">${result.interference == null ? '—' : result.interference + ' ms'}</dd>
+      <dt>${i18nT('Accuracy')}</dt><dd class="mono">${i18nT('{p}% of {n}', { p: Math.round(result.accuracy * 100), n: result.n })}</dd>
     </dl>
-    <p>Interference is the extra time the mismatched word costs you. Pathways now shows it beside the group-average steps in Shifting Attention and Making a Decision.</p>
-    <div class="note">One session on one keyboard, so treat it as your number today, not a measurement of your brain. It is not diagnostic.</div>
+    <p>${i18nT('Interference is the extra time the mismatched word costs you. Pathways now shows it beside the group-average steps in Shifting Attention and Making a Decision.')}</p>
+    <div class="note">${i18nT('One session on one keyboard, so treat it as your number today, not a measurement of your brain. It is not diagnostic.')}</div>
     <div class="lab-actions">
-      <button class="text-btn lab-again" type="button">Run again</button>
-      <button class="text-btn primary lab-done" type="button">Done</button>
+      <button class="text-btn lab-again" type="button">${i18nT('Run again')}</button>
+      <button class="text-btn primary lab-done" type="button">${i18nT('Done')}</button>
     </div>`);
   const again = lab.el.querySelector('.lab-again');
   if (again) again.addEventListener('click', labStart);
   const done = lab.el.querySelector('.lab-done');
   if (done) done.addEventListener('click', () => labCloseStroop());
-  if (typeof toast === 'function' && usable) toast('Stroop result saved on this device.');
+  if (typeof toast === 'function' && usable) toast(i18nT('Stroop result saved on this device.'));
 }
 
 /**
@@ -10101,10 +10228,10 @@ const LQ_OPTIONS = 4;
 const LQ_SEEN_STORAGE = 'cg.glossary.seen';
 
 const LQ_KICKERS = {
-  region_role: 'Which region does this?',
-  next_step: 'What comes next?',
-  lesion: 'What breaks if this is damaged?',
-  term: 'Which term is this?',
+  region_role: i18nK('Which region does this?'),
+  next_step: i18nK('What comes next?'),
+  lesion: i18nK('What breaks if this is damaged?'),
+  term: i18nK('Which term is this?'),
 };
 
 /* ---------- deterministic randomness ---------- */
@@ -10162,12 +10289,20 @@ function lqShortName(name) {
  * The everyday name the rest of the app uses ("Main vision area"), falling back to the science name.
  * Options lead with it; the science name travels along in `subs`, shown small underneath.
  */
-function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id]) || (r ? r.name : ''); }
+function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id] && i18nPlainName(r.id, PLX_PLAIN_NAMES[r.id])) || (r ? i18nRegionName(r) : ''); }
+/** A plain name inside a sentence: lower case in English, as written in Turkish (its case is its own). */
+function lqPlainIn(r) { return i18nLang() === 'tr' ? i18nLower(lqPlainName(r)) : lqPlainName(r).toLowerCase(); }
 /** Hide a plain name inside a prompt ("The planning area: keeps..." would give the answer away). */
 function lqMaskName(text, name, by) {
   const n = String(name || '').trim();
   if (!n) return String(text || '');
   const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (i18nLang() === 'tr') {
+    // Turkish: the name with any ending it carries ("hafıza merkezinin"), letter boundaries that know ı and ş
+    const escTr = esc.replace(/[İi]/g, '[İi]').replace(/[Iı]/g, '[Iı]');   // /i alone does not pair İ with i
+    const outTr = String(text || '').replace(new RegExp('(^|[^\\p{L}])' + escTr + '[\\p{L}’\']*', 'giu'), (m, pre) => pre + by);
+    return i18nUpper(outTr.charAt(0)) + outTr.slice(1);
+  }
   const out = String(text || '').replace(new RegExp('\\b(?:the\\s+)?' + esc + '\\b', 'gi'), by);
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -10175,7 +10310,7 @@ function lqMaskName(text, name, by) {
 function lqRegionOptions(q) {
   if (!q) return q;
   const byPlain = new Map(REGIONS.map((r) => [lqPlainName(r), r]));
-  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(r.name) : ''; });
+  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(i18nRegionName(r)) : ''; });
   return q;
 }
 
@@ -10272,15 +10407,15 @@ function lqRegionRoleQ(item, rnd) {
   const d = lqPickDistractors(lqPlainName(r), same, rest, rnd);
   if (!d) return null;
   return lqRegionOptions(lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.region_role,
-    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), 'this part'),
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.region_role),
+    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), i18nT('this part')),
     regionId: r.id,
     source: {
       title: lqPlainName(r),
-      sub: r.name,
-      badge: 'from the region card',
+      sub: i18nRegionName(r),
+      badge: i18nT('from the region card'),
       lines: [r.plain || r.one_liner],
-      more: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
+      more: [r.one_liner, i18nT('Group: {group}', { group: i18nGroup(r.group) }), i18nT('Connects with: {list}', { list: (r.key_connections || []).map(i18nConn).join(', ') })],
     },
   }, lqPlainName(r), d, rnd));
 }
@@ -10290,23 +10425,24 @@ function lqLesionQ(item, rnd) {
   if (!r || !r.lesion_effects) return null;
   const said = (x) => lqFirstSentence(x.lesion_plain || x.lesion_effects);
   const correct = said(r);
-  const short = lqShortName(r.name).toLowerCase();
-  const plain = lqPlainName(r).toLowerCase();
+  const low = (s) => (i18nLang() === 'tr' ? i18nLower(s) : s.toLowerCase());
+  const short = low(lqShortName(i18nRegionName(r)));
+  const plain = low(lqPlainName(r));
   // A distractor that names the region in the question would give the answer away by elimination.
-  const clean = (s) => s.toLowerCase().indexOf(short) < 0 && s.toLowerCase().indexOf(plain) < 0;
+  const clean = (s) => low(s).indexOf(short) < 0 && low(s).indexOf(plain) < 0;
   const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects).map(said).filter(clean);
   const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects).map(said).filter(clean);
   const d = lqPickDistractors(correct, same, others, rnd);
   if (!d) return null;
   return lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.lesion,
-    prompt: 'What breaks if the ' + lqPlainName(r).toLowerCase() + ' is damaged?',
-    promptSub: r.name,
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.lesion),
+    prompt: i18nT('What breaks if the {name} is damaged?', { name: i18nLang() === 'tr' ? lqPlainName(r) : lqPlainIn(r) }),
+    promptSub: i18nRegionName(r),
     regionId: r.id,
     source: {
       title: lqPlainName(r),
-      sub: r.name,
-      badge: 'from the region card',
+      sub: i18nRegionName(r),
+      badge: i18nT('from the region card'),
       lines: [r.lesion_plain || r.lesion_effects],
       more: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
     },
@@ -10332,17 +10468,19 @@ function lqNextStepQ(item, rnd) {
   const d = lqPickDistractors(lqPlainName(target), inPathway, rest, rnd);
   if (!d) return null;
   return lqRegionOptions(lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.next_step,
-    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is the ' + lqPlainName(hereRegion).toLowerCase() + ': '
-      + (target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
-        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), 'the next part')) + ' Which part does the next step use?',
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.next_step),
+    prompt: i18nT('In "{title}", step {n} is the {name}: {text} Which part does the next step use?', {
+      title: p.title, n: item.step + 1, name: lqPlainIn(hereRegion),
+      text: target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
+        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), i18nT('the next part')),
+    }),
     regionId: target.id,
     source: {
-      title: p.title + ' — step ' + (item.step + 2),
-      badge: 'from the pathway',
+      title: i18nT('{title} — step {n}', { title: p.title, n: item.step + 2 }),
+      badge: i18nT('from the pathway'),
       lines: [lqPlainName(target), next.plain || next.what_happens].filter(Boolean),
       more: [
-        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · about ' + next.approx_ms + ' ms in' : ''),
+        typeof next.approx_ms === 'number' && p.timeline === 'ms' ? i18nT('{name} · about {ms} ms in', { name: i18nRegionName(target), ms: next.approx_ms }) : i18nRegionName(target),
         next.what_happens,
         next.why_it_matters,
       ].filter(Boolean),
@@ -10354,15 +10492,19 @@ function lqTermQ(item, rnd) {
   const slug = String(item.id).slice('term:'.length);
   const g = lqTermBySlug(slug);
   if (!g) return null;
-  const others = GLOSSARY.filter((x) => x.term !== g.term).map((x) => x.term);
-  const d = lqPickDistractors(g.term, [], others, rnd);
+  // what the reader sees: the term and definition in their language (the id above stays the English term)
+  const shown = i18nGlossary(GLOSSARY);
+  const term = (x) => { const rec = shown.find((s) => (s.key || s.term) === x.term); return rec ? rec.term : x.term; };
+  const def = (x) => { const rec = shown.find((s) => (s.key || s.term) === x.term); return rec ? rec.plain_definition : x.plain_definition; };
+  const others = GLOSSARY.filter((x) => x.term !== g.term).map(term);
+  const d = lqPickDistractors(term(g), [], others, rnd);
   if (!d) return null;
   return lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.term,
-    prompt: g.plain_definition,
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.term),
+    prompt: def(g),
     regionId: null,
-    source: { title: g.term, badge: 'from the glossary', lines: [g.plain_definition] },
-  }, g.term, d, rnd);
+    source: { title: term(g), badge: i18nT('from the glossary'), lines: [def(g)] },
+  }, term(g), d, rnd);
 }
 
 /* ---------- public API ---------- */
@@ -15115,12 +15257,12 @@ function lrWhenNext() {
   }
   if (!isFinite(soonest)) return '';
   const ms = soonest - lrNow();
-  if (ms <= 0) return 'now';
+  if (ms <= 0) return i18nT('now');
   const h = ms / 3600000;
-  if (h < 1) return 'in ' + Math.max(1, Math.round(ms / 60000)) + ' minutes';
-  if (h < 24) return 'in ' + Math.round(h) + ' hour' + (Math.round(h) === 1 ? '' : 's');
+  if (h < 1) return i18nT('in {n} minutes', { n: Math.max(1, Math.round(ms / 60000)) });
+  if (h < 24) return Math.round(h) === 1 ? i18nT('in {n} hour', { n: 1 }) : i18nT('in {n} hours', { n: Math.round(h) });
   const d = Math.round(h / 24);
-  return 'in ' + d + ' day' + (d === 1 ? '' : 's');
+  return d === 1 ? i18nT('in {n} day', { n: 1 }) : i18nT('in {n} days', { n: d });
 }
 
 /* ---------- side panel ---------- */
@@ -15132,35 +15274,35 @@ function lrRenderPanel() {
   const seenN = lqSeenTerms().length;
 
   const body = setSidePanel(`
-    <div class="panel-title">Quiz</div>
-    <div class="panel-sub">A quick check on what stuck.</div>
+    <div class="panel-title">${i18nT('Quiz')}</div>
+    <div class="panel-sub">${i18nT('A quick check on what stuck.')}</div>
 
     <div class="lr-queue" id="lr-queue">${lrQueueHtml(due)}</div>
     <div class="lr-actions">
-      <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? 'Skip to next' : 'Start'}</button>
+      <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? i18nT('Skip to next') : i18nT('Start')}</button>
     </div>
 
     <details class="more">
-      <summary>How this works</summary>
-      <p class="muted">${due} ${due === 1 ? 'question is' : 'questions are'} due.</p>
-      <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
-      <p class="muted">Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.</p>
+      <summary>${i18nT('How this works')}</summary>
+      <p class="muted">${due === 1 ? i18nT('{n} question is due.', { n: due }) : i18nT('{n} questions are due.', { n: due })}</p>
+      <div class="lr-progress mono" id="lr-progress">${lrBoxLine(counts)}</div>
+      <p class="muted">${i18nT('Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.')}</p>
       <label class="toggle-row lr-toggle">
-        <span>Terms you looked up first${seenN ? ' (' + seenN + ')' : ''}</span>
+        <span>${seenN ? i18nT('Terms you looked up first ({n})', { n: seenN }) : i18nT('Terms you looked up first')}</span>
         <input type="checkbox" id="lr-filter"${lrn.filter ? ' checked' : ''}${seenN ? '' : ' disabled'}>
       </label>
       <p class="muted">${seenN
-        ? 'Puts the glossary terms you opened at the front of the queue.'
-        : 'Click a dotted term anywhere in the app and it shows up here.'}</p>
-      <p class="muted">Kept in this browser only, under <span class="mono">${lrEsc(LT_STORAGE)}</span>.${lrn.saved ? '' : ' This browser refused to store it, so it will not survive a reload.'}</p>
-      <button class="text-btn" id="lr-reset" type="button">Reset progress</button>
+        ? i18nT('Puts the glossary terms you opened at the front of the queue.')
+        : i18nT('Click a dotted term anywhere in the app and it shows up here.')}</p>
+      <p class="muted">${i18nT('Kept in this browser only, under <span class="mono">{key}</span>.', { key: lrEsc(LT_STORAGE) })}${lrn.saved ? '' : ' ' + i18nT('This browser refused to store it, so it will not survive a reload.')}</p>
+      <button class="text-btn" id="lr-reset" type="button">${i18nT('Reset progress')}</button>
     </details>`);
 
   lrOn(lrEl('lr-start'), 'click', () => { uiPanelDone(); lrNextQuestion(); }, 'panel');
   lrOn(lrEl('lr-filter'), 'change', (e) => {
     lrn.filter = !!e.target.checked;
     lrRenderPanel();
-    toast(lrn.filter ? 'Terms you looked up come first.' : 'Back to the full queue.');
+    toast(lrn.filter ? i18nT('Terms you looked up come first.') : i18nT('Back to the full queue.'));
   }, 'panel');
   lrOn(lrEl('lr-reset'), 'click', () => {
     ltClear();
@@ -15169,7 +15311,7 @@ function lrRenderPanel() {
     lrn.answered = null;
     lrRenderPanel();
     lrIntro();
-    toast('Boxes cleared. Nothing else was stored.');
+    toast(i18nT('Boxes cleared. Nothing else was stored.'));
   }, 'panel');
   return body;
 }
@@ -15177,14 +15319,19 @@ function lrRenderPanel() {
 /** One question at a time: a big "139 questions ready" only made the quiz look like homework. */
 function lrQueueHtml(due) {
   return due > 0
-    ? '<span class="lr-queue-label">Questions are ready, one at a time.</span>'
-    : '<span class="lr-queue-label">Nothing due right now.</span>';
+    ? `<span class="lr-queue-label">${i18nT('Questions are ready, one at a time.')}</span>`
+    : `<span class="lr-queue-label">${i18nT('Nothing due right now.')}</span>`;
+}
+
+/** "Box 1: 3 · Box 2: 0 · Box 3: 1". */
+function lrBoxLine(counts) {
+  return i18nT('Box 1: {a} · Box 2: {b} · Box 3: {c}', { a: counts[1], b: counts[2], c: counts[3] });
 }
 
 function lrRefreshPanelNumbers() {
   const counts = ltCounts(lrn.state, lrPool());
   const prog = lrEl('lr-progress');
-  if (prog) prog.textContent = `Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}`;
+  if (prog) prog.textContent = lrBoxLine(counts);
   const q = lrEl('lr-queue');
   if (q) {
     const due = lrDueIds().length;
@@ -15196,21 +15343,21 @@ function lrRefreshPanelNumbers() {
 
 function lrIntro() {
   explain({
-    title: 'Quick self-test',
-    badge: 'Simplified',
+    title: i18nT('Quick self-test'),
+    badge: i18nT('Simplified'),
     badgeClass: 'mid',
     html: `
-      <p>Four-choice questions about the brain areas, moments and words in this app. Press <strong>Start</strong>
-      when you are ready.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the quiz</button>
-      <details class="more"><summary>How the boxes work</summary>
-        <p>Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to
-        box 2 (tomorrow), then box 3 (four days).</p>
-        <p>Get it wrong and it goes back to box 1, which means it comes back this session. That is the
-        whole system — there is no score to protect.</p>
+      <p>${i18nT(`Four-choice questions about the brain areas, moments and words in this app. Press <strong>Start</strong>
+      when you are ready.`)}</p>
+      <button class="text-btn primary only-narrow" type="button" data-open-panel>${i18nT('Open the quiz')}</button>
+      <details class="more"><summary>${i18nT('How the boxes work')}</summary>
+        <p>${i18nT(`Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to
+        box 2 (tomorrow), then box 3 (four days).`)}</p>
+        <p>${i18nT(`Get it wrong and it goes back to box 1, which means it comes back this session. That is the
+        whole system — there is no score to protect.`)}</p>
       </details>
-      <div class="note">A four-choice question can only check recognition. Being able to pick the right
-      option is not the same as understanding the mechanism.</div>`,
+      <div class="note">${i18nT(`A four-choice question can only check recognition. Being able to pick the right
+      option is not the same as understanding the mechanism.`)}</div>`,
   });
 }
 
@@ -15239,10 +15386,10 @@ function lrSourceHtml(q) {
     <div class="lr-source">
       <div class="lr-source-head">
         <span class="lr-source-title">${lrEsc(src.title || '')}${src.sub ? `<span class="lr-source-sub">${lrEsc(src.sub)}</span>` : ''}</span>
-        <span class="badge mid">${lrEsc(src.badge || 'from this app’s data')}</span>
+        <span class="badge mid">${lrEsc(src.badge || i18nT('from this app’s data'))}</span>
       </div>
       ${lines}
-      ${more ? `<details class="more"><summary>More</summary>${more}</details>` : ''}
+      ${more ? `<details class="more"><summary>${i18nT('More')}</summary>${more}</details>` : ''}
     </div>`;
 }
 
@@ -15253,14 +15400,14 @@ function lrPaintCard() {
   const a = lrn.answered;
   const verdict = a
     ? `<div class="lr-verdict ${a.correct ? 'lr-verdict-right' : 'lr-verdict-wrong'}">
-         ${a.correct ? 'Correct.' : 'Not this time.'}
-         <span class="muted">${a.correct ? 'It moves up a box.' : 'It goes back to box 1 and returns later.'}</span>
+         ${a.correct ? i18nT('Correct.') : i18nT('Not this time.')}
+         <span class="muted">${a.correct ? i18nT('It moves up a box.') : i18nT('It goes back to box 1 and returns later.')}</span>
        </div>`
     : '';
 
   explain({
     title: q.kicker,
-    badge: 'Simplified',
+    badge: i18nT('Simplified'),
     badgeClass: 'mid',
     html: `
       <div class="lr-card" data-nolink>
@@ -15269,8 +15416,8 @@ function lrPaintCard() {
         <div class="lr-options" id="lr-options">${lrOptionsHtml(q)}</div>
         ${verdict}
         ${a ? lrSourceHtml(q) : ''}
-        ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">Next</button>
-               ${lrHasKeyboard() ? '<span class="muted lr-hint">or press ↵</span>' : ''}</div>` : (lrHasKeyboard() ? `<p class="muted lr-hint">Press 1–4, or click.</p>` : '')}
+        ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">${i18nT('Next')}</button>
+               ${lrHasKeyboard() ? `<span class="muted lr-hint">${i18nT('or press ↵')}</span>` : ''}</div>` : (lrHasKeyboard() ? `<p class="muted lr-hint">${i18nT('Press 1–4, or click.')}</p>` : '')}
       </div>`,
   });
 
@@ -15292,21 +15439,21 @@ function lrNextQuestion() {
   if (!id) {
     lrn.current = null;
     explain({
-      title: 'Nothing due right now',
-      html: `<p>Every item you have seen is waiting in box 2 or box 3. The next one is due ${lrEsc(lrWhenNext())}.</p>
-        <p class="muted">Nothing to do about that — go and read something instead, or reset the boxes in the panel.</p>`,
+      title: i18nT('Nothing due right now'),
+      html: `<p>${i18nT('Every item you have seen is waiting in box 2 or box 3. The next one is due {when}.', { when: lrEsc(lrWhenNext()) })}</p>
+        <p class="muted">${i18nT('Nothing to do about that — go and read something instead, or reset the boxes in the panel.')}</p>`,
     });
     lrRefreshPanelNumbers();
     return;
   }
   const q = lqQuestion(id, LR_SEED);
-  if (!q) { toast('That item could not be turned into a question.'); return; }
+  if (!q) { toast(i18nT('That item could not be turned into a question.')); return; }
   lrn.current = q;
   if (lrn.app && lrn.app.scene) lrn.app.scene.clearHighlights();
   lrPaintCard();
   lrRefreshPanelNumbers();
   const start = lrEl('lr-start');
-  if (start) start.textContent = 'Skip to next';
+  if (start) start.textContent = i18nT('Skip to next');
 }
 
 function lrAnswer(i) {
@@ -15335,7 +15482,7 @@ function lrShowRegion(id) {
   } catch (err) { /* a region with no 3D geometry just does not light up */ }
   if (typeof askSetContext === 'function' && region) {
     const rec = askRegionRecord(id);
-    if (rec) askSetContext({ label: region.name, records: [rec] });
+    if (rec) askSetContext({ label: i18nRegionName(region), records: [rec] });
   }
 }
 
@@ -15402,12 +15549,12 @@ const LearnMode = {
   onPick(id, app) {
     if (!id) return;
     const r = REGIONS.find((x) => x.id === id);
-    if (r) toast(r.name + ' — answer the question to see where it lights up.');
+    if (r) toast(i18nT('{name} — answer the question to see where it lights up.', { name: i18nRegionName(r) }));
   },
 
   onHover(id, app, pos) {
     const r = id ? REGIONS.find((x) => x.id === id) : null;
-    hoverLabel(r ? r.name : null, pos);
+    hoverLabel(r ? i18nRegionName(r) : null, pos);
   },
 
   onKey() { return false; },   // 1-4 and Enter are handled in the capture phase, above
