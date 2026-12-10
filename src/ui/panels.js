@@ -417,6 +417,9 @@ export function uiTabs(host, sections, opts = {}) {
   panel.className = 'ui-tabpanel';
   panel.id = pre + '-panel';
   panel.setAttribute('role', 'tabpanel');
+  // inside a polite live region (the Explain card) a tab switch would read the whole new page out on top
+  // of the tab name; the page is reached through the tab (aria-controls / aria-labelledby) instead
+  panel.setAttribute('aria-live', 'off');
   panel.tabIndex = 0;
   const tabs = sections.map((s) => {
     const b = document.createElement('button');

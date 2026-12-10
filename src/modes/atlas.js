@@ -284,7 +284,7 @@ export function atlasSections(r, ctx = {}) {
   out.push({ id: 'where', label: i18nT('Where'), html: [
     place ? `<p>${atlasEsc(place)}</p>` : '',
     // always there (hidden when empty), so the line can be filled in once the camera has landed
-    `<p class="atlas-view"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
+    `<p class="atlas-view" aria-live="off"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
     atlasWorksWith(r),
   ].join('') });
   if (r.lesion_plain && ctx.lesioned) {
@@ -361,7 +361,8 @@ function atlasViewState(app) {
 }
 function atlasViewLineHtml(app) {
   const line = atlasViewLine(atlasViewState(app));
-  return `<p class="atlas-view"${line ? '' : ' hidden'}>${atlasEsc(line)}</p>`;
+  // changed in place as the camera lands: never read out mid-flight on top of the card
+  return `<p class="atlas-view" aria-live="off"${line ? '' : ' hidden'}>${atlasEsc(line)}</p>`;
 }
 /**
  * Keep the view line true to the scene. Called every frame: the shell turns to glass (or back) as the
@@ -557,6 +558,7 @@ function atlasResetLesions(app) {
 
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
 function atlasWholeBrain(app) {
+  const refocus = atlasCardHasFocus();   // the ✕ or a tab had focus, and is about to go
   app.selection = null;
   atlasOpen = false;
   atlasTab = null;
@@ -566,6 +568,8 @@ function atlasWholeBrain(app) {
   hoverLabel(null);
   atlasSyncActive(app);
   atlasIntroCard(app);
+  // a keyboard reader is not dropped at the top of the page: focus goes to the opening card's link
+  if (refocus) atlasFocusCard('.atlas-all-parts');
 }
 
 function atlasSelect(id, app, { fly = true } = {}) {

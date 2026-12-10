@@ -313,6 +313,7 @@ test('uiTabs: a real ARIA tab row; only the panel is redrawn; the box keeps the 
   assert.equal(list.getAttribute('role'), 'tablist');
   assert.equal(list.getAttribute('aria-label'), 'Part');
   assert.equal(panel.getAttribute('role'), 'tabpanel');
+  assert.equal(panel.getAttribute('aria-live'), 'off', 'inside the live card, a tab switch is not read out as a whole page');
   const bs = list.children;
   assert.deepEqual(bs.map((b) => b.getAttribute('role')), ['tab', 'tab', 'tab']);
   assert.deepEqual(bs.map((b) => b.getAttribute('aria-selected')), ['false', 'false', 'true']);
@@ -334,4 +335,18 @@ test('uiTabs: a real ARIA tab row; only the panel is redrawn; the box keeps the 
   list._fire('click', { target: { closest: () => bs[1] } });
   assert.equal(panel.innerHTML, '<p>bbb</p>');
   assert.equal(panel.getAttribute('aria-labelledby'), 't-b');
+});
+
+test('closing a part from the keyboard leaves focus on the opening card, not on the page', () => {
+  const s = scope();
+  s.run('__app.scene = { glass: 0, anatomy: "atlas", clearHighlights() {}, resetView() {}, highlight() {} };');
+  s.card('broca');
+  const panel = s.document.getElementById('explain-panel');
+  const link = { focused: false, focus() { link.focused = true; } };
+  s.document.activeElement = { id: 'explain-close' };
+  panel.contains = () => true;
+  s.document.querySelector = (sel) => (sel === '#explain-panel .atlas-all-parts' ? link : null);
+  s.run('atlasWholeBrain(__app)');
+  assert.equal(link.focused, true);
+  assert.match(s.card('hippocampus').body, /<p class="atlas-view" aria-live="off" hidden>/, 'the view line is never read out mid-flight');
 });
