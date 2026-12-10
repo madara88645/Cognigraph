@@ -694,6 +694,15 @@ function pwExplainStep() {
     : `${i > 0 ? '<button class="text-btn" type="button" id="pw-back">‹ Back</button>' : ''}
        <button class="text-btn primary pw-next" type="button" id="pw-next">Next step ›</button>`;
 
+  // parts switched off in Atlas stay named on the card with their undo, even with the panel folded
+  const off = pwLesionSet() ? pwLesionSet().size : 0;
+  const offLine = off && !pw.external
+    ? `<p class="pw-lesion-line">${off} switched off in Atlas · <button class="link-btn pw-lesion-card-reset" type="button">Switch back on</button></p>`
+    : '';
+  // the card is redrawn on every step: a keyboard reader's focus moves to the button that does the same job
+  const ae = document.activeElement;
+  const hadFocus = ae && ae.id && pwEl('explain-panel') && pwEl('explain-panel').contains(ae) ? ae.id : '';
+
   explain({
     title,
     badge: brokenIds.length ? 'Switched off in Atlas' : tier.label,
@@ -705,6 +714,7 @@ function pwExplainStep() {
       ${timingHtml}
       ${pwMeasureHtml(p)}
       ${caveatPlain}
+      ${offLine}
       <div class="explain-actions">${actions}</div>
       <details class="more">
         <summary>More: the science words</summary>
@@ -722,6 +732,11 @@ function pwExplainStep() {
       </details>`,
   });
   pwWireCard();
+  if (hadFocus) pwFocus(pwEl(hadFocus) || pwEl(last ? 'pw-again' : 'pw-next'));
+}
+
+function pwFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
 }
 
 /** The Back / Next / Start again buttons live in the Explain card, which is re-rendered on every step. */
@@ -731,6 +746,8 @@ function pwWireCard() {
   const next = pwEl('pw-next'); if (next) next.addEventListener('click', () => { stop(); pwStepBy(1); });
   const again = pwEl('pw-again'); if (again) again.addEventListener('click', () => { stop(); pwGoTo(0, { pulse: false, force: true }); });
   const other = pwEl('pw-other'); if (other) other.addEventListener('click', () => pwHome());
+  const off = document.querySelector('#explain-body .pw-lesion-card-reset');
+  if (off) off.addEventListener('click', () => { pwResetLesions(); pwFocus(pwEl('pw-next') || pwEl('pw-again')); });
 }
 
 /** Back to the list of moments: nothing selected, the idle card, the brain at rest. */
@@ -822,13 +839,15 @@ function pwIntro() {
       <div class="pw-picks" id="pw-picks">${picks}</div>`,
   });
   const start = pwEl('pw-start');
-  if (start) start.addEventListener('click', () => pwSelect(PW_FIRST));
+  // Start redraws the card: focus goes on to the step's Next, not back to the page
+  if (start) start.addEventListener('click', () => { pwSelect(PW_FIRST); pwFocus(pwEl('pw-next')); });
   const chips = document.querySelector('#explain-body .pw-all-chips');
   if (chips) chips.addEventListener('click', () => {
     const box = pwEl('pw-picks');
     const open = !box.classList.contains('open');
     box.classList.toggle('open', open);
     chips.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // the card grows while the chips are open (20-pathways.css), so its title and sentence stay in view
     if (open && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
   });
   document.querySelectorAll('#explain-body .pw-pick').forEach((b) => b.addEventListener('click', () => pwSelect(b.dataset.pw)));

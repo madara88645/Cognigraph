@@ -108,6 +108,7 @@
 /* side panel: lesion summary chip, measure button ------------------------------------------------ */
 .pw-lesion-chip { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
 .pw-lesion-chip .text-btn { padding: 3px 10px; }
+.pw-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 .pw-step-broken .pw-step-n { border-color: var(--danger); color: var(--danger-ink); }
 .pw-step-broken .pw-item-text > span:first-child { text-decoration: line-through; text-decoration-color: rgba(255,107,122,.7); }
 .pw-step-dimmed { opacity: .55; }
@@ -161,6 +162,8 @@
 
 @media (max-width: 760px) {
   .pw-picks.open { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  /* while the reader picks a moment, the card grows so the chips fit under its title and sentence */
+  #app[data-mode="pathways"] #explain-panel:has(.pw-picks.open) { max-height: 62vh; }
   .pw-pick { font-size: var(--fs-sm); padding: 7px 12px; }
   .explain-actions .text-btn { min-height: 40px; }
 }
