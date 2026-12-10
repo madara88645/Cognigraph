@@ -323,3 +323,24 @@ test('a maxed-out network stays bounded: 10 s at the fastest settings never exce
   assert.ok(trT.length >= 400, 'the phase portrait still needs its last 400 samples');
   assert.equal(finite(net), null);
 });
+
+test('Neurons stage (simple-first step 7): 1x speed, ghosted brain restored on exit, one honesty line, card slider is Background drive', async () => {
+  assert.equal(NSIM_DEFAULTS.speed, 1, 'the viewing speed starts at 1x');
+  assert.equal(NSIM_RANGES.speed.def, 1, 'the speed slider default matches');
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/modes/neurons-ui.js', import.meta.url), 'utf8');
+  const exit = ui.slice(ui.indexOf('  exit(app) {'), ui.indexOf('  lateUpdate(dt, app)'));
+  assert.ok(/setGhost\(0\)/.test(exit), 'leaving Neurons must give the brain back (setGhost(0))');
+  assert.ok(/setGhost\(NS_GHOST\)/.test(ui), 'Neurons ghosts the brain behind the disc');
+  // since step 11 the card text lives in neurons-guide.js; the two files together are the mode's copy
+  const guide = readFileSync(new URL('../src/modes/neurons-guide.js', import.meta.url), 'utf8');
+  const copy = ui + guide;
+  assert.equal(copy.split('A toy network of 150 cells, not a real brain.').length - 1, 1, 'exactly one toy-network line (NSG_TOY)');
+  assert.ok(!/A toy network, not a brain/.test(copy) && !/not any real brain circuit/.test(copy), 'the old copies are gone');
+  assert.ok(/id="\$\{id\}" min="\$\{R\.min\}" max="\$\{R\.max\}" step="\$\{R\.step\}"/.test(guide)
+    && /nsgSlider\('ns-push', 'Push on the cells', s\.pushR, s\.push/.test(guide) && /pushR: R\.I_bg, push: p\.I_bg/.test(ui),
+    'the card slider uses Background drive\'s own range and value');
+  const push = ui.slice(ui.indexOf('function nsPushInput'), ui.indexOf('function nsPushHintHtml'));
+  assert.ok(/ns\.params\.I_bg = v/.test(push) && /nsEl\('ns-I_bg'\)/.test(push) && !/explain\(|nsExplainDrive/.test(push),
+    'the card slider sets I_bg, moves the panel slider, and never swaps the card');
+});

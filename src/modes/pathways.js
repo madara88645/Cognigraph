@@ -8,7 +8,7 @@ import { registerHowTabs } from '../data/howitworks.js';
 import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
-import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone } from '../ui/panels.js';
+import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
@@ -45,6 +45,7 @@ const pw = {
   external: null,     // opts of a pwPlayExternal() run (Scenario mode borrows the engine); null when Pathways owns it
   transient: false,   // true while pw.pathway is a one-off object that must never survive a mode switch
   stashed: null,      // {pathway, index} parked by pwPlayExternal() so the user's own selection survives
+  showTiers: false,   // panel toggle: colour the timeline dots by evidence tier (Pathways' own runs only)
 };
 
 /* ---------- small helpers ---------- */
@@ -387,12 +388,39 @@ function pwRenderPanel() {
       <button class="text-btn pw-measure" type="button">Start the test</button>
     </details>`;
 
+  // The timeline dots are neutral; this colours them by how sure the timing is (Pathways only).
+  const tiers = pw.pathway ? `
+    <label class="toggle-row pw-tiers-row">
+      <span>Show how sure we are on the timeline</span>
+      <input type="checkbox" id="pw-show-tiers"${pw.showTiers ? ' checked' : ''}>
+    </label>
+    <details class="more pw-tiers-more">
+      <summary>More: what the dot colours mean</summary>
+      <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
+      the timing.</p>
+      <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
+      the human number is inferred from it.</p>
+      <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
+      the whole sequence is order only.</p>
+    </details>` : '';
+
   const body = setSidePanel(`
     <div class="panel-title">Pathways</div>
-    <div class="panel-sub">Pick a moment, then step through it at your own pace.</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
-    ${measure}`);
+    ${tiers}
+    ${measure}
+    <details class="more pw-links-more">
+      <summary>More: keys and links to other modes</summary>
+      <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
+      <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
+      <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
+      Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
+      slow for milliseconds and are marked as order only.</p>
+    </details>`);
+
+  const tierBox = body.querySelector('#pw-show-tiers');
+  if (tierBox) tierBox.addEventListener('change', () => { pw.showTiers = tierBox.checked; pwPaintTimelineChrome(); });
 
   const reset = body.querySelector('.pw-lesion-reset');
   if (reset) reset.addEventListener('click', pwResetLesions);
@@ -475,7 +503,20 @@ function pwBuildTimeline() {
   track.appendChild(head);
   pw.playhead = head;
   pwTimelineNote(pwAnyScaled(pw.pathway) ? 'Timing scaled by your Neurons sliders (direction only)' : '');
+  pwPaintTimelineChrome();
   pwPaintPlayhead(0);
+}
+
+/**
+ * Pathways' own timeline is calm: neutral dots and no millisecond readout (its text is still filled, for
+ * the tooltip-free record and the smoke test). A Scenario replay (pw.external) keeps today's look.
+ */
+function pwPaintTimelineChrome() {
+  const bar = pwEl('timeline');
+  if (!bar) return;
+  const own = !pw.external && !!pw.pathway;
+  bar.classList.toggle('pw-calm', own);
+  bar.classList.toggle('pw-show-tiers', own && pw.showTiers);
 }
 
 /** One muted line attached to the timeline bar; pass '' to remove it. */
@@ -543,7 +584,7 @@ function pwSelect(id) {
   // One steady view for the whole moment: the camera does not fly around between steps, and the idle
   // drift stops so the lit regions stay where the reader found them.
   if (pw.app && pw.app.scene) {
-    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); } catch (err) { /* ignore */ }
+    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); hoverLabel(null); } catch (err) { /* ignore */ }
   }
   pwGoTo(0, { pulse: false, force: true });
 }
@@ -653,6 +694,15 @@ function pwExplainStep() {
     : `${i > 0 ? '<button class="text-btn" type="button" id="pw-back">‹ Back</button>' : ''}
        <button class="text-btn primary pw-next" type="button" id="pw-next">Next step ›</button>`;
 
+  // parts switched off in Atlas stay named on the card with their undo, even with the panel folded
+  const off = pwLesionSet() ? pwLesionSet().size : 0;
+  const offLine = off && !pw.external
+    ? `<p class="pw-lesion-line">${off} switched off in Atlas · <button class="link-btn pw-lesion-card-reset" type="button">Switch back on</button></p>`
+    : '';
+  // the card is redrawn on every step: a keyboard reader's focus moves to the button that does the same job
+  const ae = document.activeElement;
+  const hadFocus = ae && ae.id && pwEl('explain-panel') && pwEl('explain-panel').contains(ae) ? ae.id : '';
+
   explain({
     title,
     badge: brokenIds.length ? 'Switched off in Atlas' : tier.label,
@@ -664,6 +714,7 @@ function pwExplainStep() {
       ${timingHtml}
       ${pwMeasureHtml(p)}
       ${caveatPlain}
+      ${offLine}
       <div class="explain-actions">${actions}</div>
       <details class="more">
         <summary>More: the science words</summary>
@@ -681,6 +732,11 @@ function pwExplainStep() {
       </details>`,
   });
   pwWireCard();
+  if (hadFocus) pwFocus(pwEl(hadFocus) || pwEl(last ? 'pw-again' : 'pw-next'));
+}
+
+function pwFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
 }
 
 /** The Back / Next / Start again buttons live in the Explain card, which is re-rendered on every step. */
@@ -690,6 +746,8 @@ function pwWireCard() {
   const next = pwEl('pw-next'); if (next) next.addEventListener('click', () => { stop(); pwStepBy(1); });
   const again = pwEl('pw-again'); if (again) again.addEventListener('click', () => { stop(); pwGoTo(0, { pulse: false, force: true }); });
   const other = pwEl('pw-other'); if (other) other.addEventListener('click', () => pwHome());
+  const off = document.querySelector('#explain-body .pw-lesion-card-reset');
+  if (off) off.addEventListener('click', () => { pwResetLesions(); pwFocus(pwEl('pw-next') || pwEl('pw-again')); });
 }
 
 /** Back to the list of moments: nothing selected, the idle card, the brain at rest. */
@@ -699,7 +757,6 @@ function pwHome() {
   pw.index = 0;
   if (pw.app && pw.app.scene) {
     pw.app.scene.clearHighlights();
-    if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(true);
   }
   showTimeline(false);
   pwBuildTimeline();
@@ -737,11 +794,12 @@ function pwFrameStep(step) {
   try {
     const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
     if (under.length === step.region_ids.length) {
-      if (pw.under !== under[0] && sc.flyTo) sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' });
+      if (pw.under !== under[0] && sc.flyTo) { sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
       pw.under = under[0];
     } else if (pw.under) {
       pw.under = null;
       if (sc.resetView) sc.resetView();
+      hoverLabel(null);   // the camera moved under the pointer: a name left from before would point at the wrong part
     }
   } catch (err) { /* framing is a nicety; a missing region must never break a step */ }
 }
@@ -761,31 +819,36 @@ function pwTogglePlay() {
   pwSyncTransport();
 }
 
+/** The one moment the opening card offers; every other moment is one link away. */
+const PW_FIRST = 'recognize_face';
+
 function pwIntro() {
-  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop).
-  const picks = PATHWAYS.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
+  // One moment and one button. The other seven sit behind one quiet link: on desktop it opens the folded
+  // panel; on phones (where the panel would cover the brain) it unfolds them as chips on the card.
+  const others = PATHWAYS.filter((p) => p.id !== PW_FIRST);
+  const picks = others.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
+  const more = `All moments (${others.length} more)`;
   explain({
-    title: 'Watch a moment, step by step',
+    title: 'Watch your brain recognise a friend',
     html: `
-      <p class="pw-lede">Pick an everyday moment. Each step lights up one part of the brain and says, in plain
-      words, what it does. You move on when you are ready.</p>
-      <div class="pw-picks">${picks}</div>
-      <div class="note pw-caveat">Teaching sequences, not recordings. A lit area is a major hub, not the whole
-      story, and the times are rough averages.</div>
-      <details class="more">
-        <summary>More: badges, keys, and links to other modes</summary>
-        <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
-        the timing.</p>
-        <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
-        the human number is inferred from it.</p>
-        <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
-        the whole sequence is order only.</p>
-        <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
-        <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
-        <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
-        Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
-        slow for milliseconds and are marked as order only.</p>
-      </details>`,
+      <p class="pw-lede">You glance across a room and know a face in under half a second. Press Start to see
+      which parts join in.</p>
+      <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">Start</button></div>
+      <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>${more}</button>${uiPanelHintHtml('pathways')}</div>
+      <button class="link-btn pw-all-chips only-narrow" type="button" aria-expanded="false" aria-controls="pw-picks">${more}</button>
+      <div class="pw-picks" id="pw-picks">${picks}</div>`,
+  });
+  const start = pwEl('pw-start');
+  // Start redraws the card: focus goes on to the step's Next, not back to the page
+  if (start) start.addEventListener('click', () => { pwSelect(PW_FIRST); pwFocus(pwEl('pw-next')); });
+  const chips = document.querySelector('#explain-body .pw-all-chips');
+  if (chips) chips.addEventListener('click', () => {
+    const box = pwEl('pw-picks');
+    const open = !box.classList.contains('open');
+    box.classList.toggle('open', open);
+    chips.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // the card grows while the chips are open (20-pathways.css), so its title and sentence stay in view
+    if (open && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
   });
   document.querySelectorAll('#explain-body .pw-pick').forEach((b) => b.addEventListener('click', () => pwSelect(b.dataset.pw)));
 }
@@ -821,7 +884,8 @@ function pwWireTimeline() {
  * its own result card). Driving it needs `PathwaysMode.update(dt, app)` to be called each frame.
  *
  * @param {object} pathwayLike {title, scenario_sentence?, steps[{region_ids[], approx_ms|null, what_happens, why_it_matters}], accuracy_caveats?}
- * @param {object} opts {app, onStep}
+ * @param {object} opts {app, onStep, color, autoplay}: autoplay (default true) starts the reading-paced
+ *   clock; autoplay:false opens step 1, lit, and waits for the caller's Next
  * @returns {object|null} the transient pathway actually played, or null if it had no usable steps
  */
 export function pwPlayExternal(pathwayLike, opts = {}) {
@@ -860,7 +924,7 @@ export function pwPlayExternal(pathwayLike, opts = {}) {
   };
   pw.index = 0;
   pw.elapsed = 0;
-  pw.playing = true;
+  pw.playing = opts.autoplay !== false;
   showTimeline(true);
   pwWireTimeline();
   pwBuildTimeline();
@@ -886,6 +950,7 @@ export function pwStopExternal() {
   const track = pwEl('timeline-track');
   if (track) track.innerHTML = '';
   pw.marks = []; pw.pos = []; pw.playhead = null; pw.fill = null;
+  pwPaintTimelineChrome();
   if (pw.app && pw.app.scene) pw.app.scene.clearHighlights();
 }
 
@@ -931,6 +996,8 @@ export const PathwaysMode = {
     const track = pwEl('timeline-track');
     if (track) track.innerHTML = '';
     pw.marks = []; pw.pos = []; pw.playhead = null; pw.fill = null;
+    const bar = pwEl('timeline');
+    if (bar) bar.classList.remove('pw-calm', 'pw-show-tiers');
     if (app && app.scene) app.scene.clearHighlights();
   },
 
@@ -961,7 +1028,8 @@ export const PathwaysMode = {
 
   onHover(id, app, pos) {
     const r = id ? pwRegion(id) : null;
-    hoverLabel(r ? (PLX_PLAIN_NAMES[id] ? PLX_PLAIN_NAMES[id] + ' · ' + r.name : r.name) : null, pos);
+    // Plain name only (the science names sit under the card's "More"); a part with no plain name keeps its own.
+    hoverLabel(r ? (PLX_PLAIN_NAMES[id] || r.name) : null, pos);
   },
 
   onKey(e) {

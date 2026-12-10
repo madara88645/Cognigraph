@@ -17,7 +17,7 @@ import { classifyWithOpenRouter, llmStoredKey, llmSetStoredKey, llmStoredModel, 
 import { PathwaysMode, pwPlayExternal, pwStopExternal } from './pathways.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { nsApplyModulators, nsSetHypothesis } from './neurons-ui.js';
-import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone } from '../ui/panels.js';
+import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
 
 const SC_ACCENT = 0xf28b74;
 const SC_TIMEOUT_MS = 20000;
@@ -121,7 +121,6 @@ function scRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Scenario: a moment</div>
-    <div class="panel-sub">Describe a moment. See which brain areas join in, second by second.</div>
     <textarea id="sc-input" class="search sc-input" rows="3" maxlength="${SC_MAX_INPUT}"
       aria-label="Describe a moment"
       placeholder="e.g. I walked into the exam and my mind went blank."></textarea>
@@ -364,7 +363,7 @@ function scShowResult(result, note) {
       ${sc.lastText ? `<p class="sc-quote">${scEsc(sc.lastText)}</p>` : ''}
       ${scLesionNoteHtml(result)}
       ${scStepsHtml(result)}
-      <div class="explain-actions">
+      <div class="explain-actions" id="sc-replay-row">
         <button class="text-btn primary" id="sc-replay" type="button">Play it on the brain</button>
       </div>
       <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators))}</p>
@@ -390,7 +389,15 @@ function scShowResult(result, note) {
     askSetContext({ label: result.title || 'This scenario', records: [askScenarioRecord(result)].filter(Boolean) });
   }
 
-  scOn(scEl('sc-replay'), 'click', scReplay);
+  // the row is re-drawn on every step, so its buttons are delegated
+  scOn(scEl('sc-replay-row'), 'click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'sc-replay') scReplay(false);
+    else if (b.id === 'sc-step-next') scStep(1);
+    else if (b.id === 'sc-step-back') scStep(-1);
+    else if (b.id === 'sc-autoplay') scReplay(true);
+  });
   scOn(scEl('sc-neurons'), 'click', scToNeurons);
   // Only the open step shows its sentence, so the list stays a list; clicking another one opens it.
   const list = scEl('sc-steps');
@@ -432,7 +439,8 @@ function scIntro() {
     html: `
       <p class="pw-lede">Type a moment, or pick an example. You get the parts of the brain that join in, in
       order, and can play them on the brain at your own pace.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Type a moment or pick an example</button>
+      <button class="text-btn primary" type="button" data-open-panel>Type a moment or pick an example</button>
+      ${uiPanelHintHtml('scenario')}
       <div class="note">Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
       moments; with your own key, an AI writes one for your words.</div>
       ${scFold('How each engine works', `
@@ -452,20 +460,54 @@ function scMarkStep(i) {
   });
 }
 
+/**
+ * While the replay is on the brain, the card's action row says where it is and moves only when the
+ * reader presses Next. Playing by itself is offered once the last step is reached.
+ */
+function scReplayRow(i, n) {
+  const row = scEl('sc-replay-row');
+  if (!row) return;
+  const last = i >= n - 1;
+  // the row is rebuilt, so a keyboard reader's focus is handed to the button that now does the same job
+  const had = typeof document !== 'undefined' && row.contains && document.activeElement && row.contains(document.activeElement)
+    ? document.activeElement.id : '';
+  row.innerHTML = `<span class="muted">Step ${i + 1} of ${n}</span>
+    ${i > 0 ? '<button class="text-btn" id="sc-step-back" type="button">‹ Back</button>' : ''}
+    ${last
+    ? '<button class="text-btn" id="sc-autoplay" type="button">Watch it play by itself</button>'
+    : '<button class="text-btn primary" id="sc-step-next" type="button">Next ›</button>'}`;
+  if (had) {
+    const to = scEl(had) || scEl(last ? 'sc-autoplay' : 'sc-step-next');
+    if (to) { try { to.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+  }
+  // on a phone the list can push the row below the card's edge: keep Next in view
+  if (uiNarrow() && typeof row.scrollIntoView === 'function') { try { row.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browser */ } }
+}
+
+/** Back / Next on the replay: the same route the arrow keys take into the borrowed Pathways engine. */
+function scStep(delta) {
+  if (!sc.replaying) return;
+  PathwaysMode.onKey({ key: delta > 0 ? 'ArrowRight' : 'ArrowLeft' }, sc.app);
+}
+
 /* ---------- actions ---------- */
 
-function scReplay() {
+/**
+ * Show the result on the brain. By default it opens on step 1, lit, and waits for Next; autoplay
+ * (offered on the last step as "Watch it play by itself") runs the same reading-paced clock as Pathways.
+ */
+function scReplay(autoplay) {
   if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast('Nothing to replay yet.'); return; }
+  const onStep = (i, step, p) => { scMarkStep(i); scReplayRow(i, p && p.steps ? p.steps.length : 1); };
   const played = pwPlayExternal({
     id: 'scenario-run',
     title: sc.result.title,
     scenario_sentence: sc.lastText,
     steps: sc.result.steps,
     accuracy_caveats: SC_CAVEATS,
-  }, { app: sc.app, onStep: scMarkStep, color: SC_ACCENT });
+  }, { app: sc.app, onStep, color: SC_ACCENT, autoplay: autoplay === true });
   if (!played) { toast('This result has no usable steps to replay.'); return; }
   sc.replaying = true;
-  toast(played.timeline === 'ms' ? 'Playing step by step, slow enough to read.' : 'Playing step by step: order only, no timings claimed.');
 }
 
 function scToNeurons() {
@@ -474,6 +516,8 @@ function scToNeurons() {
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
   if (!pill) { toast('Neurons mode is not available.'); return; }
   pill.click();
+  // land on the sliders that are about to move (a hand-off, so the reader's own panel choice is not stored)
+  if (!uiNarrow()) setPanelCollapsed(false);
   setTimeout(() => {
     if (!nsApplyModulators(profile)) { toast('Neurons mode was not ready for the profile.'); return; }
     // The prediction has to be stated before the network is watched, or it is not a prediction.

@@ -14,7 +14,6 @@
 .ns-state { margin-left: auto; color: var(--ink-3); letter-spacing: .04em; text-transform: uppercase; font-size: 10.5px; }
 
 .ns-transport { display: flex; gap: 6px; margin-bottom: 4px; }
-.ns-disclaimer { margin-top: 0; }
 
 .ns-selects { display: flex; flex-direction: column; gap: 8px; }
 .ns-selects label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
@@ -156,3 +155,70 @@
 .ns-hyp-pending { color: var(--ink-3); font-style: italic; }
 .ns-hyp-why { font-size: 11.5px; line-height: 1.4; color: var(--ink-3); margin-top: 4px; }
 .ns-hyp-progress:not(:empty) { font-size: 10.5px; color: var(--ink-3); margin-top: 4px; opacity: .85; }
+/* ==== the opening card: one grey honesty line, one inline slider, a quiet link ==== */
+.ns-toy { margin: 4px 0 0; color: var(--ink-3); font-size: var(--fs-sm); }
+.ns-push { margin: 14px 0 0; }
+.ns-push-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; }
+.ns-push-label { display: block; color: var(--ink); font-weight: 500; font-size: var(--fs-md); }
+.ns-push-row { display: flex; align-items: center; gap: 10px; }
+.ns-push-row input[type=range] { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; height: 28px; }
+.ns-push-end { flex: none; color: var(--ink-3); font-size: var(--fs-sm); }
+/* the one-time line sits at the end of the slider's label row: no empty line before the first move */
+.ns-push-hint { color: var(--accent); font-size: var(--fs-sm); line-height: 1.35; }
+.ns-push-hint:not(.on) { visibility: hidden; }
+/* the panel link and its one-visit hint share one row */
+.ns-open-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; }
+.ns-open-row .panel-hint { margin: 0; }
+
+/* Pause, by the disc (positioned from nsDiscAnchor; translate centres it under the disc) */
+.ns-stage-ctl { position: absolute; z-index: 13; transform: translateX(-50%); }
+.ns-stage-ctl .text-btn { background: rgba(12,13,18,0.7); }
+
+/* the brain is ghosted here, so its credit steps back a little too (still visible, still opens) */
+#app[data-mode="neurons"] .brain-credit summary { opacity: 0.7; }
+/* phones: the disc sits above the card (nsDiscAnchor measures the card), so the card may be as tall as
+   its few lines need; the base rule's 30vh cap was there to keep an older layout's plots in view */
+@media (max-width: 760px) {
+  #app[data-mode="neurons"] #explain-panel { max-height: 46vh; }
+}
+
+/* ==== the guide (neurons-guide.js): Step n of 4 · Back · Next, one thing to try per step ==== */
+.nsg-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.nsg-count { color: var(--ink-3); font-size: var(--fs-sm); margin-right: auto; }
+.nsg-nav .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+/* the last step's Next: still in its place (and focusable), switched off */
+.nsg-nav .text-btn.nsg-off, .nsg-nav .text-btn.nsg-off:hover { opacity: .45; cursor: default; background: rgba(255,255,255,0.05); }
+.nsg-try { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.nsg-state { margin: 6px 0 0; min-height: 1.35em; line-height: 1.35; color: var(--ink-3); font-size: var(--fs-sm); }
+.nsg-state .link-btn { margin-left: 4px; }
+.nsg-quiet { color: var(--ink-3); }
+/* step 2: "Show: excite cells / calm cells"; a pressed button lights only its own group */
+.nsg-showrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.nsg-lab { color: var(--ink); font-weight: 500; font-size: var(--fs-md); }
+.nsg-show { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: var(--fs-sm); }
+.nsg-sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.nsg-sw.e { background: var(--accent-neurons); }
+.nsg-sw.i { background: #6aa6ff; }
+/* the top of All controls: the way back into the guide */
+.nsg-panel-restart { margin: 0 0 10px; font-size: var(--fs-sm); }
+/* step 4 shows the flash record alone; the other plots wait in All controls */
+#app.nsg-record #neuron-plots .more-plots { display: none; }
+/* the guide's cards are a little longer than the opening one: let the card grow upward into the free
+   space rather than scroll its Back / Next out of sight (the plots only show the record meanwhile) */
+#app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 62vh; }
+#app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: calc(100vh - var(--topbar-h) - 62vh - 76px); }
+#app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(62vh - var(--ask-h, 60px)); }
+/* step 4 on a wide screen: the record sits under the disc (neurons-ui.js lines it up with the disc) */
+@media (min-width: 761px) {
+  #app.nsg-record[data-mode="neurons"] #neuron-plots { top: auto; bottom: 44px; right: auto; max-height: 160px; }
+}
+/* the lit row of the flash record */
+.nsg-band { position: absolute; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.4); pointer-events: none; }
+#plot-raster { cursor: crosshair; }
+@media (max-width: 760px) {
+  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 52vh; }
+  #app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: 30vh; }
+  #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(52vh - var(--ask-h, 60px)); }
+  .nsg-nav { margin-top: 10px; }
+  .nsg-nav .text-btn, .nsg-show { min-height: 40px; }
+}

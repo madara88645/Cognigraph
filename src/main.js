@@ -63,7 +63,9 @@ function switchMode(id) {
   if (app.mode && app.mode.exit) app.mode.exit(app);
   app.scene.clearHighlights();
   app.mode = app.modes[id];
-  if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  // Nothing turns by itself: only Plasticity keeps the idle drift (the welcome card turns it on while it is up).
+  // Runs after the old mode's exit(), so it also overrides what that exit() left behind.
+  if (app.scene.setIdleRotate) app.scene.setIdleRotate(id === 'plasticity');
   // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would
   // otherwise crop the brain in the next mode. Modes that frame their own view fly from here in enter().
   app.scene.resetView({ ifMoved: true });

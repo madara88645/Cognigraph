@@ -133,6 +133,7 @@ select { background: rgba(255,255,255,0.06); color: var(--ink); border: 1px soli
 #side-panel-body h3:first-child { margin-top: 0; }
 .panel-title { font-size: var(--fs-lg); margin-bottom: 4px; padding-right: 36px; }
 .panel-sub { color: var(--ink-3); font-size: var(--fs-sm); margin-bottom: var(--sp-4); }
+.panel-hint { margin: 2px 0 6px; color: var(--ink-3); font-size: var(--fs-xs); }   /* one-time line under a card's panel link */
 
 /* one quiet disclosure style, used by every mode for "More", "Advanced", "How it works" */
 details.more { margin: var(--sp-3) 0 0; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
@@ -151,10 +152,14 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
   position: absolute; right: 12px; bottom: 14px; width: var(--explain-w); max-height: 50vh;
   padding: 18px var(--sp-5) 18px; overflow-y: auto; z-index: 15; box-sizing: border-box;
 }
-.explain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* the badge (often an honesty line) is never cut: only the kicker takes the ellipsis, and if both still
+   do not fit, the badge moves to its own line */
+.explain-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; max-width: 100%; }
 #explain-ask { padding: 3px 10px; font-size: var(--fs-xs); }
-.explain-kicker { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.explain-kicker { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; min-width: 0; flex: 1 1 8em;
+  /* one line, sentence case; a long line ends in an ellipsis instead of pushing the badge away */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 #explain-title { font-family: var(--display); font-weight: 300; font-size: var(--fs-xl); letter-spacing: 0; line-height: 1.15; margin-bottom: 8px; text-wrap: balance; }
 #explain-body { color: var(--ink-2); font-size: var(--fs-md); max-width: 62ch; }
 #explain-body ul { padding-left: 18px; margin: 6px 0 10px; }
@@ -243,7 +248,8 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 
 /* ---- misc ---- */
 #hover-label { position: fixed; z-index: 25; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: rgba(10,11,15,0.85); border: 1px solid var(--line); font-size: 12px; color: var(--ink); transform: translate(12px, -50%); }
-/* the honesty line is on screen in every mode: it sits in the gap between the side panel and the Explain card */
+/* the honesty line is on screen in every mode: it sits in the gap between the side panel and the Explain card.
+   It keeps this place when the panel is folded, so it stays centred under the brain and the timeline. */
 #disclaimer { position: absolute; bottom: 14px; left: calc(var(--panel-w) + 24px); right: calc(var(--explain-w) + 24px); text-align: center; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; z-index: 14; pointer-events: none; }
 #app[data-mode="plasticity"] #disclaimer { left: 12px; right: 12px; }
 #toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 999px; background: rgba(20,22,30,0.92); border: 1px solid var(--line); font-size: var(--fs-sm); max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; }
@@ -446,6 +452,19 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .list-item.atlas-lesioned .atlas-sci { opacity: .6; }
 #explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }
 
+/* "N switched off · Switch all back on" on every Atlas card while anything is off */
+.atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* opening card: how to move the brain, one quiet line */
+.atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
+/* region card: the part's own colour as a small swatch before the science name */
+.atlas-swatch {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px;
+  background: var(--dot); vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
+}
+/* the honesty line under the science name, on every region card */
+.atlas-simplified { margin: -4px 0 8px; font-size: var(--fs-xs); color: var(--ink-3); }
+
 
 /* ==== 20-pathways.css ==== */
 /* ==== Pathways mode (Worker B) — scenario list, step list, timeline chrome ==== */
@@ -558,6 +577,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* side panel: lesion summary chip, measure button ------------------------------------------------ */
 .pw-lesion-chip { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
 .pw-lesion-chip .text-btn { padding: 3px 10px; }
+.pw-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 .pw-step-broken .pw-step-n { border-color: var(--danger); color: var(--danger-ink); }
 .pw-step-broken .pw-item-text > span:first-child { text-decoration: line-through; text-decoration-color: rgba(255,107,122,.7); }
 .pw-step-dimmed { opacity: .55; }
@@ -597,8 +617,22 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   .pw-next { animation: pw-nudge 2.4s ease-in-out 2s 2; }
 }
 @keyframes pw-nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
+/* the opening card: one moment and Start; on phones "All moments" unfolds the other seven as chips */
+.pw-start { min-width: 120px; }
+#app[data-mode="pathways"] #explain-body .pw-all-chips { margin: 4px 0 6px; }
+#app[data-mode="pathways"] #explain-body .pw-all { margin-top: 4px; }
+
+/* Pathways' own timeline (not a Scenario replay): neutral dots, no ms readout. The readout's text is
+   still filled; the dot colours by evidence tier come back with the panel toggle (.pw-show-tiers). */
+#timeline.pw-calm #timeline-readout { display: none; }
+#timeline.pw-calm:not(.pw-show-tiers) .tl-marker:not(.tl-broken):not(.done):not(:hover) { border-color: var(--line); border-style: solid; }
+.pw-tiers-row { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 6px; }
+.pw-tiers-more p { font-size: 12.5px; color: var(--ink-2); }
+
 @media (max-width: 760px) {
-  .pw-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .pw-picks.open { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  /* while the reader picks a moment, the card grows so the chips fit under its title and sentence */
+  #app[data-mode="pathways"] #explain-panel:has(.pw-picks.open) { max-height: 62vh; }
   .pw-pick { font-size: var(--fs-sm); padding: 7px 12px; }
   .explain-actions .text-btn { min-height: 40px; }
 }
@@ -621,7 +655,6 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .ns-state { margin-left: auto; color: var(--ink-3); letter-spacing: .04em; text-transform: uppercase; font-size: 10.5px; }
 
 .ns-transport { display: flex; gap: 6px; margin-bottom: 4px; }
-.ns-disclaimer { margin-top: 0; }
 
 .ns-selects { display: flex; flex-direction: column; gap: 8px; }
 .ns-selects label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
@@ -763,6 +796,73 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .ns-hyp-pending { color: var(--ink-3); font-style: italic; }
 .ns-hyp-why { font-size: 11.5px; line-height: 1.4; color: var(--ink-3); margin-top: 4px; }
 .ns-hyp-progress:not(:empty) { font-size: 10.5px; color: var(--ink-3); margin-top: 4px; opacity: .85; }
+/* ==== the opening card: one grey honesty line, one inline slider, a quiet link ==== */
+.ns-toy { margin: 4px 0 0; color: var(--ink-3); font-size: var(--fs-sm); }
+.ns-push { margin: 14px 0 0; }
+.ns-push-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; }
+.ns-push-label { display: block; color: var(--ink); font-weight: 500; font-size: var(--fs-md); }
+.ns-push-row { display: flex; align-items: center; gap: 10px; }
+.ns-push-row input[type=range] { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; height: 28px; }
+.ns-push-end { flex: none; color: var(--ink-3); font-size: var(--fs-sm); }
+/* the one-time line sits at the end of the slider's label row: no empty line before the first move */
+.ns-push-hint { color: var(--accent); font-size: var(--fs-sm); line-height: 1.35; }
+.ns-push-hint:not(.on) { visibility: hidden; }
+/* the panel link and its one-visit hint share one row */
+.ns-open-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; }
+.ns-open-row .panel-hint { margin: 0; }
+
+/* Pause, by the disc (positioned from nsDiscAnchor; translate centres it under the disc) */
+.ns-stage-ctl { position: absolute; z-index: 13; transform: translateX(-50%); }
+.ns-stage-ctl .text-btn { background: rgba(12,13,18,0.7); }
+
+/* the brain is ghosted here, so its credit steps back a little too (still visible, still opens) */
+#app[data-mode="neurons"] .brain-credit summary { opacity: 0.7; }
+/* phones: the disc sits above the card (nsDiscAnchor measures the card), so the card may be as tall as
+   its few lines need; the base rule's 30vh cap was there to keep an older layout's plots in view */
+@media (max-width: 760px) {
+  #app[data-mode="neurons"] #explain-panel { max-height: 46vh; }
+}
+
+/* ==== the guide (neurons-guide.js): Step n of 4 · Back · Next, one thing to try per step ==== */
+.nsg-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.nsg-count { color: var(--ink-3); font-size: var(--fs-sm); margin-right: auto; }
+.nsg-nav .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+/* the last step's Next: still in its place (and focusable), switched off */
+.nsg-nav .text-btn.nsg-off, .nsg-nav .text-btn.nsg-off:hover { opacity: .45; cursor: default; background: rgba(255,255,255,0.05); }
+.nsg-try { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.nsg-state { margin: 6px 0 0; min-height: 1.35em; line-height: 1.35; color: var(--ink-3); font-size: var(--fs-sm); }
+.nsg-state .link-btn { margin-left: 4px; }
+.nsg-quiet { color: var(--ink-3); }
+/* step 2: "Show: excite cells / calm cells"; a pressed button lights only its own group */
+.nsg-showrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.nsg-lab { color: var(--ink); font-weight: 500; font-size: var(--fs-md); }
+.nsg-show { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: var(--fs-sm); }
+.nsg-sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.nsg-sw.e { background: var(--accent-neurons); }
+.nsg-sw.i { background: #6aa6ff; }
+/* the top of All controls: the way back into the guide */
+.nsg-panel-restart { margin: 0 0 10px; font-size: var(--fs-sm); }
+/* step 4 shows the flash record alone; the other plots wait in All controls */
+#app.nsg-record #neuron-plots .more-plots { display: none; }
+/* the guide's cards are a little longer than the opening one: let the card grow upward into the free
+   space rather than scroll its Back / Next out of sight (the plots only show the record meanwhile) */
+#app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 62vh; }
+#app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: calc(100vh - var(--topbar-h) - 62vh - 76px); }
+#app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(62vh - var(--ask-h, 60px)); }
+/* step 4 on a wide screen: the record sits under the disc (neurons-ui.js lines it up with the disc) */
+@media (min-width: 761px) {
+  #app.nsg-record[data-mode="neurons"] #neuron-plots { top: auto; bottom: 44px; right: auto; max-height: 160px; }
+}
+/* the lit row of the flash record */
+.nsg-band { position: absolute; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.4); pointer-events: none; }
+#plot-raster { cursor: crosshair; }
+@media (max-width: 760px) {
+  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 52vh; }
+  #app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: 30vh; }
+  #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(52vh - var(--ask-h, 60px)); }
+  .nsg-nav { margin-top: 10px; }
+  .nsg-nav .text-btn, .nsg-show { min-height: 40px; }
+}
 
 
 /* ==== 40-scenario.css ==== */
@@ -942,6 +1042,9 @@ textarea.sc-input {
 .sc-learn-hint a { color: var(--accent-plasticity); }
 #explain-body .more .sc-bars { margin-top: 4px; }
 .sc-chem { font-size: var(--fs-sm); color: var(--ink-2); margin: 10px 0 0; }
+
+/* the replay row is scrolled into view on phones; leave the card padding below it */
+#sc-replay-row { scroll-margin-bottom: 18px; }
 
 
 /* ==== 45-plasticity.css ==== */
@@ -1428,13 +1531,13 @@ textarea.sc-input {
     <div class="brand"><button id="panel-open" class="icon-btn" type="button" title="Show controls" aria-label="Show controls">☰</button><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
     <button id="mode-menu-btn" class="mode-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mode-switcher"><span id="mode-menu-label">Pathways</span><span class="mode-menu-caret" aria-hidden="true">▾</span></button>
     <nav id="mode-switcher" aria-label="Mode">
-      <button class="mode-pill" type="button" data-mode="pathways" title="Watch a moment unfold (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
-      <button class="mode-pill" type="button" data-mode="atlas" title="Explore brain regions (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
-      <button class="mode-pill" type="button" data-mode="neurons" title="A small network of model cells (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
-      <button class="mode-pill" type="button" data-mode="scenario" title="Your own moment, in the brain (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
-      <button class="mode-pill" type="button" data-mode="plasticity" title="How practice changes connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
+      <button class="mode-pill" type="button" data-mode="pathways" title="Watch an everyday moment, step by step (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
+      <button class="mode-pill" type="button" data-mode="atlas" title="Click any part to see what it does (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
+      <button class="mode-pill" type="button" data-mode="neurons" title="Watch simple model cells fire together (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
+      <button class="mode-pill" type="button" data-mode="scenario" title="Type a moment, see which parts join in (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
+      <button class="mode-pill" type="button" data-mode="plasticity" title="Watch practice reshape connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
       <span class="mode-sep" aria-hidden="true"></span>
-      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Quick self-test (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
+      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Test yourself on what you have seen (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
     </nav>
     <div class="topbar-right">
       <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -1451,7 +1554,7 @@ textarea.sc-input {
   </aside>
 
   <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
-    <div class="explain-head"><span class="explain-kicker">Explain this</span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>
@@ -8808,6 +8911,13 @@ async function createScene(canvas, opts = {}) {
   const creditEl = brainMountCredit(host, anatomy);
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
+  // scene.setGhost(): the backdrop itself, laid over the brain (after it, before the overlays at
+  // renderOrder 999), so the brain fades into a faint ghost. Hidden at 0, the default.
+  const ghostVeil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+    map: backdrop, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
+  }));
+  ghostVeil.renderOrder = 900; ghostVeil.visible = false; ghostVeil.frustumCulled = false; ghostVeil.position.z = -0.1;
+  camera.add(ghostVeil);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
   {
     const grids = new Map();   // the atlas hemispheres share one index/position buffer
@@ -9519,7 +9629,11 @@ async function createScene(canvas, opts = {}) {
   }
 
   /** The vignette for this tier: tone-mapped by the bloom chain, or painted pre-mapped without it. */
-  function brainSyncBackdrop() { scene.background = bloomOn ? backdrop : backdropFlat; }
+  function brainSyncBackdrop() {
+    scene.background = bloomOn ? backdrop : backdropFlat;
+    // the ghost veil is the backdrop laid over the brain, so it has to be the same picture on every tier
+    if (ghostVeil.material.map !== scene.background) { ghostVeil.material.map = scene.background; ghostVeil.material.needsUpdate = true; }
+  }
 
   function brainApplyQuality(nextTier) {
     tier = nextTier;
@@ -9796,6 +9910,15 @@ async function createScene(canvas, opts = {}) {
     },
     get idleRotate() { return idleRotate; },
 
+    /** Ghost the brain behind the overlays: 0 (default) = untouched, 1 = gone. Neurons sets it and resets it to 0 on exit. */
+    setGhost(v) {
+      const g = Math.max(0, Math.min(1, Number(v) || 0));
+      ghostVeil.material.opacity = g;
+      ghostVeil.visible = g > 0;
+      return g;
+    },
+    get ghost() { return ghostVeil.visible ? ghostVeil.material.opacity : 0; },
+
     /**
      * How strongly the thirteen cortical patches are coloured at rest: 0..1, or 'atlas' /
      * 'quiet' for the two tuned looks. Default
@@ -9942,6 +10065,10 @@ async function createScene(canvas, opts = {}) {
         idleRamp = 0;
       }
       controls.update();
+      if (ghostVeil.visible) {   // fill the view exactly, so the backdrop lines up with scene.background
+        const vh = 2 * 0.1 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02;
+        ghostVeil.scale.set(vh * camera.aspect, vh, 1);
+      }
 
       // pulses
       for (let i = pulses.length - 1; i >= 0; i--) {
@@ -10657,13 +10784,27 @@ const UI_NARROW_PX = 760;
 /** "How it works" topic order. Unlisted tabs keep their registration order, in the middle. */
 const UI_TAB_WEIGHT = { about: 0, rendering: 90, glossary: 95 };
 
+/**
+ * Modes that open with the side panel folded. A mode is listed here only once its card carries a
+ * visible "open the panel" link on every width; unlisted modes keep opening the panel on desktop.
+ */
+const UI_PANEL_FOLD = { pathways: true, atlas: true, scenario: true, neurons: true };
+/** What the ☰ opens in each mode (its aria-label and title). */
+const UI_PANEL_LABEL = { pathways: 'All moments', atlas: 'All 28 parts', neurons: 'All controls', scenario: 'Examples & settings', plasticity: 'Details' };
+/** The reader's own panel choice per folded mode, 'open' | 'closed'; desktop widths only. */
+const UI_PANEL_KEY = 'cg.panel.';
+/** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
+const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
+let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+
 function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
 function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
   document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); uiCloseWelcome(); switchMode(b.dataset.mode); }));
-  $('side-panel-toggle').addEventListener('click', () => setPanelCollapsed(true));
-  $('panel-open').addEventListener('click', () => setPanelCollapsed(false));
+  // the three ways a reader opens or folds the panel themselves; only these are remembered
+  $('side-panel-toggle').addEventListener('click', () => { setPanelCollapsed(true); uiPanelRemember(false); uiFocus($('panel-open')); });
+  $('panel-open').addEventListener('click', () => { setPanelCollapsed(false); uiPanelRemember(true); uiPanelFocusFirst(); });
   if (uiNarrow()) setPanelCollapsed(true);
   $('help-btn').addEventListener('click', () => (isDrawerOpen() && !uiDrawerIsSettings() ? closeDrawer() : openDrawer()));
   $('how-close').addEventListener('click', closeDrawer);
@@ -10687,6 +10828,8 @@ function initUI(app, switchMode) {
     if (!b) return;
     e.preventDefault();
     setPanelCollapsed(false);
+    uiPanelRemember(true);
+    uiPanelFocusFirst();
   });
   // "Show intro again" buttons live in drawer tabs that are re-rendered, so they are delegated
   document.addEventListener('click', (e) => {
@@ -10750,9 +10893,16 @@ function setModeChrome(id, mode) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   const name = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-name`);
+  // the card's kicker says, in the tab's own plain words, what this mode is for
+  const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
+  const kicker = document.querySelector('#explain-panel .explain-kicker');
+  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
+  const opener = $('panel-open');
+  if (opener) { const l = UI_PANEL_LABEL[id] || 'Show controls'; opener.setAttribute('aria-label', l); opener.title = l; }
+  uiPanelAppliedFor = null;   // the new mode's first setSidePanel() decides folded or open
   showTimeline(false); showNeuronPlots(false);
   // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
   const app = $('app');
@@ -10774,13 +10924,80 @@ function setSidePanel(content) {
   const body = $('side-panel-body');
   body.innerHTML = '';
   if (typeof content === 'string') body.innerHTML = content; else if (content) body.appendChild(content);
-  if (!uiNarrow() && !uiWelcomeOpen()) setPanelCollapsed(false);
+  const id = uiModeId();
+  if (!uiNarrow() && !uiWelcomeOpen()) {
+    if (!UI_PANEL_FOLD[id] || uiPanelStored(id) === 'open') setPanelCollapsed(false);
+    else if (uiPanelAppliedFor !== id) setPanelCollapsed(true);
+    // otherwise a re-render keeps whatever is showing (a hand-off may have opened it for the reader)
+  }
+  uiPanelAppliedFor = id;
   return body;
+}
+
+function uiModeId() { return (appRef && appRef.mode && appRef.mode.id) || ($('app') && $('app').dataset.mode) || ''; }
+
+/** The stored choice, re-read on every call: 'open', 'closed' or null. */
+function uiPanelStored(id) {
+  try { return localStorage.getItem(UI_PANEL_KEY + id); } catch (err) { return null; }
+}
+
+/**
+ * Remember the reader's own open/fold of a folded mode's panel. Called only from the ☰, the ‹ and
+ * [data-open-panel] links; programmatic opens (welcome card, uiPanelDone, hand-offs) never write it.
+ * The choice is stored on desktop widths only: on phones the panel is an overlay that always starts closed.
+ */
+function uiPanelRemember(open) {
+  const id = uiModeId();
+  if (!UI_PANEL_FOLD[id]) return;
+  try {
+    if (open) {
+      localStorage.setItem(UI_PANEL_HINT_KEY + id, 'seen');
+      uiPanelHintNow.delete(id);
+      document.querySelectorAll('.panel-hint').forEach((el) => el.remove());
+    }
+    if (!uiNarrow()) localStorage.setItem(UI_PANEL_KEY + id, open ? 'open' : 'closed');
+  } catch (err) { /* private mode: the panel just starts folded again */ }
+}
+
+/** Modes whose hint is showing in this page visit: it stays put until a reload, then never again. */
+const uiPanelHintNow = new Set();
+
+/**
+ * The one-time line under a card's panel link. It is stored as seen the first time it is shown, keeps
+ * showing for the rest of that visit (cards re-render often), and ends at once when the panel is opened.
+ * Returns '' for modes that do not fold, and on every later visit.
+ */
+function uiPanelHintHtml(id) {
+  if (!UI_PANEL_FOLD[id]) return '';
+  if (!uiPanelHintNow.has(id)) {
+    try {
+      if (localStorage.getItem(UI_PANEL_HINT_KEY + id) === 'seen') return '';
+      localStorage.setItem(UI_PANEL_HINT_KEY + id, 'seen');
+    } catch (err) { return ''; }
+    uiPanelHintNow.add(id);
+  }
+  return '<p class="panel-hint">Your lists and controls are here.</p>';
+}
+
+function uiFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** After the reader opens the panel: move focus to its first control (the search box, the first moment…). */
+function uiPanelFocusFirst() {
+  const body = $('side-panel-body');
+  if (!body || typeof body.querySelector !== 'function') return;
+  uiFocus(body.querySelector('input:not([type=hidden]):not([disabled]), textarea, select, button:not([disabled]), summary, a[href], [tabindex="0"]'));
 }
 
 /** Collapse/expand the side panel; on narrow viewports it is an overlay and starts collapsed. */
 function setPanelCollapsed(on) {
-  $('side-panel').classList.toggle('collapsed', on);
+  const side = $('side-panel');
+  // a folded panel is out of sight, so it is out of the Tab order and the screen-reader tree too
+  const hadFocus = on && typeof document !== 'undefined' && side.contains && side.contains(document.activeElement);
+  side.classList.toggle('collapsed', on);
+  side.inert = !!on;
+  if (hadFocus) uiFocus($('panel-open'));
   $('app').classList.toggle('panel-collapsed', on);
   // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
   if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();
@@ -10894,7 +11111,7 @@ function hoverLabel(text, pos) {
 
 const WELCOME_KEY = 'cg.welcome.v1';
 
-const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true };
+const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true, turnedBefore: false };
 
 function welEl(id) { return document.getElementById(id); }
 
@@ -10932,6 +11149,13 @@ function welcomeOpen() {
   const side = welEl('side-panel');
   wel.panelWasOpen = !!(side && !side.classList.contains('collapsed'));
   setPanelCollapsed(true);
+  // the brain turns slowly behind the card only; every mode but Plasticity stands still
+  const sc = wel.app && wel.app.scene;
+  wel.turnedBefore = !!(sc && sc.idleRotate);
+  // …unless the system asks for less motion
+  let still = false;
+  try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { /* old browser */ }
+  if (sc && sc.setIdleRotate && !still) sc.setIdleRotate(true);
   w.hidden = false;
   welEl('app').classList.add('welcome-on');
   const first = welEl('welcome-watch');
@@ -10948,6 +11172,10 @@ function welcomeClose(restorePanel = true) {
   w.hidden = true;
   welEl('app').classList.remove('welcome-on');
   welRemember();
+  const sc = wel.app && wel.app.scene;
+  // Plasticity gets back exactly what it had; every other mode stands still
+  const turn = !!(wel.app && wel.app.mode && wel.app.mode.id === 'plasticity' && wel.turnedBefore);
+  if (sc && sc.setIdleRotate && sc.idleRotate !== turn) sc.setIdleRotate(turn);
   // give the side panel back on wide screens (it was folded away so the card stands alone)
   if (restorePanel !== false && !uiNarrow() && wel.panelWasOpen) setPanelCollapsed(false);
   const stage = welEl('stage');
@@ -11160,6 +11388,17 @@ function atlasConnectionChips(r) {
   return `<h4 class="atlas-h">Key connections</h4><div class="atlas-chips">${chips}</div>`;
 }
 
+/** The honesty line every region card carries, right under the science name. */
+const ATLAS_SIMPLIFIED = '<p class="atlas-simplified">Simplified: real jobs are shared across many parts.</p>';
+
+/** The way back from one part to the opening card, on every region card. */
+const ATLAS_WHOLE_BRAIN = '<div class="explain-actions"><button class="text-btn atlas-whole" type="button">Whole brain</button></div>';
+
+/** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
+function atlasSciLine(r) {
+  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(r.name)}</p>`;
+}
+
 function atlasRegionCard(r, app) {
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
   // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
@@ -11169,9 +11408,11 @@ function atlasRegionCard(r, app) {
   const damage = (r.lesion_plain || r.lesion_effects)
     ? `<div class="note"><strong>If it is damaged: </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
   const html = [
-    `<p class="sci">${atlasEsc(r.name)}</p>`,
+    atlasSciLine(r),
+    ATLAS_SIMPLIFIED,
     `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
     damageOnCard ? damage : '',
+    ATLAS_WHOLE_BRAIN,
     `<details class="more"><summary>More: what it does, where it is${damageOnCard ? '' : ', if it is damaged'}</summary>`,
     r.plain && r.one_liner ? `<p class="more-h">In science words</p><p>${atlasEsc(r.one_liner)}</p>` : '',
     fns ? `<ul>${fns}</ul>` : '',
@@ -11183,6 +11424,7 @@ function atlasRegionCard(r, app) {
     r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     atlasDrawingNote(r, app),
     '</details>',
+    atlasLesionLine(app),
   ].join('');
   explain({
     title: atlasPlain(r),
@@ -11196,10 +11438,12 @@ function atlasLesionCard(r, app) {
   explain({
     title: 'Switched off: ' + atlasPlain(r),
     html: [
-      `<p class="sci">${atlasEsc(r.name)}</p>`,
+      atlasSciLine(r),
       `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || 'No lesion description available.')}</p>`,
       '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
-      `<p class="muted">${app.lesions.size} region${app.lesions.size === 1 ? '' : 's'} switched off. Click again to switch it back on.</p>`,
+      '<p class="muted">Click it again to switch it back on.</p>',
+      atlasLesionLine(app),
+      ATLAS_WHOLE_BRAIN,
       (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>More: the science words, how we know</summary>`
         + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
         + (r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
@@ -11232,13 +11476,16 @@ function atlasDrawingNote(r, app) {
 }
 
 function atlasIntroCard(app) {
+  // One sentence, the coloured patches as the thing to do, and one quiet link to the full list.
   explain({
     title: 'Explore the brain',
     html: [
-      '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
-      '<button class="text-btn only-narrow" type="button" data-open-panel>Pick from the list</button>',
-      '<div class="note only-wide">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
-      '<details class="more"><summary>More about this model</summary>',
+      '<p class="pw-lede">Each colour marks a part. Tap one to see what it helps with.</p>',
+      '<p class="muted atlas-how">Drag to turn it<span class="only-wide">, scroll to zoom</span></p>',
+      '<button class="link-btn atlas-all-parts" type="button" data-open-panel>See all ' + REGIONS.length + ' parts</button>',
+      uiPanelHintHtml('atlas'),
+      atlasLesionLine(app),
+      '<details class="more"><summary>More: about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
       atlasIsRealShape(app)
         ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
@@ -11248,7 +11495,58 @@ function atlasIntroCard(app) {
   });
 }
 
+/**
+ * State the reader created stays on the card with its undo, whatever is folded: while any part is
+ * switched off, every Atlas card says how many and offers to switch them all back on.
+ */
+function atlasLesionLine(app) {
+  const n = app && app.lesions ? app.lesions.size : 0;
+  // switching off is a mode the reader turned on (L or the panel toggle): it is named here with its
+  // undo, because the panel toggle that shows it may be folded away
+  const mode = atlasLesionMode
+    ? '<p class="atlas-lesion-line">Switching off is on: tap a part to see what breaks · <button class="link-btn atlas-lesion-mode-off" type="button">Turn it off</button></p>'
+    : '';
+  if (!n) return mode;
+  return mode + `<p class="atlas-lesion-line">${n} switched off · <button class="link-btn atlas-lesion-all" type="button">Switch all back on</button></p>`;
+}
+
+/** Redraw whichever card is showing, so a change of mode or count is on it at once. */
+function atlasRefreshCard(app) {
+  const r = app.selection && REGIONS.find((x) => x.id === app.selection);
+  if (!r) atlasIntroCard(app);
+  else if (app.lesions.has(r.id)) atlasLesionCard(r, app);
+  else atlasRegionCard(r, app);
+}
+
+/** True while the side panel (the list, the search box, the switch-off toggle) is out of sight. */
+function atlasPanelFolded() {
+  const p = document.getElementById('side-panel');
+  return !!(p && p.classList && p.classList.contains('collapsed'));
+}
+
+/** Switch every part back on (the card line and the panel bar share this), then redraw the card. */
+function atlasResetLesions(app) {
+  app.lesions.clear();
+  app.scene.clearLesions();
+  atlasSyncActive(app);
+  atlasUpdateLesionChrome(app);
+  const r = app.selection && REGIONS.find((x) => x.id === app.selection);
+  if (r) atlasRegionCard(r, app); else atlasIntroCard(app);
+  toast('All regions switched back on');
+}
+
 /* ------------------------------------------------------------------ selection */
+
+/** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
+function atlasWholeBrain(app) {
+  app.selection = null;
+  app.scene.clearHighlights();
+  atlasHovered = null;
+  app.scene.resetView({ ifMoved: true });
+  hoverLabel(null);
+  atlasSyncActive(app);
+  atlasIntroCard(app);
+}
 
 function atlasSelect(id, app, { fly = true } = {}) {
   const r = REGIONS.find((x) => x.id === id);
@@ -11257,7 +11555,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
   app.scene.clearHighlights();   // also wipes the hover glow, so forget it
   atlasHovered = null;
   app.scene.highlight(id, 1, AtlasMode.accent);
-  if (fly) app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
+  if (fly) { app.scene.flyTo(id, { distance: 3.5, duration: 0.85 }); hoverLabel(null); }   // the name under the pointer goes stale as the view moves
   atlasRegionCard(r, app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
@@ -11299,6 +11597,7 @@ function atlasSetLesionMode(on, app) {
   atlasLesionMode = !!on;
   atlasUpdateLesionChrome(app);
   toast(atlasLesionMode ? 'Switching off is on: click a region to see what breaks' : 'Switching off is off');
+  if (app && app.mode && app.mode.id === 'atlas') atlasRefreshCard(app);
 }
 
 /* ----------------------------------------------------------------- the mode */
@@ -11312,7 +11611,6 @@ const AtlasMode = {
     atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
-      `<div class="panel-sub">${REGIONS.length} parts of the brain. Click one to see what it does.</div>`,
       '<input class="search atlas-search" type="search" placeholder="Search, e.g. memory, faces, movement" aria-label="Search regions" autocomplete="off" spellcheck="false">',
       '<div class="toggle-row atlas-toggle">',
       '  <span><span class="atlas-toggle-label">Switch off regions</span><span class="muted atlas-toggle-sub">Click a region to see what breaks (L)</span></span>',
@@ -11330,13 +11628,7 @@ const AtlasMode = {
 
     atlasSearchEl.addEventListener('input', () => { atlasCursor = -1; atlasRenderList(app, atlasSearchEl.value); });
     atlasLesionBtn.addEventListener('click', () => atlasSetLesionMode(!atlasLesionMode, app));
-    atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => {
-      app.lesions.clear();
-      app.scene.clearLesions();
-      atlasSyncActive(app);
-      atlasUpdateLesionChrome(app);
-      toast('All regions switched back on');
-    });
+    atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => atlasResetLesions(app));
     atlasListEl.addEventListener('click', (e) => {
       const el = e.target.closest('.list-item');
       if (!el) return;
@@ -11346,6 +11638,9 @@ const AtlasMode = {
 
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
+      if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
+      if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
+      if (e.target.closest('.atlas-whole')) { e.preventDefault(); atlasWholeBrain(app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
       e.preventDefault();
@@ -11395,13 +11690,16 @@ const AtlasMode = {
       atlasHovered = next;
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
-    hoverLabel(r ? atlasPlain(r) + ' · ' + atlasShortName(r.name) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
+    // Plain name only; the science name waits on the card.
+    hoverLabel(r ? atlasPlain(r) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
   },
 
   onKey(e, app) {
     if (e.key === 'l' || e.key === 'L') { atlasSetLesionMode(!atlasLesionMode, app); return true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!atlasVisible.length) return false;
+      // the cursor lives in the list: on desktop, show the list first (a key press is not a stored choice)
+      if (atlasPanelFolded() && !uiNarrow()) setPanelCollapsed(false);
       const step = e.key === 'ArrowDown' ? 1 : -1;
       if (atlasCursor < 0) atlasCursor = step > 0 ? 0 : atlasVisible.length - 1;
       else atlasCursor = (atlasCursor + step + atlasVisible.length) % atlasVisible.length;
@@ -11410,7 +11708,7 @@ const AtlasMode = {
     }
     if (e.key === 'Enter') {
       const id = atlasVisible[atlasCursor];
-      if (!id) return false;
+      if (!id || atlasPanelFolded()) return false;   // never act on a list nobody can see
       if (atlasLesionMode) atlasToggleLesion(id, app); else atlasSelect(id, app);
       return true;
     }
@@ -11846,7 +12144,7 @@ const NSIM_DEFAULTS = {
   sero: 0.5,      // serotonin: E/I set-point shift (0.5 = baseline)
   gaba: 1,        // GABA tone: inhibitory weight gain
   cortisol: 0,    // cortisol: noise + opposite-direction excitability on two labelled subgroups
-  speed: 2,       // UI speed multiplier (not used by nsimStep(); the UI decides how many ticks to run)
+  speed: 1,       // UI speed multiplier (not used by nsimStep(); the UI decides how many ticks to run)
   presetE: 'RS',
   presetI: 'FS',
   advanced: null, // {a,b,c,d} override for the excitatory population
@@ -11862,7 +12160,7 @@ const NSIM_RANGES = {
   sero: { min: 0, max: 1, step: 0.01, def: 0.5 },
   gaba: { min: 0, max: 2, step: 0.01, def: 1 },
   cortisol: { min: 0, max: 1, step: 0.01, def: 0 },
-  speed: { min: 0.25, max: 8, step: 0.25, def: 2 },
+  speed: { min: 0.25, max: 8, step: 0.25, def: 1 },
   a: { min: 0.005, max: 0.2, step: 0.001, def: 0.02 },
   b: { min: 0.05, max: 0.35, step: 0.005, def: 0.2 },
   c: { min: -75, max: -45, step: 0.5, def: -65 },
@@ -12197,6 +12495,253 @@ function runFor(net, params, ms) {
   };
 }
 
+// ===================== modes/neurons-guide.js =====================
+// Neurons guide (simple-first step 11): four reader-paced cards over the live dot disc.
+// Pure by design: the card text, the remembered place and the small maths live here (node-tested);
+// neurons-ui.js owns the network, the DOM and the wiring, and renders what this file returns.
+// Prefix nsg / NSG_. Nothing here runs at module scope.
+
+/** Where the reader is: a guide step (1..NSG_COUNT) or 'all' once they chose All controls. */
+const NSG_LEVEL_KEY = 'cg.neurons.level';
+const NSG_COUNT = 4;
+/** How bright the other group stays when one group is shown (step 2). */
+const NSG_DIM = 0.15;
+/** The honesty line. It is on every card of this mode, and it is written only here. */
+const NSG_TOY = 'A toy network of 150 cells, not a real brain.';
+
+/** '1'..'4' or 'all' from storage; anything else (missing, old, broken) starts the guide at step 1. */
+function nsgParseLevel(raw) {
+  if (raw === 'all') return 'all';
+  const n = parseInt(raw, 10);
+  return (String(n) === String(raw) && n >= 1 && n <= NSG_COUNT) ? n : 1;
+}
+
+function nsgLoadLevel() {
+  try { return nsgParseLevel(localStorage.getItem(NSG_LEVEL_KEY)); } catch (err) { return 1; }
+}
+
+function nsgSaveLevel(level) {
+  const v = level === 'all' ? 'all' : String(nsgParseLevel(String(level)));
+  try { localStorage.setItem(NSG_LEVEL_KEY, v); } catch (err) { /* private mode: the place is kept for this visit only */ }
+  return v;
+}
+
+/** One step on: never past the ends, and 'all' is not a step (it stays 'all'). */
+function nsgStepBy(level, delta) {
+  if (level === 'all') return 'all';
+  const n = nsgParseLevel(String(level));
+  return Math.max(1, Math.min(NSG_COUNT, n + (delta > 0 ? 1 : delta < 0 ? -1 : 0)));
+}
+
+/**
+ * Brightness factors for the two groups on the disc. show: 'e' (only the excite cells),
+ * 'i' (only the calm cells), anything else = both at full.
+ */
+function nsgDim(show) {
+  if (show === 'e') return { e: 1, i: NSG_DIM };
+  if (show === 'i') return { e: NSG_DIM, i: 1 };
+  return { e: 1, i: 1 };
+}
+
+/** Which cell a point on the flash record belongs to (the raster draws cell i at y = i / n of its height). */
+function nsgRowAt(y, h, n) {
+  const N = Math.max(1, n | 0);
+  if (!(h > 0) || !isFinite(y)) return 0;
+  return Math.max(0, Math.min(N - 1, Math.floor((y / h) * N)));
+}
+
+function nsgEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function nsgMore(summary, inner) {
+  return `<details class="more"><summary>${nsgEsc(summary)}</summary>${inner}</details>`;
+}
+
+/**
+ * The plain word a screen reader hears for a card slider, whose number is hidden on screen:
+ * the lowest third of the range is 'low', the middle third 'medium', the top third 'high'.
+ */
+function nsgBand(value, R) {
+  const v = Number(value), lo = R && isFinite(R.min) ? R.min : 0, hi = R && isFinite(R.max) ? R.max : 1;
+  if (!isFinite(v) || !(hi > lo)) return 'medium';
+  const f = (v - lo) / (hi - lo);
+  return f < 1 / 3 ? 'low' : f < 2 / 3 ? 'medium' : 'high';
+}
+
+/** The settings the guide itself shows (push, chatter) or that only change the viewing (speed). */
+const NSG_OWN_KEYS = ['I_bg', 'noise', 'speed'];
+
+/**
+ * The other settings that differ from the model's defaults: chemicals, cell types, the Advanced
+ * numbers. Changed in All controls or by the Scenario hand-off, they still act while the guide shows,
+ * so the guide card says so, with its undo.
+ * @returns {string[]} the changed keys of params, in the defaults' order
+ */
+function nsgChanged(params, defaults) {
+  if (!params || !defaults) return [];
+  const out = [];
+  for (const k of Object.keys(defaults)) {
+    if (NSG_OWN_KEYS.includes(k)) continue;
+    const a = params[k], b = defaults[k];
+    if (typeof b === 'number' ? !(typeof a === 'number' && Math.abs(a - b) < 1e-9) : a !== b) out.push(k);
+  }
+  return out;
+}
+
+/** An inline slider with "less" and "more" at its ends; the number stays hidden (a word band is read out instead). */
+function nsgSlider(id, label, R, value, hint) {
+  return `<div class="ns-push">
+      <div class="ns-push-head"><label class="ns-push-label" for="${id}">${nsgEsc(label)}</label>${hint || ''}</div>
+      <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
+        <input type="range" id="${id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${value}" aria-valuetext="${nsgBand(value, R)}">
+        <span class="ns-push-end" aria-hidden="true">more</span></div>
+    </div>`;
+}
+
+/**
+ * Step 1's More (also the More of the All controls card): what the dots are, and what the push does.
+ * The All controls card adds how to read the plots, which only it shows.
+ */
+function nsgMoreWhat(all) {
+  return nsgMore('More: what this is', `
+        <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
+        to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
+        <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
+        "Push on the cells" is a steady background current into every cell, like an experimenter's electrode
+        (Background drive in All controls). Excite cells get the full push, calm cells 60% of it.</p>
+        <p>With the random chatter (Noise) at zero, the push alone has to pass about 4 before any cell fires.
+        Pushed high, the cells fire more often and start to fire more in step.</p>${all ? `
+        <p>In the plots, the spike record shows one dot per spike: rows are cells (excite cells on top),
+        columns are time, the newest on the right. Click a row to follow that cell in the trace under
+        "More plots", which shows the same events as a continuous voltage <em>v</em> with its recovery
+        variable <em>u</em>. The record covers the last 3 s of model time, slowed down for watching.</p>` : ''}
+        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
+        <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`);
+}
+
+/**
+ * The card for one place in the guide, or for 'all'. Pure: returns {title, html}.
+ * @param {number|'all'} view
+ * @param {object} s  pushR / noiseR ranges, push / noise values, pushHint and panelHint (html, may be ''),
+ *   show ('e'|'i'|''), lit ({i, exc, pinned} or null), touch (true when there is no hover),
+ *   changed (true when nsgChanged() found other settings moved away from their defaults)
+ */
+function nsgCard(view, s) {
+  const toy = `<p class="ns-toy">${NSG_TOY}</p>`;
+  const push = nsgSlider('ns-push', 'Push on the cells', s.pushR, s.push, s.pushHint);
+  const open = `<button class="link-btn" type="button" data-open-panel>All controls</button>`;
+
+  if (view === 'all') {
+    return {
+      title: 'Each dot is a model brain cell',
+      html: `
+      <p>When a dot flashes, that cell just sent a signal.</p>
+      ${toy}
+      ${push}
+      <div class="ns-open-row">${open}<button class="link-btn nsg-quiet" type="button" id="nsg-restart">Start the guide again</button></div>
+      ${nsgMoreWhat(true)}`,
+    };
+  }
+
+  const n = nsgParseLevel(String(view));
+  // On the last step Next stays where it was, switched off (aria-disabled keeps it focusable, so a
+  // double click or a held Enter from step 3 lands on it and does nothing); Start over is a quiet link
+  // beside All controls, never under the reader's pointer.
+  const nav = (last) => `<div class="nsg-nav" id="nsg-nav">
+      <span class="nsg-count">Step ${n} of ${NSG_COUNT}</span>
+      ${n > 1 ? '<button class="text-btn" type="button" id="nsg-back">‹ Back</button>' : ''}
+      <button class="text-btn${last ? ' nsg-off' : ''}" type="button" id="nsg-next"${last ? ' aria-disabled="true"' : ''}>Next ›</button>
+    </div>`;
+  const again = n === NSG_COUNT ? '<button class="link-btn" type="button" id="nsg-again">Start over</button>' : '';
+  const links = `<div class="ns-open-row">${open}${again}${s.panelHint || ''}</div>`;
+  // settings changed in All controls (or by a hand-off) still act here: say so, with the way back
+  const changed = s.changed
+    ? '<p class="nsg-state nsg-changed">Some settings in All controls are changed. <button class="link-btn" type="button" id="nsg-reset-rest">Put them back</button></p>'
+    : '';
+
+  if (n === 1) {
+    return {
+      title: 'Each dot is a model brain cell',
+      html: `
+      <p>When a dot flashes, that cell just sent a signal.</p>
+      ${toy}${changed}
+      ${push}
+      ${nav(false)}
+      ${links}
+      ${nsgMoreWhat(false)}`,
+    };
+  }
+
+  if (n === 2) {
+    const btn = (k, label) => `<button class="text-btn nsg-show${s.show === k ? ' active' : ''}" type="button" id="nsg-show-${k}"
+        aria-pressed="${s.show === k ? 'true' : 'false'}"><i class="nsg-sw ${k}" aria-hidden="true"></i>${label}</button>`;
+    const only = s.show === 'e' ? 'excite' : s.show === 'i' ? 'calm' : '';
+    return {
+      title: 'Excite cells and calm cells',
+      html: `
+      <p>120 cells excite the cells they connect to, and 30 calm them down.</p>
+      ${toy}${changed}
+      <div class="nsg-showrow" role="group" aria-label="Show one group"><span class="nsg-lab">Show:</span>${btn('e', 'excite cells')}${btn('i', 'calm cells')}</div>
+      <p class="nsg-state" aria-live="polite">${only
+    ? `Only the ${only} cells are lit. <button class="link-btn" type="button" id="nsg-show-all">Show all cells</button>`
+    : ''}</p>
+      ${nav(false)}
+      ${links}
+      ${nsgMore('More: the science words', `
+        <p>Excite cells are <strong>excitatory</strong>: each spike makes the cells they reach a little more
+        likely to fire. Calm cells are <strong>inhibitory</strong>: they make them less likely.</p>
+        <p>120 to 30 follows the rough 80/20 split often quoted for the cortex; the real ratio varies by
+        region, layer and species.</p>
+        <p><strong>Dale's law</strong> holds here: a cell excites every cell it reaches, or calms every one,
+        never a mix.</p>
+        <p>Calm cells do more than turn firing down: they also shape <em>when</em> cells fire, which helps
+        groups of cells fire in step.</p>
+        <p class="muted">All controls → Cell types lets you give each group a different firing style.</p>`)}`,
+    };
+  }
+
+  if (n === 3) {
+    return {
+      title: 'The rest of the brain chatters too',
+      html: `
+      <p>Real cells also get a steady murmur of signals from the rest of the brain.</p>
+      ${toy}${changed}
+      ${push}
+      ${nsgSlider('nsg-chatter', 'Chatter from the rest of the brain', s.noiseR, s.noise, '')}
+      <p class="nsg-try">Try: turn both down, and the network goes quiet.</p>
+      ${nav(false)}
+      ${links}
+      ${nsgMore('More: what the chatter is', `
+        <p>The chatter is random input, drawn fresh for every cell at every moment. It stands in for the
+        thousands of inputs a real cell gets that this model leaves out; it is not a claim that cells are
+        noisy by design.</p>
+        <p>With the chatter at zero and the push low, the network falls silent: nothing is keeping it going.</p>
+        <p class="muted">In All controls this slider is called Noise.</p>`)}`,
+    };
+  }
+
+  const lit = s.lit;
+  const litLine = lit
+    ? `Lit: cell ${lit.i + 1}, ${lit.exc ? 'an excite' : 'a calm'} cell.${lit.pinned ? ' <button class="link-btn" type="button" id="nsg-unlit">Clear</button>' : ''}`
+    : '';
+  return {
+    title: 'The flash record',
+    html: `
+      <p>Each flash is also written down in the strip: one row per cell, the newest on the right.</p>
+      ${toy}${changed}
+      <p class="nsg-try">${s.touch ? 'Tap the strip to light a cell\'s dot.' : 'Point at a row to light its dot.'}</p>
+      <p class="nsg-state" id="nsg-lit" aria-live="polite">${litLine}</p>
+      ${nav(true)}
+      ${links}
+      ${nsgMore('More: how to read the record', `
+        <p>1 dot = 1 spike, last 3 s (of model time, slowed down for watching). Each row is one cell: the
+        excite cells fill the top rows (amber), the calm cells the bottom ones (blue).</p>
+        <p>An upright stripe means many cells fired together. With little chatter and a hard push the record
+        turns to stripes: that is the network's own rhythm, not a drawing glitch.</p>
+        <p class="muted">All controls adds the membrane trace, the population rate and the phase portrait
+        under "More plots"; click a row there to follow that cell.</p>`)}`,
+  };
+}
+
 // ===================== modes/neurons-ui.js =====================
 // Neurons mode (Worker B): 150 Izhikevich point neurons running live, with honest controls.
 // Sliders -> neurons-core.js (pure). Plots are 2D canvases drawn incrementally; the 3D dots are one
@@ -12212,14 +12757,19 @@ const NS_TICKS_PER_SEC = 120;     // at speed 1x: 120 simulated ms per real seco
 const NS_KEEP_MS = NS_WINDOW_MS * 1.2;   // slack the rolling buffers keep beyond the drawn window
 const NS_SPIKES_PER_MS = 3;       // assumed population ceiling (150 cells at ~20 Hz mean) for the spike buffer
 
-/* The 3D population disc is an inset, not part of the anatomy: it is anchored in SCREEN space at the
-   bottom left of the stage (clear of the side panel, and never over the brainstem) and drawn in front
-   of everything. Sizes are fractions of the viewport, so they hold at any window size. */
+/* The 3D population disc is the subject of this mode: anchored in SCREEN space in the middle of the
+   free stage, in front of a ghosted brain, and drawn over everything. Its diameter is the smaller of
+   a height fraction and a width fraction, re-measured on resize; on a phone it also fits the gap
+   between the top bar and the card, so nothing ever covers it. */
 const NS_DISC_DIST = 1.15;        // world units in front of the camera (the brain sits ~4.5 away)
-const NS_DISC_FRAC = 0.08;        // disc DIAMETER as a fraction of viewport height
-const NS_DISC_DOT = 1.35;         // dot size relative to a straight scale-down, so they stay visible
-const NS_DISC_GAP = 64;           // px to the right of the side panel's edge
-const NS_DISC_Y = 0.78;           // down the stage, 0 = top
+const NS_DISC_HFRAC = 0.4;        // disc DIAMETER: at most this fraction of the stage height…
+const NS_DISC_WFRAC = 0.55;       // …and at most this fraction of its width
+const NS_DISC_DOT = 1.1;          // dot size relative to the cell spacing (1 = a straight scale-down)
+const NS_CTL_H = 58;              // px kept free under the disc for its Pause button (NS_CTL_GAP + the button)
+const NS_CTL_GAP = 20;            // px between the disc's bottom ring and the top of Pause
+const NS_GHOST = 0.9;             // how far the brain fades behind the disc (scene.setGhost)
+const NS_DOT_REST = 0.1;          // a dot's brightness at rest; a flash adds up to 1.5 on top, so a flash stands out
+const NS_PUSH_HINT_KEY = 'cg.neurons.hint.push';   // the one-time "More push, more flashes." line
 
 /* Hypothesis card: 3 s of simulated time on each side of the profile change. */
 const NS_HYP_MS = 3000;
@@ -12246,7 +12796,18 @@ const ns = {
   lastExplainKey: '',
   applied: null,                          // {beforeParams, before, after, profile} from the last Scenario hand-off
   hyp: null,                              // live hypothesis card (see nsSetHypothesis)
-  discNdc: null,                          // cached screen anchor for the population disc
+  discNdc: null,                          // cached screen layout of the population disc (nsDiscAnchor)
+  discD: 0,                               // diameter (px) the instance matrices were last written for
+  discUnit: null,                         // per cell: x, y on a unit disc and its size factor
+  ctl: null,                              // the Pause button by the disc
+  full: false,                            // the plots are revealed (the reader opened All controls)
+  pushHintNow: false,                     // the one-time push line is showing in this visit
+  view: 1,                                // the guide step on the card (1..NSG_COUNT) or 'all' (neurons-guide.js)
+  show: '',                               // guide step 2: 'e' or 'i' lights only that group ('' = both)
+  lit: -1,                                // the cell lit from the flash record (-1 = none)
+  litPinned: false,                       // lit by a tap or a key (stays) rather than by hovering
+  discR: 0,                               // world radius of the disc, for re-scaling the lit dot
+  band: null,                             // the highlight over the lit row of the flash record
 };
 
 /* ---------- helpers ---------- */
@@ -12357,9 +12918,7 @@ function nsRenderPanel() {
   const R = NSIM_RANGES;
   const body = setSidePanel(`
     <div class="panel-title">Neurons</div>
-    <div class="panel-sub">150 simple model cells, firing live. Move a slider and watch the dots.</div>
-    <p class="note ns-disclaimer"><strong>A toy network, not a brain</strong>: nothing here thinks, feels or
-      remembers.</p>
+    <p class="nsg-panel-restart"><button class="link-btn" type="button" id="nsg-restart-panel">Start the guide again</button></p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
 
     <div class="ns-status" id="ns-status">warming up…</div>
@@ -12411,13 +12970,78 @@ function nsRenderPanel() {
 
 function nsSetVal(id, text) { const el = nsEl(id + '-val'); if (el) el.textContent = text; }
 
+/**
+ * True while something sits over the guide (the help drawer, the glossary popover, the view menu) or
+ * the focus is in the side panel: then ← and → belong to that, not to Back and Next.
+ */
+function nsOverGuide() {
+  try {
+    if (isDrawerOpen()) return true;
+    const pop = nsEl('glossary-popover'), menu = nsEl('view-menu');
+    if ((pop && !pop.hidden) || (menu && !menu.hidden)) return true;
+    const ae = document.activeElement;
+    return !!(ae && ae.closest && ae.closest('#side-panel, #how-drawer, #glossary-popover, #view-controls'));
+  } catch (err) { return false; }
+}
+
+/** Run or pause the network; the panel's button and the one by the disc always say the same thing. */
+function nsSetRunning(on) {
+  ns.running = !!on;
+  for (const id of ['ns-toggle', 'ns-pause']) {
+    const b = nsEl(id);
+    if (!b) continue;
+    b.textContent = ns.running ? 'Pause' : 'Resume';   // the label says the state; no aria-pressed on top of it
+  }
+}
+
+/**
+ * The card's own slider moved: it IS Background drive (same range, same value), so the panel slider
+ * follows it. The card stays put (no explain swap), and the first move ever adds one line.
+ */
+function nsPushInput(e) {
+  const v = parseFloat(e.target.value);
+  if (!isFinite(v) || !ns.params) return;
+  ns.params.I_bg = v;
+  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg));
+  const panel = nsEl('ns-I_bg');
+  if (panel) panel.value = String(v);
+  nsSetVal('ns-I_bg', String(Math.round(v * 100) / 100));
+  const hint = nsEl('ns-push-hint');
+  if (hint && !ns.pushHintNow) {             // the slot is only rendered while the line is still unseen
+    ns.pushHintNow = true;
+    hint.textContent = 'More push, more flashes.';
+    hint.classList.add('on');
+    try { localStorage.setItem(NS_PUSH_HINT_KEY, 'seen'); } catch (err) { /* private mode: it shows once per visit */ }
+  }
+}
+
+/** The guide's "Chatter from the rest of the brain" slider is Noise: the panel slider follows it. */
+function nsChatterInput(e) {
+  const v = parseFloat(e.target.value);
+  if (!isFinite(v) || !ns.params) return;
+  ns.params.noise = v;
+  e.target.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise));
+  const panel = nsEl('ns-noise');
+  if (panel) panel.value = String(v);
+  nsSetVal('ns-noise', String(Math.round(v * 100) / 100));
+}
+
+/**
+ * The one-time line's place: at the end of the slider's label row, blank until the first move. It
+ * takes no line of its own, so there is no empty gap before the move and nothing jumps under a finger.
+ */
+function nsPushHintHtml() {
+  let seen = false;
+  try { seen = localStorage.getItem(NS_PUSH_HINT_KEY) === 'seen'; } catch (err) { seen = true; }
+  if (seen && !ns.pushHintNow) return '';
+  return `<span class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? 'More push, more flashes.' : ''}</span>`;
+}
+
 function nsWirePanel(body) {
   const p = ns.params;
 
-  nsOn(nsEl('ns-toggle'), 'click', () => {
-    ns.running = !ns.running;
-    nsEl('ns-toggle').textContent = ns.running ? 'Pause' : 'Resume';
-  });
+  nsOn(nsEl('ns-toggle'), 'click', () => nsSetRunning(!ns.running));
+  nsSetRunning(ns.running);
   nsOn(nsEl('ns-reset'), 'click', () => {
     resetNetwork(ns.net);
     nsClearBuffers();
@@ -12437,8 +13061,17 @@ function nsWirePanel(body) {
     });
   };
   bindSlider('ns-speed', 'speed', '×');
-  bindSlider('ns-I_bg', 'I_bg', '', () => nsExplainDrive('I_bg'));
-  bindSlider('ns-noise', 'noise', '', () => nsExplainDrive('noise'));
+  // The card's two sliders ARE these two (same ranges, same values), so each pair moves together.
+  // Their words live in the guide's More folds, so moving them never swaps the card away.
+  bindSlider('ns-I_bg', 'I_bg', '', (v) => {
+    const push = nsEl('ns-push');
+    if (push) { push.value = String(v); push.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.I_bg)); }
+  });
+  bindSlider('ns-noise', 'noise', '', (v) => {
+    const chat = nsEl('nsg-chatter');
+    if (chat) { chat.value = String(v); chat.setAttribute('aria-valuetext', nsgBand(v, NSIM_RANGES.noise)); }
+  });
+  nsOn(nsEl('nsg-restart-panel'), 'click', nsRestartGuide);
 
   for (const m of NEUROMOD_UI) {
     nsOn(nsEl('ns-' + m.key), 'input', (e) => {
@@ -12475,26 +13108,265 @@ function nsWirePanel(body) {
 
 /* ---------- explain copy ---------- */
 
-function nsExplainIntro() {
-  ns.lastExplainKey = 'intro';
-  explain({
-    title: 'A small network of model cells',
-    badge: 'simplified model',
-    badgeClass: 'mid',
-    html: `
-      <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
-      is scripted. Each dot in the spikes plot is one cell firing once.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the sliders</button>
-      ${nsMore('How to read the plots', `
-        <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
-        neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which
-        shows the same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>.</p>
-        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Move any slider for its
-        own explanation, or open <strong>How it works → Neuron equations</strong> for the maths in plain
-        English.</p>`)}
-      <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
-      together; it never thinks or remembers.</div>`,
+/* ---------- the guide (card text and pure logic: neurons-guide.js) ---------- */
+
+function nsFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** True on a touch screen without hover: step 4 then says "Tap a row" instead of "Point at a row". */
+function nsTouch() {
+  try { return !!(window.matchMedia && window.matchMedia('(hover: none)').matches); } catch (err) { return false; }
+}
+
+/**
+ * Draw the card for where the reader is (a guide step, or 'all'). The card is re-rendered on every
+ * step, so a keyboard reader's focus goes back to the button that was pressed, or to the one that now
+ * does the same job (Next on step 1, Start over on step 4).
+ */
+function nsRenderCard() {
+  const R = NSIM_RANGES;
+  const view = ns.view;
+  const p = ns.params || NSIM_DEFAULTS;
+  const card = nsgCard(view, {
+    pushR: R.I_bg, push: p.I_bg,
+    noiseR: R.noise, noise: p.noise,
+    pushHint: (view === 1 || view === 'all') ? nsPushHintHtml() : '',
+    panelHint: nsPanelHint(view),
+    show: ns.show,
+    lit: nsLitInfo(),
+    touch: nsTouch(),
+    changed: nsgChanged(p, NSIM_DEFAULTS).length > 0,
   });
+  const ex = nsEl('explain-panel');
+  const ae = document.activeElement;
+  const had = ae && ae.id && ex && ex.contains(ae) ? ae.id : '';
+  ns.lastExplainKey = 'guide:' + view;
+  explain({ title: card.title, html: card.html });
+  if (!had) return;
+  const same = { 'nsg-show-all': 'nsg-show-' + (ns.show || 'e') };
+  nsFocus(nsEl(had) || nsEl(same[had] || '') || nsEl('nsg-next') || nsEl('nsg-back'));
+}
+
+/**
+ * The one-visit "Your lists and controls are here." line goes on the first card that shows it, and
+ * only there: once the reader has moved on (Next, or All controls), it has done its job.
+ */
+function nsPanelHint(view) {
+  if (ns.hintView === undefined) ns.hintView = uiPanelHintHtml('neurons') ? view : null;
+  return ns.hintView === view ? uiPanelHintHtml('neurons') : '';
+}
+
+/**
+ * "Put them back" on a guide card: the chemicals, cell types and Advanced numbers return to the
+ * model's defaults (the guide's own push and chatter, and the speed, stay as the reader set them).
+ */
+function nsResetRest() {
+  if (!ns.params) return;
+  for (const k of nsgChanged(ns.params, NSIM_DEFAULTS)) {
+    if (!NSG_OWN_KEYS.includes(k)) ns.params[k] = NSIM_DEFAULTS[k];
+  }
+  nsHypCancel('the settings were put back');
+  nsRenderPanel();                     // the panel's sliders, selects and the Advanced switch follow
+  nsRenderCard();
+  nsFocus(nsEl('nsg-next') || nsEl('ns-push'));   // the pressed link is gone: keep the keyboard on the card
+  toast('Settings put back to their defaults.');
+}
+
+/** Undo whatever a guide step turned on (a dimmed group, a lit cell, the flash record). */
+function nsClearStep() {
+  ns.show = '';
+  nsSetLit(-1, false);
+  const app = nsEl('app');
+  if (app) {
+    app.classList.remove('nsg-record');
+    app.classList.toggle('nsg-guide', ns.view !== 'all');   // the guide's card may grow taller (30-neurons.css)
+  }
+  nsPlaceRecord(null);
+  nsRecordWords(false);
+  if (!ns.full) showNeuronPlots(false);
+}
+
+/** Turn on what the current step needs: step 4 shows the flash record (and only the record). */
+function nsApplyStep() {
+  nsClearStep();
+  if (ns.view === 4 && !ns.full) {
+    const app = nsEl('app');
+    if (app) app.classList.add('nsg-record');
+    nsRecordWords(true);
+    showNeuronPlots(true);
+    nsPlaceRecord(ns.discNdc || nsDiscAnchor());
+    nsRelayoutPlots();
+  }
+}
+
+/**
+ * Guide step 4 on a wide screen: the flash record sits centred under the disc (CSS puts it at the
+ * bottom; this lines it up with the disc and keeps it clear of the card). null puts it back.
+ */
+function nsPlaceRecord(lay) {
+  const box = nsEl('neuron-plots');
+  const app = nsEl('app');
+  if (!box) return;
+  if (!lay || uiNarrow() || !app || !app.classList.contains('nsg-record')) {
+    box.style.left = ''; box.style.width = '';
+    return;
+  }
+  const W = (nsEl('stage') && nsEl('stage').clientWidth) || window.innerWidth || 1440;
+  const ex = nsRect(nsEl('explain-panel'));
+  const right = ex && ex.left > W * 0.5 ? ex.left : W;
+  const half = Math.max(80, Math.min(210, lay.cx - 16, right - 16 - lay.cx));
+  box.style.left = Math.round(lay.cx - half) + 'px';
+  box.style.width = Math.round(half * 2) + 'px';
+}
+
+/** Move the guide to a step and remember it (cg.neurons.level). */
+function nsGo(view) {
+  if (ns.view === 'all') return;
+  ns.view = view;
+  nsgSaveLevel(view);
+  nsApplyStep();
+  nsRenderCard();
+}
+
+/**
+ * The reader chose All controls (the card link or the ☰): remember it, and show the plots and the
+ * status for the visit. A hand-off (save = false) shows the same without changing the reader's place.
+ */
+function nsChooseAll(save, render) {
+  if (save) nsgSaveLevel('all');
+  ns.view = 'all';
+  nsClearStep();
+  nsRevealFull();
+  if (render !== false) nsRenderCard();
+}
+
+/** "Start the guide again" (on the card and at the top of All controls): fold the panel, back to step 1. */
+function nsRestartGuide() {
+  ns.full = false;
+  setPanelCollapsed(true);           // programmatic: the reader's stored panel choice is left alone
+  showNeuronPlots(false);
+  ns.view = 1;
+  nsgSaveLevel(1);
+  nsApplyStep();
+  nsRenderCard();
+  nsFocus(nsEl('nsg-next'));
+}
+
+/** One delegated listener for everything on the card, which is re-rendered often. */
+function nsCardClick(e) {
+  const t = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!t) return;
+  if (t.hasAttribute('data-open-panel')) { nsChooseAll(true); return; }   // panels.js opens the panel itself
+  switch (t.id) {
+    case 'nsg-next': if (t.getAttribute('aria-disabled') !== 'true') nsGo(nsgStepBy(ns.view, 1)); break;
+    case 'nsg-back': nsGo(nsgStepBy(ns.view, -1)); break;
+    case 'nsg-again': nsGo(1); break;
+    case 'nsg-restart': nsRestartGuide(); break;
+    case 'nsg-home': nsRenderCard(); nsFocus(nsEl('ns-push')); break;
+    case 'nsg-reset-rest': nsResetRest(); break;
+    case 'nsg-show-e': case 'nsg-show-i': {
+      const k = t.id.slice(-1);
+      ns.show = ns.show === k ? '' : k;
+      nsRenderCard();
+      break;
+    }
+    case 'nsg-show-all': ns.show = ''; nsRenderCard(); break;
+    case 'nsg-unlit': nsSetLit(-1, false); nsFocus(nsEl('plot-raster')); break;
+    default: break;
+  }
+}
+
+function nsCardInput(e) {
+  const id = e.target && e.target.id;
+  if (id === 'ns-push') nsPushInput(e);
+  else if (id === 'nsg-chatter') nsChatterInput(e);
+}
+
+/** The lit cell, as the card describes it. */
+function nsLitInfo() {
+  return ns.lit >= 0 && ns.net ? { i: ns.lit, exc: !!ns.net.isExc[ns.lit], pinned: ns.litPinned } : null;
+}
+
+/**
+ * Light one cell from the flash record: its dot turns white and grows, its row gets a band, and the
+ * card's line names it. -1 clears all three.
+ */
+function nsSetLit(i, pinned) {
+  const N = ns.net ? ns.net.N : 0;
+  const next = i >= 0 && i < N ? i : -1;
+  const pin = next >= 0 && !!pinned;
+  if (next === ns.lit && pin === ns.litPinned) return;
+  const prev = ns.lit;
+  ns.lit = next;
+  ns.litPinned = pin;
+  if (prev >= 0) nsCellMatrix(prev);
+  if (next >= 0) nsCellMatrix(next);
+  if (ns.overlay) ns.overlay.instanceMatrix.needsUpdate = true;
+  nsPaintBand();
+  const line = nsEl('nsg-lit');
+  if (line) {
+    const L = nsLitInfo();
+    line.innerHTML = L ? `Lit: cell ${L.i + 1}, ${L.exc ? 'an excite' : 'a calm'} cell.${L.pinned ? ' <button class="link-btn" type="button" id="nsg-unlit">Clear</button>' : ''}` : '';
+  }
+}
+
+/** The band over the lit row of the flash record (a thin strip, so the record stays readable). */
+function nsPaintBand() {
+  const cv = nsEl('plot-raster');
+  if (ns.lit < 0 || !cv || !cv.parentNode || !ns.net) { if (ns.band) ns.band.hidden = true; return; }
+  if (!ns.band) {
+    ns.band = document.createElement('div');
+    ns.band.className = 'nsg-band';
+    ns.band.setAttribute('aria-hidden', 'true');
+  }
+  if (ns.band.parentNode !== cv.parentNode) cv.parentNode.appendChild(ns.band);
+  const h = cv.clientHeight, row = h / ns.net.N;
+  ns.band.style.left = cv.offsetLeft + 'px';
+  ns.band.style.width = cv.clientWidth + 'px';
+  ns.band.style.top = Math.round(cv.offsetTop + (ns.lit + 0.5) * row - 2) + 'px';
+  ns.band.hidden = false;
+}
+
+/** Hover (mouse), tap, and the up/down keys on the flash record light a row's dot. */
+function nsWireRaster() {
+  const cv = nsEl('plot-raster');
+  if (!cv) return;
+  const row = (e) => { const r = cv.getBoundingClientRect(); return nsgRowAt(e.clientY - r.top, r.height, ns.net ? ns.net.N : 1); };
+  cv.tabIndex = 0;
+  cv.setAttribute('aria-label', 'Flash record: one row per cell. Up and down arrows light a cell on the disc.');
+  nsOn(cv, 'pointermove', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(row(e), false); });
+  nsOn(cv, 'pointerleave', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(-1, false); });
+  nsOn(cv, 'click', (e) => {
+    const i = row(e);
+    if (ns.view === 'all') { nsFollow(i); return; }     // All controls: a click follows the cell in the trace
+    if (ns.litPinned && ns.lit === i) nsSetLit(-1, false); else nsSetLit(i, true);
+  });
+  nsOn(cv, 'keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    e.stopPropagation();                                   // up/down belong to the record here
+    const N = ns.net ? ns.net.N : 1;
+    const from = ns.lit >= 0 ? ns.lit : (e.key === 'ArrowDown' ? -1 : N);
+    nsSetLit(Math.max(0, Math.min(N - 1, from + (e.key === 'ArrowDown' ? 1 : -1))), ns.view !== 'all');
+  });
+  nsOn(cv, 'blur', () => { if (ns.view === 'all' && !ns.litPinned) nsSetLit(-1, false); });
+}
+
+/** Follow one cell in the membrane trace (All controls). */
+function nsFollow(i) {
+  ns.highlight = nsClamp(i, 0, ns.net.N - 1);
+  ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
+  const t = ns.plots && ns.plots.trace;
+  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
+  nsSetFollowLabel();
+  toast(`Following neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excitatory' : 'inhibitory'}).`);
+}
+
+/** The quiet way back from a panel control's explanation to the cells (the All controls card). */
+function nsBackRow() {
+  return `<p class="ns-toy">${NSG_TOY}</p>
+      <div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">‹ Back to the cells</button></div>`;
 }
 
 function nsExplainMod(m) {
@@ -12513,7 +13385,8 @@ function nsExplainMod(m) {
         <p><span class="ns-lead">In this simulation:</span> the slider ${nsEsc(m.sim)}</p>
         <p class="muted">Parameters touched: <span class="mono">${nsEsc(m.param)}</span></p>
         <p class="muted">${nsEsc(def.confidence || '')}</p>`)}
-      <div class="note">${nsEsc(m.caution || '')}</div>`,
+      <div class="note">${nsEsc(m.caution || '')}</div>
+      ${nsBackRow()}`,
   });
 }
 
@@ -12528,27 +13401,8 @@ function nsExplainPreset(which, key) {
       <p>${nsEsc(p.note)}</p>
       <p class="mono">a = ${p.a} · b = ${p.b} · c = ${p.c} mV · d = ${p.d}</p>
       ${nsFold('why this matters', '<p>Same two equations, four different numbers. One recipe reproduces regular spiking, bursting, chattering, fast spiking and low-threshold spiking without changing anything else.</p>')}
-      ${key === 'TC' ? '<div class="note">This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.</div>' : ''}`,
-  });
-}
-
-function nsExplainDrive(key) {
-  if (ns.lastExplainKey === 'drive:' + key) return;
-  ns.lastExplainKey = 'drive:' + key;
-  const isNoise = key === 'noise';
-  explain({
-    title: isNoise ? 'Noise' : 'Background drive',
-    html: isNoise
-      ? `<p>An independent random current drawn fresh for every neuron on every tick.</p>
-         ${nsFold('why it is there', `<p>It stands in for the thousands of synaptic inputs a real cortical
-         neuron receives that this simulation does not model individually — a necessary simplification, not
-         a claim that neurons are noisy by design.</p>
-         <p>With noise at zero and the drive low, the network falls silent: nothing is sustaining it.</p>`)}`
-      : `<p>A steady current injected into every neuron, like an experimenter's electrode.</p>
-         ${nsFold('what to expect', `<p>Excitatory cells get the full value, inhibitory cells 60% of it.
-         Below roughly 1 the network needs noise to fire at all.</p>
-         <p>Pushed high, firing climbs toward the model's ceiling and the raster turns to stripes — that
-         synchrony is the network's dynamics, not a rendering artefact.</p>`)}`,
+      ${key === 'TC' ? '<div class="note">This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.</div>' : ''}
+      ${nsBackRow()}`,
   });
 }
 
@@ -12566,7 +13420,8 @@ function nsExplainAdvanced(k, v) {
     badgeClass: 'mid',
     html: `<p>${copy[k]}</p>
       <div class="note">None of these four are biophysical quantities — they are curve-fit numbers, so no
-      term here maps onto a measured ion-channel conductance.</div>`,
+      term here maps onto a measured ion-channel conductance.</div>
+      ${nsBackRow()}`,
   });
 }
 
@@ -12646,6 +13501,19 @@ function nsUpdatePlotFade() {
   if (!box) return;
   const more = box.scrollHeight - box.clientHeight - box.scrollTop;
   box.classList.toggle('ns-fade', box.scrollHeight - box.clientHeight > 4 && more > 4);
+}
+
+/** Guide step 4 shows the record under its plain name; All controls keeps 'Spikes' and its legend. */
+const NS_RECORD_GUIDE = { label: 'Flash record', legend: '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>one row per cell</span>' };
+
+/** Name the record for the guide (plain words) or for All controls (the science words). */
+function nsRecordWords(guide) {
+  const cv = nsEl('plot-raster');
+  const head = cv && cv.parentNode ? cv.parentNode.querySelector(':scope > .ns-plot-head') : null;
+  if (!head) return;
+  const lab = head.querySelector('.plot-label'), leg = head.querySelector('.ns-legend');
+  if (lab) lab.textContent = guide ? NS_RECORD_GUIDE.label : 'Spikes';
+  if (leg) leg.innerHTML = guide ? NS_RECORD_GUIDE.legend : NS_LEGENDS['plot-raster'];
 }
 
 const NS_LEGENDS = {
@@ -12852,38 +13720,58 @@ function nsClearBuffers() {
 
 /* ---------- 3D overlay ---------- */
 
+/** A visible element's box, or null. */
+function nsRect(el) {
+  try {
+    if (el && !el.hidden) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) return b; }
+  } catch (err) { /* detached */ }
+  return null;
+}
+
 /**
- * Where the population sits: an inset in the bottom-left of the stage, anchored in SCREEN space.
+ * Where the population sits and how big it is: the middle of the free stage, anchored in SCREEN space.
  *
- * It used to be a disc parked under the brain in world space, which put 150 glowing dots straight
- * through the brainstem and over the disclaimer. It is not anatomy and pretending otherwise cost more
- * than it bought, so it is now a small panel that keeps its place while the camera moves: clear of the
- * side panel on the left, low enough to stay out of the brain, and drawn in front of everything.
+ * The disc is the subject here, so it is large: its diameter is the smaller of NS_DISC_HFRAC of the
+ * height and NS_DISC_WFRAC of the width. It keeps clear of the top bar, the side panel, the card and
+ * the plots, and leaves NS_CTL_H under itself for its Pause button. On a phone the card is a bottom
+ * sheet, so the disc fills the gap above it (and shrinks if that gap is smaller), never under it.
  *
- * @returns {{x:number, y:number}} normalised device coordinates (-1..1, y up)
+ * @returns {{x:number, y:number, d:number, cx:number, cy:number, H:number}} the centre in normalised
+ *   device coordinates (-1..1, y up), the diameter and centre in px, and the stage height in px
  */
 function nsDiscAnchor() {
   const stage = nsEl('stage');
   const W = (stage && stage.clientWidth) || window.innerWidth || 1440;
   const H = (stage && stage.clientHeight) || window.innerHeight || 900;
-  const panel = document.getElementById('side-panel');
-  let left = 12;
-  try {
-    if (panel && !panel.classList.contains('collapsed')) left = panel.getBoundingClientRect().right;
-  } catch (err) { /* fall back to the gutter */ }
-  let x = Math.min(left + NS_DISC_GAP, W * 0.42);
-  let y = H * NS_DISC_Y;
+  const bar = nsRect(nsEl('topbar'));
+  const ex = nsRect(nsEl('explain-panel'));
+  const plots = nsRect(nsEl('neuron-plots'));
+  let top = (bar ? bar.bottom : 64) + 12;
+  let bottom = H - 36;                        // the footer disclaimer
+  let left = 0, right = W;
   if (W <= 760) {
-    // Phones: the side panel is an overlay (not a column) and the Explain card is a bottom sheet
-    // that covers 78 % down. Sit at the left edge, just above the card, so the disc stays seen.
-    const r = (NS_DISC_FRAC * H) / 2;
-    x = 12 + r + 8;
-    const ex = document.getElementById('explain-panel');
-    let top = H;
-    try { if (ex && !ex.hidden) { const b = ex.getBoundingClientRect(); if (b.height > 0) top = b.top; } } catch (err) { /* keep H */ }
-    y = Math.max(H * 0.3, Math.min(y, top - r - 14));
+    const credit = nsRect(document.querySelector('.brain-credit'));
+    if (credit) top = Math.max(top, credit.bottom + 8);
+    if (plots) top = Math.max(top, plots.bottom + 10);
+    if (ex) bottom = Math.min(bottom, ex.top - 6);
+  } else {
+    const side = nsEl('side-panel');
+    if (side && !side.classList.contains('collapsed')) { const r = nsRect(side); if (r) left = r.right; }
+    // the card and the plots sit in a right-hand column; a card that spans the bottom is a floor instead
+    for (const r of [ex, plots]) {
+      if (!r) continue;
+      if (r.left > W * 0.5) right = Math.min(right, r.left);
+      else if (r.top > H * 0.5) bottom = Math.min(bottom, r.top - 6);
+    }
   }
-  return { x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 };
+  bottom -= NS_CTL_H;
+  const d = Math.max(48, Math.min(H * NS_DISC_HFRAC, W * NS_DISC_WFRAC, bottom - top, right - left - 32));
+  let cx = W / 2;
+  const lo = left + 16 + d / 2, hi = right - 16 - d / 2;
+  cx = lo <= hi ? Math.min(hi, Math.max(lo, cx)) : (left + right) / 2;
+  let cy = W <= 760 ? (top + bottom) / 2 : H * 0.5;
+  if (W > 760) cy = Math.min(bottom - d / 2, Math.max(top + d / 2, cy));
+  return { x: (cx / W) * 2 - 1, y: 1 - (cy / H) * 2, d, cx, cy, H };
 }
 
 /** Keep the inset at its screen anchor, face-on to the camera, one fixed distance in front of it. */
@@ -12893,6 +13781,7 @@ function nsAnchorOverlay(app) {
   if (!mesh || !scene || !scene.camera || !scene.THREE) return;
   const cam = scene.camera;
   if (!ns.discNdc) ns.discNdc = nsDiscAnchor();
+  if (Math.abs(ns.discNdc.d - ns.discD) > 0.5) nsSizeOverlay(scene, ns.discNdc);
   cam.updateMatrixWorld();                        // the camera moved this frame and has not been rendered yet
   const v = new scene.THREE.Vector3(ns.discNdc.x, ns.discNdc.y, 0.5);
   v.unproject(cam);
@@ -12907,12 +13796,44 @@ function nsCameraFovRad(scene) {
   return (typeof fov === 'number' && fov > 1 && fov < 179) ? (fov * Math.PI) / 180 : 0;
 }
 
+/** Rewrite the 150 instance matrices for a disc of lay.d px on a stage lay.H px tall, and move the Pause button under it. */
+function nsSizeOverlay(scene, lay) {
+  const mesh = ns.overlay, unit = ns.discUnit;
+  if (!mesh || !unit || !scene || !scene.THREE) return;
+  const halfFov = (nsCameraFovRad(scene) || 0.698) / 2;
+  ns.discR = (lay.d / Math.max(1, lay.H)) * NS_DISC_DIST * Math.tan(halfFov);   // world radius of lay.d px
+  if (!ns.dummy) ns.dummy = new scene.THREE.Object3D();
+  const N = unit.length / 3;
+  for (let i = 0; i < N; i++) nsCellMatrix(i);
+  mesh.instanceMatrix.needsUpdate = true;
+  ns.discD = lay.d;
+  nsPlaceControls(lay);
+}
+
+/** One cell's place and size on the disc; the cell lit from the flash record is drawn larger. */
+function nsCellMatrix(i) {
+  const mesh = ns.overlay, unit = ns.discUnit, dummy = ns.dummy, R = ns.discR;
+  if (!mesh || !unit || !dummy || !(R > 0)) return;
+  dummy.position.set(unit[i * 3] * R, unit[i * 3 + 1] * R, 0);
+  dummy.scale.setScalar(unit[i * 3 + 2] * R * NS_DISC_DOT * (i === ns.lit ? 1.9 : 1));   // geometry is a 0.05-radius sphere
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+}
+
+/** The Pause button sits centred just under the disc. */
+function nsPlaceControls(lay) {
+  const el = ns.ctl;
+  if (!el || !lay) return;
+  el.style.left = Math.round(lay.cx) + 'px';
+  el.style.top = Math.round(lay.cy + lay.d / 2 + NS_CTL_GAP) + 'px';
+}
+
 function nsBuildOverlay(app) {
   const scene = app && app.scene;
   if (!scene || !scene.THREE || typeof scene.addOverlay !== 'function') return;
   const THREE = scene.THREE;
   const net = ns.net;
-  const geo = new THREE.SphereGeometry(0.05, 8, 6);
+  const geo = new THREE.SphereGeometry(0.05, 12, 8);
   const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 0.95,
     depthWrite: false, depthTest: false, fog: false,   // an inset in front of the scene, not inside it
@@ -12920,37 +13841,34 @@ function nsBuildOverlay(app) {
   const mesh = new THREE.InstancedMesh(geo, mat, net.N);
   mesh.frustumCulled = false;
   mesh.renderOrder = 999;
-  const dummy = new THREE.Object3D();
   const col = new THREE.Color();
-  // Radius that renders as NS_DISC_FRAC of the viewport height at NS_DISC_DIST, whatever the window is.
-  const halfFov = (nsCameraFovRad(scene) || 0.698) / 2;
-  const R = NS_DISC_FRAC * NS_DISC_DIST * Math.tan(halfFov);
-  const scale = R * NS_DISC_DOT;                  // geometry is a 0.05-radius sphere
+  // A unit disc: 120 excitatory cells on a phyllotaxis spiral, 30 inhibitory ones on a ring around them.
+  // nsSizeOverlay scales it to the current diameter.
+  const unit = new Float32Array(net.N * 3);
   let e = 0, inh = 0;
   for (let i = 0; i < net.N; i++) {
     const exc = net.isExc[i] === 1;
     const n = exc ? net.nExc : net.nInh;
     const k = exc ? e++ : inh++;
     let x, y;
-    if (exc) {                                    // 120 excitatory: phyllotaxis disc
-      const r = R * 0.82 * Math.sqrt((k + 0.5) / n);
+    if (exc) {
+      const r = 0.82 * Math.sqrt((k + 0.5) / n);
       const a = k * 2.39996323;
       x = Math.cos(a) * r; y = Math.sin(a) * r;
-    } else {                                      // 30 inhibitory: a ring around them
+    } else {
       const a = (k / n) * Math.PI * 2;
-      x = Math.cos(a) * R; y = Math.sin(a) * R;
+      x = Math.cos(a); y = Math.sin(a);
     }
-    dummy.position.set(x, y, 0);
-    dummy.scale.setScalar((exc ? 1 : 1.25) * scale);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-    mesh.setColorAt(i, col.set(exc ? NS_COL_E : NS_COL_I).multiplyScalar(0.18));
+    unit[i * 3] = x; unit[i * 3 + 1] = y; unit[i * 3 + 2] = exc ? 1 : 1.25;
+    mesh.setColorAt(i, col.set(exc ? NS_COL_E : NS_COL_I).multiplyScalar(NS_DOT_REST));
   }
-  mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   scene.addOverlay(mesh);
-  ns.discNdc = nsDiscAnchor();
   ns.overlay = mesh;
+  ns.discUnit = unit;
+  ns.discD = 0;
+  ns.discNdc = nsDiscAnchor();
+  nsSizeOverlay(scene, ns.discNdc);
   ns.act = new Float32Array(net.N);
   ns.colE = new THREE.Color(NS_COL_E);
   ns.colI = new THREE.Color(NS_COL_I);
@@ -12963,9 +13881,11 @@ function nsUpdateOverlay(dt) {
   const net = ns.net;
   const decay = Math.exp(-dt / 0.13);
   const c = ns.tmpCol;
+  const dim = nsgDim(ns.show);                   // guide step 2 can light one group only
   for (let i = 0; i < net.N; i++) {
     const a = (ns.act[i] *= decay);
-    c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar(0.18 + 1.5 * a);
+    if (i === ns.lit) c.setRGB(1, 1, 1).multiplyScalar(0.75 + 0.6 * a);
+    else c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar((NS_DOT_REST + 1.5 * a) * (net.isExc[i] ? dim.e : dim.i));
     mesh.setColorAt(i, c);
   }
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -13241,6 +14161,8 @@ function nsApplyModulators(profile) {
   if (!applied.length) return false;
   const modsFold = nsEl('ns-mods');
   if (modsFold) modsFold.open = true;   // arriving from Scenario: show the sliders that just moved
+  // a hand-off skips the guide and lands in All controls, without changing the reader's own place
+  if (ns.overlay) nsChooseAll(false, false);
 
   const keys = ['gainNE', 'achD', 'da', 'sero', 'gaba', 'cortisol'];
   const pick = (src) => keys.reduce((o, k) => { o[k] = src[k]; return o; }, {});
@@ -13252,16 +14174,43 @@ function nsApplyModulators(profile) {
     badge: 'not a measurement',
     badgeClass: 'low',
     html: `
+      ${uiNarrow() ? '' : '<p class="muted">Showing all controls</p>'}
       <p>The six sliders now sit where the Scenario result put them.</p>
       ${nsFold('what moved', `<dl class="kv">${rows}</dl>`)}
       <div class="note">Nothing here knows what the scenario was. Moving knobs in a generic population does
-      not make it stressed, focused or rewarded.</div>`,
+      not make it stressed, focused or rewarded.</div>
+      ${nsBackRow()}`,
   });
   ns.lastExplainKey = 'scenario-profile';
   return true;
 }
 
 /* ---------- mode ---------- */
+
+/**
+ * The reader opened All controls (or a hand-off opened it for them): the plots and the status chip
+ * join the stage for the rest of this visit, so a phone, where the panel is an overlay, can see them too.
+ */
+function nsRevealFull() {
+  if (ns.full) return;
+  ns.full = true;
+  showNeuronPlots(true);
+  nsRelayoutPlots();
+  nsUpdateStatus();
+}
+
+/** The Pause button that sits by the disc (Space does the same). Removed again in exit(). */
+function nsMountControls() {
+  const host = nsEl('app');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = 'ns-stage-ctl';
+  el.innerHTML = '<button class="text-btn" id="ns-pause" type="button" title="Pause or resume the cells (Space)">Pause</button>';
+  const card = nsEl('explain-panel');
+  if (card && card.parentNode === host) host.insertBefore(el, card); else host.appendChild(el);   // Tab order follows the screen
+  ns.ctl = el;
+  nsOn(nsEl('ns-pause'), 'click', () => nsSetRunning(!ns.running));
+}
 
 const NeuronsMode = {
   id: 'neurons',
@@ -13276,32 +14225,41 @@ const NeuronsMode = {
       ns.params = { ...NSIM_DEFAULTS };
     }
     ns.running = true;
-    showNeuronPlots(true);
+    ns.full = false;
+    ns.view = nsgLoadLevel();             // the reader's place: a guide step, or 'all'
+    ns.show = ''; ns.lit = -1; ns.litPinned = false;
+    // the dots are the subject: the brain stays, still and faint, behind them
+    if (app && app.scene && typeof app.scene.setGhost === 'function') app.scene.setGhost(NS_GHOST);
+    showNeuronPlots(false);
+    nsMountControls();
     nsRenderPanel();
     nsBuildPlotLayout();
     nsAddLegends();
     nsSetupPlots();
     nsClearBuffers();
     nsUpdatePlotFade();
+    if (typeof askMount === 'function') askMount(app);
+    nsSetRunning(true);
     nsBuildOverlay(app);
     nsAnchorOverlay(app);
-    if (typeof askMount === 'function') askMount(app);
-    nsExplainIntro();
+    // In the guide the panel stays folded, whatever was stored for it; 'all' keeps the stored choice.
+    if (ns.view === 'all') nsChooseAll(false);
+    else {
+      if (!uiNarrow()) setPanelCollapsed(true);
+      nsApplyStep();
+      nsRenderCard();
+    }
+    const card = nsEl('explain-panel');
+    nsOn(card, 'click', nsCardClick);
+    nsOn(card, 'input', nsCardInput);
+    nsOn(card, 'keydown', (e) => { if (e.target && e.target.type === 'range') e.stopPropagation(); });  // arrows belong to the slider
+    nsOn(nsEl('panel-open'), 'click', () => nsChooseAll(true));   // the ☰ is the reader choosing All controls too
     app.neurons = ns.net;                 // debug/verification handle: NeuroScope.neurons
     if (typeof ns.net.debug !== 'function') {
       Object.defineProperty(ns.net, 'debug', { value: nsDebug, enumerable: false, configurable: true });
     }
 
-    nsOn(nsEl('plot-raster'), 'click', (e) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      const i = Math.floor(((e.clientY - r.top) / Math.max(1, r.height)) * ns.net.N);
-      ns.highlight = nsClamp(i, 0, ns.net.N - 1);
-      ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
-      const t = ns.plots && ns.plots.trace;
-      if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
-      nsSetFollowLabel();
-      toast(`Following neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excitatory' : 'inhibitory'}).`);
-    });
+    nsWireRaster();
     nsOn(window, 'resize', nsRelayoutPlots);
     nsOn(nsEl('neuron-plots'), 'scroll', nsUpdatePlotFade);
     const det = nsEl('plot-phase') && nsEl('plot-phase').closest('details');
@@ -13316,7 +14274,13 @@ const NeuronsMode = {
 
   exit(app) {
     nsHypCancel('you left the mode mid-measurement');   // the network stops advancing while away
+    nsClearStep();                                          // a dimmed group, a lit cell, the record
+    const host = nsEl('app');
+    if (host) host.classList.remove('nsg-guide');
     nsOffAll();
+    const cv = nsEl('plot-raster');
+    if (cv) { cv.removeAttribute('tabindex'); cv.removeAttribute('aria-label'); }
+    if (ns.band) { ns.band.remove(); ns.band = null; }
     if (ns.ro) { ns.ro.disconnect(); ns.ro = null; }
     const box = nsEl('neuron-plots');
     if (box) box.classList.remove('ns-fade');
@@ -13327,7 +14291,12 @@ const NeuronsMode = {
       if (ns.overlay.material) ns.overlay.material.dispose();
     }
     ns.overlay = null;
+    ns.discUnit = null; ns.discD = 0; ns.discNdc = null;
+    if (ns.ctl) { ns.ctl.remove(); ns.ctl = null; }
+    ns.full = false;
     ns.statusEl = null;
+    // every other mode gets the brain back exactly as it was
+    if (app && app.scene && typeof app.scene.setGhost === 'function') app.scene.setGhost(0);
   },
 
   /** Pin the disc to its screen spot AFTER the camera moved this frame (main.js calls this after scene.update). */
@@ -13376,14 +14345,23 @@ const NeuronsMode = {
 
     nsUpdateOverlay(dt);
     nsHypTick();
+    if (!ns.full) {                         // the panel was opened by something else (a hand-off): All controls
+      const side = nsEl('side-panel');
+      if (side && !side.classList.contains('collapsed')) nsChooseAll(false);
+    }
+    ns.statusAcc += dt;
+    const tick = ns.statusAcc > 0.25;
+    if (tick) {
+      ns.statusAcc = 0;
+      ns.discNdc = nsDiscAnchor();          // the disc follows the panel, the card and the plots
+      if (ns.ctl) nsPlaceControls(ns.discNdc);
+      if (ns.view === 4 && !ns.full) nsPlaceRecord(ns.discNdc);
+    }
     if (document.hidden || (nsEl('neuron-plots') && nsEl('neuron-plots').hidden)) return;
     nsDrawStrips();
     nsDrawPhase();
-    ns.statusAcc += dt;
-    if (ns.statusAcc > 0.25) {
-      ns.statusAcc = 0;
+    if (tick) {
       nsUpdateStatus();
-      ns.discNdc = nsDiscAnchor();          // the anchor follows the side panel, which can collapse
       const prog = nsEl('ns-hyp-progress');
       if (prog && ns.hyp && ns.hyp.phase !== 'done') prog.textContent = nsHypProgressText();
     }
@@ -13394,9 +14372,14 @@ const NeuronsMode = {
 
   onKey(e) {
     if (e.key === ' ' || e.key === 'Spacebar') {
-      ns.running = !ns.running;
-      const b = nsEl('ns-toggle');
-      if (b) b.textContent = ns.running ? 'Pause' : 'Resume';
+      nsSetRunning(!ns.running);
+      return true;
+    }
+    // ← / → are Back / Next while the guide is on the card (sliders and the record keep their own arrows)
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ns.view !== 'all' && !e.altKey && !e.ctrlKey && !e.metaKey
+      && !nsOverGuide()) {
+      const to = nsgStepBy(ns.view, e.key === 'ArrowRight' ? 1 : -1);
+      if (to !== ns.view) nsGo(to);
       return true;
     }
     return false;
@@ -13443,6 +14426,7 @@ const pw = {
   external: null,     // opts of a pwPlayExternal() run (Scenario mode borrows the engine); null when Pathways owns it
   transient: false,   // true while pw.pathway is a one-off object that must never survive a mode switch
   stashed: null,      // {pathway, index} parked by pwPlayExternal() so the user's own selection survives
+  showTiers: false,   // panel toggle: colour the timeline dots by evidence tier (Pathways' own runs only)
 };
 
 /* ---------- small helpers ---------- */
@@ -13785,12 +14769,39 @@ function pwRenderPanel() {
       <button class="text-btn pw-measure" type="button">Start the test</button>
     </details>`;
 
+  // The timeline dots are neutral; this colours them by how sure the timing is (Pathways only).
+  const tiers = pw.pathway ? `
+    <label class="toggle-row pw-tiers-row">
+      <span>Show how sure we are on the timeline</span>
+      <input type="checkbox" id="pw-show-tiers"${pw.showTiers ? ' checked' : ''}>
+    </label>
+    <details class="more pw-tiers-more">
+      <summary>More: what the dot colours mean</summary>
+      <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
+      the timing.</p>
+      <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
+      the human number is inferred from it.</p>
+      <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
+      the whole sequence is order only.</p>
+    </details>` : '';
+
   const body = setSidePanel(`
     <div class="panel-title">Pathways</div>
-    <div class="panel-sub">Pick a moment, then step through it at your own pace.</div>
     <div class="list" id="pw-list">${items}</div>
     ${steps}
-    ${measure}`);
+    ${tiers}
+    ${measure}
+    <details class="more pw-links-more">
+      <summary>More: keys and links to other modes</summary>
+      <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
+      <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
+      <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
+      Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
+      slow for milliseconds and are marked as order only.</p>
+    </details>`);
+
+  const tierBox = body.querySelector('#pw-show-tiers');
+  if (tierBox) tierBox.addEventListener('change', () => { pw.showTiers = tierBox.checked; pwPaintTimelineChrome(); });
 
   const reset = body.querySelector('.pw-lesion-reset');
   if (reset) reset.addEventListener('click', pwResetLesions);
@@ -13873,7 +14884,20 @@ function pwBuildTimeline() {
   track.appendChild(head);
   pw.playhead = head;
   pwTimelineNote(pwAnyScaled(pw.pathway) ? 'Timing scaled by your Neurons sliders (direction only)' : '');
+  pwPaintTimelineChrome();
   pwPaintPlayhead(0);
+}
+
+/**
+ * Pathways' own timeline is calm: neutral dots and no millisecond readout (its text is still filled, for
+ * the tooltip-free record and the smoke test). A Scenario replay (pw.external) keeps today's look.
+ */
+function pwPaintTimelineChrome() {
+  const bar = pwEl('timeline');
+  if (!bar) return;
+  const own = !pw.external && !!pw.pathway;
+  bar.classList.toggle('pw-calm', own);
+  bar.classList.toggle('pw-show-tiers', own && pw.showTiers);
 }
 
 /** One muted line attached to the timeline bar; pass '' to remove it. */
@@ -13941,7 +14965,7 @@ function pwSelect(id) {
   // One steady view for the whole moment: the camera does not fly around between steps, and the idle
   // drift stops so the lit regions stay where the reader found them.
   if (pw.app && pw.app.scene) {
-    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); } catch (err) { /* ignore */ }
+    try { if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(false); pw.app.scene.resetView(); hoverLabel(null); } catch (err) { /* ignore */ }
   }
   pwGoTo(0, { pulse: false, force: true });
 }
@@ -14051,6 +15075,15 @@ function pwExplainStep() {
     : `${i > 0 ? '<button class="text-btn" type="button" id="pw-back">‹ Back</button>' : ''}
        <button class="text-btn primary pw-next" type="button" id="pw-next">Next step ›</button>`;
 
+  // parts switched off in Atlas stay named on the card with their undo, even with the panel folded
+  const off = pwLesionSet() ? pwLesionSet().size : 0;
+  const offLine = off && !pw.external
+    ? `<p class="pw-lesion-line">${off} switched off in Atlas · <button class="link-btn pw-lesion-card-reset" type="button">Switch back on</button></p>`
+    : '';
+  // the card is redrawn on every step: a keyboard reader's focus moves to the button that does the same job
+  const ae = document.activeElement;
+  const hadFocus = ae && ae.id && pwEl('explain-panel') && pwEl('explain-panel').contains(ae) ? ae.id : '';
+
   explain({
     title,
     badge: brokenIds.length ? 'Switched off in Atlas' : tier.label,
@@ -14062,6 +15095,7 @@ function pwExplainStep() {
       ${timingHtml}
       ${pwMeasureHtml(p)}
       ${caveatPlain}
+      ${offLine}
       <div class="explain-actions">${actions}</div>
       <details class="more">
         <summary>More: the science words</summary>
@@ -14079,6 +15113,11 @@ function pwExplainStep() {
       </details>`,
   });
   pwWireCard();
+  if (hadFocus) pwFocus(pwEl(hadFocus) || pwEl(last ? 'pw-again' : 'pw-next'));
+}
+
+function pwFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
 }
 
 /** The Back / Next / Start again buttons live in the Explain card, which is re-rendered on every step. */
@@ -14088,6 +15127,8 @@ function pwWireCard() {
   const next = pwEl('pw-next'); if (next) next.addEventListener('click', () => { stop(); pwStepBy(1); });
   const again = pwEl('pw-again'); if (again) again.addEventListener('click', () => { stop(); pwGoTo(0, { pulse: false, force: true }); });
   const other = pwEl('pw-other'); if (other) other.addEventListener('click', () => pwHome());
+  const off = document.querySelector('#explain-body .pw-lesion-card-reset');
+  if (off) off.addEventListener('click', () => { pwResetLesions(); pwFocus(pwEl('pw-next') || pwEl('pw-again')); });
 }
 
 /** Back to the list of moments: nothing selected, the idle card, the brain at rest. */
@@ -14097,7 +15138,6 @@ function pwHome() {
   pw.index = 0;
   if (pw.app && pw.app.scene) {
     pw.app.scene.clearHighlights();
-    if (pw.app.scene.setIdleRotate) pw.app.scene.setIdleRotate(true);
   }
   showTimeline(false);
   pwBuildTimeline();
@@ -14135,11 +15175,12 @@ function pwFrameStep(step) {
   try {
     const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
     if (under.length === step.region_ids.length) {
-      if (pw.under !== under[0] && sc.flyTo) sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' });
+      if (pw.under !== under[0] && sc.flyTo) { sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
       pw.under = under[0];
     } else if (pw.under) {
       pw.under = null;
       if (sc.resetView) sc.resetView();
+      hoverLabel(null);   // the camera moved under the pointer: a name left from before would point at the wrong part
     }
   } catch (err) { /* framing is a nicety; a missing region must never break a step */ }
 }
@@ -14159,31 +15200,36 @@ function pwTogglePlay() {
   pwSyncTransport();
 }
 
+/** The one moment the opening card offers; every other moment is one link away. */
+const PW_FIRST = 'recognize_face';
+
 function pwIntro() {
-  // On phones the list lives behind ☰, so the card carries the eight moments itself (hidden on desktop).
-  const picks = PATHWAYS.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
+  // One moment and one button. The other seven sit behind one quiet link: on desktop it opens the folded
+  // panel; on phones (where the panel would cover the brain) it unfolds them as chips on the card.
+  const others = PATHWAYS.filter((p) => p.id !== PW_FIRST);
+  const picks = others.map((p) => `<button class="text-btn pw-pick" type="button" data-pw="${pwEsc(p.id)}">${pwEsc(p.title)}</button>`).join('');
+  const more = `All moments (${others.length} more)`;
   explain({
-    title: 'Watch a moment, step by step',
+    title: 'Watch your brain recognise a friend',
     html: `
-      <p class="pw-lede">Pick an everyday moment. Each step lights up one part of the brain and says, in plain
-      words, what it does. You move on when you are ready.</p>
-      <div class="pw-picks">${picks}</div>
-      <div class="note pw-caveat">Teaching sequences, not recordings. A lit area is a major hub, not the whole
-      story, and the times are rough averages.</div>
-      <details class="more">
-        <summary>More: badges, keys, and links to other modes</summary>
-        <p><span class="badge ok">Measured in people</span> a recording in people backs the area and roughly
-        the timing.</p>
-        <p><span class="badge mid">Mostly animal studies</span> the main support is monkey or rodent work, and
-        the human number is inferred from it.</p>
-        <p><span class="badge low">Educated guess</span> the step is real but its timing is extrapolated, or
-        the whole sequence is order only.</p>
-        <p class="muted">Keys: <span class="mono">←</span> <span class="mono">→</span> step ·
-        <span class="mono">space</span> plays the steps by themselves, at reading pace.</p>
-        <p class="muted">Switch an area off in Atlas and the steps that use it are marked here. Move the
-        Neurons sliders and the step timings shift with them (direction only). Two of the eight are far too
-        slow for milliseconds and are marked as order only.</p>
-      </details>`,
+      <p class="pw-lede">You glance across a room and know a face in under half a second. Press Start to see
+      which parts join in.</p>
+      <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">Start</button></div>
+      <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>${more}</button>${uiPanelHintHtml('pathways')}</div>
+      <button class="link-btn pw-all-chips only-narrow" type="button" aria-expanded="false" aria-controls="pw-picks">${more}</button>
+      <div class="pw-picks" id="pw-picks">${picks}</div>`,
+  });
+  const start = pwEl('pw-start');
+  // Start redraws the card: focus goes on to the step's Next, not back to the page
+  if (start) start.addEventListener('click', () => { pwSelect(PW_FIRST); pwFocus(pwEl('pw-next')); });
+  const chips = document.querySelector('#explain-body .pw-all-chips');
+  if (chips) chips.addEventListener('click', () => {
+    const box = pwEl('pw-picks');
+    const open = !box.classList.contains('open');
+    box.classList.toggle('open', open);
+    chips.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // the card grows while the chips are open (20-pathways.css), so its title and sentence stay in view
+    if (open && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
   });
   document.querySelectorAll('#explain-body .pw-pick').forEach((b) => b.addEventListener('click', () => pwSelect(b.dataset.pw)));
 }
@@ -14219,7 +15265,8 @@ function pwWireTimeline() {
  * its own result card). Driving it needs `PathwaysMode.update(dt, app)` to be called each frame.
  *
  * @param {object} pathwayLike {title, scenario_sentence?, steps[{region_ids[], approx_ms|null, what_happens, why_it_matters}], accuracy_caveats?}
- * @param {object} opts {app, onStep}
+ * @param {object} opts {app, onStep, color, autoplay}: autoplay (default true) starts the reading-paced
+ *   clock; autoplay:false opens step 1, lit, and waits for the caller's Next
  * @returns {object|null} the transient pathway actually played, or null if it had no usable steps
  */
 function pwPlayExternal(pathwayLike, opts = {}) {
@@ -14258,7 +15305,7 @@ function pwPlayExternal(pathwayLike, opts = {}) {
   };
   pw.index = 0;
   pw.elapsed = 0;
-  pw.playing = true;
+  pw.playing = opts.autoplay !== false;
   showTimeline(true);
   pwWireTimeline();
   pwBuildTimeline();
@@ -14284,6 +15331,7 @@ function pwStopExternal() {
   const track = pwEl('timeline-track');
   if (track) track.innerHTML = '';
   pw.marks = []; pw.pos = []; pw.playhead = null; pw.fill = null;
+  pwPaintTimelineChrome();
   if (pw.app && pw.app.scene) pw.app.scene.clearHighlights();
 }
 
@@ -14329,6 +15377,8 @@ const PathwaysMode = {
     const track = pwEl('timeline-track');
     if (track) track.innerHTML = '';
     pw.marks = []; pw.pos = []; pw.playhead = null; pw.fill = null;
+    const bar = pwEl('timeline');
+    if (bar) bar.classList.remove('pw-calm', 'pw-show-tiers');
     if (app && app.scene) app.scene.clearHighlights();
   },
 
@@ -14359,7 +15409,8 @@ const PathwaysMode = {
 
   onHover(id, app, pos) {
     const r = id ? pwRegion(id) : null;
-    hoverLabel(r ? (PLX_PLAIN_NAMES[id] ? PLX_PLAIN_NAMES[id] + ' · ' + r.name : r.name) : null, pos);
+    // Plain name only (the science names sit under the card's "More"); a part with no plain name keeps its own.
+    hoverLabel(r ? (PLX_PLAIN_NAMES[id] || r.name) : null, pos);
   },
 
   onKey(e) {
@@ -20317,7 +21368,6 @@ function scRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Scenario: a moment</div>
-    <div class="panel-sub">Describe a moment. See which brain areas join in, second by second.</div>
     <textarea id="sc-input" class="search sc-input" rows="3" maxlength="${SC_MAX_INPUT}"
       aria-label="Describe a moment"
       placeholder="e.g. I walked into the exam and my mind went blank."></textarea>
@@ -20560,7 +21610,7 @@ function scShowResult(result, note) {
       ${sc.lastText ? `<p class="sc-quote">${scEsc(sc.lastText)}</p>` : ''}
       ${scLesionNoteHtml(result)}
       ${scStepsHtml(result)}
-      <div class="explain-actions">
+      <div class="explain-actions" id="sc-replay-row">
         <button class="text-btn primary" id="sc-replay" type="button">Play it on the brain</button>
       </div>
       <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators))}</p>
@@ -20586,7 +21636,15 @@ function scShowResult(result, note) {
     askSetContext({ label: result.title || 'This scenario', records: [askScenarioRecord(result)].filter(Boolean) });
   }
 
-  scOn(scEl('sc-replay'), 'click', scReplay);
+  // the row is re-drawn on every step, so its buttons are delegated
+  scOn(scEl('sc-replay-row'), 'click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'sc-replay') scReplay(false);
+    else if (b.id === 'sc-step-next') scStep(1);
+    else if (b.id === 'sc-step-back') scStep(-1);
+    else if (b.id === 'sc-autoplay') scReplay(true);
+  });
   scOn(scEl('sc-neurons'), 'click', scToNeurons);
   // Only the open step shows its sentence, so the list stays a list; clicking another one opens it.
   const list = scEl('sc-steps');
@@ -20628,7 +21686,8 @@ function scIntro() {
     html: `
       <p class="pw-lede">Type a moment, or pick an example. You get the parts of the brain that join in, in
       order, and can play them on the brain at your own pace.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Type a moment or pick an example</button>
+      <button class="text-btn primary" type="button" data-open-panel>Type a moment or pick an example</button>
+      ${uiPanelHintHtml('scenario')}
       <div class="note">Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
       moments; with your own key, an AI writes one for your words.</div>
       ${scFold('How each engine works', `
@@ -20648,20 +21707,54 @@ function scMarkStep(i) {
   });
 }
 
+/**
+ * While the replay is on the brain, the card's action row says where it is and moves only when the
+ * reader presses Next. Playing by itself is offered once the last step is reached.
+ */
+function scReplayRow(i, n) {
+  const row = scEl('sc-replay-row');
+  if (!row) return;
+  const last = i >= n - 1;
+  // the row is rebuilt, so a keyboard reader's focus is handed to the button that now does the same job
+  const had = typeof document !== 'undefined' && row.contains && document.activeElement && row.contains(document.activeElement)
+    ? document.activeElement.id : '';
+  row.innerHTML = `<span class="muted">Step ${i + 1} of ${n}</span>
+    ${i > 0 ? '<button class="text-btn" id="sc-step-back" type="button">‹ Back</button>' : ''}
+    ${last
+    ? '<button class="text-btn" id="sc-autoplay" type="button">Watch it play by itself</button>'
+    : '<button class="text-btn primary" id="sc-step-next" type="button">Next ›</button>'}`;
+  if (had) {
+    const to = scEl(had) || scEl(last ? 'sc-autoplay' : 'sc-step-next');
+    if (to) { try { to.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+  }
+  // on a phone the list can push the row below the card's edge: keep Next in view
+  if (uiNarrow() && typeof row.scrollIntoView === 'function') { try { row.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browser */ } }
+}
+
+/** Back / Next on the replay: the same route the arrow keys take into the borrowed Pathways engine. */
+function scStep(delta) {
+  if (!sc.replaying) return;
+  PathwaysMode.onKey({ key: delta > 0 ? 'ArrowRight' : 'ArrowLeft' }, sc.app);
+}
+
 /* ---------- actions ---------- */
 
-function scReplay() {
+/**
+ * Show the result on the brain. By default it opens on step 1, lit, and waits for Next; autoplay
+ * (offered on the last step as "Watch it play by itself") runs the same reading-paced clock as Pathways.
+ */
+function scReplay(autoplay) {
   if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast('Nothing to replay yet.'); return; }
+  const onStep = (i, step, p) => { scMarkStep(i); scReplayRow(i, p && p.steps ? p.steps.length : 1); };
   const played = pwPlayExternal({
     id: 'scenario-run',
     title: sc.result.title,
     scenario_sentence: sc.lastText,
     steps: sc.result.steps,
     accuracy_caveats: SC_CAVEATS,
-  }, { app: sc.app, onStep: scMarkStep, color: SC_ACCENT });
+  }, { app: sc.app, onStep, color: SC_ACCENT, autoplay: autoplay === true });
   if (!played) { toast('This result has no usable steps to replay.'); return; }
   sc.replaying = true;
-  toast(played.timeline === 'ms' ? 'Playing step by step, slow enough to read.' : 'Playing step by step: order only, no timings claimed.');
 }
 
 function scToNeurons() {
@@ -20670,6 +21763,8 @@ function scToNeurons() {
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
   if (!pill) { toast('Neurons mode is not available.'); return; }
   pill.click();
+  // land on the sliders that are about to move (a hand-off, so the reader's own panel choice is not stored)
+  if (!uiNarrow()) setPanelCollapsed(false);
   setTimeout(() => {
     if (!nsApplyModulators(profile)) { toast('Neurons mode was not ready for the profile.'); return; }
     // The prediction has to be stated before the network is watched, or it is not a prediction.
@@ -20991,7 +22086,9 @@ function switchMode(id) {
   if (app.mode && app.mode.exit) app.mode.exit(app);
   app.scene.clearHighlights();
   app.mode = app.modes[id];
-  if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  // Nothing turns by itself: only Plasticity keeps the idle drift (the welcome card turns it on while it is up).
+  // Runs after the old mode's exit(), so it also overrides what that exit() left behind.
+  if (app.scene.setIdleRotate) app.scene.setIdleRotate(id === 'plasticity');
   // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would
   // otherwise crop the brain in the next mode. Modes that frame their own view fly from here in enter().
   app.scene.resetView({ ifMoved: true });

@@ -5,7 +5,7 @@ import { setPanelCollapsed, uiNarrow } from './panels.js';
 
 export const WELCOME_KEY = 'cg.welcome.v1';
 
-const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true };
+const wel = { app: null, switchMode: null, wired: false, panelWasOpen: true, turnedBefore: false };
 
 function welEl(id) { return document.getElementById(id); }
 
@@ -43,6 +43,13 @@ export function welcomeOpen() {
   const side = welEl('side-panel');
   wel.panelWasOpen = !!(side && !side.classList.contains('collapsed'));
   setPanelCollapsed(true);
+  // the brain turns slowly behind the card only; every mode but Plasticity stands still
+  const sc = wel.app && wel.app.scene;
+  wel.turnedBefore = !!(sc && sc.idleRotate);
+  // …unless the system asks for less motion
+  let still = false;
+  try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { /* old browser */ }
+  if (sc && sc.setIdleRotate && !still) sc.setIdleRotate(true);
   w.hidden = false;
   welEl('app').classList.add('welcome-on');
   const first = welEl('welcome-watch');
@@ -59,6 +66,10 @@ export function welcomeClose(restorePanel = true) {
   w.hidden = true;
   welEl('app').classList.remove('welcome-on');
   welRemember();
+  const sc = wel.app && wel.app.scene;
+  // Plasticity gets back exactly what it had; every other mode stands still
+  const turn = !!(wel.app && wel.app.mode && wel.app.mode.id === 'plasticity' && wel.turnedBefore);
+  if (sc && sc.setIdleRotate && sc.idleRotate !== turn) sc.setIdleRotate(turn);
   // give the side panel back on wide screens (it was folded away so the card stands alone)
   if (restorePanel !== false && !uiNarrow() && wel.panelWasOpen) setPanelCollapsed(false);
   const stage = welEl('stage');

@@ -116,6 +116,7 @@ select { background: rgba(255,255,255,0.06); color: var(--ink); border: 1px soli
 #side-panel-body h3:first-child { margin-top: 0; }
 .panel-title { font-size: var(--fs-lg); margin-bottom: 4px; padding-right: 36px; }
 .panel-sub { color: var(--ink-3); font-size: var(--fs-sm); margin-bottom: var(--sp-4); }
+.panel-hint { margin: 2px 0 6px; color: var(--ink-3); font-size: var(--fs-xs); }   /* one-time line under a card's panel link */
 
 /* one quiet disclosure style, used by every mode for "More", "Advanced", "How it works" */
 details.more { margin: var(--sp-3) 0 0; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
@@ -134,10 +135,14 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
   position: absolute; right: 12px; bottom: 14px; width: var(--explain-w); max-height: 50vh;
   padding: 18px var(--sp-5) 18px; overflow-y: auto; z-index: 15; box-sizing: border-box;
 }
-.explain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* the badge (often an honesty line) is never cut: only the kicker takes the ellipsis, and if both still
+   do not fit, the badge moves to its own line */
+.explain-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.explain-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; max-width: 100%; }
 #explain-ask { padding: 3px 10px; font-size: var(--fs-xs); }
-.explain-kicker { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.explain-kicker { font-size: var(--fs-xs); color: var(--accent); font-weight: 600; min-width: 0; flex: 1 1 8em;
+  /* one line, sentence case; a long line ends in an ellipsis instead of pushing the badge away */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
 #explain-title { font-family: var(--display); font-weight: 300; font-size: var(--fs-xl); letter-spacing: 0; line-height: 1.15; margin-bottom: 8px; text-wrap: balance; }
 #explain-body { color: var(--ink-2); font-size: var(--fs-md); max-width: 62ch; }
 #explain-body ul { padding-left: 18px; margin: 6px 0 10px; }
@@ -226,7 +231,8 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 
 /* ---- misc ---- */
 #hover-label { position: fixed; z-index: 25; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: rgba(10,11,15,0.85); border: 1px solid var(--line); font-size: 12px; color: var(--ink); transform: translate(12px, -50%); }
-/* the honesty line is on screen in every mode: it sits in the gap between the side panel and the Explain card */
+/* the honesty line is on screen in every mode: it sits in the gap between the side panel and the Explain card.
+   It keeps this place when the panel is folded, so it stays centred under the brain and the timeline. */
 #disclaimer { position: absolute; bottom: 14px; left: calc(var(--panel-w) + 24px); right: calc(var(--explain-w) + 24px); text-align: center; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; z-index: 14; pointer-events: none; }
 #app[data-mode="plasticity"] #disclaimer { left: 12px; right: 12px; }
 #toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 999px; background: rgba(20,22,30,0.92); border: 1px solid var(--line); font-size: var(--fs-sm); max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; }

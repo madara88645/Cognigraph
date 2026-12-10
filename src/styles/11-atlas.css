@@ -51,3 +51,16 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .list-item:not(.active):not(:hover) .atlas-sci { visibility: hidden; }
 .list-item.atlas-lesioned .atlas-sci { opacity: .6; }
 #explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }
+
+/* "N switched off · Switch all back on" on every Atlas card while anything is off */
+.atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* opening card: how to move the brain, one quiet line */
+.atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
+/* region card: the part's own colour as a small swatch before the science name */
+.atlas-swatch {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px;
+  background: var(--dot); vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
+}
+/* the honesty line under the science name, on every region card */
+.atlas-simplified { margin: -4px 0 8px; font-size: var(--fs-xs); color: var(--ink-3); }
