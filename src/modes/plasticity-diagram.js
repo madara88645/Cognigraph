@@ -18,7 +18,12 @@ const PLD_GREY = [107, 115, 144];    // switched off / blocked
 const PLD_WAS = '#e4e7f2';           // the dashed outline of an earlier strength
 const PLD_HEX = { acc: 0xec8fd0, slate: 0x9aa9e6, muted: 0x8a8ea6, off: 0x6a6e78, warm: 0xffc37a, cool: 0x7aa7ff };
 const PLD_WORD_COL = { up: '#ffd9a0', down: '#b8c0dc', none: '#9ba3b8', off: '#9ba3b8' };
-const PLD_T = Object.freeze({ lift: 1.4, drop: 1.2, fade: 0.3, glide: 0.6, leave: 0.25, enterA: 0.2, enterB: 0.55, lineA: 0.6, lineB: 0.9, reduced: 0.2, whatIf: 1.6, whatIfReduced: 0.4 });
+// Seconds. out / back: the extraction film one way and the other (the same film, backwards at twice
+// the speed; plasticity-stage.js has the beats). fade: its reduced-motion cross-fade. Between pages, an
+// area that stays glides (glide); one that leaves sinks back toward its place in the brain (leave), one
+// that joins comes out of it (enter, a small echo of the extraction); a new link draws itself once both
+// ends have landed (lineA..lineB). sigFrom: when a page's signal starts travelling.
+const PLD_T = Object.freeze({ out: 3.6, back: 1.8, fade: 0.3, glide: 0.9, leave: 0.75, enter: 1.05, enterDelay: 0.12, lineA: 0.75, lineB: 1.2, sigFrom: 0.6, reduced: 0.2, whatIf: 1.6, whatIfReduced: 0.4 });
 const PLD_NARROW = 760;
 const PLD_CAPTION = {
   piece: 'Simplified model: only the part this step is about. Shapes are not to scale; the real brain involves many more areas.',
@@ -32,13 +37,12 @@ const pld = {
   svg: null, gLinks: null, gNodes: null, gWords: null, gDots: null, meter: null,
   legend: null, cap: null, wasKey: null, wasLabel: null, band: null, map: null, mapSvg: null, mapLabel: null, mapKey: '',
   shown: false,       // on screen (also while lifting out or dropping back)
-  tr: null,           // {kind:'lift'|'drop'|'in'|'out', t, dur, pts: {id:{x,y}|null}, done}
+  film: null,         // {kind:'film'|'fade', p (0 brain .. 1 stage), dir (+1 out, -1 back), done, doneBack}
   clock: 0, t0: -99,  // retarget time (the diagram's own glide only; page timing comes from plas.pt)
   nodes: new Map(), links: new Map(),
   lay: null, layKey: '', layBand: '', layScen: null, layView: '',
   reserve: { key: '', h: 0 },
   widths: new Map(),
-  canvasOp: 1,
   listeners: [],
 };
 
@@ -131,39 +135,23 @@ function pldEnsureDom() {
 export function pldIsOn() { return pld.shown; }
 /** True while the stage is up: it renders the frame itself (the brain too, under a lift or a drop). */
 export function pldSceneHidden() { return pld.shown && plsIsOpen(); }
-/** True while the reader's "Brain" press is still flying the circles back. */
-export function pldDropping() { return !!(pld.tr && (pld.tr.kind === 'drop' || pld.tr.kind === 'out')); }
+/** True while the reader's "Brain" press is still taking the areas back into the brain. */
+export function pldDropping() { return !!(pld.film && pld.film.dir < 0); }
 
-function pldStage() { return typeof document !== 'undefined' ? document.getElementById('stage') : null; }
 function pldAppEl() { return typeof document !== 'undefined' ? document.getElementById('app') : null; }
 
-// The canvas stays visible: the 3D stage is drawn on it (the brain fades under the stage's backdrop).
-function pldSetCanvas(op) { pld.canvasOp = op; }
-
-function pldProject(id) {
-  const ctx = pld.ctx;
-  const sc = ctx && ctx.app && ctx.app.scene;
-  if (!sc || !sc.centroid || !sc.camera || typeof window === 'undefined') return null;
-  try {
-    if (sc.regionIds && sc.regionIds.indexOf(id) < 0) return null;
-    const p = sc.centroid(id);   // the same point the 3D links and tags use
-    if (!p || !p.clone) return null;
-    sc.camera.updateMatrixWorld && sc.camera.updateMatrixWorld();
-    const v = p.clone().project(sc.camera);
-    if (!(v.z <= 1) || !Number.isFinite(v.x) || !Number.isFinite(v.y)) return null;
-    const x = (v.x + 1) / 2 * window.innerWidth, y = (1 - v.y) / 2 * window.innerHeight;
-    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return null;
-    return { x, y };
-  } catch (err) { return null; }
-}
-
 /**
- * Bring the diagram in. animate: the reader pressed Diagram (lift-out, or a cross-fade with reduced
- * motion); otherwise it simply appears (a story opened with Diagram already chosen).
+ * Bring the diagram in. animate: the reader pressed Diagram (the extraction film, or a cross-fade with
+ * reduced motion); otherwise it simply appears (a story opened with Diagram already chosen). Pressed
+ * while the film is running back, it turns the film round from where it is: no jump.
  */
 export function pldShow(animate, done) {
   if (!pld.ctx) return;
-  if (pld.tr) pldFinishTr();
+  if (pld.shown) {
+    if (pld.film && pld.film.dir < 0) { pld.film.dir = 1; pld.film.done = done; pld.film.doneBack = null; }
+    else if (!pld.film && done) done();
+    return;
+  }
   pldEnsureDom();
   if (!pld.svg) return;
   const ctx = pld.ctx;
@@ -178,42 +166,39 @@ export function pldShow(animate, done) {
   pldSync(true);
   pldSettle();
   const reduced = !!ctx.plas.reduced;
-  if (animate && !reduced) {
-    const pts = {};
-    for (const id of pld.nodes.keys()) pts[id] = pldProject(id);
-    pld.tr = { kind: 'lift', t: 0, dur: PLD_T.lift, pts, done };
-  } else if (animate) pld.tr = { kind: 'in', t: 0, dur: PLD_T.fade, pts: {}, done };
+  if (animate) pld.film = { kind: reduced ? 'fade' : 'film', p: 0, dir: 1, done, doneBack: null };
   else {
-    pld.tr = null;
-    pldSetCanvas(0);
+    pld.film = null;
     if (done) done();
   }
   pldDraw();
 }
 
-/** Take the diagram away. animate: the reader pressed Brain (circles fly back, or a cross-fade). */
+/**
+ * Take the diagram away. animate: the reader pressed Brain (the film backwards, or a cross-fade).
+ * Pressed in the middle of the extraction, the film turns round from where it is.
+ */
 export function pldHide(animate, done) {
   if (!pld.shown) { if (done) done(); return; }
-  if (pld.tr) pldFinishTr();
   if (!animate) { pldClose(); if (done) done(); return; }
-  if (pld.ctx && pld.ctx.plas.reduced) { pld.tr = { kind: 'out', t: 0, dur: PLD_T.fade, pts: {}, done }; return; }
-  const pts = {};
-  for (const id of pld.nodes.keys()) pts[id] = pldProject(id);
-  pld.tr = { kind: 'drop', t: 0, dur: PLD_T.drop, pts, done };
+  if (pld.film) { pld.film.dir = -1; pld.film.done = null; pld.film.doneBack = done; return; }
+  const reduced = !!(pld.ctx && pld.ctx.plas.reduced);
+  pld.film = { kind: reduced ? 'fade' : 'film', p: 1, dir: -1, done: null, doneBack: done };
 }
 
-function pldFinishTr() {
-  const tr = pld.tr;
-  if (!tr) return;
-  pld.tr = null;
-  if (tr.kind === 'drop' || tr.kind === 'out') { pldClose(); if (tr.done) tr.done(); return; }
-  pldSetCanvas(0);
-  if (tr.done) tr.done();
+/** Move the film on by dt; at either end it stops (and at the brain end the diagram closes). */
+function pldFilmStep(dt) {
+  const fm = pld.film;
+  if (!fm) return;
+  const dur = fm.kind === 'fade' ? PLD_T.fade : (fm.dir > 0 ? PLD_T.out : PLD_T.back);
+  fm.p = plgClamp(fm.p + fm.dir * dt / dur, 0, 1);
+  if (fm.dir > 0 && fm.p >= 1) { pld.film = null; if (fm.done) fm.done(); }
+  else if (fm.dir < 0 && fm.p <= 0) { pldClose(); if (fm.doneBack) fm.doneBack(); }
 }
 
 /** Remove everything the diagram made and give the brain back (mode exit, "← Stories", or the end of the drop). */
 export function pldClose() {
-  pld.tr = null;
+  pld.film = null;
   pld.shown = false;
   for (const l of pld.listeners) l.el.removeEventListener(l.type, l.fn);
   pld.listeners.length = 0;
@@ -225,9 +210,6 @@ export function pldClose() {
   plsClose();
   pld.lay = null; pld.layKey = ''; pld.layBand = ''; pld.layScen = null; pld.layView = '';
   pld.reserve = { key: '', h: 0 };
-  const st = pldStage();
-  if (st && st.style) { st.style.opacity = ''; st.style.visibility = ''; }
-  pld.canvasOp = 1;
   const appEl = pldAppEl();
   if (appEl && appEl.classList) appEl.classList.remove('pld-on');
 }
@@ -323,11 +305,13 @@ function pldBuild(band) {
   const narrow = band.narrow;
   const box = { x: band.left, y: band.top, w: Math.max(80, band.right - band.left), h: Math.max(80, band.bottom - band.top) };
   // the specimens are bigger than the old circles: they are the picture
-  const r0 = narrow ? Math.round(plgClamp(0.11 * box.h, 26, 46)) : Math.round(plgClamp(0.19 * box.h, 40, 92));
+  // the specimens are the picture: on a desktop they and their spacing take about a quarter more room
+  // than the old circles did (colMax / rowMax), so the stage uses the free band instead of a strip of it
+  const r0 = narrow ? Math.round(plgClamp(0.12 * box.h, 28, 50)) : Math.round(plgClamp(0.235 * box.h, 48, 112));
   const fs = narrow ? 13 : 14, lineH = fs + 4, nameW = narrow ? 110 : 150;
   const anyOff = ids.some((id) => ctx.lesioned(id));
   const labelRoom = 8 + 2 * lineH + (anyOff ? 16 : 0);
-  const lay = plgLayout(ids, linkObjs, box, { r: r0, pad: narrow ? Math.max(r0, nameW / 2) + 8 : r0 + 90, labelRoom, labelW: nameW, narrow, rank, arcRoom: 12 });
+  const lay = plgLayout(ids, linkObjs, box, { r: r0, pad: narrow ? Math.max(r0, nameW / 2) + 8 : r0 + 90, labelRoom, labelW: nameW, narrow, rank, arcRoom: 12, colMax: narrow ? undefined : 440, rowMax: narrow ? undefined : 215 });
   const r = lay.r;
   const names = {}, wraps = {};
   for (const id of ids) {
@@ -388,13 +372,16 @@ function pldBuild(band) {
 function pldSync(force) {
   const ctx = pld.ctx, plas = ctx.plas;
   if (!plas.scen || !plas.sim) return;
+  // while the film runs back into the brain the picture stays as it is (the card behind it is already
+  // the Brain view's, a different height: re-fitting now would nudge the picture mid-flight)
+  if (!force && pld.film && pld.film.dir < 0) return;
   const band = pldBand();
   const bandKey = [band.left, band.right, band.top, band.bottom].map((v) => Math.round(v / 4)).join(',');
   const les = plgStoryIds(plas.scen).filter((id) => ctx.lesioned(id)).join(',');
   const key = [plas.view, plas.page, plas.dwhole ? 1 : 0, plas.scen.links.length, plas.pages.length, les, plas.whatIf ? 1 : 0, band.narrow ? 1 : 0].join('|');
   const sameStory = pld.layScen === plas.scen;
   if (!force && key === pld.layKey && bandKey === pld.layBand && sameStory) return;
-  const snap = force || (sameStory && key === pld.layKey) || !!pld.tr;
+  const snap = force || (sameStory && key === pld.layKey) || !!pld.film;
   const viewChanged = pld.layView !== plas.view;
   pld.band = band;
   plsFrameBand(band, window.innerWidth, window.innerHeight);
@@ -409,7 +396,7 @@ function pldNewNode(id) {
   const name = pldMk('text', { class: 'pld-name' }, g);
   const off = pldMk('text', { class: 'pld-offword' }, g);
   off.textContent = 'switched off';
-  return { id, g, circle, name, off, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false, nameKey: '' };
+  return { id, g, circle, name, off, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false, nameKey: '', away: 1, fAway: 1, nameIn: 0 };
 }
 
 function pldNewLink(k) {
@@ -428,15 +415,20 @@ function pldRetarget(snap, resetWidths) {
   const lay = pld.lay, plas = pld.ctx.plas;
   pld.t0 = snap ? pld.clock - 10 : pld.clock;
   const want = new Set(lay.ids);
-  for (const [id, n] of pld.nodes) if (!want.has(id)) { n.leaving = true; n.fop = n.op; if (snap) { n.g.remove(); pld.nodes.delete(id); } }
+  for (const [id, n] of pld.nodes) if (!want.has(id)) { n.leaving = true; n.entering = false; n.fop = n.op; n.fAway = n.away || 0; if (snap) { n.g.remove(); pld.nodes.delete(id); } }
   for (const id of lay.ids) {
     let n = pld.nodes.get(id);
     const p = lay.pos[id];
     const top = lay.pieceNodes.has(id) || lay.end ? 1 : 0.4;
-    if (!n) { n = pldNewNode(id); pld.nodes.set(id, n); n.x = p.x; n.y = p.y; n.fx = p.x; n.fy = p.y; n.op = 0; n.entering = true; }
-    else { n.fx = n.x; n.fy = n.y; n.entering = n.entering && n.op < 0.5; n.leaving = false; }
+    if (!n) { n = pldNewNode(id); pld.nodes.set(id, n); n.x = p.x; n.y = p.y; n.fx = p.x; n.fy = p.y; n.op = 0; n.entering = true; n.fAway = 1; }
+    else {
+      // one that was still on its way in or out comes (back) from wherever it is now
+      n.fx = n.x; n.fy = n.y; n.fAway = n.away || 0;
+      n.entering = plas.reduced ? (n.entering && n.op < 0.5) : n.fAway > 0.001;
+      n.leaving = false;
+    }
     n.fop = n.op; n.tx = p.x; n.ty = p.y; n.top = top;
-    if (snap) { n.x = n.tx; n.y = n.ty; n.op = top; n.entering = false; }
+    if (snap) { n.x = n.tx; n.y = n.ty; n.op = top; n.entering = false; n.away = n.fAway = 0; n.nameIn = 1; }
     pldNodeText(n);
   }
   const wantL = new Set(lay.ks);
@@ -464,7 +456,7 @@ function pldDropLink(k) {
 function pldSettle() {
   for (const [id, n] of pld.nodes) {
     if (n.leaving) { n.g.remove(); pld.nodes.delete(id); continue; }
-    n.x = n.tx; n.y = n.ty; n.op = n.top; n.entering = false;
+    n.x = n.tx; n.y = n.ty; n.op = n.top; n.entering = false; n.away = n.fAway = 0; n.nameIn = 1;
   }
   for (const [k, L] of pld.links) {
     if (L.leaving) { pldDropLink(k); continue; }
@@ -503,15 +495,11 @@ export function pldFrame(dt) {
   const plas = pld.ctx.plas;
   if (!plas.scen || !plas.sim) return;
   pld.clock += dt;
-  if (pld.tr) {
-    pld.tr.t += dt;
-    if (pld.tr.t >= pld.tr.dur) { pldFinishTr(); if (!pld.shown) return; }
-  }
+  if (pld.film) { pldFilmStep(dt); if (!pld.shown) return; }
   pldSync(false);
   pldDraw();
 }
 
-function pldTrU() { return pld.tr ? plgClamp(pld.tr.t / pld.tr.dur, 0, 1) : 1; }
 
 function pldDraw() {
   const ctx = pld.ctx, plas = ctx.plas, lay = pld.lay;
@@ -521,15 +509,14 @@ function pldDraw() {
   pldSet(pld.svg, 'width', W); pldSet(pld.svg, 'height', H);
   if (pld.band) plsFrameBand(pld.band, W, H);
   const R = !!plas.reduced;
-  const tr = pld.tr, u = pldTrU();
+  const fm = pld.film, P = fm ? fm.p : 1;
   const el = pld.clock - pld.t0;
-  // transition multipliers (the stage moves the 3D itself from tr.kind and u)
+  // the film's last beat: the words come once the bundles have drawn (the stage moves the 3D itself
+  // from the same P, so the two cannot drift apart). Backwards, they are the first thing to go.
   let mName = 1, mWord = 1, mChrome = 1, svgOp = 1;
-  if (tr && tr.kind === 'lift') { mName = plgWin(u, 0.74, 1); mWord = mName; mChrome = mName; }
-  else if (tr && tr.kind === 'drop') { mName = 1 - plgWin(u, 0, 0.25); mWord = mName; mChrome = mName; }
-  else if (tr && tr.kind === 'in') svgOp = plgLin(u, 0, 1);
-  else if (tr && tr.kind === 'out') svgOp = 1 - plgLin(u, 0, 1);
-  plsTransition(tr ? tr.kind : null, u);
+  if (fm && fm.kind === 'film') { mName = plgWin(P, 0.86, 1); mWord = plgWin(P, 0.9, 1); mChrome = plgWin(P, 0.84, 1); }
+  else if (fm) svgOp = P;
+  plsTransition(fm ? fm.kind : null, P);
   pld.svg.style.opacity = svgOp >= 0.999 ? '' : String(pldF(svgOp));
   pld.mName = mName; pld.mWord = mWord;
 
@@ -537,15 +524,33 @@ function pldDraw() {
   const bw = pld.band ? Math.max(1, (pld.band.right - pld.band.left) / 2) : 1;
   const bcx = pld.band ? (pld.band.left + pld.band.right) / 2 : 0;
   for (const [id, n] of pld.nodes) {
-    let op, x, y;
+    let op, x, y, away = 0, nameIn = 1;
     if (n.leaving) {
-      op = n.fop * (1 - plgLin(el, 0, R ? PLD_T.reduced : PLD_T.leave));
-      if (op <= 0.001) { n.g.remove(); pld.nodes.delete(id); continue; }
+      if (R) {
+        op = n.fop * (1 - plgLin(el, 0, PLD_T.reduced));
+        if (op <= 0.001) { n.g.remove(); pld.nodes.delete(id); continue; }
+      } else {
+        // it sinks back toward its place in the brain, gathering speed, and goes out there
+        const x0 = plgLin(el, 0, PLD_T.leave);
+        away = plgMix(n.fAway, 1, x0 * x0 * (3 - 2 * x0) * (0.4 + 0.6 * x0));
+        if (x0 >= 1) { n.g.remove(); pld.nodes.delete(id); continue; }
+        op = n.fop;
+      }
+      nameIn = 1 - plgLin(el, 0, 0.18);
       x = n.x; y = n.y;
     } else if (n.entering) {
-      op = n.top * (R ? plgLin(el, 0, PLD_T.reduced) : plgWin(el, PLD_T.enterA, PLD_T.enterB));
       x = n.tx; y = n.ty;
-      if (op >= n.top - 0.001 && el > PLD_T.enterB) n.entering = false;
+      if (R) {
+        op = n.top * plgLin(el, 0, PLD_T.reduced);
+        if (op >= n.top - 0.001) n.entering = false;
+      } else {
+        // it comes out of its place in the brain and slows into its spot (the stage adds the settle)
+        const x0 = plgLin(el, PLD_T.enterDelay, PLD_T.enterDelay + PLD_T.enter);
+        away = n.fAway * Math.pow(1 - x0, 3);
+        op = n.top;
+        nameIn = plgWin(x0, 0.7, 1);
+        if (x0 >= 1) n.entering = false;
+      }
     } else if (R) {
       const moved = Math.hypot(n.tx - n.fx, n.ty - n.fy) > 1;
       const p = plgLin(el, 0, PLD_T.reduced);
@@ -556,12 +561,15 @@ function pldDraw() {
       const p = plgWin(el, 0, PLD_T.glide);
       x = plgMix(n.fx, n.tx, p); y = plgMix(n.fy, n.ty, p);
       op = plgMix(n.fop, n.top, p);
+      // a name rides along only on a short glide; on a long one it steps aside and comes back on arrival
+      if (Math.hypot(n.tx - n.fx, n.ty - n.fy) > 40) { const q = plgLin(el, 0, PLD_T.glide); nameIn = q < 0.5 ? 1 - plgLin(q, 0, 0.15) : plgLin(q, 0.8, 1); }
     }
-    n.x = x; n.y = y; n.op = op;
-    // a shallow arc: the outer specimens float a little nearer than the middle one
-    const xr = (x - bcx) / bw;
-    const depth = 0.55 * xr * xr - 0.25;
-    plsNode(id, x, y, lay.r, plgClamp(op / Math.max(n.top, 0.01), 0, 1), n.top, ctx.lesioned(id), depth);
+    n.x = x; n.y = y; n.op = op; n.away = away; n.nameIn = nameIn;
+    // a shallow arc in depth: the outer specimens float nearer than the middle one, so turning the
+    // stage shows real parallax
+    const xr = plgClamp((x - bcx) / bw, -1.2, 1.2);
+    const depth = 0.9 * xr * xr - 0.35;
+    plsNode(id, x, y, lay.r, plgClamp(op / Math.max(n.top, 0.01), 0, 1), n.top, ctx.lesioned(id), depth, away);
   }
 
   // ---- links: the weight on screen comes from the model (before → after of this page)
@@ -582,8 +590,9 @@ function pldDraw() {
       op = L.fop * (1 - plgLin(el, 0, R ? PLD_T.reduced : PLD_T.leave));
       if (op <= 0.001) { pldDropLink(k); continue; }
     } else if (L.entering) {
-      op = L.top * (R ? plgLin(el, 0, PLD_T.reduced) : plgLin(el, PLD_T.lineA, PLD_T.lineB));
-      if (op >= L.top - 0.001) L.entering = false;
+      op = L.top * (R ? plgLin(el, 0, PLD_T.reduced) : plgLin(el, PLD_T.lineA, PLD_T.lineA + 0.15));
+      L.rev = R ? 1 : plgWin(el, PLD_T.lineA, PLD_T.lineB);
+      if (op >= L.top - 0.001 && L.rev >= 1) L.entering = false;
     } else op = plgMix(L.fop, L.top, R ? plgLin(el, 0, PLD_T.reduced) : plgWin(el, 0, PLD_T.glide));
     L.op = op;
     const piece = lay.pieceLinks.has(k) || end;
@@ -619,11 +628,11 @@ function pldDraw() {
     // one signal per link, once, while the page's signals run (none with reduced motion)
     let head = -1;
     const blocked = off || gated;
-    if (pg && piece && !blocked && !R && !tr && el >= PLD_T.glide && plas.begun && plas.pt >= PLD_T.glide && plas.pt < sig + 0.25) {
-      head = plgEase((plas.pt - PLD_T.glide) / (sig - PLD_T.glide)) * 1.12;
+    if (pg && piece && !blocked && !R && !pld.film && el >= PLD_T.sigFrom && plas.begun && plas.pt >= PLD_T.sigFrom && plas.pt < sig + 0.25) {
+      head = plgEase((plas.pt - PLD_T.sigFrom) / (sig - PLD_T.sigFrom)) * 1.12;
     }
-    // a link that just arrived grows along its length
-    const reveal = R ? 1 : plgWin(el, PLD_T.lineA - 0.1, PLD_T.lineB + 0.3);
+    // a link that just joined the step draws itself from source to target; the others stay drawn
+    const reveal = L.entering ? (L.rev == null ? 0 : L.rev) : 1;
     plsLink(k, { from: L.from, to: L.to, bend: L.bend, w, wb, sleeve, col, tint, tintCol, off, op: op * (piece ? 1 : 0.6), head, reveal });
     L.off = off; L.gated = gated; L.piece = piece;
   }
@@ -649,7 +658,7 @@ export function pldLate(dt) {
     const nh = (lay.wraps[id] || ['']).length * lay.lineH + 12;
     const yMax = pld.band ? Math.round(pld.band.bottom + 14 - nh) : a.y;
     pldSet(n.g, 'transform', `translate(${a.x} ${Math.min(a.y, yMax)})`);
-    const no = pldF(plgClamp(n.op / Math.max(n.top, 0.01), 0, 1) * (n.top >= 1 ? 1 : 0.55) * (pld.mName == null ? 1 : pld.mName));
+    const no = pldF(plgClamp(n.op / Math.max(n.top, 0.01), 0, 1) * (n.top >= 1 ? 1 : 0.55) * (pld.mName == null ? 1 : pld.mName) * (n.nameIn == null ? 1 : n.nameIn));
     pldSet(n.name, 'opacity', no);
     pldSet(n.off, 'opacity', no);
   }
@@ -700,7 +709,8 @@ function pldDrawChrome(m) {
   const wasOn = end || !!plas.learned;
   pld.wasKey.style.visibility = wasOn ? '' : 'hidden';
   const cr = pldRect(plas.card);
-  if (cr && cr.height > 0) {
+  // (held still while the film runs back: the card behind it is already the Brain view's)
+  if (cr && cr.height > 0 && !(pld.film && pld.film.dir < 0)) {
     // anchored to the TALLEST card of the story (pldBand), so it stays put from page to page
     const top = pld.band && Number.isFinite(pld.band.cardTop) ? Math.min(pld.band.cardTop, cr.top) : cr.top;
     pld.legend.style.bottom = Math.round(H - top + 8) + 'px';

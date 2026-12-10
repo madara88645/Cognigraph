@@ -36,23 +36,43 @@ const PLS_C = Object.freeze({
   signal: 0xfff1f8,
   sleeve: 0xe8ecf8,
   bgIn: 0x141622, bgOut: 0x040509, bgHaze: 0x1c1830,
-  whisper: 0x7f8fd0,
+  socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
 });
 const PLS_FOV = { wide: 30, narrow: 34 };
 const PLS_DIST = 9;                 // camera distance to the composition (world units)
 const PLS_ELEV = 15 * Math.PI / 180;
+const PLS_FH = [4.03, 0, 1.63];     // the brain view's home direction, flattened (the stage faces it)
 const PLS_STRANDS = { high: 26, reduced: 22, low: 12 };
 const PLS_SEGS = { high: 72, reduced: 56, low: 36 };
 const PLS_RING = { high: 7, reduced: 6, low: 5 };
 const PLS_EXPOSURE = 1.0;
 const PLS_TONE = 'neutral';
+// bloom: the brain view's own values at the first frame of the extraction, the stage's at rest, so
+// nothing pops when the film starts or lands (the brain is drawn through the same chain meanwhile)
 const PLS_BLOOM = { strength: 0.42, radius: 0.42, threshold: 0.9 };
+const PLS_BLOOM_BRAIN = { strength: 0.35, radius: 0.40, threshold: 0.85 };
+const PLS_SPEC_SCALE = { wide: 1.22, narrow: 1.08 };
 const PLS_HOME_BACK = { wait: 2.6, dur: 1.2 };
+/**
+ * The extraction, as one timeline P (0 = the brain view, 1 = the stage). The conductor moves P at
+ * 1/3.6 per second out and 1/1.8 back, so every beat below is a window of P and the film can stop
+ * or turn round at any frame without a jump. Seconds out = P * 3.6.
+ *   where   0.00-0.22  the step's areas light up in place; the brain dims a little around them
+ *   release 0.15-0.42  each area comes loose along its own outward line (staggered), turning its face
+ *   clear   0.18-0.87  the camera glides back to the stage view and the areas travel with it, on the
+ *                      same curve (so none ever rushes at the lens); the brain recedes and dissolves
+ *   settle  0.60-0.87  the areas arrive with a small damped overshoot; light pools fade in under them
+ *   draw    0.84-0.96  the fibre bundles draw themselves from source to target (the words follow)
+ */
+const PLS_FILM = Object.freeze({
+  visA: 0.02, visB: 0.16, stagger: 0.035, relA: 0.15, relLen: 0.2,
+  camA: 0.18, camB: 0.8, veil: [0.04, 0.22, 0.34, 0.72], veilDim: 0.32, fibre: [0.84, 0.96], glow: 0.9,
+});
 
 const pls = {
   sc: null, on: false,
   scene: null, cam: null, controls: null, root: null,
-  bg: null, whisper: null, lights: null,
+  bg: null, lights: null, env: null,
   specs: new Map(), links: new Map(), shapes: new Map(),
   owned: [],                // geometries/materials/textures this file made
   tmpl: null, tmplKey: '',  // shared strand + sleeve templates
@@ -60,8 +80,9 @@ const pls = {
   composer: null, bloom: null, bloomRamp: 0,
   frame: null,              // {C, R, U, F, Y, D, fov, s, ox, oy, W, H, band}
   bandKey: '',
-  tr: null,                 // {kind, u}
-  start: null,              // main camera at the start of the lift {pos, target, fov}
+  film: null,               // {kind: 'film' | 'fade', P, end (stage camera pose the film lands on)}
+  nodeN: 0,                 // order of plsNode calls this frame (the release is staggered by it)
+  brainCam: null,           // the brain camera's own pose, saved while the film borrows it
   stamp: 0,
   time: 0,
   reduced: false,
@@ -161,7 +182,7 @@ void main() {
   c = mix(c, uTintCol * (0.55 + 0.75 * dif), uTint * 0.6);
   float d = vA.x - (uHead - vA.z * 0.07);
   float g = smoothstep(0.085, 0.0, abs(d)) + (d < 0.0 ? exp(d * 14.0) * 0.32 : 0.0);
-  c += uSigCol * g * uSig * 2.6;
+  c += uSigCol * g * uSig * 1.35;
   gl_FragColor = vec4(c, uOp);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -201,8 +222,9 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-// the faint silhouette of the whole brain, far behind: edges only, additive
-const PLS_WHISPER_VS = `
+// the "socket": for a moment, the place an area came out of keeps its glowing outline (edges only,
+// additive), so the eye keeps the link between the place in the head and the piece on the stage
+const PLS_SOCKET_VS = `
 varying vec3 vN; varying vec3 vV;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -210,12 +232,12 @@ void main() {
   vV = normalize(cameraPosition - wp.xyz);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
-const PLS_WHISPER_FS = `
+const PLS_SOCKET_FS = `
 uniform vec3 uCol; uniform float uA;
 varying vec3 vN; varying vec3 vV;
 void main() {
-  float e = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 5.0);
-  gl_FragColor = vec4(uCol * e * uA, 1.0);
+  float e = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
+  gl_FragColor = vec4(uCol * (0.12 + e) * uA, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -245,7 +267,7 @@ export function plsOpen(sc, opts = {}) {
     a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(),
     e: new THREE.Vector3(), f: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Quaternion(),
     pos: new THREE.Vector3(), tgt: new THREE.Vector3(), sph: new THREE.Spherical(), sph2: new THREE.Spherical(),
-    size: new THREE.Vector2(),
+    size: new THREE.Vector2(), white: new THREE.Color(0xfff3f8),
   };
   const scene = new THREE.Scene();
   pls.scene = scene;
@@ -279,7 +301,6 @@ export function plsOpen(sc, opts = {}) {
   pls.lights = { key, rim, rim2, keyDir: new THREE.Vector3(), rimDir: new THREE.Vector3() };
 
   pls.glowTex = plsOwn(plsMakeGlowTexture());
-  plsMakeWhisper();
 
   // drag to turn: our own controls on the same canvas; the brain's are off while we are up
   const canvas = sc.renderer.domElement;
@@ -291,10 +312,10 @@ export function plsOpen(sc, opts = {}) {
   plsOn(ctl, 'start', () => { pls.drag.active = true; pls.drag.back = null; });
   plsOn(ctl, 'end', () => { pls.drag.active = false; pls.drag.idle = 0; });
   plsOn(canvas, 'dblclick', () => plsResetView());
-  plsOn(canvas, 'webglcontextlost', () => { pls.lost = true; plsDropComposer(); });
-  plsOn(canvas, 'webglcontextrestored', () => { pls.lost = false; });
+  plsOn(canvas, 'webglcontextlost', () => { pls.lost = true; plsDropComposer(); plsDropEnv(); });
+  plsOn(canvas, 'webglcontextrestored', () => { pls.lost = false; plsDropComposer(); plsDropEnv(); });
   pls.drag = { active: false, idle: 99, back: null };
-  pls.frame = null; pls.bandKey = ''; pls.tr = null; pls.time = 0; pls.bloomRamp = 0;
+  pls.frame = null; pls.bandKey = ''; pls.film = null; pls.time = 0; pls.bloomRamp = 0; pls.brainCam = null;
 }
 
 export function plsIsOpen() { return pls.on; }
@@ -303,11 +324,13 @@ export function plsIsOpen() { return pls.on; }
 export function plsClose() {
   if (!pls.on) return;
   const sc = pls.sc;
+  plsBrainCamRestore();
   for (const l of pls.listeners) l.el.removeEventListener(l.type, l.fn, l.opt);
   pls.listeners.length = 0;
   if (pls.controls) { pls.controls.dispose(); pls.controls = null; }
   if (sc && sc.controls) sc.controls.enabled = true;
   plsDropComposer();
+  plsDropEnv();
   for (const [, s] of pls.specs) plsDropSpec(s);
   pls.specs.clear();
   for (const [, L] of pls.links) plsDropLink(L);
@@ -318,8 +341,8 @@ export function plsClose() {
   for (const x of pls.owned) { try { x.dispose(); } catch (err) { /* already gone */ } }
   pls.owned.length = 0;
   if (pls.scene) pls.scene.clear();
-  pls.scene = pls.cam = pls.root = pls.bg = pls.whisper = pls.lights = pls.glowTex = pls.tmplPool = null;
-  pls.frame = null; pls.tr = null; pls.start = null; pls.on = false; pls.sc = null;
+  pls.scene = pls.cam = pls.root = pls.bg = pls.lights = pls.glowTex = pls.tmplPool = null;
+  pls.frame = null; pls.film = null; pls.on = false; pls.sc = null;
 }
 
 function plsDropComposer() {
@@ -347,28 +370,43 @@ function plsMakeGlowTexture() {
   return t;
 }
 
-/** The brain's own hemispheres, shared geometry (never disposed here), drawn as a faint edge-lit ghost. */
-function plsMakeWhisper() {
-  const b = pls.sc.brain;
-  if (!b || !b.hemispheres) return;
-  const mat = plsOwn(new THREE.ShaderMaterial({
-    vertexShader: PLS_WHISPER_VS, fragmentShader: PLS_WHISPER_FS,
-    uniforms: { uCol: { value: new THREE.Color(PLS_C.whisper) }, uA: { value: 0 } },
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-  }));
-  const g = new THREE.Group();
-  for (const h of b.hemispheres) {
-    if (!h.mesh || !h.mesh.geometry) continue;
-    h.mesh.updateWorldMatrix(true, false);
-    const m = new THREE.Mesh(h.mesh.geometry, mat);
-    m.matrixAutoUpdate = false;
-    m.matrix.copy(h.mesh.matrixWorld);
-    m.renderOrder = -900;
-    m.frustumCulled = false;
-    g.add(m);
-  }
-  pls.whisper = g;
-  pls.scene.add(g);
+function plsDropEnv() {
+  if (pls.env) { try { pls.env.dispose(); } catch (err) { /* dead context */ } pls.env = null; }
+}
+
+/**
+ * A soft studio for the specimens' reflections (made once per show, on the GPU, no download): a big
+ * round softbox high on the key side, a tall strip on the other side, a warm-pink rim strip behind and
+ * a dim floor. Broad, soft-edged sources give milk glass long gentle highlights instead of the hard
+ * little squares a room map or a lamp leaves. Placed in the stage's own frame (it never turns).
+ */
+function plsStudio(renderer) {
+  const env = new THREE.Scene();
+  const parts = [];
+  const Y = new THREE.Vector3(0, 1, 0);
+  const Fh = new THREE.Vector3(PLS_FH[0], PLS_FH[1], PLS_FH[2]).normalize();
+  const R = new THREE.Vector3().crossVectors(Y, Fh).normalize();
+  const at = (r, y, f) => new THREE.Vector3().addScaledVector(R, r).addScaledVector(Y, y).addScaledVector(Fh, f);
+  const add = (geo, hex, k, p) => {
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.copy(p); mesh.lookAt(0, 0, 0);
+    env.add(mesh); parts.push(geo, m);
+  };
+  const shell = new THREE.SphereGeometry(30, 32, 16);
+  const shellMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x0b0c14), side: THREE.BackSide });
+  env.add(new THREE.Mesh(shell, shellMat)); parts.push(shell, shellMat);
+  add(new THREE.CircleGeometry(3.2, 48), 0xfff4ea, 3.4, at(-7, 8, 9));      // key softbox
+  add(new THREE.PlaneGeometry(1.2, 15), 0xdfe8ff, 2.2, at(11, 1, 3));       // fill strip
+  add(new THREE.PlaneGeometry(18, 0.9), 0xffc2e4, 2.0, at(0, 4, -11));      // rim strip, behind
+  add(new THREE.PlaneGeometry(1.0, 12), 0xb9ccff, 1.6, at(-10, 0, -6));     // cool rim, behind left
+  add(new THREE.CircleGeometry(5, 48), 0xe8eeff, 0.7, at(0, 14, 1));        // overhead
+  add(new THREE.PlaneGeometry(30, 30), 0x1a1522, 0.5, at(0, -12, 0));       // floor
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(env, 0.02);
+  pm.dispose();
+  for (const o of parts) o.dispose();
+  return rt;
 }
 
 /* ---------- the composition frame ---------- */
@@ -390,7 +428,7 @@ export function plsFrameBand(band, W, H) {
   const bsz = box.getSize(new THREE.Vector3());
   // the home direction of the brain view, flattened, then raised to the stage's elevation
   const Y = new THREE.Vector3(0, 1, 0);
-  const Fh = new THREE.Vector3(4.03, 0, 1.63).normalize();
+  const Fh = new THREE.Vector3(PLS_FH[0], PLS_FH[1], PLS_FH[2]).normalize();
   const F = Fh.clone().multiplyScalar(Math.cos(PLS_ELEV)).addScaledVector(Y, Math.sin(PLS_ELEV)).normalize();
   const R = new THREE.Vector3().crossVectors(Y, F).normalize();
   const U = new THREE.Vector3().crossVectors(F, R).normalize();
@@ -398,7 +436,7 @@ export function plsFrameBand(band, W, H) {
   const D = PLS_DIST;
   const s = 2 * D * Math.tan(fov * Math.PI / 360) / H;   // world units per CSS px at the composition
   const bx = (band.left + band.right) / 2, by = (band.top + band.bottom) / 2;
-  pls.frame = { C, R, U, F, Y, D, fov, s, bx, by, ox: W / 2 - bx, oy: H / 2 - by, W, H, narrow, bc };
+  pls.frame = { C, R, U, F, Y, D, fov, s, bx, by, ox: W / 2 - bx, oy: H / 2 - by, W, H, narrow, bc, bsz: bsz.length() };
   const home = C.clone().addScaledVector(F, D);
   pls.frame.home = home;
   // drag limits around the home pose
@@ -411,7 +449,7 @@ export function plsFrameBand(band, W, H) {
     ctl.minAzimuthAngle = sph.theta - 0.5; ctl.maxAzimuthAngle = sph.theta + 0.5;
     ctl.minPolarAngle = Math.max(0.2, sph.phi - 0.26); ctl.maxPolarAngle = Math.min(Math.PI - 0.2, sph.phi + 0.14);
   }
-  if (!pls.tr && !pls.drag.active) { pls.cam.position.copy(home); pls.cam.up.set(0, 1, 0); pls.cam.lookAt(C); }
+  if (!pls.film && !pls.drag.active) { pls.cam.position.copy(home); pls.cam.up.set(0, 1, 0); pls.cam.lookAt(C); }
   // lights sit in the stage frame (fixed in the world), so turning the stage moves the highlights
   const L = pls.lights;
   L.key.position.copy(C).addScaledVector(R, -4).addScaledVector(Y, 5).addScaledVector(F, 4); L.key.target.position.copy(C);
@@ -535,10 +573,15 @@ function plsPatchShape(id) {
   const onB = new Uint8Array(n);
   const bEdges = [];
   for (const e of edge.values()) if (e.n === 1) { bEdges.push(e); onB[e.a] = 1; onB[e.b] = 1; bnb[e.a].push(e.b); bnb[e.b].push(e.a); }
-  // Taubin smoothing: the inside gently, the border along itself (no shrinking blob)
+  // the folds, read off the real (unsmoothed) surface: how far each point sits below or above its
+  // neighbours along the surface normal. Sulci (below) come out dark and rosy, gyral crowns pale, so the
+  // slab keeps the look of cortex once the mesh is smoothed. 0 = deep in a fold, 1 = on a crown.
+  const cav = plsCavity(P, tris, nb, n);
+  // Taubin smoothing, lightly: the inside gently, the border along itself (no shrinking blob). Light
+  // enough that the larger folds survive in the shape itself, not only in the shading.
   const Q = new Float32Array(P);
   const tmp = new Float32Array(Q.length);
-  for (let it = 0; it < 28; it++) {
+  for (let it = 0; it < 12; it++) {
     const lam = it % 2 ? -0.53 : 0.5;
     for (let i = 0; i < n; i++) {
       const list = onB[i] ? bnb[i] : nb[i];
@@ -591,12 +634,53 @@ function plsPatchShape(id) {
     if (!dirOf.has(a * n + c)) { a = e.b; c = e.a; }
     index.push(a, n + a, n + c, a, n + c, c);
   }
+  const cv = new Float32Array(2 * n);
+  cv.set(cav);
+  cv.fill(0.62, n);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(all, 3));
+  geo.setAttribute('aCav', new THREE.BufferAttribute(cv, 1));
   geo.setIndex(index);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return { geo, owned: true, matrix: null, centre: geo.boundingSphere.center.clone(), radius: geo.boundingSphere.radius, face: mean, kind: 'patch' };
+}
+
+/** Per-vertex fold depth (0 = deep in a sulcus, 1 = on a crown) of a sheet, smoothed a little. */
+function plsCavity(P, tris, nb, n) {
+  const N = new Float32Array(3 * n);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  let edge = 0, ne = 0;
+  for (let t = 0; t < tris.length; t += 3) {
+    a.fromArray(P, 3 * tris[t]); b.fromArray(P, 3 * tris[t + 1]); c.fromArray(P, 3 * tris[t + 2]);
+    e1.subVectors(c, b); e2.subVectors(a, b); e1.cross(e2);
+    for (let k = 0; k < 3; k++) { const o = 3 * tris[t + k]; N[o] += e1.x; N[o + 1] += e1.y; N[o + 2] += e1.z; }
+    edge += a.distanceTo(b); ne++;
+  }
+  edge = Math.max(edge / Math.max(ne, 1), 1e-6);
+  let d = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const list = nb[i];
+    if (!list.size) continue;
+    let sx = 0, sy = 0, sz = 0;
+    for (const j of list) { sx += P[3 * j]; sy += P[3 * j + 1]; sz += P[3 * j + 2]; }
+    const k = 1 / list.size;
+    a.set(sx * k - P[3 * i], sy * k - P[3 * i + 1], sz * k - P[3 * i + 2]);
+    b.fromArray(N, 3 * i).normalize();
+    d[i] = a.dot(b) / edge;            // > 0: the neighbours stand above this point (a fold)
+  }
+  // a few passes of averaging: the folds are broad, not per-vertex noise
+  let tmp = new Float32Array(n);
+  for (let it = 0; it < 10; it++) {
+    for (let i = 0; i < n; i++) { let s2 = d[i], c2 = 1; for (const j of nb[i]) { s2 += d[j]; c2++; } tmp[i] = s2 / c2; }
+    const sw = d; d = tmp; tmp = sw;
+  }
+  // a robust spread (90th percentile of |d|) maps the folds onto 0..1 the same way for every area
+  const abs = Array.from(d, Math.abs).sort((x, y) => x - y);
+  const q = Math.max(abs[Math.floor(abs.length * 0.9)] || 0, 1e-6);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = plsClamp(0.5 - 0.5 * d[i] / q, 0, 1);
+  return out;
 }
 
 function plsStructShape(id) {
@@ -644,32 +728,63 @@ function plsPebble(id) {
 
 /* ---------- specimens ---------- */
 
-function plsSpecMaterial() {
+/**
+ * The specimen material: pale milk glass. The studio environment does the reflections; on top, in the
+ * shader: the folds (sulci darker and rosier, crowns pale: the "subsurface" of a thin translucent body),
+ * a fine cool rim at the silhouette, and an inner light that is strongest where the surface faces the
+ * viewer (a lit core). uGlow is also how an area "lights up from within" at the start of the extraction.
+ */
+function plsSpecMaterial(sh) {
   const tier = plsTier();
+  const cav = !!(sh && sh.geo && sh.geo.getAttribute && sh.geo.getAttribute('aCav'));
   const opts = {
-    color: PLS_C.body, roughness: 0.34, metalness: 0, transparent: true, depthWrite: true,
-    clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.55, sheenColor: new THREE.Color(0xffcdea), sheenRoughness: 0.45,
-    envMapIntensity: 0.9, side: THREE.FrontSide,
+    color: PLS_C.body, roughness: 0.42, metalness: 0, transparent: true, depthWrite: true,
+    clearcoat: 0.6, clearcoatRoughness: 0.26, sheen: 0.5, sheenColor: new THREE.Color(0xffcdea), sheenRoughness: 0.5,
+    envMapIntensity: 1.15, side: THREE.FrontSide,
   };
-  if (tier === 'high') { opts.iridescence = 0.28; opts.iridescenceIOR = 1.3; opts.iridescenceThicknessRange = [220, 480]; }
-  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: 0.4, transparent: true, envMapIntensity: 0.9 }) : new THREE.MeshPhysicalMaterial(opts);
+  if (tier === 'high') { opts.iridescence = 0.22; opts.iridescenceIOR = 1.3; opts.iridescenceThicknessRange = [220, 480]; }
+  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: 0.42, transparent: true, envMapIntensity: 1.0 }) : new THREE.MeshPhysicalMaterial(opts);
   const u = {
     uRimCol: { value: new THREE.Color(PLS_C.rim) }, uRim: { value: 0.9 },
     uGlowCol: { value: new THREE.Color(PLS_C.glow) }, uGlow: { value: 0.08 },
+    uSssCol: { value: new THREE.Color(0xc25a9c) }, uFold: { value: 1 },
     uHatch: { value: 0 }, uHatchPx: { value: 9 },
   };
   m.userData.u = u;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform vec3 uRimCol; uniform float uRim; uniform vec3 uGlowCol; uniform float uGlow; uniform float uHatch; uniform float uHatchPx;\n'
-      + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (cav) m.defines = Object.assign(m.defines || {}, { PLS_CAV: '' });
+  m.onBeforeCompile = (sh2) => {
+    Object.assign(sh2.uniforms, u);
+    sh2.vertexShader = '#ifdef PLS_CAV\nattribute float aCav;\n#endif\nvarying float vPlsCav;\n'
+      + sh2.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef PLS_CAV
+        vPlsCav = aCav;
+        #else
+        vPlsCav = 0.7;
+        #endif`);
+    sh2.fragmentShader = 'uniform vec3 uRimCol; uniform float uRim; uniform vec3 uGlowCol; uniform float uGlow; uniform vec3 uSssCol; uniform float uFold; uniform float uHatch; uniform float uHatchPx;\nvarying float vPlsCav;\n'
+      + sh2.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float plsFold = mix(1.0, smoothstep(0.0, 0.85, vPlsCav), uFold);
+        diffuseColor.rgb *= mix(0.6, 1.0, plsFold);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float plsNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
-        totalEmissiveRadiance += uRimCol * pow(1.0 - plsNdv, 3.0) * uRim + uGlowCol * uGlow * (0.25 + 0.75 * pow(plsNdv, 1.5));`)
+        totalEmissiveRadiance += uRimCol * pow(1.0 - plsNdv, 3.0) * uRim
+          + uGlowCol * uGlow * (0.2 + 0.8 * pow(plsNdv, 1.5))
+          + uSssCol * (1.0 - plsFold) * 0.2 * uFold * (0.4 + 0.6 * plsNdv);`)
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uHatch > 0.5) { float plsH = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatchPx)); gl_FragColor.rgb *= mix(1.0, 0.62, plsH); }`);
   };
-  m.customProgramCacheKey = () => 'pls-spec-' + tier;
+  m.customProgramCacheKey = () => 'pls-spec-' + tier + (cav ? '-cav' : '');
   return m;
+}
+
+/** The socket outline: the area's own shape where it sat in the brain, edges only, additive. */
+function plsSocketMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: PLS_SOCKET_VS, fragmentShader: PLS_SOCKET_FS,
+    uniforms: { uCol: { value: new THREE.Color(PLS_C.socket) }, uA: { value: 0 } },
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  });
 }
 
 function plsNewSpec(id) {
@@ -678,7 +793,7 @@ function plsNewSpec(id) {
   const inner = new THREE.Group();
   inner.position.copy(sh.centre).negate();
   outer.add(inner);
-  const mat = plsSpecMaterial();
+  const mat = plsSpecMaterial(sh);
   const mesh = new THREE.Mesh(sh.geo, mat);
   if (sh.matrix) { mesh.matrixAutoUpdate = false; mesh.matrix.copy(sh.matrix); }
   inner.add(mesh);
@@ -692,6 +807,22 @@ function plsNewSpec(id) {
   pool.rotation.x = -Math.PI / 2;
   pool.renderOrder = -10;
   pls.root.add(pool);
+  // the socket: the same shape at the same place in the brain, edges only (shared geometry, own material)
+  const sockMat = plsSocketMaterial();
+  const sock = new THREE.Mesh(sh.geo, sockMat);
+  sock.matrixAutoUpdate = false;
+  if (sh.matrix) sock.matrix.copy(sh.matrix);
+  sock.renderOrder = 40;
+  sock.frustumCulled = false;
+  sock.visible = false;
+  pls.root.add(sock);
+  // the way out of the brain: from the brain's middle through the area, tipped toward the viewer
+  const out = new THREE.Vector3();
+  if (pls.frame) {
+    out.subVectors(sh.centre, pls.frame.bc);
+    if (out.lengthSq() < 1e-8) out.copy(pls.frame.F);
+    out.normalize().addScaledVector(pls.frame.F, 0.8).normalize();
+  }
   // presentation turn: a cortical slab shows its outer face to the viewer, lit from the key side
   const q = new THREE.Quaternion();
   if (sh.face && pls.frame) {
@@ -699,33 +830,38 @@ function plsNewSpec(id) {
     q.setFromUnitVectors(sh.face, to);
   }
   const s = {
-    id, sh, outer, inner, mesh, mat, pool, poolMat, q,
-    pos: new THREE.Vector3(), rw: 0.3, op: 0, off: false, top: 1, stamp: 0, tier: plsTier(),
+    id, sh, outer, inner, mesh, mat, pool, poolMat, q, sock, sockMat, out,
+    pos: new THREE.Vector3(), rw: 0.3, op: 0, off: false, top: 1, stamp: 0, tier: plsTier(), away: 0, idx: 0,
   };
   pls.specs.set(id, s);
   return s;
 }
 
 function plsDropSpec(s) {
-  pls.root.remove(s.outer); pls.root.remove(s.pool);
-  s.mat.dispose(); s.poolMat.dispose();
+  pls.root.remove(s.outer); pls.root.remove(s.pool); pls.root.remove(s.sock);
+  s.mat.dispose(); s.poolMat.dispose(); s.sockMat.dispose();
 }
 
 /**
  * One area, every frame. x, y: its centre in CSS px (from the layout), r: its radius in px,
- * op: opacity 0..1, top: 1 in the step's piece (dimmer in the whole story), off: switched off.
+ * op: opacity 0..1, top: 1 in the step's piece (dimmer in the whole story), off: switched off,
+ * depth: world units toward the camera, away: 0 on the stage .. 1 back at its place in the brain (an
+ * area leaving or joining the step travels that way: a small echo of the extraction).
  */
-export function plsNode(id, x, y, r, op, top, off, depth) {
+export function plsNode(id, x, y, r, op, top, off, depth, away) {
   if (!pls.on || !pls.frame) return;
   let s = pls.specs.get(id);
   if (!s) s = plsNewSpec(id);
   if (s.tier !== plsTier()) {   // the quality tier changed under us: new material, same shape
-    s.mat.dispose(); s.mat = plsSpecMaterial(); s.mesh.material = s.mat; s.tier = plsTier();
+    s.mat.dispose(); s.mat = plsSpecMaterial(s.sh); s.mesh.material = s.mat; s.tier = plsTier();
   }
   s.stamp = pls.stamp;
   plsPxToWorld(x, y, depth || 0, s.pos);
-  s.rw = r * pls.frame.s;
+  // the layout's radius is a circle's; an irregular real shape fills less of it, so it is drawn larger
+  s.rw = r * pls.frame.s * (pls.frame.narrow ? PLS_SPEC_SCALE.narrow : PLS_SPEC_SCALE.wide);
   s.op = op; s.top = top; s.off = !!off;
+  s.away = plsClamp(away || 0, 0, 1);
+  s.idx = pls.nodeN++;
 }
 
 /** Where an area's name goes: just under the specimen, projected (whole px). */
@@ -857,6 +993,7 @@ export function plsSweep() {
   for (const [id, s] of pls.specs) if (s.stamp !== pls.stamp) { plsDropSpec(s); pls.specs.delete(id); }
   for (const [k, L] of pls.links) if (L.stamp !== pls.stamp) { plsDropLink(L); pls.links.delete(k); }
   pls.stamp++;
+  pls.nodeN = 0;
 }
 
 /** The link's top, projected: where its words go. Returns null when unknown. */
@@ -889,17 +1026,23 @@ function plsBez(u, t, out) {
 
 /* ---------- transitions ---------- */
 
-/** The lift out of the brain ('lift'), the drop back ('drop'), the reduced-motion fades ('in'/'out'), or null. */
-export function plsTransition(kind, u) {
+function plsSmooth(x) { const t = plsClamp(x, 0, 1); return t * t * (3 - 2 * t); }
+
+/**
+ * The film's state, set by the conductor every frame: kind 'film' (the extraction, P from 0 = brain to
+ * 1 = stage), 'fade' (reduced motion: a cross-fade with no travel, P the same way), or null (at rest).
+ * The camera pose the film lands on is taken when a film starts: the stage's home pose when it starts
+ * from the brain, wherever the reader had turned the stage when it starts from the stage.
+ */
+export function plsTransition(kind, P) {
   if (!pls.on) return;
-  if (!kind) { pls.tr = null; return; }
-  if (!pls.tr || pls.tr.kind !== kind) {
-    // remember where the brain's camera was: the lift starts from exactly that picture
-    const sc = pls.sc;
-    pls.start = { pos: sc.camera.position.clone(), target: sc.controls ? sc.controls.target.clone() : new THREE.Vector3(), fov: sc.camera.fov };
-    if (kind === 'drop' || kind === 'out') pls.start.from = { pos: pls.cam.position.clone() };
+  if (!kind) { if (pls.film) { pls.film = null; plsBrainCamRestore(); } return; }
+  if (!pls.film || pls.film.kind !== kind) {
+    const end = new THREE.Vector3();
+    if (P > 0.5 && pls.cam) end.copy(pls.cam.position); else if (pls.frame) end.copy(pls.frame.home);
+    pls.film = { kind, P, end };
   }
-  pls.tr = { kind, u };
+  pls.film.P = plsClamp(P, 0, 1);
 }
 
 export function plsResetView() {
@@ -907,47 +1050,80 @@ export function plsResetView() {
   pls.drag.back = { t: 0, from: pls.cam.position.clone() };
 }
 
+/* ---------- the brain's camera, borrowed during the film ---------- */
+
+// While the film runs, the brain is drawn through the STAGE camera, so it recedes and turns with the
+// camera's glide exactly as the lifting areas do (one world, one camera). The brain's own camera pose
+// is put back right after the draw, every frame, so its controls and flights never notice.
+function plsBrainCamBorrow(cam) {
+  const bc = pls.sc.camera;
+  if (!pls.brainCam) {
+    pls.brainCam = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 40, view: null, near: 0.05, far: 100 };
+  }
+  const k = pls.brainCam;
+  k.pos.copy(bc.position); k.quat.copy(bc.quaternion); k.fov = bc.fov; k.near = bc.near; k.far = bc.far;
+  k.view = bc.view && bc.view.enabled ? { ox: bc.view.offsetX, oy: bc.view.offsetY, fw: bc.view.fullWidth, fh: bc.view.fullHeight, w: bc.view.width, h: bc.view.height } : null;
+  k.held = true;
+  bc.position.copy(cam.position); bc.quaternion.copy(cam.quaternion); bc.fov = cam.fov;
+  if (cam.view && cam.view.enabled) bc.setViewOffset(cam.view.fullWidth, cam.view.fullHeight, cam.view.offsetX, cam.view.offsetY, cam.view.width, cam.view.height);
+  bc.updateProjectionMatrix();
+  bc.updateMatrixWorld(true);
+}
+
+function plsBrainCamRestore() {
+  const k = pls.brainCam;
+  if (!k || !k.held || !pls.sc || !pls.sc.camera) return;
+  const bc = pls.sc.camera;
+  bc.position.copy(k.pos); bc.quaternion.copy(k.quat); bc.fov = k.fov;
+  if (k.view) bc.setViewOffset(k.view.fw, k.view.fh, k.view.ox, k.view.oy, k.view.w, k.view.h); else bc.clearViewOffset();
+  bc.updateProjectionMatrix();
+  bc.updateMatrixWorld(true);
+  k.held = false;
+}
+
 /* ---------- per frame ---------- */
 
 /** Pose everything for this frame (after plsNode/plsLink), then render. Call after the brain's camera moved. */
 export function plsRender(dt) {
   if (!pls.on || !pls.frame || !pls.sc) return;
-  const sc = pls.sc, renderer = sc.renderer, f = pls.frame, V = pls.v;
+  const sc = pls.sc, renderer = sc.renderer, f = pls.frame, V = pls.v, FL = PLS_FILM;
   pls.time += dt;
-  const tr = pls.tr;
-  const u = tr ? tr.u : 1;
-  const lift = tr && (tr.kind === 'lift' || tr.kind === 'drop');
-  const fade = tr && (tr.kind === 'in' || tr.kind === 'out');
-  // e: 0 = in the brain, 1 = on the stage
-  let eCam = 1, eBg = 1, eWhisper = 1;
-  if (tr && tr.kind === 'lift') { eCam = plsWin(u, 0, 0.9); eBg = plsWin(u, 0.02, 0.55); eWhisper = plsLin(u, 0.35, 1); }
-  else if (tr && tr.kind === 'drop') { eCam = 1 - plsWin(u, 0.1, 1); eBg = 1 - plsWin(u, 0.45, 0.98); eWhisper = 1 - plsLin(u, 0, 0.5); }
-  else if (tr && tr.kind === 'in') { eBg = plsLin(u, 0, 1); eWhisper = eBg; }
-  else if (tr && tr.kind === 'out') { eBg = 1 - plsLin(u, 0, 1); eWhisper = eBg; }
+  const film = pls.film;
+  const isFilm = !!(film && film.kind === 'film');
+  const isFade = !!(film && film.kind === 'fade');
+  const P = film ? film.P : 1;
   const W = f.W, H = f.H;
   const cam = pls.cam;
   cam.aspect = W / H;
+  // the camera glide (one continuous ease from the brain's own view to the stage view)
+  const eCam = isFilm ? plsWin(P, FL.camA, FL.camB) : 1;
+  // the veil: the stage's backdrop drawn over the brain. A light dim while the areas light up, then
+  // the brain dissolves while it recedes. At rest it covers everything and the brain is not drawn.
+  let veil = 1;
+  if (isFilm) veil = FL.veilDim * plsWin(P, FL.veil[0], FL.veil[1]) + (1 - FL.veilDim) * plsWin(P, FL.veil[2], FL.veil[3]);
+  else if (isFade) veil = P;
+
   // ---- camera
   const ctl = pls.controls;
-  if (lift) {
+  if (isFilm) {
     ctl.enabled = false;
-    const st = pls.start;
-    const fromPos = tr.kind === 'drop' && st.from ? st.from.pos : f.home;
-    V.pos.copy(st.pos).lerp(tr.kind === 'drop' ? fromPos : f.home, eCam);
-    if (tr.kind === 'drop') V.pos.copy(st.pos).lerp(fromPos, eCam);
-    V.tgt.copy(st.target).lerp(f.C, eCam);
+    // live: the brain's camera now (it may still be settling) toward the pose the film lands on
+    const bcam = sc.camera;
+    const btgt = sc.controls ? sc.controls.target : f.bc;
+    V.pos.copy(bcam.position).lerp(film.end, eCam);
+    V.tgt.copy(btgt).lerp(f.C, eCam);
     cam.position.copy(V.pos); cam.up.set(0, 1, 0); cam.lookAt(V.tgt);
-    cam.fov = st.fov + (f.fov - st.fov) * eCam;
+    cam.fov = bcam.fov + (f.fov - bcam.fov) * eCam;
     cam.setViewOffset(W, H, f.ox * eCam, f.oy * eCam, W, H);
     ctl.target.copy(V.tgt);
   } else {
     cam.fov = f.fov;
     cam.setViewOffset(W, H, f.ox, f.oy, W, H);
-    ctl.enabled = !fade;
+    ctl.enabled = !film;
     ctl.target.copy(f.C);
     // ease back home a little after the reader lets go (only if they do not drag again)
     const dg = pls.drag;
-    if (!dg.active) {
+    if (!dg.active && !film) {
       dg.idle += dt;
       if (!dg.back && dg.idle > PLS_HOME_BACK.wait && cam.position.distanceToSquared(f.home) > 1e-5) dg.back = { t: 0, from: cam.position.clone() };
       if (dg.back) {
@@ -961,48 +1137,80 @@ export function plsRender(dt) {
         if (p >= 1) { dg.back = null; dg.idle = -1e9; }
       }
     }
-    ctl.update();
+    if (!film) ctl.update();
   }
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
 
   // ---- specimens
-  let i = 0;
   const breath = pls.reduced ? 1 : 1 + 0.04 * Math.sin(pls.time * 2 * Math.PI * 0.12);
+  const nSpec = Math.max(1, pls.specs.size);
+  const stagger = nSpec > 1 ? Math.min(FL.stagger, 0.16 / (nSpec - 1)) : 0;
+  let lastLand = 0;
   for (const [, s] of pls.specs) {
-    const sh = s.sh;
-    let e = 1;
-    if (lift) e = tr.kind === 'lift' ? plsWin(u, 0.06 + 0.05 * i, 0.82 + 0.04 * i) : 1 - plsWin(u, 0.02 * i, 0.85 + 0.02 * i);
+    const sh = s.sh, i = s.idx;
     const k = s.rw / Math.max(sh.radius, 1e-4);
-    // position along a gentle arc toward the viewer
-    s.outer.position.copy(sh.centre).lerp(s.pos, e);
-    if (lift) s.outer.position.addScaledVector(f.F, Math.sin(Math.PI * e) * 0.6);
-    s.outer.quaternion.identity().slerp(s.q, e);
-    const sc0 = 1 + (k - 1) * e;
-    s.outer.scale.setScalar(sc0 * (0.92 + 0.08 * Math.min(1, s.op * 1.5)));
-    const op = s.op * (fade ? eBg : 1);
+    // this area's own beats (staggered by its order)
+    let vis = 1, rel = 1, trv = 1, rot = 1, glow = 0, sock = 0, land = 1, over = 0;
+    if (isFilm) {
+      const a = FL.relA + stagger * i;
+      vis = plsWin(P, FL.visA + 0.02 * i, FL.visB + 0.02 * i);
+      rel = plsOutCubic(plsLin(P, a, a + FL.relLen));
+      const tx = plsLin(P, FL.camA + stagger * i, FL.camB + stagger * i);
+      trv = plsWin(tx, 0, 1);
+      // the settle: a small overshoot along the way it came, damped back to rest
+      const q = plsLin(tx, 0.6, 1);
+      over = Math.sin(Math.PI * q) * (1 - q) * 2.2;
+      land = tx;
+      rot = plsSmooth(plsLin(P, a + 0.03, a + 0.55));
+      glow = FL.glow * plsWin(P, 0.02, 0.18) * (1 - plsWin(P, a + 0.1, a + 0.45));
+      sock = plsWin(P, a, a + 0.08) * (1 - plsWin(P, a + 0.18, a + 0.45));
+      lastLand = Math.max(lastLand, FL.camB + stagger * i);
+    }
+    // an area joining or leaving the step between pages: the same road, a little of it
+    const aw = s.away;
+    if (aw > 0) {
+      trv = Math.min(trv, 1 - aw); rel = Math.min(rel, 1 - plsSmooth(plsLin(aw, 0.75, 1))); rot = Math.min(rot, 1 - plsSmooth(aw));
+      vis *= 1 - plsSmooth(plsLin(aw, 0.45, 0.95));
+      glow = Math.max(glow, 0.55 * Math.sin(Math.PI * aw));
+      land = Math.min(land, 1 - aw);
+    }
+    // where: from its true place, out along its own line, then on to the composition
+    V.d.copy(sh.centre).addScaledVector(s.out, (f.bsz || 1) * 0.28 * rel);
+    s.outer.position.copy(V.d).lerp(s.pos, trv).addScaledVector(f.F, over * 0.012 * f.D);
+    s.outer.quaternion.identity().slerp(s.q, rot);
+    const sc0 = 1 + (k - 1) * trv;
+    s.outer.scale.setScalar(Math.max(1e-3, sc0 * (0.92 + 0.08 * Math.min(1, s.op * 1.5))));
+    const op = s.op * vis * (isFade ? P : 1);
     s.outer.visible = op > 0.004;
     const m = s.mat;
     m.opacity = op;
     const uu = m.userData.u;
-    if (s.off) { m.color.setHex(PLS_C.bodyOff); m.roughness = 0.9; uu.uRim.value = 0; uu.uGlow.value = 0; uu.uHatch.value = 1; if ('clearcoat' in m) m.clearcoat = 0.2; if ('sheen' in m) m.sheen = 0; }
+    if (s.off) { m.color.setHex(PLS_C.bodyOff); m.roughness = 0.9; uu.uRim.value = 0; uu.uGlow.value = 0; uu.uHatch.value = 1; uu.uFold.value = 0.5; if ('clearcoat' in m) m.clearcoat = 0.2; if ('sheen' in m) m.sheen = 0; }
     else {
-      m.color.setHex(PLS_C.body); m.roughness = 0.34;
-      if ('clearcoat' in m) m.clearcoat = 1;
-      if ('sheen' in m) m.sheen = 0.55;
-      uu.uRim.value = 0.75 * s.top; uu.uGlow.value = (0.03 + 0.05 * s.top) * breath; uu.uHatch.value = 0;
-      if (s.top < 1) m.color.setHex(0x9a96a8);
+      m.color.setHex(s.top < 1 ? 0x9a96a8 : PLS_C.body); m.roughness = 0.42;
+      if ('clearcoat' in m) m.clearcoat = 0.6;
+      if ('sheen' in m) m.sheen = 0.5;
+      uu.uRim.value = 0.7 * s.top; uu.uHatch.value = 0; uu.uFold.value = 1;
+      uu.uGlow.value = (0.03 + 0.05 * s.top) * breath + glow;
+      // lit from within: the light runs from the usual faint pink toward a warm white as it swells
+      uu.uGlowCol.value.setHex(PLS_C.glow).lerp(V.white, plsClamp(glow / FL.glow, 0, 1) * 0.7);
     }
     uu.uHatchPx.value = 9 * renderer.getPixelRatio();
-    // light pool below
-    s.pool.position.copy(s.outer.position).addScaledVector(f.Y, -s.rw * 1.25);
-    s.pool.scale.setScalar(s.rw * 3.4);
-    s.poolMat.uniforms.uA.value = (s.off ? 0.25 : 0.55) * op * (lift ? e : 1) * s.top;
-    i++;
+    // light pool below: only once it has (nearly) landed
+    s.pool.position.copy(s.outer.position).addScaledVector(f.Y, -s.rw * 1.3);
+    s.pool.scale.setScalar(s.rw * 3.6);
+    s.poolMat.uniforms.uA.value = (s.off ? 0.25 : 0.5) * op * plsSmooth(plsLin(land, 0.6, 1)) * s.top;
+    // the socket outline at its true place
+    const sa = sock * (1 - 0.6 * plsLin(veil, 0.5, 1)) * (s.off ? 0.4 : 1);
+    s.sock.visible = sa > 0.004;
+    s.sockMat.uniforms.uA.value = 0.55 * sa;
   }
 
   // ---- links: the curve between the two specimens' faces, lifted toward the viewer
   const kd = pls.lights.keyDir, rd = pls.lights.rimDir;
+  // the bundles draw themselves once the areas have landed (the words follow in the conductor)
+  const fibre = isFilm ? plsWin(P, Math.max(FL.fibre[0], lastLand - 0.03), FL.fibre[1]) : 1;
   for (const [, L] of pls.links) {
     const a = pls.specs.get(L.from), b = pls.specs.get(L.to);
     const u0 = L.mat.uniforms, su = L.smat.uniforms;
@@ -1011,8 +1219,9 @@ export function plsRender(dt) {
     const dir = V.a.subVectors(pb, pa);
     const dist = Math.max(dir.length(), 1e-4);
     dir.multiplyScalar(1 / dist);
-    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, a.rw * 0.78);
-    const P3 = u0.uP3.value.copy(pb).addScaledVector(dir, -b.rw * 0.78);
+    const ra = a.sh.radius * a.outer.scale.x, rb = b.sh.radius * b.outer.scale.x;   // world radius now
+    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, ra * 0.78);
+    const P3 = u0.uP3.value.copy(pb).addScaledVector(dir, -rb * 0.78);
     const span = P0.distanceTo(P3);
     const side = V.b.crossVectors(f.F, dir).normalize();   // in the picture plane, across the link
     const bow = V.c.copy(f.F).multiplyScalar(span * 0.22).addScaledVector(side, span * 0.16 * (L.bend > 0 ? 1 : (L.bend < 0 ? -1 : 0)));
@@ -1027,62 +1236,79 @@ export function plsRender(dt) {
     u0.uBreath.value = breath;
     const S = u0.uS.value;
     su.uGR.value = rMax * Math.sqrt((3 + (S - 3) * L.wb) / S) + u0.uSr.value * 1.1;
+    // an end still travelling (joining or leaving the step) holds its bundles back
+    const ends = Math.min(1 - plsSmooth(plsLin(a.away, 0, 0.35)), 1 - plsSmooth(plsLin(b.away, 0, 0.35)));
+    const m = Math.min(fibre, ends);
+    u0.uOp.value *= plsSmooth(plsLin(m, 0, 0.25)) * (isFade ? P : 1);
+    u0.uReveal.value = Math.min(u0.uReveal.value, m);
+    su.uReveal.value = u0.uReveal.value;
     su.uOp.value = 0.85 * L.sleeveA * u0.uOp.value;
     L.sleeve.visible = su.uOp.value > 0.01;
-    if (lift) { const m = tr.kind === 'lift' ? plsWin(u, 0.62, 0.98) : 1 - plsWin(u, 0, 0.3); u0.uOp.value *= m; u0.uReveal.value = Math.min(u0.uReveal.value, m); su.uReveal.value = u0.uReveal.value; }
-    if (fade) u0.uOp.value *= eBg;
-    L.mesh.visible = u0.uOp.value > 0.004;
+    L.mesh.visible = u0.uOp.value > 0.004 && u0.uReveal.value > 0.002;
     // fog uniforms follow the scene's fog
     if (u0.fogColor) { u0.fogColor.value.copy(pls.scene.fog.color); u0.fogNear.value = pls.scene.fog.near; u0.fogFar.value = pls.scene.fog.far; }
     // the signal's glint (a soft sprite at the head; with bloom it is a small halo, without it the glow itself)
     const head = L.head;
-    const on = head >= 0 && head <= 1 && u0.uOp.value > 0.2 && !pls.reduced;
+    const on = head >= 0 && head <= 1 && u0.uOp.value > 0.2 && !pls.reduced && head <= u0.uReveal.value;
     L.sprite.visible = on;
     if (on) {
       plsBez(u0, head, L.sprite.position);
-      const sz = rMax * (pls.sc.bloomEnabled ? 3.2 : 4.6);
+      // a small glint, not a flare: it stays inside the bundle's own girth
+      const sz = Math.min(rMax, 14 * f.s) * (pls.sc.bloomEnabled ? 1.7 : 2.4);
       L.sprite.scale.set(sz, sz, 1);
-      L.sprite.material.opacity = Math.sin(Math.PI * plsClamp(head, 0, 1)) * 0.9;
+      L.sprite.material.opacity = Math.sin(Math.PI * plsClamp(head, 0, 1)) * 0.75;
     }
   }
 
-  // ---- backdrop, whisper
-  pls.bg.material.uniforms.uA.value = eBg;
-  if (pls.whisper) {
-    pls.whisper.visible = plsTier() !== 'low' && eWhisper > 0.01;
-    pls.whisper.children.forEach((m) => { m.material.uniforms.uA.value = 0.05 * eWhisper; });
-  }
-  if (pls.scene.environment !== sc.scene.environment) pls.scene.environment = sc.scene.environment;
+  // ---- backdrop, environment
+  pls.bg.material.uniforms.uA.value = veil;
+  if (!pls.lost && !pls.env) { try { pls.env = plsStudio(renderer); } catch (err) { pls.env = null; } }
+  const envTex = pls.env ? pls.env.texture : sc.scene.environment;
+  if (pls.scene.environment !== envTex) pls.scene.environment = envTex;
 
   // ---- render
   if (pls.lost) return;
+  const brainOn = veil < 0.999;
   const tm = renderer.toneMapping, tx = renderer.toneMappingExposure;
   const plsTm = PLS_TONE === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
-  renderer.toneMapping = plsTm;
-  renderer.toneMappingExposure = PLS_EXPOSURE;
-  const covered = !tr || eBg >= 0.999;
-  if (!covered) {
-    // the brain under the lifting areas: its own picture first, ours over it
-    renderer.toneMapping = tm; renderer.toneMappingExposure = tx;
-    sc.render();
-    renderer.toneMapping = plsTm; renderer.toneMappingExposure = PLS_EXPOSURE;
-    const ac = renderer.autoClear;
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(pls.scene, cam);
-    renderer.autoClear = ac;
-    pls.bloomRamp = 0;
-  } else if (sc.bloomEnabled && !tr) {
-    const c = plsComposer();
-    pls.bloomRamp = Math.min(1, pls.bloomRamp + dt / 0.6);
-    pls.bloom.strength = PLS_BLOOM.strength * pls.bloomRamp;
-    c.render(dt);
-  } else {
-    if (pls.composer && !sc.bloomEnabled) plsDropComposer();
-    renderer.render(pls.scene, cam);
+  // during the film the brain is drawn through the stage camera; during the reduced-motion cross-fade
+  // it stays where it is (no travel)
+  if (brainOn && isFilm) plsBrainCamBorrow(cam);
+  try {
+    if (sc.bloomEnabled) {
+      // one chain for brain and stage alike, so the glow never pops when the film starts or lands
+      const c = plsComposer();
+      c.passes[0].enabled = brainOn;
+      c.passes[1].clear = !brainOn;
+      c.passes[1].clearDepth = brainOn;
+      const e = isFilm ? eCam : (isFade ? P : 1);
+      pls.bloom.strength = PLS_BLOOM_BRAIN.strength + (PLS_BLOOM.strength - PLS_BLOOM_BRAIN.strength) * e;
+      pls.bloom.radius = PLS_BLOOM_BRAIN.radius + (PLS_BLOOM.radius - PLS_BLOOM_BRAIN.radius) * e;
+      pls.bloom.threshold = PLS_BLOOM_BRAIN.threshold + (PLS_BLOOM.threshold - PLS_BLOOM_BRAIN.threshold) * e;
+      renderer.toneMapping = plsTm;
+      renderer.toneMappingExposure = PLS_EXPOSURE;
+      c.render(dt);
+    } else {
+      if (pls.composer) plsDropComposer();
+      if (brainOn) {
+        // the brain under the lifting areas: its own picture first, ours over it
+        sc.render();
+        renderer.toneMapping = plsTm; renderer.toneMappingExposure = PLS_EXPOSURE;
+        const ac = renderer.autoClear;
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(pls.scene, cam);
+        renderer.autoClear = ac;
+      } else {
+        renderer.toneMapping = plsTm; renderer.toneMappingExposure = PLS_EXPOSURE;
+        renderer.render(pls.scene, cam);
+      }
+    }
+  } finally {
+    plsBrainCamRestore();
+    renderer.toneMapping = tm;
+    renderer.toneMappingExposure = tx;
   }
-  renderer.toneMapping = tm;
-  renderer.toneMappingExposure = tx;
 }
 
 function plsComposer() {
@@ -1092,10 +1318,14 @@ function plsComposer() {
   const key = size.x + 'x' + size.y + '@' + pr;
   if (pls.composer && pls.composer.userData === key) return pls.composer;
   if (pls.composer) { pls.composer.setPixelRatio(pr); pls.composer.setSize(size.x, size.y); pls.composer.userData = key; return pls.composer; }
-  const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.round(size.x * pr)), Math.max(1, Math.round(size.y * pr)), { type: THREE.HalfFloatType, samples: pr >= 1.75 ? 2 : 4 });
+  // stencil: the brain's own x-ray of its patches marks pixels in it (scene.js), and it is drawn here too
+  const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.round(size.x * pr)), Math.max(1, Math.round(size.y * pr)), { type: THREE.HalfFloatType, samples: pr >= 1.75 ? 2 : 4, stencilBuffer: true });
   const c = new EffectComposer(renderer, rt);
-  c.addPass(new RenderPass(pls.scene, pls.cam));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), PLS_BLOOM.strength, PLS_BLOOM.radius, PLS_BLOOM.threshold);
+  c.addPass(new RenderPass(pls.sc.scene, pls.sc.camera));   // the brain (only while the film shows it)
+  const stage = new RenderPass(pls.scene, pls.cam);
+  c.addPass(stage);
+  // the same resolution as the brain view's own bloom, so the first frame of the film matches it
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), PLS_BLOOM.strength, PLS_BLOOM.radius, PLS_BLOOM.threshold);
   c.addPass(bloom);
   c.addPass(new OutputPass());
   c.setPixelRatio(pr);

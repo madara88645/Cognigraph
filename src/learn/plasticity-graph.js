@@ -134,6 +134,7 @@ export function plgLayout(ids, links, box, opt = {}) {
   const pad = plgNum(opt.pad, r + 70);
   const labelRoom = plgNum(opt.labelRoom, 0);
   const labelW = plgNum(opt.labelW, 110);
+  const colMax = plgNum(opt.colMax, PLG_COL_MAX), rowMax = plgNum(opt.rowMax, PLG_ROW_MAX);
   const rank = typeof opt.rank === 'function' ? opt.rank : (id) => ids.indexOf(id);
   const order = ids.slice().sort((a, b) => rank(a) - rank(b) || ids.indexOf(a) - ids.indexOf(b));
   const use = links.filter((l) => l && order.indexOf(l.from) >= 0 && order.indexOf(l.to) >= 0);
@@ -181,8 +182,8 @@ export function plgLayout(ids, links, box, opt = {}) {
   if (orient === 'h') {
     const x0 = bx + pad, x1 = bx + bw - pad;
     const y0 = by + r + arcRoom, y1 = by + bh - r - labelRoom;
-    const colStep = n > 1 ? Math.max(0, Math.min(PLG_COL_MAX, (x1 - x0) / (n - 1))) : 0;
-    const rowStep = rows > 1 ? Math.max(0, Math.min(PLG_ROW_MAX, (y1 - y0) / (rows - 1))) : 0;
+    const colStep = n > 1 ? Math.max(0, Math.min(colMax, (x1 - x0) / (n - 1))) : 0;
+    const rowStep = rows > 1 ? Math.max(0, Math.min(rowMax, (y1 - y0) / (rows - 1))) : 0;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     cols.forEach((col, ci) => col.forEach((id, i) => {
       pos[id] = { x: cx + (ci - (n - 1) / 2) * colStep, y: cy + (i - (col.length - 1) / 2) * rowStep };
