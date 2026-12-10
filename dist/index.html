@@ -191,6 +191,7 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .ui-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .ui-tab:focus-visible { outline-offset: 0; }
 .ui-tabpanel { padding-top: 12px; }
+.ui-tablist.ui-tabs-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .ui-tabpanel:focus-visible { outline-offset: -2px; }
 .explain-close:focus-visible { outline-offset: -5px; }
 
@@ -353,6 +354,9 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   #explain-panel { left: 12px; right: 12px; width: auto; bottom: 40px; max-height: 38vh; padding: 14px 16px; }
   #app[data-mode="neurons"] #explain-panel { max-height: 30vh; }
   #explain-title { font-size: 21px; }
+  /* tabs on a phone: smaller, closer, one row that scrolls sideways and never wraps */
+  .ui-tablist { gap: 15px; }
+  .ui-tab { font-size: 12.5px; }
   #disclaimer { left: 12px; right: 12px; bottom: 6px; font-size: 11px; }
   /* Plasticity's bottom sheet covers the strip on phones; its own "Simplified model" badge says the same */
   #app[data-mode="plasticity"] #disclaimer { display: none; }
@@ -532,6 +536,27 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* switched-off card: the badge by the ✕, one honest muted line, "Switch back on" then the quiet "Tell me more" */
 #explain-badge.atlas-off-badge { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: 600; padding: 2px 8px; }
 #explain-body .atlas-quiet { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+
+/* ---- phones: the region card is the bottom sheet ---- */
+@media (max-width: 760px) {
+  #explain-panel[data-card^="region"] { padding-top: 24px; }
+  /* a grab handle, for looks only: "Tell me more" is the real control */
+  #explain-panel[data-card^="region"]::before {
+    content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgba(255,255,255,0.22);
+  }
+  #explain-panel[data-card^="region"].has-close .explain-head { top: 20px; }
+  #explain-panel[data-card^="region"] #explain-title { font-size: 23px; }
+  /* open: the sheet grows to fit, up to 62vh, and scrolls as one; the tab row stays at the top of it */
+  #explain-panel[data-card="region-open"] { display: block; overflow-y: auto; max-height: 62vh; }
+  #explain-panel[data-card="region-open"] #explain-body,
+  #explain-panel[data-card="region-open"] .atlas-tabs { display: block; }
+  #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
+  #explain-panel[data-card="region-open"] .ui-tablist {
+    position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
+    background: rgb(21,23,32);
+  }
+}
 
 
 
@@ -14097,6 +14122,7 @@ function uiTabs(host, sections, opts = {}) {
     panel.innerHTML = (typeof linkTerms === 'function') ? linkTerms(html) : html;
     panel.scrollTop = 0;
     if (focus) uiFocus(tabs[i]);
+    if (typeof tabs[i].scrollIntoView === 'function') tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (typeof opts.onSelect === 'function') opts.onSelect(id);
   }
   list.addEventListener('click', (e) => {
@@ -14111,7 +14137,14 @@ function uiTabs(host, sections, opts = {}) {
     e.preventDefault();
     select(sections[n].id, true);
   });
+  // a row too wide for its box scrolls sideways; a soft fade on the far edge says there is more
+  const edge = () => {
+    const more = list.scrollWidth > list.clientWidth + 1 && list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    list.classList.toggle('ui-tabs-more', more);
+  };
+  list.addEventListener('scroll', edge);
   select(cur, !!opts.focus);
+  edge();
   return { select, get selected() { return cur; } };
 }
 

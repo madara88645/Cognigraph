@@ -98,3 +98,24 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 #explain-badge.atlas-off-badge { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: 600; padding: 2px 8px; }
 #explain-body .atlas-quiet { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
 
+/* ---- phones: the region card is the bottom sheet ---- */
+@media (max-width: 760px) {
+  #explain-panel[data-card^="region"] { padding-top: 24px; }
+  /* a grab handle, for looks only: "Tell me more" is the real control */
+  #explain-panel[data-card^="region"]::before {
+    content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgba(255,255,255,0.22);
+  }
+  #explain-panel[data-card^="region"].has-close .explain-head { top: 20px; }
+  #explain-panel[data-card^="region"] #explain-title { font-size: 23px; }
+  /* open: the sheet grows to fit, up to 62vh, and scrolls as one; the tab row stays at the top of it */
+  #explain-panel[data-card="region-open"] { display: block; overflow-y: auto; max-height: 62vh; }
+  #explain-panel[data-card="region-open"] #explain-body,
+  #explain-panel[data-card="region-open"] .atlas-tabs { display: block; }
+  #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
+  #explain-panel[data-card="region-open"] .ui-tablist {
+    position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
+    background: rgb(21,23,32);
+  }
+}
+

@@ -427,6 +427,7 @@ export function uiTabs(host, sections, opts = {}) {
     panel.innerHTML = (typeof linkTerms === 'function') ? linkTerms(html) : html;
     panel.scrollTop = 0;
     if (focus) uiFocus(tabs[i]);
+    if (typeof tabs[i].scrollIntoView === 'function') tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (typeof opts.onSelect === 'function') opts.onSelect(id);
   }
   list.addEventListener('click', (e) => {
@@ -441,6 +442,13 @@ export function uiTabs(host, sections, opts = {}) {
     e.preventDefault();
     select(sections[n].id, true);
   });
+  // a row too wide for its box scrolls sideways; a soft fade on the far edge says there is more
+  const edge = () => {
+    const more = list.scrollWidth > list.clientWidth + 1 && list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    list.classList.toggle('ui-tabs-more', more);
+  };
+  list.addEventListener('scroll', edge);
   select(cur, !!opts.focus);
+  edge();
   return { select, get selected() { return cur; } };
 }

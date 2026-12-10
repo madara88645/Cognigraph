@@ -174,6 +174,7 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .ui-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .ui-tab:focus-visible { outline-offset: 0; }
 .ui-tabpanel { padding-top: 12px; }
+.ui-tablist.ui-tabs-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .ui-tabpanel:focus-visible { outline-offset: -2px; }
 .explain-close:focus-visible { outline-offset: -5px; }
 
@@ -336,6 +337,9 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   #explain-panel { left: 12px; right: 12px; width: auto; bottom: 40px; max-height: 38vh; padding: 14px 16px; }
   #app[data-mode="neurons"] #explain-panel { max-height: 30vh; }
   #explain-title { font-size: 21px; }
+  /* tabs on a phone: smaller, closer, one row that scrolls sideways and never wraps */
+  .ui-tablist { gap: 15px; }
+  .ui-tab { font-size: 12.5px; }
   #disclaimer { left: 12px; right: 12px; bottom: 6px; font-size: 11px; }
   /* Plasticity's bottom sheet covers the strip on phones; its own "Simplified model" badge says the same */
   #app[data-mode="plasticity"] #disclaimer { display: none; }
