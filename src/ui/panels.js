@@ -27,6 +27,10 @@ export const UI_PANEL_KEY = 'cg.panel.';
 /** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
 const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
 let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+/** The mode's own kicker line (its one-line description); a card may hide it with kicker: ''. */
+let uiKickerDefault = '';
+/** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
+let uiExplainClose = null;
 
 export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
@@ -45,6 +49,7 @@ export function initUI(app, switchMode) {
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
+  $('explain-close').addEventListener('click', () => { if (uiExplainClose) uiExplainClose(); });
   $('mode-menu-btn').addEventListener('click', () => uiToggleModeMenu());
   // outside clicks close the two small popovers (view menu, phone mode menu)
   document.addEventListener('pointerdown', (e) => {
@@ -88,6 +93,12 @@ export function initUI(app, switchMode) {
     <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show the start screen again')}</button></p>`);
 }
 
+/** Escape goes on to the mode only when nothing it should close first is open. Pure: node-tested. */
+export function uiEscapeToMode(open) {
+  const o = open || {};
+  return !(o.drawer || o.popover || o.askAnswer);
+}
+
 function onKey(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (e.key === 'Escape') {
@@ -95,7 +106,12 @@ function onKey(e) {
     if ($('app').classList.contains('mode-menu-open')) { uiCloseModeMenu(true); return; }
     if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
     if (typeof welcomeClose === 'function' && welcomeClose()) return;
+    const pop = $('glossary-popover');
+    // the Ask bar itself (#app.ask-on) is always there once a key is saved, so only an answer on show counts
+    const busy = !uiEscapeToMode({ drawer: isDrawerOpen(), popover: !!(pop && !pop.hidden), askAnswer: $('app').classList.contains('ask-open') });
     closeDrawer(); hidePopover();
+    // nothing else wanted Escape: the mode may use it (Atlas: back to the whole brain)
+    if (!busy && appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) e.preventDefault();
     return;
   }
   // something already handled this key (a list item's own keydown, an overlay): leave it alone
@@ -127,7 +143,8 @@ export function setModeChrome(id, mode) {
   // the card's kicker says, in the tab's own plain words, what this mode is for
   const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
   const kicker = document.querySelector('#explain-panel .explain-kicker');
-  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
+  uiKickerDefault = desc ? desc.textContent : ((mode && mode.label) || '');
+  if (kicker) { kicker.textContent = uiKickerDefault; kicker.hidden = !uiKickerDefault; }
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
@@ -140,14 +157,33 @@ export function setModeChrome(id, mode) {
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
 }
 
-/** Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked. */
-export function explain({ title, html, badge, badgeClass }) {
-  $('explain-title').textContent = title || '';
+/**
+ * Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked.
+ * Optional: titleSr (read after the title by screen readers only, e.g. the textbook name), kicker (a string
+ * replaces the mode's line, '' hides it), onClose (shows the round close button; Escape calls it too when
+ * nothing else is open), card (a name for CSS, set as data-card on the panel).
+ */
+export function explain({ title, titleSr, html, badge, badgeClass, kicker, onClose, card }) {
+  const t = $('explain-title');
+  t.textContent = title || '';
+  if (titleSr) { const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = titleSr; t.appendChild(sr); }
+  const k = document.querySelector('#explain-panel .explain-kicker');
+  if (k) { const line = typeof kicker === 'string' ? kicker : uiKickerDefault; k.textContent = line; k.hidden = !line; }
   const linked = (typeof linkTerms === 'function') ? linkTerms(html || '') : (html || '');
   $('explain-body').innerHTML = linked;
   const b = $('explain-badge');
   if (badge) { b.textContent = badge; b.className = 'badge ' + (badgeClass || ''); b.hidden = false; } else { b.hidden = true; }
-  $('explain-panel').scrollTop = 0;
+  uiExplainClose = typeof onClose === 'function' ? onClose : null;
+  $('explain-close').hidden = !uiExplainClose;
+  const panel = $('explain-panel');
+  panel.style.minHeight = '';   // a height held for one card's tabs (uiTabs steady) never carries to the next
+  panel.classList.toggle('has-close', !!uiExplainClose);
+  if (card) panel.dataset.card = card; else delete panel.dataset.card;
+  // the head floats over the title's top-right corner: keep the title clear of it
+  const right = document.querySelector('#explain-panel .explain-head-right');
+  if (uiExplainClose && right && right.offsetWidth) t.style.paddingRight = (right.offsetWidth + 6) + 'px';
+  else t.style.paddingRight = '';
+  panel.scrollTop = 0;
 }
 
 /** Replace the side panel content. Accepts an HTML string or an Element. */
@@ -333,4 +369,120 @@ export function hoverLabel(text, pos) {
   const el = $('hover-label');
   if (!text) { el.hidden = true; return; }
   el.textContent = text; el.hidden = false; el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+}
+
+/* ---------- tabs (WAI-ARIA tablist) ---------- */
+
+/**
+ * Which tab a key moves to: Left/Right wrap, Home/End jump to the ends; -1 for any other key.
+ * Pure, so it is node-tested.
+ */
+export function uiTabsKeyIndex(i, key, n) {
+  if (!(n > 0)) return -1;
+  if (key === 'ArrowRight') return (i + 1) % n;
+  if (key === 'ArrowLeft') return (i - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return -1;
+}
+
+/**
+ * A row of tabs and one tab panel inside `host`. sections: [{id, label, html}], where html is trusted
+ * app markup or a function returning it (read each time its tab is shown; glossary terms get linked).
+ * opts: {selected, label (the tablist's accessible name), idPrefix, onSelect(id), focus, steady (a box to hold
+ * at the tallest page's height)}.
+ * Arrow keys, Home and End work only while focus is on a tab, and switching a tab redraws only the panel.
+ * Returns {select(id, focus)}.
+ */
+let uiSteadyBox = null;
+let uiSteadyBound = false;
+/** A measured height goes stale when the window changes size: drop it then (the card simply fits again). */
+function uiSteadyWatch(box) {
+  uiSteadyBox = box;
+  if (uiSteadyBound || typeof window === 'undefined' || !window.addEventListener) return;
+  uiSteadyBound = true;
+  window.addEventListener('resize', () => { if (uiSteadyBox) uiSteadyBox.style.minHeight = ''; });
+}
+
+export function uiTabs(host, sections, opts = {}) {
+  if (!host || !sections || !sections.length) return null;
+  const pre = opts.idPrefix || 'ui-tab';
+  let cur = sections.some((s) => s.id === opts.selected) ? opts.selected : sections[0].id;
+  host.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'ui-tablist';
+  list.setAttribute('role', 'tablist');
+  if (opts.label) list.setAttribute('aria-label', opts.label);
+  const panel = document.createElement('div');
+  panel.className = 'ui-tabpanel';
+  panel.id = pre + '-panel';
+  panel.setAttribute('role', 'tabpanel');
+  // inside a polite live region (the Explain card) a tab switch would read the whole new page out on top
+  // of the tab name; the page is reached through the tab (aria-controls / aria-labelledby) instead
+  panel.setAttribute('aria-live', 'off');
+  panel.tabIndex = 0;
+  const tabs = sections.map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ui-tab';
+    b.id = pre + '-' + s.id;
+    b.dataset.tab = s.id;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panel.id);
+    b.textContent = s.label;
+    list.appendChild(b);
+    return b;
+  });
+  host.appendChild(list);
+  host.appendChild(panel);
+  const pageHtml = (s) => {
+    const html = typeof s.html === 'function' ? s.html() : (s.html || '');
+    return (typeof linkTerms === 'function') ? linkTerms(html) : html;
+  };
+  // opts.steady: the box (the whole card) keeps one height across tabs, so the head and the tab row do not
+  // jump from under the pointer. Each page is measured once, at mount; the box's own max-height still caps it.
+  if (opts.steady && opts.steady.style) {
+    const box = opts.steady;
+    box.style.minHeight = '';
+    let tall = 0;
+    sections.forEach((s) => { panel.innerHTML = pageHtml(s); tall = Math.max(tall, box.offsetHeight || 0); });
+    if (tall) box.style.minHeight = tall + 'px';
+    uiSteadyWatch(box);
+  }
+  function select(id, focus) {
+    const i = sections.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    cur = id;
+    tabs.forEach((b, j) => {
+      b.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      b.tabIndex = j === i ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[i].id);
+    panel.innerHTML = pageHtml(sections[i]);
+    panel.scrollTop = 0;
+    if (focus) uiFocus(tabs[i]);
+    if (typeof tabs[i].scrollIntoView === 'function') tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (typeof opts.onSelect === 'function') opts.onSelect(id);
+  }
+  list.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
+    if (b && b.dataset.tab !== cur) select(b.dataset.tab, true);
+  });
+  list.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    const n = uiTabsKeyIndex(i, e.key, tabs.length);
+    if (n < 0) return;
+    e.preventDefault();
+    select(sections[n].id, true);
+  });
+  // a row too wide for its box scrolls sideways; a soft fade on the far edge says there is more
+  const edge = () => {
+    const more = list.scrollWidth > list.clientWidth + 1 && list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    list.classList.toggle('ui-tabs-more', more);
+  };
+  list.addEventListener('scroll', edge);
+  select(cur, !!opts.focus);
+  edge();
+  return { select, get selected() { return cur; } };
 }

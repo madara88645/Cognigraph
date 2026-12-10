@@ -173,6 +173,28 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: var(--fs-sm); margin: 8px 0; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; }
 .sci { color: var(--ink-3); font-weight: 400; }
+/* screen-reader-only text (e.g. the textbook name read after a card's everyday title) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; white-space: nowrap; border: 0; clip-path: inset(50%); }
+/* a card with a round close button: the head sits in the top-right corner, beside the title */
+#explain-panel.has-close .explain-head { position: absolute; top: 12px; right: 12px; margin: 0; }
+#explain-panel.has-close .explain-kicker { display: none; }
+.explain-close { position: relative; width: 44px; height: 44px; margin: -7px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+.explain-close::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.05); }
+.explain-close:hover::before { background: rgba(255,255,255,0.12); }
+.explain-close:hover { color: var(--ink); }
+.explain-close svg { position: relative; }
+/* tabs (uiTabs): one underline row, one panel */
+/* 3px of room round the tabs (taken back by the margins) so a focus ring is not cut by the scroller */
+.ui-tablist { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 11px -3px 0; padding: 3px 3px 0; scroll-padding-inline: 3px; overflow-x: auto; scrollbar-width: none; }
+.ui-tablist::-webkit-scrollbar { display: none; }
+.ui-tab { flex: none; border: 0; background: none; padding: 6px 0 7px; margin-bottom: -1px; font: 500 var(--fs-sm) var(--font); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ui-tab:hover { color: var(--ink); }
+.ui-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ui-tab:focus-visible { outline-offset: 0; }
+.ui-tabpanel { padding-top: 12px; }
+.ui-tablist.ui-tabs-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.ui-tabpanel:focus-visible { outline-offset: -2px; }
+.explain-close:focus-visible { outline-offset: -5px; }
 
 /* ---- badges ---- */
 .badge { display: inline-block; font: 500 var(--fs-xs) var(--font); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: rgba(255,255,255,0.04); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; vertical-align: middle; }
@@ -272,6 +294,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 /* ---- micro-interactions (only when the reader has not asked for less motion) ---- */
 @media (prefers-reduced-motion: no-preference) {
   .text-btn, .mode-pill, .icon-btn, .welcome-choice { transition: background .2s, color .2s, border-color .2s, transform .12s, filter .2s; }
+  .explain-close::before { transition: background .15s; }
   .text-btn:active, .mode-pill:active, .icon-btn:active, .welcome-choice:active { transform: scale(.97); }
   #app.mode-enter #side-panel-body, #app.mode-enter #explain-panel > * { animation: ui-rise .2s ease-out; }
   #welcome:not([hidden]) { animation: ui-pop .24s ease-out; }
@@ -333,6 +356,9 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   #explain-panel { left: 12px; right: 12px; width: auto; bottom: 40px; max-height: 38vh; padding: 14px 16px; }
   #app[data-mode="neurons"] #explain-panel { max-height: 30vh; }
   #explain-title { font-size: 21px; }
+  /* tabs on a phone: smaller, closer, one row that scrolls sideways and never wraps */
+  .ui-tablist { gap: 15px; }
+  .ui-tab { font-size: 12.5px; }
   #disclaimer { left: 12px; right: 12px; bottom: 6px; font-size: 11px; }
   /* Plasticity's bottom sheet covers the strip on phones; its own "Simplified model" badge says the same */
   #app[data-mode="plasticity"] #disclaimer { display: none; }
@@ -427,7 +453,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 }
 
 .atlas-list { display: block; }
-.atlas-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.atlas-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 /* Rows whose name was shortened keep the full one for screen readers; sighted users get it
    from the row's title attribute and from the Explain card heading. */
 .atlas-full {
@@ -460,25 +486,88 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-evidence summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .atlas-evidence[open] summary { color: var(--accent); }
 
-/* plain name in the row, the textbook abbreviation beside it in grey */
-.atlas-sci { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink-3); }
-/* the textbook name only on the chosen row (and under the pointer): twenty-eight of them was clutter */
-.list-item:not(.active):not(:hover) .atlas-sci { visibility: hidden; }
-.list-item.atlas-lesioned .atlas-sci { opacity: .6; }
-#explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }
+/* one name per row; a search that matched only the textbook name shows it as a small grey line */
+.atlas-names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.atlas-hit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.3; color: var(--ink-3); }
+/* one accent: the chosen row's dot takes the colour of the highlight on the brain */
+.list-item.active .dot { background: var(--accent); }
 
 /* "N switched off · Switch all back on" on every Atlas card while anything is off */
 .atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 
 /* opening card: how to move the brain, one quiet line */
 .atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
-/* region card: the part's own colour as a small swatch before the science name */
-.atlas-swatch {
-  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px;
-  background: var(--dot); vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
+
+/* ---- region card: one name, one sentence, "Tell me more" ---- */
+#explain-panel[data-card^="region"] #explain-title { font-size: 26px; margin-bottom: 6px; }
+#explain-panel[data-card^="region"] #explain-ask { display: none; }   /* Ask lives in "How we know" */
+#explain-body .atlas-sub { margin: -4px 0 8px; font-size: var(--fs-sm); color: var(--ink-3); }
+#explain-body .atlas-lede { font-size: 15.5px; line-height: 1.5; color: var(--ink); margin: 0 0 6px; }
+#explain-body .atlas-view { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.atlas-actions { margin: 12px 0 2px; }
+.atlas-actions .text-btn.atlas-more-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: var(--fs-sm);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
-/* the honesty line under the science name, on every region card */
-.atlas-simplified { margin: -4px 0 8px; font-size: var(--fs-xs); color: var(--ink-3); }
+.atlas-actions .text-btn.atlas-more-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.atlas-more-quiet { display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--ink-2); font-size: var(--fs-sm); padding: 7px 6px; }
+.atlas-more-quiet:hover { color: var(--ink); }
+.atlas-chev { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .atlas-chev { transition: transform .15s; } }
+.atlas-more-btn[aria-expanded="true"] .atlas-chev { transform: rotate(180deg); }
+/* the reader's own state (switching off is on, N off) under a hairline */
+.atlas-state { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
+.atlas-state .atlas-lesion-line { margin: 8px 0 0; }
+
+/* "Tell me more" open: the card grows upward to the top bar; only the tab page scrolls */
+#explain-panel[data-card="region-open"] {
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 14px);
+}
+/* with a key saved the Ask bar lifts the card by its own height, so the ceiling comes down by as much */
+#app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 26px - var(--ask-h, 60px)); }
+#explain-panel[data-card="region-open"] #explain-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-width: none; }
+#explain-panel[data-card="region-open"] .atlas-tabs { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel > :last-child { margin-bottom: 0; }
+.atlas-tabs .ui-tabpanel { font-size: 14.5px; color: var(--ink-2); }
+.atlas-tabs .ui-tabpanel .muted { font-size: var(--fs-sm); }
+.atlas-tabs .atlas-h { font: 500 var(--fs-xs) var(--font); letter-spacing: 0; text-transform: none; color: var(--ink-3); margin: 12px 0 6px; }
+.atlas-tabs .atlas-view { margin: -4px 0 10px; }
+.atlas-tab-act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 10px 0; }
+.atlas-tab-act .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+.atlas-kv { grid-template-columns: auto 1fr; gap: 6px 14px; }
+
+/* switched-off card: the badge by the ✕, one honest muted line, "Switch back on" then the quiet "Tell me more" */
+#explain-badge.atlas-off-badge { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: 600; padding: 2px 8px; }
+#explain-body .atlas-quiet { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+
+/* ---- phones: the region card is the bottom sheet ---- */
+@media (max-width: 760px) {
+  #explain-panel[data-card^="region"] { padding-top: 24px; }
+  /* a grab handle, for looks only: "Tell me more" is the real control */
+  #explain-panel[data-card^="region"]::before {
+    content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgba(255,255,255,0.22);
+  }
+  #explain-panel[data-card^="region"].has-close .explain-head { top: 20px; }
+  #explain-panel[data-card^="region"] #explain-title { font-size: 23px; }
+  /* open: the sheet grows to fit, up to 62vh, and scrolls as one; the tab row stays at the top of it */
+  #explain-panel[data-card="region-open"] { display: block; overflow-y: auto; max-height: 62vh; }
+  /* the Ask bar's own phone rule (two ids) would hold the open sheet at 38vh: out-rank it */
+  #app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(62vh - 12px - var(--ask-h, 60px)); }
+  #explain-panel[data-card="region-open"] #explain-body,
+  #explain-panel[data-card="region-open"] .atlas-tabs { display: block; }
+  #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
+  #explain-panel[data-card="region-open"] .ui-tablist {
+    position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
+    /* the sheet's own glass, not a darker solid band; text scrolling under it is blurred away */
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
 
 
 /* ==== 20-pathways.css ==== */
@@ -1569,7 +1658,7 @@ textarea.sc-input {
   </aside>
 
   <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
-    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button><button id="explain-close" class="explain-close" type="button" hidden aria-label="Back to whole brain" title="Whole brain (Esc)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>
@@ -1860,23 +1949,8 @@ const I18N_TR_ATLAS = {
   'Search regions': 'Bölgelerde ara',
 
   // ---- the region card
-  'Key connections': 'Başlıca bağlantılar',
-  'Simplified: real jobs are shared across many parts.': 'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır.',
-  'Whole brain': 'Tüm beyin',
-  'If it is damaged:': 'Hasar görürse:',
-  'More: what it does, where it is': 'Ayrıntılar: ne işe yarar, nerededir',
-  'More: what it does, where it is, if it is damaged': 'Ayrıntılar: ne işe yarar, nerededir, hasar görürse ne olur',
-  'In science words': 'Bilimsel dille',
   'Location': 'Konum',
-  'System': 'Sistem',
-  'Damage, in science words': 'Hasar, bilimsel dille',
-  'switched off': 'kapalı',
-  'Switched off: {name}': 'Kapalı: {name}',
   'No lesion description available.': 'Hasar için bir açıklama yok.',
-  'A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".':
-    'Gerçek bir yaralanma (lezyon) hiçbir zaman bu kadar temiz olmaz. Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
-  'Click it again to switch it back on.': 'Açmak için yine tıkla.',
-  'More: the science words, how we know': 'Ayrıntılar: bilimsel terimler, bunu nereden biliyoruz',
   'Drawing note: {note}': 'Çizim notu: {note}',
   'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).':
     'Atlasta V4’ün kendine ait bir sınırı yok; bu yüzden yaklaşık bir alan olarak gösteriliyor (beynin arkasındaki fusiform girusun tamamı).',
@@ -1947,6 +2021,45 @@ const I18N_TR_ATLAS = {
     '<strong>Dış yüzey saydamdır</strong>, böylece içine bakabilirsin. Ne kadar saydam olacağını göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı belirler.',
   '<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.':
     '<strong>Bilerek basitleştirildi:</strong> konumlar ölçülmüş değil, orantılıdır; gerçek bir korteks çok daha fazla kıvrılır; insula aslında bir kıvrımın içine gömülüdür; beyin boşlukları (ventriküller), sinirler ve bağlantıların çoğu hiç çizilmedi.',
+
+  // ==== region card, simple first (region-ui branch, spec steps 1-6 and 11): every new card string, in one
+  // block so a merge stays easy. Place sentences are shared by list group, not written per region.
+  'Back to whole brain': 'Tüm beyne dön',
+  'Whole brain (Esc)': 'Tüm beyin (Esc)',
+  'Tell me more': 'Daha fazlasını göster',
+  'Show less': 'Daha az göster',
+  'Cut down the middle to show the inner wall.': 'İç yüzü görünsün diye beyin ortadan ikiye kesildi.',
+  'The outer layer is see-through so you can look inside.': 'Dış katman saydam, böylece içine bakabilirsin.',
+  'Where': 'Nerede',
+  'If it stops': 'Çalışmazsa',
+  'atlas tab|Science words': 'Terimler',
+  'atlas tab|How we know': 'Nereden biliyoruz',
+  'Works with': 'Birlikte çalıştığı bölgeler',
+  'If damaged': 'Hasar görürse',
+  'Switch it off and see': 'Kapatıp gör',
+  'Switch back on': 'Yeniden aç',
+  'Switched off': 'Kapalı',
+  'Real injuries are never this clean.': 'Gerçek yaralanmalar hiçbir zaman bu kadar temiz olmaz.',
+  'Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".':
+    'Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bu yüzden bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
+  'Simplified: real jobs are shared across many parts, and the coloured borders are approximate.':
+    'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır, renkli sınırlar da yaklaşıktır.',
+  'No single famous case here. What we know comes mostly from brain scans, from people with damage or illness here, and from studies in animals.':
+    'Burada tek bir ünlü vaka yok. Bildiklerimiz çoğunlukla beyin taramalarından, bu bölgesi hasar görmüş ya da hastalanmış kişilerden ve hayvan çalışmalarından geliyor.',
+  'About this model': 'Bu model hakkında',
+  'Ask AI about this': 'Yapay zekâya sor',
+  'In the frontal lobe, at the front of the brain.': 'Beynin ön tarafında, frontal lobda.',
+  'In the parietal lobe, at the top of the brain towards the back.': 'Beynin tepesinde, biraz arkada, parietal lobda.',
+  'In the temporal lobe, at the side of the brain near the ear.': 'Beynin yan tarafında, kulağa yakın, temporal lobda.',
+  'In the occipital lobe, at the very back of the brain.': 'Beynin en arkasında, oksipital lobda.',
+  'Deep inside the brain, under the outer layer.': 'Beynin derinlerinde, dış katmanın altında.',
+  'Deep inside the brain, near the middle.': 'Beynin derinlerinde, ortaya yakın.',
+  'In the brainstem, the stalk that joins the brain to the spinal cord.': 'Beyin sapında; beyni omuriliğe bağlayan bölümde.',
+  'Under the back of the brain.': 'Beynin arka kısmının altında.',
+  'Deep in the middle, joining the left and right halves.': 'Derinde ve ortada; beynin sol ve sağ yarısını birbirine bağlar.',
+  'Hidden inside a deep fold at the side of the brain.': 'Beynin yan tarafında, derin bir kıvrımın içinde saklı.',
+  'Usually only on the left side.': 'Çoğu insanda yalnızca sol tarafta.',
+  // ==== end of the region-card block
 };
 
 // ===================== lib/i18n-tr-glossary.js =====================
@@ -3297,6 +3410,8 @@ const I18N_TR_PLASTICITY = {
   'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.':
     'Bu resimde her şekil tek bir sinir hücresi değil, koca bir beyin bölgesi; her iplik demeti de bir bağlantı. Modelde iplik ne kadar çoksa bağlantı o kadar güçlü. Adımdaki değişiklik gerçekleşince, biraz daha sıcak renkli iplikler eklenenleri, noktalı iplikler de eksilenleri gösterir.',
   'Science words': 'Bilimsel terimler',
+  'In science words': 'Bilimsel dille',
+  'switched off': 'kapalı',
   'How sure': 'Ne kadar emin olabiliriz',
   '{badge}. The app only checks that the brain areas exist, and works out the strengths itself.':
     '{badge}. Uygulama yalnızca beyin bölgelerinin gerçekten var olup olmadığına bakar; güçleri kendisi hesaplar.',
@@ -14463,6 +14578,10 @@ const UI_PANEL_KEY = 'cg.panel.';
 /** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
 const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
 let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+/** The mode's own kicker line (its one-line description); a card may hide it with kicker: ''. */
+let uiKickerDefault = '';
+/** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
+let uiExplainClose = null;
 
 function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
@@ -14481,6 +14600,7 @@ function initUI(app, switchMode) {
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
+  $('explain-close').addEventListener('click', () => { if (uiExplainClose) uiExplainClose(); });
   $('mode-menu-btn').addEventListener('click', () => uiToggleModeMenu());
   // outside clicks close the two small popovers (view menu, phone mode menu)
   document.addEventListener('pointerdown', (e) => {
@@ -14524,6 +14644,12 @@ function initUI(app, switchMode) {
     <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show the start screen again')}</button></p>`);
 }
 
+/** Escape goes on to the mode only when nothing it should close first is open. Pure: node-tested. */
+function uiEscapeToMode(open) {
+  const o = open || {};
+  return !(o.drawer || o.popover || o.askAnswer);
+}
+
 function onKey(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (e.key === 'Escape') {
@@ -14531,7 +14657,12 @@ function onKey(e) {
     if ($('app').classList.contains('mode-menu-open')) { uiCloseModeMenu(true); return; }
     if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
     if (typeof welcomeClose === 'function' && welcomeClose()) return;
+    const pop = $('glossary-popover');
+    // the Ask bar itself (#app.ask-on) is always there once a key is saved, so only an answer on show counts
+    const busy = !uiEscapeToMode({ drawer: isDrawerOpen(), popover: !!(pop && !pop.hidden), askAnswer: $('app').classList.contains('ask-open') });
     closeDrawer(); hidePopover();
+    // nothing else wanted Escape: the mode may use it (Atlas: back to the whole brain)
+    if (!busy && appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) e.preventDefault();
     return;
   }
   // something already handled this key (a list item's own keydown, an overlay): leave it alone
@@ -14563,7 +14694,8 @@ function setModeChrome(id, mode) {
   // the card's kicker says, in the tab's own plain words, what this mode is for
   const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
   const kicker = document.querySelector('#explain-panel .explain-kicker');
-  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
+  uiKickerDefault = desc ? desc.textContent : ((mode && mode.label) || '');
+  if (kicker) { kicker.textContent = uiKickerDefault; kicker.hidden = !uiKickerDefault; }
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
@@ -14576,14 +14708,33 @@ function setModeChrome(id, mode) {
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
 }
 
-/** Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked. */
-function explain({ title, html, badge, badgeClass }) {
-  $('explain-title').textContent = title || '';
+/**
+ * Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked.
+ * Optional: titleSr (read after the title by screen readers only, e.g. the textbook name), kicker (a string
+ * replaces the mode's line, '' hides it), onClose (shows the round close button; Escape calls it too when
+ * nothing else is open), card (a name for CSS, set as data-card on the panel).
+ */
+function explain({ title, titleSr, html, badge, badgeClass, kicker, onClose, card }) {
+  const t = $('explain-title');
+  t.textContent = title || '';
+  if (titleSr) { const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = titleSr; t.appendChild(sr); }
+  const k = document.querySelector('#explain-panel .explain-kicker');
+  if (k) { const line = typeof kicker === 'string' ? kicker : uiKickerDefault; k.textContent = line; k.hidden = !line; }
   const linked = (typeof linkTerms === 'function') ? linkTerms(html || '') : (html || '');
   $('explain-body').innerHTML = linked;
   const b = $('explain-badge');
   if (badge) { b.textContent = badge; b.className = 'badge ' + (badgeClass || ''); b.hidden = false; } else { b.hidden = true; }
-  $('explain-panel').scrollTop = 0;
+  uiExplainClose = typeof onClose === 'function' ? onClose : null;
+  $('explain-close').hidden = !uiExplainClose;
+  const panel = $('explain-panel');
+  panel.style.minHeight = '';   // a height held for one card's tabs (uiTabs steady) never carries to the next
+  panel.classList.toggle('has-close', !!uiExplainClose);
+  if (card) panel.dataset.card = card; else delete panel.dataset.card;
+  // the head floats over the title's top-right corner: keep the title clear of it
+  const right = document.querySelector('#explain-panel .explain-head-right');
+  if (uiExplainClose && right && right.offsetWidth) t.style.paddingRight = (right.offsetWidth + 6) + 'px';
+  else t.style.paddingRight = '';
+  panel.scrollTop = 0;
 }
 
 /** Replace the side panel content. Accepts an HTML string or an Element. */
@@ -14769,6 +14920,122 @@ function hoverLabel(text, pos) {
   const el = $('hover-label');
   if (!text) { el.hidden = true; return; }
   el.textContent = text; el.hidden = false; el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+}
+
+/* ---------- tabs (WAI-ARIA tablist) ---------- */
+
+/**
+ * Which tab a key moves to: Left/Right wrap, Home/End jump to the ends; -1 for any other key.
+ * Pure, so it is node-tested.
+ */
+function uiTabsKeyIndex(i, key, n) {
+  if (!(n > 0)) return -1;
+  if (key === 'ArrowRight') return (i + 1) % n;
+  if (key === 'ArrowLeft') return (i - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return -1;
+}
+
+/**
+ * A row of tabs and one tab panel inside `host`. sections: [{id, label, html}], where html is trusted
+ * app markup or a function returning it (read each time its tab is shown; glossary terms get linked).
+ * opts: {selected, label (the tablist's accessible name), idPrefix, onSelect(id), focus, steady (a box to hold
+ * at the tallest page's height)}.
+ * Arrow keys, Home and End work only while focus is on a tab, and switching a tab redraws only the panel.
+ * Returns {select(id, focus)}.
+ */
+let uiSteadyBox = null;
+let uiSteadyBound = false;
+/** A measured height goes stale when the window changes size: drop it then (the card simply fits again). */
+function uiSteadyWatch(box) {
+  uiSteadyBox = box;
+  if (uiSteadyBound || typeof window === 'undefined' || !window.addEventListener) return;
+  uiSteadyBound = true;
+  window.addEventListener('resize', () => { if (uiSteadyBox) uiSteadyBox.style.minHeight = ''; });
+}
+
+function uiTabs(host, sections, opts = {}) {
+  if (!host || !sections || !sections.length) return null;
+  const pre = opts.idPrefix || 'ui-tab';
+  let cur = sections.some((s) => s.id === opts.selected) ? opts.selected : sections[0].id;
+  host.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'ui-tablist';
+  list.setAttribute('role', 'tablist');
+  if (opts.label) list.setAttribute('aria-label', opts.label);
+  const panel = document.createElement('div');
+  panel.className = 'ui-tabpanel';
+  panel.id = pre + '-panel';
+  panel.setAttribute('role', 'tabpanel');
+  // inside a polite live region (the Explain card) a tab switch would read the whole new page out on top
+  // of the tab name; the page is reached through the tab (aria-controls / aria-labelledby) instead
+  panel.setAttribute('aria-live', 'off');
+  panel.tabIndex = 0;
+  const tabs = sections.map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ui-tab';
+    b.id = pre + '-' + s.id;
+    b.dataset.tab = s.id;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panel.id);
+    b.textContent = s.label;
+    list.appendChild(b);
+    return b;
+  });
+  host.appendChild(list);
+  host.appendChild(panel);
+  const pageHtml = (s) => {
+    const html = typeof s.html === 'function' ? s.html() : (s.html || '');
+    return (typeof linkTerms === 'function') ? linkTerms(html) : html;
+  };
+  // opts.steady: the box (the whole card) keeps one height across tabs, so the head and the tab row do not
+  // jump from under the pointer. Each page is measured once, at mount; the box's own max-height still caps it.
+  if (opts.steady && opts.steady.style) {
+    const box = opts.steady;
+    box.style.minHeight = '';
+    let tall = 0;
+    sections.forEach((s) => { panel.innerHTML = pageHtml(s); tall = Math.max(tall, box.offsetHeight || 0); });
+    if (tall) box.style.minHeight = tall + 'px';
+    uiSteadyWatch(box);
+  }
+  function select(id, focus) {
+    const i = sections.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    cur = id;
+    tabs.forEach((b, j) => {
+      b.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      b.tabIndex = j === i ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[i].id);
+    panel.innerHTML = pageHtml(sections[i]);
+    panel.scrollTop = 0;
+    if (focus) uiFocus(tabs[i]);
+    if (typeof tabs[i].scrollIntoView === 'function') tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (typeof opts.onSelect === 'function') opts.onSelect(id);
+  }
+  list.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
+    if (b && b.dataset.tab !== cur) select(b.dataset.tab, true);
+  });
+  list.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    const n = uiTabsKeyIndex(i, e.key, tabs.length);
+    if (n < 0) return;
+    e.preventDefault();
+    select(sections[n].id, true);
+  });
+  // a row too wide for its box scrolls sideways; a soft fade on the far edge says there is more
+  const edge = () => {
+    const more = list.scrollWidth > list.clientWidth + 1 && list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    list.classList.toggle('ui-tabs-more', more);
+  };
+  list.addEventListener('scroll', edge);
+  select(cur, !!opts.focus);
+  edge();
+  return { select, get selected() { return cur; } };
 }
 
 // ===================== ui/welcome.js =====================
@@ -14982,6 +15249,9 @@ let atlasCursor = -1;         // keyboard cursor into atlasVisible
 let atlasLesionMode = false;
 let atlasChipHandler = null;
 let atlasHovered = null;      // region id currently under the cursor (3D hover highlight)
+let atlasOpen = false;        // "Tell me more" is open; kept from part to part, reset by the ✕
+let atlasTab = null;          // the last tab chosen behind "Tell me more"; reset by the ✕
+let atlasViewShown = null;    // the view line last written into the card (null: redraw it)
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -15012,13 +15282,14 @@ function atlasRenderList(app, query) {
       atlasVisible.push(r.id);
       const les = app.lesions.has(r.id);
       const plain = atlasPlain(r);
-      // Everyday name in the row, the science abbreviation beside it in grey, the full name in the
-      // title (and for screen readers), so no row loses its way back to the textbook name.
+      const hit = atlasSciHit(r, query);
+      // One name per row: the everyday one. Screen readers also get the full textbook name, and a search
+      // that found the row only by its textbook name shows that name as a small grey second line.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
-        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}" title="${atlasEsc(i18nRegionName(r))}">`
-        + `<span class="dot"></span><span class="atlas-name">${atlasEsc(plain)}</span>`
-        + `<span class="atlas-sci">${atlasEsc(atlasShortName(i18nRegionName(r)))}</span>`
-        + `<span class="atlas-full">${atlasEsc(i18nRegionName(r))}</span>`
+        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}">`
+        + `<span class="dot"></span><span class="atlas-names"><span class="atlas-name">${atlasEsc(plain)}</span>`
+        + (hit ? `<span class="atlas-hit" aria-hidden="true">${atlasEsc(hit)}</span>` : '') + '</span>'
+        + `<span class="atlas-full">, ${atlasEsc(i18nRegionName(r))}</span>`
         + (les ? `<span class="atlas-flag">${i18nT('off')}</span>` : '') + '</div>';
     }
     html += '</div>';
@@ -15027,6 +15298,20 @@ function atlasRenderList(app, query) {
   atlasListEl.innerHTML = html;
   if (atlasCursor >= atlasVisible.length) atlasCursor = atlasVisible.length - 1;
   atlasPaintCursor();
+}
+
+/**
+ * The textbook name to show under a list row when the search matched it only there ("broca" finds
+ * Speech area through "Broca's Area"); '' when the everyday name matched, or the match was elsewhere.
+ */
+function atlasSciHit(r, query) {
+  const q = atlasNorm(query || '');
+  if (!q) return '';
+  const tr = i18nLang() === 'tr';
+  const plain = atlasNorm([PLX_PLAIN_NAMES[r.id] || '', tr ? i18nPlainName(r.id, '') : ''].join(' '));
+  if (plain.includes(q)) return '';
+  const sci = atlasNorm([r.name, tr ? i18nRegionName(r) : ''].join(' '));
+  return sci.includes(q) ? i18nRegionName(r) : '';
 }
 
 function atlasPaintCursor() {
@@ -15053,87 +15338,257 @@ function atlasSyncActive(app) {
 
 /* ------------------------------------------------------------- explain cards */
 
-function atlasConnectionChips(r) {
-  const list = r.key_connections || [];
-  if (!list.length) return '';
-  const chips = list.map((c) => {
+/**
+ * "Works with": the connected parts by their everyday names. A chip selects that part; its science phrase
+ * is the chip's tooltip and part of its accessible name. A connection that is not one of the 28 stays a
+ * dashed chip with the science text.
+ */
+function atlasWorksWith(r) {
+  const seen = new Set();
+  const chips = [];
+  for (const c of r.key_connections || []) {
     const id = atlasMatchRegion(c);
-    if (id && id !== r.id) return `<button class="atlas-chip" data-region="${atlasEsc(id)}">${atlasEsc(i18nConn(c))}</button>`;
-    return `<span class="atlas-chip is-plain">${atlasEsc(i18nConn(c))}</span>`;
-  }).join('');
-  return `<h4 class="atlas-h">${i18nT('Key connections')}</h4><div class="atlas-chips">${chips}</div>`;
+    const sci = i18nConn(c);
+    const o = id && id !== r.id ? REGIONS.find((x) => x.id === id) : null;
+    if (o) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const name = atlasPlain(o);
+      chips.push(`<button class="atlas-chip" type="button" data-region="${atlasEsc(id)}" title="${atlasEsc(sci)}" aria-label="${atlasEsc(name + ', ' + sci)}">${atlasEsc(name)}</button>`);
+    } else chips.push(`<span class="atlas-chip is-plain">${atlasEsc(sci)}</span>`);
+  }
+  if (!chips.length) return '';
+  return `<h4 class="atlas-h">${i18nT('Works with')}</h4><div class="atlas-chips">${chips.join('')}</div>`;
 }
 
-/** The honesty line every region card carries, right under the science name. */
-function atlasSimplified() { return `<p class="atlas-simplified">${i18nT('Simplified: real jobs are shared across many parts.')}</p>`; }
-
-/** The way back from one part to the opening card, on every region card. */
-function atlasWholeBrainBtn() { return `<div class="explain-actions"><button class="text-btn atlas-whole" type="button">${i18nT('Whole brain')}</button></div>`; }
-
-/** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
-function atlasSciLine(r) {
-  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(i18nRegionName(r))}</p>`;
+/* Where a part is, in one plain sentence: shared strings by list group (no per-region prose), with an
+   override where the group says too little. */
+const ATLAS_PLACE_BY_ID = {
+  insula: i18nK('Hidden inside a deep fold at the side of the brain.'),
+  cerebellum: i18nK('Under the back of the brain.'),
+};
+const ATLAS_PLACE_BY_GROUP = {
+  'Frontal lobe': i18nK('In the frontal lobe, at the front of the brain.'),
+  'Parietal lobe': i18nK('In the parietal lobe, at the top of the brain towards the back.'),
+  'Temporal lobe': i18nK('In the temporal lobe, at the side of the brain near the ear.'),
+  'Occipital lobe': i18nK('In the occipital lobe, at the very back of the brain.'),
+  'Subcortical & limbic': i18nK('Deep inside the brain, under the outer layer.'),
+  'Basal ganglia': i18nK('Deep inside the brain, near the middle.'),
+  'Brainstem & cerebellum': i18nK('In the brainstem, the stalk that joins the brain to the spinal cord.'),
+  'White matter': i18nK('Deep in the middle, joining the left and right halves.'),
+};
+function atlasPlaceText(r) {
+  const key = ATLAS_PLACE_BY_ID[r.id] || ATLAS_PLACE_BY_GROUP[atlasGroupOf(r)];
+  if (!key) return '';
+  const t = i18nTK(key);
+  return /language-dominant/.test(String(r.group || '')) ? t + ' ' + i18nT('Usually only on the left side.') : t;
 }
 
-function atlasRegionCard(r, app) {
+/**
+ * The four short pages behind "Tell me more": Where, If it stops, Science words, How we know.
+ * ctx: {view: {cut, glass}, lesioned, keyed (an AI key is saved), anatomy}. A page with nothing to show
+ * is left out; How we know always exists (it carries the honesty line). Pure: node-tested.
+ */
+function atlasSections(r, ctx = {}) {
+  const out = [];
+  const view = atlasViewLine(ctx.view);
+  const place = atlasPlaceText(r);
+  out.push({ id: 'where', label: i18nT('Where'), html: [
+    place ? `<p>${atlasEsc(place)}</p>` : '',
+    // always there (hidden when empty), so the line can be filled in once the camera has landed
+    `<p class="atlas-view" aria-live="off"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
+    atlasWorksWith(r),
+  ].join('') });
+  if (r.lesion_plain && ctx.lesioned) {
+    // switched off, the card's head already says what breaks, says the honest line and has "Switch back on":
+    // this page only goes on from there, so nothing on the open card is said twice
+    out.push({ id: 'stops', label: i18nT('If it stops'), html:
+      `<p>${i18nT('Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".')}</p>` });
+  } else if (r.lesion_plain) {
+    out.push({ id: 'stops', label: i18nT('If it stops'), html: [
+      `<p>${atlasEsc(r.lesion_plain)}</p>`,
+      `<p class="atlas-tab-act"><button class="text-btn atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${i18nT('Switch it off and see')}</button></p>`,
+      `<p class="muted">${i18nT('Real injuries are never this clean.')}</p>`,
+    ].join('') });
+  }
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
-  // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
-  // off is on, or this one is off); the science wording, the functions, the location, the
-  // connections and the evidence wait under "More".
-  const damageOnCard = atlasLesionMode || app.lesions.has(r.id);
-  const damage = (r.lesion_plain || r.lesion_effects)
-    ? `<div class="note"><strong>${i18nT('If it is damaged:')} </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
+  const kv = (r.approx_location ? `<dt>${i18nT('Location')}</dt><dd>${atlasEsc(r.approx_location)}</dd>` : '')
+    + (r.lesion_effects ? `<dt>${i18nT('If damaged')}</dt><dd>${atlasEsc(r.lesion_effects)}</dd>` : '');
+  if (r.one_liner || fns || kv) {
+    out.push({ id: 'science', label: i18nTC('atlas tab', 'Science words'), html: [
+      r.one_liner ? `<p>${atlasEsc(r.one_liner)}</p>` : '',
+      fns ? `<ul>${fns}</ul>` : '',
+      kv ? `<dl class="kv atlas-kv">${kv}</dl>` : '',
+    ].join('') });
+  }
+  out.push({ id: 'know', label: i18nTC('atlas tab', 'How we know'), html: [
+    // a part with no famous case still gets a plain answer, so the tab never promises evidence and shows none
+    r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>`
+      : `<p>${i18nT('No single famous case here. What we know comes mostly from brain scans, from people with damage or illness here, and from studies in animals.')}</p>`,
+    `<p class="muted">${i18nT('Simplified: real jobs are shared across many parts, and the coloured borders are approximate.')}</p>`,
+    atlasDrawingNote(r, ctx.anatomy),
+    `<p class="atlas-tab-act"><button class="link-btn atlas-about" type="button">${i18nT('About this model')}</button>`
+      + (ctx.keyed ? `<button class="text-btn atlas-ask" type="button">${i18nT('Ask AI about this')}</button>` : '') + '</p>',
+  ].join('') });
+  return out;
+}
+
+/** True when an AI key is saved (the Ask button shows only then). */
+function atlasKeyed() {
+  try { return typeof llmStoredKey === 'function' && !!llmStoredKey(); } catch (err) { return false; }
+}
+function atlasCtx(r, app) {
+  return { view: atlasViewState(app), lesioned: !!(app && app.lesions && app.lesions.has(r.id)), keyed: atlasKeyed(), anatomy: app && app.scene && app.scene.anatomy };
+}
+
+/** Draw the tabs into the open card. Each page is built when it is shown, so it reads the scene as it is then. */
+function atlasMountTabs(r, app, focus) {
+  const host = document.getElementById('atlas-more');
+  if (!host) return;
+  const ids = atlasSections(r, atlasCtx(r, app)).map((x) => ({ id: x.id, label: x.label }));
+  const sections = ids.map((x) => ({ ...x, html: () => (atlasSections(r, atlasCtx(r, app)).find((y) => y.id === x.id) || {}).html || '' }));
+  uiTabs(host, sections, {
+    selected: atlasTab || 'where', label: atlasPlain(r), idPrefix: 'atlas-tab', focus, steady: document.getElementById('explain-panel'),
+    onSelect: (id) => { atlasTab = id; atlasViewShown = null; },
+  });
+}
+
+/** Glass above this counts as "see-through" for the view line. */
+const ATLAS_GLASS_SHOWN = 0.5;
+
+/**
+ * The one muted line that says why the brain looks the way it does: cut open, or see-through.
+ * Chosen from what the scene is doing ({cut, glass}), never from region data; '' for a plain view.
+ */
+function atlasViewLine(view) {
+  const v = view || {};
+  if (v.cut) return i18nT('Cut down the middle to show the inner wall.');
+  if (typeof v.glass === 'number' && v.glass >= ATLAS_GLASS_SHOWN) return i18nT('The outer layer is see-through so you can look inside.');
+  return '';
+}
+/** What the scene is doing now. `cut` exists only on scenes that can cut the brain open. */
+function atlasViewState(app) {
+  const sc = app && app.scene;
+  return { cut: !!(sc && sc.cut), glass: sc && typeof sc.glass === 'number' ? sc.glass : 0 };
+}
+function atlasViewLineHtml(app) {
+  const line = atlasViewLine(atlasViewState(app));
+  // changed in place as the camera lands: never read out mid-flight on top of the card
+  return `<p class="atlas-view" aria-live="off"${line ? '' : ' hidden'}>${atlasEsc(line)}</p>`;
+}
+/**
+ * Keep the view line true to the scene. Called every frame: the shell turns to glass (or back) as the
+ * camera lands, so the line follows what the scene ends up doing; the DOM is touched only on a change.
+ */
+function atlasPaintView(app) {
+  if (!app || !app.selection) return;
+  const line = atlasViewLine(atlasViewState(app));
+  if (line === atlasViewShown) return;
+  atlasViewShown = line;
+  const body = document.getElementById('explain-body');
+  if (!body) return;
+  body.querySelectorAll('.atlas-view').forEach((el) => { el.textContent = line; el.hidden = !line; });
+}
+
+/** The one expand control: "Tell me more", which turns into "Show less" in place. */
+function atlasMoreBtn(open, quiet) {
+  return `<button class="${quiet ? 'link-btn atlas-more-quiet' : 'text-btn'} atlas-more-btn" type="button" aria-expanded="${open ? 'true' : 'false'}"${open ? ' aria-controls="atlas-more"' : ''}>`
+    + `<span>${open ? i18nT('Show less') : i18nT('Tell me more')}</span>`
+    + '<svg class="atlas-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>';
+}
+
+/** The state the reader created (switching off is on, N parts off), under a hairline, only while it applies. */
+function atlasStateHtml(app) {
+  const lines = atlasLesionLine(app);
+  return lines ? `<div class="atlas-state">${lines}</div>` : '';
+}
+
+/** True when keyboard focus is inside the card, so a redraw can put it back on the same control. */
+function atlasCardHasFocus() {
+  const p = document.getElementById('explain-panel');
+  return !!(p && typeof document !== 'undefined' && document.activeElement && p.contains && p.contains(document.activeElement));
+}
+function atlasFocusCard(sel) {
+  const el = document.querySelector('#explain-panel ' + sel);
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** "Tell me more" / "Show less": the open state is remembered across parts until the ✕ resets it. */
+function atlasToggleMore(app) {
+  atlasOpen = !atlasOpen;
+  // from a switched-off part, "Tell me more" opens on what breaks
+  if (atlasOpen && app.selection && app.lesions.has(app.selection)) atlasTab = 'stops';
+  atlasRefreshCard(app);
+  // opening puts focus on the chosen tab; closing back on the button
+  atlasFocusCard(atlasOpen ? '[role="tab"][aria-selected="true"]' : '.atlas-more-btn');
+}
+
+/**
+ * What every region card shares: the everyday name as the title, the textbook name read after it by
+ * screen readers only, no kicker line, and the round close button (Escape too) back to the whole brain.
+ */
+function atlasCardShell(r, app) {
+  return { title: atlasPlain(r), titleSr: ', ' + i18nRegionName(r), kicker: '', onClose: () => atlasWholeBrain(app), card: 'region' };
+}
+
+/**
+ * A region's card, first look: the everyday name, the one plain sentence, the view line when the brain is
+ * cut or see-through, "Tell me more", and the reader's own state line. Everything else waits behind the button.
+ */
+function atlasRegionCard(r, app) {
+  atlasViewShown = null;
+  const refocus = atlasCardHasFocus();
+  const open = atlasOpen;
   const html = [
-    atlasSciLine(r),
-    atlasSimplified(),
-    `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
-    damageOnCard ? damage : '',
-    atlasWholeBrainBtn(),
-    `<details class="more"><summary>${damageOnCard ? i18nT('More: what it does, where it is') : i18nT('More: what it does, where it is, if it is damaged')}</summary>`,
-    r.plain && r.one_liner ? `<p class="more-h">${i18nT('In science words')}</p><p>${atlasEsc(r.one_liner)}</p>` : '',
-    fns ? `<ul>${fns}</ul>` : '',
-    `<dl class="kv"><dt>${i18nT('Location')}</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
-      + `<dt>${i18nT('System')}</dt><dd>${atlasEsc(i18nGroup(r.group || ''))}</dd></dl>`,
-    atlasConnectionChips(r),
-    damageOnCard ? '' : damage,
-    r.lesion_plain && r.lesion_effects ? `<p class="more-h">${i18nT('Damage, in science words')}</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
-    r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
-    atlasDrawingNote(r, app),
-    '</details>',
-    atlasLesionLine(app),
+    open ? `<p class="atlas-sub" aria-hidden="true">${atlasEsc(i18nRegionName(r))}</p>` : '',
+    `<p class="atlas-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
+    open ? '' : atlasViewLineHtml(app),
+    `<div class="explain-actions atlas-actions">${atlasMoreBtn(open)}</div>`,
+    open ? '<div id="atlas-more" class="atlas-tabs"></div>' : '',
+    atlasStateHtml(app),
   ].join('');
   explain({
-    title: atlasPlain(r),
+    ...atlasCardShell(r, app),
+    card: open ? 'region-open' : 'region',
     html,
-    badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
-    badgeClass: app.lesions.has(r.id) ? 'low' : '',
   });
+  if (open) atlasMountTabs(r, app, refocus);
+  else if (refocus) atlasFocusCard('.atlas-more-btn');
 }
 
+/**
+ * A switched-off part has the same shape: its name with a "Switched off" badge by the ✕, what tends to
+ * break in plain words, one honest muted line, "Switch back on" and the quiet "Tell me more".
+ */
 function atlasLesionCard(r, app) {
+  atlasViewShown = null;
+  const refocus = atlasCardHasFocus();
+  const open = atlasOpen;
+  const html = [
+    open ? `<p class="atlas-sub" aria-hidden="true">${atlasEsc(i18nRegionName(r))}</p>` : '',
+    `<p class="atlas-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
+    `<p class="atlas-quiet">${i18nT('Real injuries are never this clean.')}</p>`,
+    '<div class="explain-actions atlas-actions">'
+      + `<button class="text-btn primary atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${i18nT('Switch back on')}</button>`
+      + atlasMoreBtn(open, true) + '</div>',
+    open ? '<div id="atlas-more" class="atlas-tabs"></div>' : '',
+    atlasStateHtml(app),
+  ].join('');
   explain({
-    title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
-    html: [
-      atlasSciLine(r),
-      `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
-      `<div class="note">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</div>`,
-      `<p class="muted">${i18nT('Click it again to switch it back on.')}</p>`,
-      atlasLesionLine(app),
-      atlasWholeBrainBtn(),
-      (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>${i18nT('More: the science words, how we know')}</summary>`
-        + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
-        + (r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
-        + '</details>' : '',
-    ].join(''),
-    badge: i18nT('switched off'),
-    badgeClass: 'danger',
+    ...atlasCardShell(r, app),
+    card: open ? 'region-open' : 'region',
+    html,
+    badge: i18nT('Switched off'),
+    badgeClass: 'danger atlas-off-badge',
   });
+  if (open) atlasMountTabs(r, app, refocus);
+  else if (refocus) atlasFocusCard('.atlas-lesion-toggle');
 }
 
 /** True when the brain on screen is the atlas-derived mesh, not the procedural fallback. */
 function atlasIsRealShape(app) { return !!(app && app.scene && app.scene.anatomy === 'atlas'); }
 
-// What is approximate about one region's drawing, in the region card's "More". The wording
+// What is approximate about one region's drawing, in the card's "How we know". The wording
 // follows the brain on screen: the atlas mesh and the procedural fallback differ.
 const ATLAS_APPROX_NOTES = {
   v4: i18nK('V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).'),
@@ -15141,8 +15596,8 @@ const ATLAS_APPROX_NOTES = {
   ffa: i18nK('The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.'),
   locus_coeruleus: i18nK('The locus coeruleus is a thin strip, about as long as a fingernail but only a couple of millimetres wide, and neither atlas labels it, so it is a thickened marker placed by hand in the brainstem.'),
 };
-function atlasDrawingNote(r, app) {
-  if (atlasIsRealShape(app)) {
+function atlasDrawingNote(r, anatomy) {
+  if (anatomy === 'atlas') {
     if (r.id === 'insula') return `<p class="muted">${i18nT('Where it is: the insula is buried inside a deep fold at the side of the brain (the lateral sulcus), hidden by the lobes around it. That is why the outer layer turns see-through to show it.')}</p>`;
     return ATLAS_APPROX_NOTES[r.id] ? `<p class="muted">${i18nT('Drawing note: {note}', { note: i18nTK(ATLAS_APPROX_NOTES[r.id]) })}</p>` : '';
   }
@@ -15215,13 +15670,18 @@ function atlasResetLesions(app) {
 
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
 function atlasWholeBrain(app) {
+  const refocus = atlasCardHasFocus();   // the ✕ or a tab had focus, and is about to go
   app.selection = null;
+  atlasOpen = false;
+  atlasTab = null;
   app.scene.clearHighlights();
   atlasHovered = null;
   app.scene.resetView({ ifMoved: true });
   hoverLabel(null);
   atlasSyncActive(app);
   atlasIntroCard(app);
+  // a keyboard reader is not dropped at the top of the page: focus goes to the opening card's link
+  if (refocus) atlasFocusCard('.atlas-all-parts');
 }
 
 function atlasSelect(id, app, { fly = true } = {}) {
@@ -15238,7 +15698,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
     else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
     hoverLabel(null);
   }   // the name under the pointer goes stale as the view moves
-  atlasRegionCard(r, app);
+  if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
   if (i >= 0) { atlasCursor = i; atlasPaintCursor(); }
@@ -15309,6 +15769,13 @@ const AtlasMode = {
     atlasLesionBar = atlasBody.querySelector('.atlas-lesion-bar');
 
     atlasSearchEl.addEventListener('input', () => { atlasCursor = -1; atlasRenderList(app, atlasSearchEl.value); });
+    // Escape in the search field: first clear it, then (on a phone, where the list is a drawer) close the list
+    atlasSearchEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (atlasSearchEl.value) { atlasSearchEl.value = ''; atlasCursor = -1; atlasRenderList(app, ''); return; }
+      uiPanelDone();   // phones only; focus goes back to the list button
+    });
     atlasLesionBtn.addEventListener('click', () => atlasSetLesionMode(!atlasLesionMode, app));
     atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => atlasResetLesions(app));
     atlasListEl.addEventListener('click', (e) => {
@@ -15322,7 +15789,11 @@ const AtlasMode = {
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
       if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
-      if (e.target.closest('.atlas-whole')) { e.preventDefault(); atlasWholeBrain(app); return; }
+      if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
+      if (e.target.closest('.atlas-about')) { e.preventDefault(); openDrawer('rendering'); return; }
+      if (e.target.closest('.atlas-ask')) { e.preventDefault(); askTogglePanel(true); return; }
+      const t = e.target.closest('.atlas-lesion-toggle[data-region]');
+      if (t) { e.preventDefault(); atlasToggleLesion(t.dataset.region, app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
       e.preventDefault();
@@ -15354,7 +15825,7 @@ const AtlasMode = {
     atlasVisible = []; atlasCursor = -1; atlasHovered = null;
   },
 
-  update() { /* the scene does the smoothing */ },
+  update(dt, app) { atlasPaintView(app); },
 
   onPick(id, app) {
     if (!id) return;
@@ -15377,6 +15848,12 @@ const AtlasMode = {
   },
 
   onKey(e, app) {
+    // panels.js passes Escape on only when nothing else (menu, drawer, popover, Ask) wanted it
+    if (e.key === 'Escape') {
+      if (!app.selection) return false;
+      atlasWholeBrain(app);
+      return true;
+    }
     if (e.key === 'l' || e.key === 'L') { atlasSetLesionMode(!atlasLesionMode, app); return true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!atlasVisible.length) return false;

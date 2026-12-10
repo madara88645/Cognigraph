@@ -61,6 +61,8 @@ export const I18N_TR_PLASTICITY = {
   'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.':
     'Bu resimde her şekil tek bir sinir hücresi değil, koca bir beyin bölgesi; her iplik demeti de bir bağlantı. Modelde iplik ne kadar çoksa bağlantı o kadar güçlü. Adımdaki değişiklik gerçekleşince, biraz daha sıcak renkli iplikler eklenenleri, noktalı iplikler de eksilenleri gösterir.',
   'Science words': 'Bilimsel terimler',
+  'In science words': 'Bilimsel dille',
+  'switched off': 'kapalı',
   'How sure': 'Ne kadar emin olabiliriz',
   '{badge}. The app only checks that the brain areas exist, and works out the strengths itself.':
     '{badge}. Uygulama yalnızca beyin bölgelerinin gerçekten var olup olmadığına bakar; güçleri kendisi hesaplar.',

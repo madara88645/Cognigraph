@@ -156,6 +156,28 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: var(--fs-sm); margin: 8px 0; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; }
 .sci { color: var(--ink-3); font-weight: 400; }
+/* screen-reader-only text (e.g. the textbook name read after a card's everyday title) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; white-space: nowrap; border: 0; clip-path: inset(50%); }
+/* a card with a round close button: the head sits in the top-right corner, beside the title */
+#explain-panel.has-close .explain-head { position: absolute; top: 12px; right: 12px; margin: 0; }
+#explain-panel.has-close .explain-kicker { display: none; }
+.explain-close { position: relative; width: 44px; height: 44px; margin: -7px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+.explain-close::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.05); }
+.explain-close:hover::before { background: rgba(255,255,255,0.12); }
+.explain-close:hover { color: var(--ink); }
+.explain-close svg { position: relative; }
+/* tabs (uiTabs): one underline row, one panel */
+/* 3px of room round the tabs (taken back by the margins) so a focus ring is not cut by the scroller */
+.ui-tablist { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 11px -3px 0; padding: 3px 3px 0; scroll-padding-inline: 3px; overflow-x: auto; scrollbar-width: none; }
+.ui-tablist::-webkit-scrollbar { display: none; }
+.ui-tab { flex: none; border: 0; background: none; padding: 6px 0 7px; margin-bottom: -1px; font: 500 var(--fs-sm) var(--font); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ui-tab:hover { color: var(--ink); }
+.ui-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ui-tab:focus-visible { outline-offset: 0; }
+.ui-tabpanel { padding-top: 12px; }
+.ui-tablist.ui-tabs-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.ui-tabpanel:focus-visible { outline-offset: -2px; }
+.explain-close:focus-visible { outline-offset: -5px; }
 
 /* ---- badges ---- */
 .badge { display: inline-block; font: 500 var(--fs-xs) var(--font); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: rgba(255,255,255,0.04); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; vertical-align: middle; }
@@ -255,6 +277,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 /* ---- micro-interactions (only when the reader has not asked for less motion) ---- */
 @media (prefers-reduced-motion: no-preference) {
   .text-btn, .mode-pill, .icon-btn, .welcome-choice { transition: background .2s, color .2s, border-color .2s, transform .12s, filter .2s; }
+  .explain-close::before { transition: background .15s; }
   .text-btn:active, .mode-pill:active, .icon-btn:active, .welcome-choice:active { transform: scale(.97); }
   #app.mode-enter #side-panel-body, #app.mode-enter #explain-panel > * { animation: ui-rise .2s ease-out; }
   #welcome:not([hidden]) { animation: ui-pop .24s ease-out; }
@@ -316,6 +339,9 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   #explain-panel { left: 12px; right: 12px; width: auto; bottom: 40px; max-height: 38vh; padding: 14px 16px; }
   #app[data-mode="neurons"] #explain-panel { max-height: 30vh; }
   #explain-title { font-size: 21px; }
+  /* tabs on a phone: smaller, closer, one row that scrolls sideways and never wraps */
+  .ui-tablist { gap: 15px; }
+  .ui-tab { font-size: 12.5px; }
   #disclaimer { left: 12px; right: 12px; bottom: 6px; font-size: 11px; }
   /* Plasticity's bottom sheet covers the strip on phones; its own "Simplified model" badge says the same */
   #app[data-mode="plasticity"] #disclaimer { display: none; }

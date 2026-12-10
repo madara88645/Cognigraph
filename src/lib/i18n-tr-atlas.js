@@ -21,23 +21,8 @@ export const I18N_TR_ATLAS = {
   'Search regions': 'Bölgelerde ara',
 
   // ---- the region card
-  'Key connections': 'Başlıca bağlantılar',
-  'Simplified: real jobs are shared across many parts.': 'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır.',
-  'Whole brain': 'Tüm beyin',
-  'If it is damaged:': 'Hasar görürse:',
-  'More: what it does, where it is': 'Ayrıntılar: ne işe yarar, nerededir',
-  'More: what it does, where it is, if it is damaged': 'Ayrıntılar: ne işe yarar, nerededir, hasar görürse ne olur',
-  'In science words': 'Bilimsel dille',
   'Location': 'Konum',
-  'System': 'Sistem',
-  'Damage, in science words': 'Hasar, bilimsel dille',
-  'switched off': 'kapalı',
-  'Switched off: {name}': 'Kapalı: {name}',
   'No lesion description available.': 'Hasar için bir açıklama yok.',
-  'A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".':
-    'Gerçek bir yaralanma (lezyon) hiçbir zaman bu kadar temiz olmaz. Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
-  'Click it again to switch it back on.': 'Açmak için yine tıkla.',
-  'More: the science words, how we know': 'Ayrıntılar: bilimsel terimler, bunu nereden biliyoruz',
   'Drawing note: {note}': 'Çizim notu: {note}',
   'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).':
     'Atlasta V4’ün kendine ait bir sınırı yok; bu yüzden yaklaşık bir alan olarak gösteriliyor (beynin arkasındaki fusiform girusun tamamı).',
@@ -108,4 +93,43 @@ export const I18N_TR_ATLAS = {
     '<strong>Dış yüzey saydamdır</strong>, böylece içine bakabilirsin. Ne kadar saydam olacağını göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı belirler.',
   '<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.':
     '<strong>Bilerek basitleştirildi:</strong> konumlar ölçülmüş değil, orantılıdır; gerçek bir korteks çok daha fazla kıvrılır; insula aslında bir kıvrımın içine gömülüdür; beyin boşlukları (ventriküller), sinirler ve bağlantıların çoğu hiç çizilmedi.',
+
+  // ==== region card, simple first (region-ui branch, spec steps 1-6 and 11): every new card string, in one
+  // block so a merge stays easy. Place sentences are shared by list group, not written per region.
+  'Back to whole brain': 'Tüm beyne dön',
+  'Whole brain (Esc)': 'Tüm beyin (Esc)',
+  'Tell me more': 'Daha fazlasını göster',
+  'Show less': 'Daha az göster',
+  'Cut down the middle to show the inner wall.': 'İç yüzü görünsün diye beyin ortadan ikiye kesildi.',
+  'The outer layer is see-through so you can look inside.': 'Dış katman saydam, böylece içine bakabilirsin.',
+  'Where': 'Nerede',
+  'If it stops': 'Çalışmazsa',
+  'atlas tab|Science words': 'Terimler',
+  'atlas tab|How we know': 'Nereden biliyoruz',
+  'Works with': 'Birlikte çalıştığı bölgeler',
+  'If damaged': 'Hasar görürse',
+  'Switch it off and see': 'Kapatıp gör',
+  'Switch back on': 'Yeniden aç',
+  'Switched off': 'Kapalı',
+  'Real injuries are never this clean.': 'Gerçek yaralanmalar hiçbir zaman bu kadar temiz olmaz.',
+  'Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".':
+    'Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bu yüzden bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
+  'Simplified: real jobs are shared across many parts, and the coloured borders are approximate.':
+    'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır, renkli sınırlar da yaklaşıktır.',
+  'No single famous case here. What we know comes mostly from brain scans, from people with damage or illness here, and from studies in animals.':
+    'Burada tek bir ünlü vaka yok. Bildiklerimiz çoğunlukla beyin taramalarından, bu bölgesi hasar görmüş ya da hastalanmış kişilerden ve hayvan çalışmalarından geliyor.',
+  'About this model': 'Bu model hakkında',
+  'Ask AI about this': 'Yapay zekâya sor',
+  'In the frontal lobe, at the front of the brain.': 'Beynin ön tarafında, frontal lobda.',
+  'In the parietal lobe, at the top of the brain towards the back.': 'Beynin tepesinde, biraz arkada, parietal lobda.',
+  'In the temporal lobe, at the side of the brain near the ear.': 'Beynin yan tarafında, kulağa yakın, temporal lobda.',
+  'In the occipital lobe, at the very back of the brain.': 'Beynin en arkasında, oksipital lobda.',
+  'Deep inside the brain, under the outer layer.': 'Beynin derinlerinde, dış katmanın altında.',
+  'Deep inside the brain, near the middle.': 'Beynin derinlerinde, ortaya yakın.',
+  'In the brainstem, the stalk that joins the brain to the spinal cord.': 'Beyin sapında; beyni omuriliğe bağlayan bölümde.',
+  'Under the back of the brain.': 'Beynin arka kısmının altında.',
+  'Deep in the middle, joining the left and right halves.': 'Derinde ve ortada; beynin sol ve sağ yarısını birbirine bağlar.',
+  'Hidden inside a deep fold at the side of the brain.': 'Beynin yan tarafında, derin bir kıvrımın içinde saklı.',
+  'Usually only on the left side.': 'Çoğu insanda yalnızca sol tarafta.',
+  // ==== end of the region-card block
 };
