@@ -350,3 +350,24 @@ test('closing a part from the keyboard leaves focus on the opening card, not on 
   assert.equal(link.focused, true);
   assert.match(s.card('hippocampus').body, /<p class="atlas-view" aria-live="off" hidden>/, 'the view line is never read out mid-flight');
 });
+
+test('switching a part off moves the highlight to it, and a pick from the list turns the brain to it', () => {
+  const s = scope();
+  // a scene that records what the mode asks of it
+  s.run(`var __log = [];
+    __app.scene = { glass: 0, anatomy: 'atlas', cut: null,
+      clearHighlights() { __log.push('clear'); }, highlight(id) { __log.push('hi:' + id); },
+      setLesion(id, on) { __log.push('lesion:' + id + ':' + on); },
+      flyTo(id) { __log.push('fly:' + id); }, flyToPose() { __log.push('flyPose'); }, setCut(c) { __log.push('cut:' + c); },
+      viewFor() { return null; } };
+    atlasSelect('v1', __app); __log.length = 0;`);
+  // from the list (or Enter on the list cursor): the old highlight goes, the new part is lit and flown to
+  s.run(`atlasToggleLesion('broca', __app, { fly: true })`);
+  const fromList = s.run('__log.slice()');
+  assert.deepEqual([...fromList], ['lesion:broca:true', 'clear', 'hi:broca', 'fly:broca']);
+  assert.equal(s.run('__app.selection'), 'broca');
+  assert.match(s.document.getElementById('explain-body').innerHTML, /Switch back on/);
+  // a click on the brain itself: the highlight still moves, the brain does not turn
+  s.run(`__log.length = 0; atlasToggleLesion('wernicke', __app)`);
+  assert.deepEqual([...s.run('__log.slice()')], ['lesion:wernicke:true', 'clear', 'hi:wernicke']);
+});

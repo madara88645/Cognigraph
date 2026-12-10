@@ -15704,7 +15704,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
   if (i >= 0) { atlasCursor = i; atlasPaintCursor(); }
 }
 
-function atlasToggleLesion(id, app) {
+function atlasToggleLesion(id, app, { fly = false } = {}) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r) return;
   if (app.lesions.has(id)) {
@@ -15715,9 +15715,9 @@ function atlasToggleLesion(id, app) {
     app.lesions.add(id);
     app.scene.setLesion(id, true);
   }
-  app.selection = id;
-  if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
-  atlasSyncActive(app);
+  // The brain follows the card: the highlight leaves the part chosen before, and a part picked from the
+  // list (which may be on the far side) is turned into view. A click on the brain itself does not move it.
+  atlasSelect(id, app, { fly });
   atlasUpdateLesionChrome(app);
 }
 
@@ -15782,7 +15782,7 @@ const AtlasMode = {
       const el = e.target.closest('.list-item');
       if (!el) return;
       const id = el.dataset.region;
-      if (atlasLesionMode) atlasToggleLesion(id, app); else { uiPanelDone(); atlasSelect(id, app); }
+      if (atlasLesionMode) atlasToggleLesion(id, app, { fly: true }); else { uiPanelDone(); atlasSelect(id, app); }
     });
 
     // connection chips inside the Explain card select the connected region
@@ -15868,7 +15868,7 @@ const AtlasMode = {
     if (e.key === 'Enter') {
       const id = atlasVisible[atlasCursor];
       if (!id || atlasPanelFolded()) return false;   // never act on a list nobody can see
-      if (atlasLesionMode) atlasToggleLesion(id, app); else atlasSelect(id, app);
+      if (atlasLesionMode) atlasToggleLesion(id, app, { fly: true }); else atlasSelect(id, app);
       return true;
     }
     return false;
