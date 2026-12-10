@@ -174,3 +174,6 @@ textarea.sc-input {
 .sc-learn-hint a { color: var(--accent-plasticity); }
 #explain-body .more .sc-bars { margin-top: 4px; }
 .sc-chem { font-size: var(--fs-sm); color: var(--ink-2); margin: 10px 0 0; }
+
+/* the replay row is scrolled into view on phones; leave the card padding below it */
+#sc-replay-row { scroll-margin-bottom: 18px; }

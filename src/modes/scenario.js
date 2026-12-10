@@ -468,11 +468,20 @@ function scReplayRow(i, n) {
   const row = scEl('sc-replay-row');
   if (!row) return;
   const last = i >= n - 1;
+  // the row is rebuilt, so a keyboard reader's focus is handed to the button that now does the same job
+  const had = typeof document !== 'undefined' && row.contains && document.activeElement && row.contains(document.activeElement)
+    ? document.activeElement.id : '';
   row.innerHTML = `<span class="muted">Step ${i + 1} of ${n}</span>
     ${i > 0 ? '<button class="text-btn" id="sc-step-back" type="button">‹ Back</button>' : ''}
     ${last
     ? '<button class="text-btn" id="sc-autoplay" type="button">Watch it play by itself</button>'
     : '<button class="text-btn primary" id="sc-step-next" type="button">Next ›</button>'}`;
+  if (had) {
+    const to = scEl(had) || scEl(last ? 'sc-autoplay' : 'sc-step-next');
+    if (to) { try { to.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+  }
+  // on a phone the list can push the row below the card's edge: keep Next in view
+  if (uiNarrow() && typeof row.scrollIntoView === 'function') { try { row.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browser */ } }
 }
 
 /** Back / Next on the replay: the same route the arrow keys take into the borrowed Pathways engine. */
