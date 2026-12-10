@@ -20,7 +20,7 @@ export const I18N_TR_HOW = {
   'They are <strong>group averages</strong> from specific lab paradigms, not constants a brain obeys.':
     'Bunlar belirli laboratuvar deneylerinden alınmış <strong>grup ortalamalarıdır</strong>, beynin uyduğu sabitler değil.',
   'The same person varies by tens of milliseconds from trial to trial.':
-    'Aynı kişi bile denemeden denemeye onlarca milisaniye değişir.',
+    'Aynı kişide bile süre, denemeden denemeye onlarca milisaniye değişir.',
   'Each step\'s <em>How we know</em> line names its evidence, or says the timing is estimated.':
     'Her adımın <em>Bunu nereden biliyoruz</em> satırı kanıtını adlandırır ya da zamanlamanın tahmini olduğunu söyler.',
   'Two journeys (motor learning, sleep) run over minutes to nights and are marked <strong>schematic</strong>.':
@@ -40,7 +40,7 @@ export const I18N_TR_HOW = {
   '<strong>u</strong> — a slow negative feedback term. Plainest word for it: tiredness.':
     '<strong>u</strong>: yavaş bir negatif geri bildirim terimi. En sade adıyla: yorgunluk.',
   '<strong>I</strong> — everything driving the cell: background current, synapses, noise.':
-    '<strong>I</strong>: hücreyi süren her şey: arka plan akımı, sinapslar, gürültü.',
+    '<strong>I</strong>: hücreyi harekete geçiren her şey: arka plan akımı, sinapslar, gürültü.',
   '<strong>0.04 v² + 5 v + 140</strong> — a curve fit, not an ion channel.':
     '<strong>0.04 v² + 5 v + 140</strong>: bir eğri uydurmasıdır, bir iyon kanalı değil.',
   '<strong>a</strong> — how fast u chases v. Small = bursting, large = fast spiking.':
@@ -52,13 +52,13 @@ export const I18N_TR_HOW = {
   '<strong>d</strong> — how big a jump u takes per spike, so how much it adapts.':
     '<strong>d</strong>: u’nun her atımda ne kadar sıçradığı, yani hücrenin ne kadar uyum sağladığı.',
   'This model is <strong>phenomenological</strong>: unlike Hodgkin-Huxley it is fitted to reproduce spike patterns cheaply, so no variable in it maps onto a measured ion current.':
-    'Bu model <strong>fenomenolojiktir</strong>: Hodgkin-Huxley’den farklı olarak atım örüntülerini ucuza üretmek için uydurulmuştur; bu yüzden içindeki hiçbir değişken ölçülmüş bir iyon akımına karşılık gelmez.',
+    'Bu model <strong>fenomenolojiktir</strong>: Hodgkin-Huxley’den farklı olarak atım örüntülerini ucuza üretecek biçimde ayarlanmıştır; bu yüzden içindeki hiçbir değişken ölçülmüş bir iyon akımına karşılık gelmez.',
   'Named cell types are just four numbers': 'Adı olan hücre türleri yalnızca dört sayıdan ibaret',
   'How it is integrated': 'Nasıl hesaplanıyor',
   'Each 1 ms tick is split into two 0.5 ms half-steps for v, with u updated once per tick — Izhikevich\'s own trick for taming the v² term. The threshold is tested after every sub-step, v is floored at −100 mV, and any non-finite value is reset to rest rather than spreading NaN.':
     'Her 1 ms’lik adım, v için iki 0,5 ms’lik yarım adıma bölünür, u ise adım başına bir kez güncellenir: Izhikevich’in v² terimini dizginlemek için kendi önerdiği yöntem. Eşik her alt adımdan sonra denetlenir, v en az −100 mV’de tutulur ve sonlu olmayan her değer NaN yaymak yerine dinlenme hâline sıfırlanır.',
   'Synaptic currents decay exponentially (5 ms excitatory, 10 ms inhibitory) and always arrive one tick late: zero delay in a recurrent network produces lockstep synchrony that is a numerical artefact, not biology.':
-    'Sinaptik akımlar üstel olarak söner (uyarıcıda 5 ms, baskılayıcıda 10 ms) ve her zaman bir adım geç gelir: tekrarlayan bir ağda sıfır gecikme, biyolojiden değil hesaplamadan kaynaklanan, adım adım aynı anda ateşlemeye yol açar.',
+    'Sinaptik akımlar üstel olarak söner (uyarıcıda 5 ms, baskılayıcıda 10 ms) ve her zaman bir adım geç gelir: tekrarlayan bir ağda sıfır gecikme, biyolojiden değil hesaplamadan kaynaklanan, tıpatıp eşzamanlı ateşlemeye yol açar.',
 
   // ---- Metaphor tab (and the same words in Neurons mode)
   'Real circuits vs this simulation': 'Gerçek devreler ve bu simülasyon',
@@ -72,10 +72,10 @@ export const I18N_TR_HOW = {
   'The 150 neurons are a generic toy population, not any named circuit.':
     '150 nöron, adı olan herhangi bir devre değil, genel bir oyuncak topluluktur.',
   'Nothing in the raster is an amygdala, a memory, a decision or a feeling.':
-    'Nokta grafiğindeki hiçbir şey bir amigdala, bir anı, bir karar ya da bir duygu değildir.',
+    'Sinir atımı grafiğindeki hiçbir şey bir amigdala, bir anı, bir karar ya da bir duygu değildir.',
   'The 3D brain shows where the parts sit, not what a real brain is doing: its lights come from the teaching model, never from a measurement.':
     '3B beyin, bölgelerin nerede durduğunu gösterir, gerçek bir beynin ne yaptığını değil: ışıkları bir ölçümden değil, her zaman öğretim modelinden gelir.',
-  'Misconceptions this project tries not to repeat ({n})': 'Bu projenin tekrarlamamaya çalıştığı yanlış bilgiler ({n})',
+  'Misconceptions this project tries not to repeat ({n})': 'Bu projenin tekrarlamamaya çalıştığı yanlış kanılar ({n})',
 
   // ---- Glossary tab
   'Glossary ({n} terms)': 'Sözlük ({n} terim)',
@@ -83,7 +83,7 @@ export const I18N_TR_HOW = {
 
   // ---- Scenario tab
   '<strong>No key:</strong> a keyword heuristic matches your words against the eight Pathways and a small emotion lexicon. English only; the rationale lists the words it matched.':
-    '<strong>Anahtar yoksa:</strong> bir anahtar kelime tahmini, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Türkçe ve İngilizce sözcükleri tanır; gerekçe, eşleşen sözcükleri listeler.',
+    '<strong>Anahtar yoksa:</strong> basit bir sözcük eşleştirme kuralı, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Türkçe ve İngilizce sözcükleri tanır; gerekçe, eşleşen sözcükleri listeler.',
   '<strong>With your OpenRouter key:</strong> one request, strict JSON, 3-6 ordered steps, six 0-1 values, a hedged rationale and a confidence.':
     '<strong>OpenRouter anahtarınla:</strong> tek bir istek, katı JSON, sıralı 3-6 adım, 0 ile 1 arasında altı değer, temkinli bir gerekçe ve bir güven düzeyi.',
   '<strong>Checked:</strong> unknown region ids dropped, numbers clamped, text truncated, broken JSON recovered or rejected. Diagnostic-sounding wording gets an extra warning.':
@@ -93,7 +93,7 @@ export const I18N_TR_HOW = {
   '<strong>Never runs:</strong> text about self-harm or a request to diagnose stops the mode before the key is even read.':
     '<strong>Hiç çalışmaz:</strong> kendine zarar vermeyle ilgili bir metin ya da tanı koyma isteği, anahtar okunmadan modu durdurur.',
   '<strong>What is sent:</strong> one POST to openrouter.ai with the system prompt, your sentence and the model id. Nothing else, ever.':
-    '<strong>Ne gönderilir:</strong> openrouter.ai’ye sistem istemi, senin cümlen ve model kimliğiyle tek bir POST isteği. Asla başka bir şey değil.',
+    '<strong>Ne gönderilir:</strong> openrouter.ai’ye sistem istemi, senin cümlen ve model kimliğiyle tek bir POST isteği. Başka hiçbir şey gönderilmez.',
 };
 
 export const I18N_TRD_NEUROMOD_UI = {
@@ -107,34 +107,34 @@ export const I18N_TRD_NEUROMOD_UI = {
   ach: {
     name: 'Asetilkolin',
     caution: 'En gerçeğe yakın kaydırıcılardan biri: iki etki de belgelenmiş mekanizmalardır.',
-    short: 'Daha az atım sıklığı uyumu, daha zayıf tekrarlayan uyarıcıdan uyarıcıya sinapslar.',
-    real: 'Bazal ön beyinden gelen asetilkolin yavaş uyum potasyum akımlarını baskılar, böylece nöronlar süren girdi altında ateşlemeyi sürdürür; ayrıca tekrarlayan kortikal sinapsları dışarıdan gelen duyusal sinapslardan daha çok söndürür (Hasselmo).',
-    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan itişine dokunmaz.',
+    short: 'Hücreler daha az yorulur; uyarıcı hücreler arasındaki iç bağlantılar zayıflar.',
+    real: 'Bazal ön beyinden gelen asetilkolin yavaş uyum potasyum akımlarını baskılar, böylece nöronlar sürekli girdi altında ateşlemeyi sürdürür; ayrıca tekrarlayan kortikal sinapsları dışarıdan gelen duyusal sinapslardan daha çok söndürür (Hasselmo).',
+    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan itkisine dokunmaz.',
   },
   gainNE: {
     name: 'Noradrenalin',
     caution: 'Kazanç etkisi sağlam temele dayanıyor; uyarılmışlık ve keşfet/yararlan modellenmedi.',
-    short: 'Her nöronun net akımına kazanç artar, arka plan gürültüsünün genliği azalır.',
+    short: 'Her nöronun girdisindeki kazanç artar, arka plan gürültüsü azalır.',
     real: 'Locus coeruleus noradrenalini klasik olarak sinirsel kazancı artıran bir etken diye modellenir: girdi-çıktı eğrisini dikleştirir, böylece güçlü girdiler zayıflardan daha çok büyütülür ve sinyal-gürültü oranı yükselir (Servan-Schreiber, Printz ve Cohen, 1990).',
     sim: 'her nöronun net akımını 0,75-1,25 katıyla çarpar ve arka plan gürültüsünün genliğini ters yönde oynatır. Bu bir kazanç düğmesidir, bir uyarılmışlık ya da keşfet/yararlan durumu değil.',
   },
   sero: {
     name: 'Serotonin',
     caution: 'Uyarım/baskılama ayarı destekleniyor; ruh hâli, depresyon ve SSRI’lar hiç modellenmedi.',
-    short: 'Uyarıcıdan baskılayıcıya ağırlıkları, baskılayıcıdan uyarıcıya ağırlıklara karşı eğer.',
+    short: 'Uyarıcıdan baskılayıcıya ve baskılayıcıdan uyarıcıya giden bağlantılar arasındaki dengeyi kaydırır.',
     real: 'Serotonin kortikal devrelerin uyarım/baskılama dengesini birkaç reseptör alt türü üzerinden ince ayarlar; net yönleri bağlama göre değişir: 5-HT1A hiperpolarize etmeye eğilimlidir, 5-HT2A bazı ara nöronları uyarabilir.',
     sim: 'uyarıcıdan baskılayıcıya ve baskılayıcıdan uyarıcıya ağırlıkları başlangıç değeri çevresinde zıt yönlere iter. Ruh hâli, iyi oluş ve SSRI farmakolojisi burada hiç modellenmedi.',
   },
   gaba: {
     name: 'GABA tonusu',
-    caution: 'Buradaki en birebir kaydırıcı: biyolojinin adını koyduğu niceliği oynatır.',
-    short: 'Her baskılayıcı sinaptik ağırlığı çarpar; buradaki en birebir düğme.',
+    caution: 'Biyolojiye en doğrudan karşılık gelen kaydırıcı: biyolojinin adını koyduğu niceliği oynatır.',
+    short: 'Her baskılayıcı sinaptik ağırlığı çarpar; biyolojiye en doğrudan karşılık gelen düğme.',
     real: 'GABA-A reseptörü baskılaması, ara nöronların (kortikal nöronların kabaca %20-30’u) hedeflerine gerçekte yaptığı şeydir; gücünü değiştirmek bir ağı düzensiz ateşleme, bastırılma ve salınım arasında kaydırır.',
-    sim: 'her baskılayıcı sinaptik ağırlığı kaydırıcının değeriyle çarpar. Bu, kümedeki en birebir düğmedir: simüle edilen parametre, biyolojinin adını koyduğu niceliğin ta kendisidir.',
+    sim: 'her baskılayıcı sinaptik ağırlığı kaydırıcının değeriyle çarpar. Bu, buradaki kaydırıcılar arasında biyolojiye en doğrudan karşılık gelenidir: simüle edilen parametre, biyolojinin adını koyduğu niceliğin ta kendisidir.',
   },
   cortisol: {
     name: 'Kortizol / stres',
-    caution: 'Kümedeki en zayıf eşleme: yalnızca örnek amaçlı, bir stres modeli değil.',
+    caution: 'Buradaki kaydırıcılar arasında en zayıf eşleme: yalnızca örnek amaçlı, bir stres modeli değil.',
     short: 'Daha fazla arka plan gürültüsü; etiketli iki grup zıt yönlere itilir.',
     real: 'Glukokortikoid etkileri iki evrelidir (önce hızlı, genomik olmayan, sonra yavaş, genomik) ve bölgeye özgüdür: bazolateral amigdala nöronları daha uyarılabilir hâle gelebilirken hipokampal devreler farklı biçimde ve farklı zaman ölçeklerinde yanıt verir.',
     sim: 'arka plan gürültüsünü artırır ve etiketli iki alt grubu zıt yönlere iter. Bu bir stres modeli değil, “stres devreleri farklı biçimlerde yeniden ağırlıklandırır” fikrine bir göndermedir; onu buradaki gerçeğe en uzak kaydırıcı olarak gör.',
@@ -147,22 +147,22 @@ export const I18N_TRD_NEURO_CONFIDENCE = {
   'Acetylcholine (ACh)':
     'Hem uyumu azaltma etkisi hem de tekrarlayan sinapsları dışarıdan gelenlere göre daha çok bastırma etkisi mekanizma olarak iyi destekleniyor; bu tasarımdaki fizyolojiye en sadık kaydırıcılardan biri ve adı konmuş, kaynak gösterilebilir birincil literatüre dayanıyor (Hasselmo; ERG K+ akımı çalışmaları).',
   'Noradrenaline / Norepinephrine (NE)':
-    'Temel kazanç/sinyal-gürültü mekanizması için iyi destekleniyor: bu, klasik, sık alıntılanan, bu amaçla kurulmuş bir hesaplamalı sonuç ve muhtemelen elimizdeki en sağlam temelli nöromodülatör eşlemesi. Bunu “uyarılmışlık” ya da “keşfet ve yararlan” davranış durumuna bağlayan yaygın anlatı makul ama daha yorumsal bir uzantı; kaydırıcının kendi açıklaması kazanç/sinyal-gürültüyle sınırlı tutulmalı, uyarılmışlık ya da keşif anlatısı modellenmiş bir nicelik değil, örnek bir çerçeve olarak işaretlenmeli.',
+    'Temel kazanç/sinyal-gürültü mekanizması için iyi destekleniyor: bu, klasik, sık alıntılanan, bu amaçla kurulmuş bir hesaplamalı sonuç ve belki de elimizdeki en sağlam temelli nöromodülatör eşlemesi. Bunu “uyarılmışlık” ya da “keşfet ve yararlan” davranış durumuna bağlayan yaygın anlatı makul ama daha yorumsal bir uzantı; kaydırıcının kendi açıklaması kazanç/sinyal-gürültüyle sınırlı tutulmalı, uyarılmışlık ya da keşif anlatısı modellenmiş bir nicelik değil, örnek bir çerçeve olarak işaretlenmeli.',
   'Serotonin (5-HT)':
-    '5-HT’nin kortikal devrelerde uyarım/baskılama dengesini ayarladığı iyi destekleniyor (kaynak gösterilebilir deneysel ve hesaplamalı literatür). Kaydırıcı için seçilen belirli yön ve özellikle yaygın “serotonin = ruh hâli/sakinlik” çağrışımı modellenmedi; aşırı iddiadan kaçınmak için bunlar bir benzetme ya da açıkça kapsam dışı olarak etiketlenmeli. Bu, kümedeki daha zayıf iki eşlemeden biri.',
+    '5-HT’nin kortikal devrelerde uyarım/baskılama dengesini ayarladığı iyi destekleniyor (kaynak gösterilebilir deneysel ve hesaplamalı literatür). Kaydırıcı için seçilen belirli yön ve özellikle yaygın “serotonin = ruh hâli/sakinlik” çağrışımı modellenmedi; aşırı iddiadan kaçınmak için bunlar bir benzetme ya da açıkça kapsam dışı olarak etiketlenmeli. Bu, buradaki kaydırıcılar arasındaki daha zayıf iki eşlemeden biri.',
   'GABA tone (overall inhibitory strength)':
     'İyi destekleniyor, doğrudan bir mekanizma, benzetme değil. Bu kaydırıcı gerçek, iyi tanımlanmış bir fizyolojik parametreye (baskılayıcı sinaptik iletkenlik) neredeyse birebir karşılık geliyor ve ağ düzeyindeki sonuçları standart, kaynak gösterilebilir hesaplamalı sinirbilimdir (Brunel, 2000, ağ durumları).',
   'Cortisol / acute stress':
-    'DÜŞÜK / öğretici bir benzetme: kümedeki en zayıf temelli eşleme. Gerçek kortizol etkilerinin yönü, büyüklüğü ve zaman seyri; beyin bölgesine, reseptör türüne ve stresin başlamasından bu yana geçen süreye göre, tek bir anlık kaydırıcının yakalayamayacağı biçimlerde değişir (amigdala ve hipokampus literatürü zıt ve zamana bağlı etkiler gösteriyor). Arayüzdeki tüm kaydırıcılar arasında en açık “yalnızca örnek amaçlı, gerçek bir stres modeli değil” uyarısını taşımalı.',
+    'DÜŞÜK / öğretici bir benzetme: buradaki kaydırıcılar arasında en zayıf temelli eşleme. Gerçek kortizol etkilerinin yönü, büyüklüğü ve zaman seyri, beyin bölgesine, reseptör türüne ve stresin başlamasından bu yana geçen süreye göre, tek bir anlık kaydırıcının yakalayamayacağı biçimlerde değişir (amigdala ve hipokampus literatürü zıt ve zamana bağlı etkiler gösteriyor). Arayüzdeki tüm kaydırıcılar arasında en açık “yalnızca örnek amaçlı, gerçek bir stres modeli değil” uyarısını taşımalı.',
 };
 
 export const I18N_TRD_PRESETS = {
-  RS: { name: 'Düzenli ateşleme (uyarıcı kortikal)', note: 'Düzenli ateşler, sonra süren girdi altında uyum sağlar (yavaşlar).' },
+  RS: { name: 'Düzenli ateşleme (uyarıcı kortikal)', note: 'Düzenli ateşlenir, sonra sürekli girdi altında uyum sağlar (yavaşlar).' },
   IB: { name: 'İçsel patlamalı ateşleme', note: 'Önce bir patlama, sonra tek tek atımlar.' },
   CH: { name: 'Cıvıldayan (chattering)', note: 'Tekrar eden yüksek frekanslı patlamalar.' },
   FS: { name: 'Hızlı ateşleme (baskılayıcı ara nöron)', note: 'Çok hızlı, pek uyum sağlamaz.' },
   LTS: { name: 'Düşük eşikli ateşleme', note: 'Düşük girdide patlamalar yapar; uyum sağlar.' },
-  TC: { name: 'Talamokortikal', note: 'Tutma akımına bağlı olarak sürekli ateşler ya da geri sekme patlamaları yapar; yalnızca (a, b, c, d) değerlerine bağlı değildir.' },
+  TC: { name: 'Talamokortikal', note: 'Tutma akımına bağlı olarak sürekli ateşlenir ya da geri sekme patlamaları yapar; yalnızca (a, b, c, d) değerlerine bağlı değildir.' },
 };
 
 export const I18N_TRD_PITFALLS = [
@@ -177,13 +177,13 @@ export const I18N_TRD_PITFALLS = [
   '“Yüz tanıma 170 ms sürer” gibi milisaniye rakamları laboratuvar deneylerinden grup ortalamalarıdır, evrensel sabitler değil.',
   'Anılar video kaydı değildir: yeniden kurulurlar ve her hatırlanıp yeniden depolandıklarında değişebilirler.',
   'Dopamin “zevk kimyasalı” değildir; düşük serotonin de depresyonu açıklamaya yetmez.',
-  'Dil lateralizasyonu evrensel değildir: solakların çoğunda ve bazı sağlaklarda dil sağda ya da iki taraflıdır.',
+  'Dil lateralizasyonu evrensel değildir: birçok solakta ve bazı sağlaklarda dil sağda ya da iki taraflıdır.',
   'Beceri öğrenme, korteks, striatum ve beyincikten oluşan dağınık bir ağı yeniden ağırlıklandırır; bir beceriyi bir alandan ötekine taşımaz.',
   '“Broca üretir, Wernicke anlar” modeli eskimiş sayılıyor: dil, birkaç lif yolunun hizmet ettiği dağınık bir ağdır (Tremblay ve Dick, 2016; Dronkers ve ark., 2007).',
   'Phineas Gage öyküsü süslenmiştir: kısa, ikinci elden tek bir rapora dayanır ve bir yüzyıl boyunca ders kitaplarında büyümüştür (Macmillan, 2000).',
-  'Hipotalamustaki “tokluk ve beslenme merkezi” ikilisi tarihsel bir okumadır; leptinin bulunmasından (1994) bu yana iştah dağınık bir ağ olarak anlatılır.',
+  'Hipotalamustaki “tokluk ve beslenme merkezi” ikilisi tarihsel bir yorumdur; leptinin bulunmasından (1994) bu yana iştah dağınık bir ağ olarak anlatılır.',
   'Adı olan bir hazır ayar belirli bir ateşleme örüntüsünü garanti etmez: TC ayarı yalnızca hiperpolarize bir tutma düzeyinden patlama yapar; yani verilen akım da önemlidir.',
 ];
 
 export const I18N_TRD_MODEL_NOTE =
-  'Her tümleme alt adımı için dt = 0,5 ms; Izhikevich’in kendi önerdiği kararlılık yöntemi kullanılır: v² terimini dizginlemek için v her 1 ms’de iki kez yarım adımlarla (dt = 0,5), u ise tam 1 ms’de bir kez güncellenir (yanlış bilgiler listesine bak). Varsayılan hız: 60 fps’de her animasyon karesi için 4 alt adım (= 2 ms sinirsel zaman); bu da varsayılan olarak gerçek saniye başına ~120 ms sinirsel zaman eder (biyolojik gerçek zamandan ~8 kat yavaş). Bu, 0,25x ile 8x arasında bir “hız” kaydırıcısı olarak sunulur; öğrenciler tek tek atımları görmek için yavaşlatabilir ya da yavaş olguların (uyum, patlama temposu, salınımın birikmesi) hızla açılmasını görmek için hızlandırabilir.';
+  'Her tümleme alt adımı için dt = 0,5 ms; Izhikevich’in kendi önerdiği kararlılık yöntemi kullanılır: v² terimini dizginlemek için v her 1 ms’de iki kez yarım adımlarla (dt = 0,5), u ise tam 1 ms’de bir kez güncellenir (yanlış kanılar listesine bak). Varsayılan hız: 60 fps’de her animasyon karesi için 4 alt adım (= 2 ms sinirsel zaman); bu da varsayılan olarak gerçek saniye başına ~120 ms sinirsel zaman eder (biyolojik gerçek zamandan ~8 kat yavaş). Bu, 0,25x ile 8x arasında bir “hız” kaydırıcısı olarak sunulur; öğrenciler tek tek atımları görmek için yavaşlatabilir ya da yavaş olguların (uyum, patlama temposu, salınımın birikmesi) hızla gelişmesini görmek için hızlandırabilir.';

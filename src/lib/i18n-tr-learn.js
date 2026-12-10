@@ -101,7 +101,7 @@ export const I18N_TR_LEARN = {
   'wrong colour': 'yanlış renk',
   'Your Stroop result': 'Stroop sonucun',
   'One session, one device': 'Tek oturum, tek cihaz',
-  'Too many errors to read': 'Okunamayacak kadar çok hata',
+  'Too many errors to read': 'Sonucu okumak için çok fazla hata var',
   'Congruent': 'Uyumlu',
   'Incongruent': 'Uyumsuz',
   'Interference': 'Girişim',

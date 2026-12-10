@@ -157,6 +157,16 @@ function pwMsText(p, step, i) {
   return '~' + ms + ' ms';
 }
 
+/**
+ * The timeline readout. English keeps milliseconds ("~400 ms"). In Turkish it is seconds with a
+ * decimal comma ("~0,4 sn"), the unit the Scenario step list and the step cards use on the same screen.
+ */
+function pwReadoutMs(p, i) {
+  if (i18nLang() !== 'tr') return pwMsText(p, p.steps[i], i);
+  const ms = pwEffMs(p, i);
+  return i18nT('~{s} s', { s: i18nDec(parseFloat((ms / 1000).toFixed(ms < 1000 ? 2 : 1))) });
+}
+
 /** "about 0.17 s in": the same number as the ms readout, in words a beginner reads without converting. */
 function pwWhenText(p, i) {
   if (pwIsSchematic(p)) return i18nT('order only, not real time');
@@ -786,7 +796,7 @@ function pwGoTo(i, opts = {}) {
   pwPaintPlayhead(0);
   pwSyncTrackAria();
   const scaled = !pwIsSchematic(p) && pwEffMs(p, next) !== p.steps[next].approx_ms;
-  pwReadout(pwIsSchematic(p) ? i18nT('schematic') : pwMsText(p, p.steps[next], next) + (scaled ? ' · ' + i18nT('scaled') : ''));
+  pwReadout(pwIsSchematic(p) ? i18nT('schematic') : pwReadoutMs(p, next) + (scaled ? ' · ' + i18nT('scaled') : ''));
 }
 
 function pwFrameStep(step) {

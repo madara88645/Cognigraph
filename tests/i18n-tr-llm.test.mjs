@@ -222,7 +222,7 @@ test('the learning hint reads Turkish only on the Turkish page; English is as be
 test('in Turkish the rationale, the default steps and the chemistry line come out in Turkish', async () => {
   const r = await inLang('tr', () => classifyLocal('sınavda aklım bomboş kaldı', { lang: 'tr' }));
   assert.ok(/Eşleşen sözcükler: “/.test(r.rationale), r.rationale);
-  assert.ok(/anahtar kelime eşleştirmesi/.test(r.rationale));
+  assert.ok(/sözcük eşleştirmesi/.test(r.rationale));
   const empty = await inLang('tr', () => classifyLocal('', { lang: 'tr' }));
   assert.equal(empty.title, 'Henüz üzerinde çalışılacak bir şey yok');
   assert.ok(empty.steps.every((s) => /[çğıöşüâ]/i.test(s.what_happens)), 'default steps are Turkish');

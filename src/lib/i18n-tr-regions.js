@@ -51,7 +51,7 @@ export const I18N_TRD_PLAIN_NAMES = {
   dlpfc: 'Planlama alanı',
   vmpfc_ofc: 'Değer alanı',
   acc: 'Hata denetim alanı',
-  insula: 'İç hisler alanı',
+  insula: 'İç duyu alanı',
   corpus_callosum: 'Yarımküre köprüsü',
   thalamus: 'Aktarma istasyonu',
   hypothalamus: 'Beden denetim merkezi',
@@ -62,10 +62,10 @@ export const I18N_TRD_PLAIN_NAMES = {
   stn: 'Durdurma düğmesi',
   nucleus_accumbens: 'Ödül merkezi',
   vta: 'İyi sürpriz kaynağı',
-  substantia_nigra: 'Hareketin sinyal kaynağı',
-  cerebellum: 'Denge ve zaman merkezi',
+  substantia_nigra: 'Hareket için sinyal kaynağı',
+  cerebellum: 'Zamanlama ve denge merkezi',
   locus_coeruleus: 'Uyanıklık kaynağı',
-  raphe_nuclei: 'Ruh hâlinin sinyal kaynağı',
+  raphe_nuclei: 'Ruh hâli kaynağı',
 };
 
 /** REGIONS[].group texts (the English is parsed for the Atlas headings, so it stays; this is what the card shows). */
@@ -75,13 +75,13 @@ export const I18N_TRD_GROUPS = {
   'occipito-temporal (dorsal stream)': 'oksipito-temporal (dorsal akım)',
   'temporal lobe (ventral)': 'temporal lob (ventral)',
   'temporal lobe': 'temporal lob',
-  'temporal lobe (language-dominant hemisphere)': 'temporal lob (dilde baskın yarıküre)',
-  'frontal lobe (language-dominant hemisphere)': 'frontal lob (dilde baskın yarıküre)',
+  'temporal lobe (language-dominant hemisphere)': 'temporal lob (dilde baskın yarımküre)',
+  'frontal lobe (language-dominant hemisphere)': 'frontal lob (dilde baskın yarımküre)',
   'parietal lobe': 'parietal lob',
   'frontal lobe': 'frontal lob',
   'frontal lobe / limbic': 'frontal lob / limbik',
   'frontal/temporal (folded cortex)': 'frontal/temporal (katlanmış korteks)',
-  'white matter / commissure': 'ak madde / komissür',
+  'white matter / commissure': 'beyaz madde / komissür',
   'diencephalon': 'ara beyin (diensefalon)',
   'limbic/subcortical (temporal lobe)': 'limbik/subkortikal (temporal lob)',
   'basal ganglia': 'bazal gangliyonlar',
@@ -102,7 +102,7 @@ export const I18N_TRD_CONNECTIONS = {
   "Wernicke's area (via arcuate fasciculus)": 'Wernicke alanı (arkuat fasikül üzerinden)',
   'M1 (orofacial region)': 'M1 (ağız ve yüz bölgesi)',
   'Amygdala': 'Amigdala',
-  'Thalamus (fast subcortical route)': 'Talamus (kabuk altından hızlı yol)',
+  'Thalamus (fast subcortical route)': 'Talamus (korteksin altından hızlı yol)',
   'Hippocampus': 'Hipokampus',
   'Hypothalamus': 'Hipotalamus',
 };
@@ -110,7 +110,7 @@ export const I18N_TRD_CONNECTIONS = {
 /** The display fields of each region, overlaid at boot (functions: same count as the English). */
 export const I18N_TRD_REGIONS = {
   v1: {
-    one_liner: 'Görmenin korteksteki ilk durağı; kenarları, kontrastı ve yönelimi haritalar.',
+    one_liner: 'Görmenin korteksteki ilk durağı; kenarların, kontrastın ve yönelimin haritasını çıkarır.',
     plain: 'Görmenin dış katmandaki ilk durağı. Kenarları ve kontrastları seçip çıkarır.',
     lesion_plain: 'Hasar, gördüğün alanın bir kısmında kör bir nokta bırakır. İki taraf da yok olursa görme kaybolur; yine de bazı insanlar bilinçli olarak göremedikleri şeylere tepki verir.',
     functions: [
@@ -118,9 +118,9 @@ export const I18N_TRD_REGIONS = {
       'Kenar, kontrast ve yönelim algılama',
       'Ventral ve dorsal görme akımlarını besler',
     ],
-    lesion_effects: 'Hasar skotomaya, yani görme alanının karşılık gelen bölümünde kör bir yamaya yol açar. İki taraflı yıkım kortikal körlüğe yol açar; bazen buna “kör görme” eşlik eder: farkında olmadan tepki vermek.',
+    lesion_effects: 'Hasar skotomaya, yani görme alanının karşılık gelen bölümünde kör bir bölgeye yol açar. İki yanın da tamamen hasar görmesi kortikal körlüğe neden olur; bazen buna “kör görme” eşlik eder: farkında olmadan tepki vermek.',
     approx_location: 'Oksipital lobun arka ucu, kalkarin oluk boyunca, iki yanda.',
-    famous_case_or_evidence: 'Kör görme hastaları (örneğin Weiskrantz’ın incelediği D.B.), kendilerine kör gelen alandaki uyaranlara tepki verir: V1’e dayalı farkındalık olmadan görme.',
+    famous_case_or_evidence: 'Kör görme hastaları (örneğin Weiskrantz’ın incelediği D.B.), göremediklerini söyledikleri alandaki uyaranlara tepki verir: V1’e dayalı farkındalık olmadan görme.',
     keywords: 'görme göz ışık kenar bakmak',
   },
   v4: {
@@ -139,10 +139,10 @@ export const I18N_TRD_REGIONS = {
   mt_v5: {
     one_liner: 'Dorsal akımın hareket uzmanı: hareket eden şeylerin yönü ve hızı.',
     plain: 'Hareketi görür: bir şey hangi yöne ve ne hızla gidiyor.',
-    lesion_plain: 'İki taraflı hasar “hareket körlüğüne” yol açabilir: hareket eden şeyler art arda çekilmiş donuk fotoğraflar gibi görünür.',
+    lesion_plain: 'İki taraflı hasar “hareket körlüğüne” yol açabilir: hareket eden şeyler art arda çekilmiş durağan fotoğraflar gibi görünür.',
     functions: [
       'Hareketin yönünü ve hızını algılama',
-      'Kendi hareketin için optik akışı işleme',
+      'Kendi hareketini algılamak için optik akışı işleme',
       'Gözün hareketli bir şeyi akıcı izlemesine destek',
     ],
     lesion_effects: 'İki taraflı hasar akinetopsiye, yani “hareket körlüğüne” yol açar: dünya art arda donmuş kareler gibi görünür.',
@@ -153,27 +153,27 @@ export const I18N_TRD_REGIONS = {
   ffa: {
     one_liner: 'Tek tek yüzleri hızlı ve bütün olarak tanır; hemen yanında yazılı sözcük biçimleri işlenir.',
     plain: 'Yüzleri bir bakışta, bir bütün olarak tanır. Komşu bir bölge yazılı sözcüklere yardım eder.',
-    lesion_plain: 'Hasar yüz körlüğüne yol açar: tanıdık insanlar yüzlerinden tanınamaz, ama çoğu zaman sesten hâlâ tanınır.',
+    lesion_plain: 'Hasar yüz körlüğüne yol açar: tanıdık insanlar yüzlerinden tanınamaz, ama çoğu zaman seslerinden hâlâ tanınır.',
     functions: [
       'Yüz algılama ve yüzü bir bütün olarak kodlama',
       'Kişileri birbirinden ayırt etme',
       'Yüze duyarlı N170 dalgasına güçlü katkı',
     ],
     lesion_effects: 'Hasar prosopagnoziye, yani yüz körlüğüne yol açar: tanıdık yüzler görerek tanınamaz, ama insanları seslerinden tanımak sağlam kalabilir.',
-    approx_location: 'Lateral fusiform girus, ventral temporal lob; sağ yarıkürede daha belirgin.',
+    approx_location: 'Lateral fusiform girus, ventral temporal lob; sağ yarımkürede daha belirgin.',
     famous_case_or_evidence: 'Eşzamanlı fMRI-EEG (Gao ve ark., 2019), fusiform girusu/FFA’yı N170’e katkı veren başlıca kaynak olarak gösterir, ama tek kaynak olarak değil; oksipital yüz alanı ve üst temporal oluk da işin içindedir.',
     keywords: 'yüz yüzler tanıma tanımak sima okuma sözcük',
   },
   a1: {
-    one_liner: 'Ses için korteksteki ilk aktarma noktası; frekansları tonotopik olarak haritalar.',
+    one_liner: 'Ses için korteksteki ilk aktarma noktası; frekansların tonotopik bir haritasını çıkarır.',
     plain: 'Sesin dış katmandaki ilk durağı; pesten tize doğru sıralanmıştır.',
-    lesion_plain: 'Tek taraflı hasar yalnızca hafif işitme kaybı yapar, çünkü iki kulak da iki tarafa ulaşır. İki taraflı hasar sağırlığa yol açabilir.',
+    lesion_plain: 'Tek taraflı hasar yalnızca hafif işitme kaybı yapar, çünkü her kulaktan gelen ses beynin iki yarısına da ulaşır. İki taraflı hasar sağırlığa yol açabilir.',
     functions: [
       'Ses frekansının tonotopik haritası',
       'Temel perde, ses şiddeti ve zamanlama kodlama',
-      'Dili ve işitmedeki “ne” ve “nerede” akımlarını besler',
+      'Dil alanlarını ve işitmenin “ne” ve “nerede” akımlarını besler',
     ],
-    lesion_effects: 'Tek taraflı hasar karşı tarafta yalnızca hafif işitme kaybı yapar, çünkü kabuk altındaki aktarma yolları iki taraflıdır. İki taraflı yıkım kortikal sağırlığa yol açabilir.',
+    lesion_effects: 'Tek taraflı hasar karşı tarafta yalnızca hafif işitme kaybı yapar, çünkü korteks altındaki aktarma yolları iki taraflıdır. İki taraflı hasar kortikal sağırlığa yol açabilir.',
     approx_location: 'Üst temporal girus / Heschl girusu, iki yanda.',
     keywords: 'ses işitme duymak kulak müzik',
   },
@@ -184,11 +184,11 @@ export const I18N_TRD_REGIONS = {
     functions: [
       'Duyulanı ve sözcükleri anlama',
       'Sözcüklerin ve cümlelerin anlamına erişme',
-      'Kişinin kendi konuşmasının anlamlı olup olmadığını izlemesi',
+      'Kendi konuşmasının anlamlı olup olmadığını izleme',
     ],
     lesion_effects: 'Wernicke (akıcı) afazisine yol açar: akıcı, dilbilgisine uygun gibi duyulan ama anlamsız sözcüklere kayan konuşma; anlama zayıftır ve hataların pek farkına varılmaz.',
-    approx_location: 'Arka üst temporal girus; sağ elini kullananların kabaca %95-99’unda sol yarıkürede.',
-    famous_case_or_evidence: 'Wernicke’nin 1874’teki hastaları akıcı ama tutarsız konuşuyor, söyleneni zor anlıyordu. Uyarı: Broca/Wernicke çifte ayrışması bir öğretim basitleştirmesidir; dil, frontal, temporal ve parietal lobları kapsayan dağınık bir ağdır (Tremblay ve Dick, 2016).',
+    approx_location: 'Arka üst temporal girus; sağ elini kullananların kabaca %95-99’unda sol yarımkürede.',
+    famous_case_or_evidence: 'Wernicke’nin 1874’teki hastaları akıcı ama tutarsız konuşuyor, söyleneni zor anlıyordu. Not: Broca/Wernicke çifte ayrışması bir öğretim basitleştirmesidir; dil, frontal, temporal ve parietal lobları kapsayan dağınık bir ağdır (Tremblay ve Dick, 2016).',
     keywords: 'dil anlama anlamak sözcük kelime',
   },
   broca: {
@@ -200,14 +200,14 @@ export const I18N_TRD_REGIONS = {
       'Sözdizimi ve dilbilgisi işleme',
       'Dil çıktısını motor korteksle eşgüdümleme',
     ],
-    lesion_effects: 'Broca (akıcı olmayan) afazisine yol açar: yavaş, zorlanarak ve telgraf gibi konuşma; anlama büyük ölçüde korunur ve hasta genellikle durumun farkındadır.',
-    approx_location: 'Arka alt frontal girus, genellikle sol yarıkürede.',
-    famous_case_or_evidence: 'Broca’nın hastası “Tan” (Leborgne, 1861) tek bir hece söyleyebiliyor ama dili anlıyordu. Uyarı: hasarı, adını taşıyan alanın çok ötesine uzanıyordu; üretim/anlama ayrımı da bugün bir öğretim basitleştirmesi sayılıyor (Dronkers ve ark., 2007; Tremblay ve Dick, 2016).',
+    lesion_effects: 'Broca (akıcı olmayan) afazisine yol açar: yavaş, zorlanarak ve telgraf üslubuyla (telegrafik) konuşma; anlama büyük ölçüde korunur ve hasta genellikle durumun farkındadır.',
+    approx_location: 'Arka alt frontal girus, genellikle sol yarımkürede.',
+    famous_case_or_evidence: 'Broca’nın hastası “Tan” (Leborgne, 1861) tek bir hece söyleyebiliyor ama dili anlıyordu. Not: Tan’ın hasarı, Broca’nın adını taşıyan alanın çok ötesine uzanıyordu; üretim/anlama ayrımı da bugün bir öğretim basitleştirmesi sayılıyor (Dronkers ve ark., 2007; Tremblay ve Dick, 2016).',
     keywords: 'konuşma konuşmak dil cümle kelime',
   },
   s1: {
     one_liner: 'Dokunmayı, sıcaklığı ve beden konumunu çarpık bir beden haritasına işler.',
-    plain: 'Dokunmayı, sıcaklığı ve bedeninin nerede olduğunu, gerilmiş bir beden haritası üzerinde hisseder.',
+    plain: 'Dokunmayı, sıcaklığı ve bedeninin nerede olduğunu, orantısız çizilmiş bir beden haritası üzerinde hisseder.',
     lesion_plain: 'Karşı tarafta ince dokunma ve bedenin nerede olduğu duygusu kaybolur; nesneler yalnızca dokunarak tanınamaz.',
     functions: [
       'Dokunma ve beden konumu duyusunu işleme',
@@ -227,7 +227,7 @@ export const I18N_TRD_REGIONS = {
       'Kas gruplarının somatotopik denetimi',
       'Omuriliğe inen yolun başlıca kaynağı (premotor alan ve SMA ile birlikte)',
     ],
-    lesion_effects: 'Karşı tarafta güçsüzlüğe ya da felce yol açar; klasik olarak inmeden sonra. Çevredeki korteksin plastisitesi sayesinde bir miktar iyileşme gelebilir.',
+    lesion_effects: 'Karşı tarafta güçsüzlüğe ya da felce yol açar; klasik olarak inmeden sonra. Çevredeki korteksin plastisitesi sayesinde bir miktar iyileşme görülebilir.',
     approx_location: 'Presantral girus, frontal lob, merkezi oluğun hemen önünde.',
     keywords: 'hareket kas kımıldamak',
   },
@@ -238,9 +238,9 @@ export const I18N_TRD_REGIONS = {
     functions: [
       'Uzamsal dikkati paylaştırma',
       'Uzanma ve kavrama için duyu ve hareketi birleştirme',
-      'Bedenin uzaydaki çok duyulu haritası',
+      'Bedenin ve çevresinin çok duyulu haritası',
     ],
-    lesion_effects: 'Sağ PPC hasarı klasik olarak yarı uzamsal ihmale yol açar: görme sağlam ve temel duyu kaybı yokken uzayın sol yarısı görmezden gelinir.',
+    lesion_effects: 'Sağ PPC hasarı klasik olarak tek taraflı (hemispasyal) ihmale yol açar: görme sağlam ve temel duyu kaybı yokken çevrenin sol yarısı görmezden gelinir.',
     approx_location: 'Arka parietal lob, intraparietal oluğun çevresinde; uzamsal dikkat işlevleri çoğu zaman sağda ağırlıklıdır.',
     famous_case_or_evidence: 'İhmal hastaları, çizdikleri saatin sol yarısını boş bırakmalarıyla ve tabağın yalnızca sağındakini yemeleriyle bilinir.',
     keywords: 'dikkat konum yer uzay mekân uzanmak',
@@ -254,7 +254,7 @@ export const I18N_TRD_REGIONS = {
       'Bilişsel esneklik ve kural değiştirme',
       'Planlama ve kendini durdurabilme',
     ],
-    lesion_effects: 'Dizyönetsel sendroma yol açar: zayıf planlama, perseverasyon (aynı yanıtta takılıp kalma) ve çalışma belleği sorunları. vmPFC hasarının aksine kişilik ve sosyal davranış görece korunur.',
+    lesion_effects: 'Yürütücü işlev bozukluğu sendromuna (dizeksekütif sendrom) yol açar: zayıf planlama, perseverasyon (aynı yanıtta takılıp kalma) ve çalışma belleği sorunları. vmPFC hasarının aksine kişilik ve sosyal davranış görece korunur.',
     approx_location: 'Frontal lobun yan yüzeyi, premotor korteksin önünde, iki yanda.',
     keywords: 'plan planlama karar akıl düşünme çalışma belleği hafıza',
   },
@@ -288,7 +288,7 @@ export const I18N_TRD_REGIONS = {
   insula: {
     one_liner: 'Bedenin iç duyu merkezi: iç durumları algılar ve onları hislere bağlar.',
     plain: 'Bedeninin içinde neler olup bittiğini algılar ve bunu hislere bağlar.',
-    lesion_plain: 'İğrenmeyi tanımakta zorlanmayla ve “içgüdü” uyarısı zayıfladıkça değişen risk alma davranışıyla ilişkilidir. Buradaki bir inme ağrıyı, sıcaklığı ya da kalbin denetimini de bozabilir.',
+    lesion_plain: 'Buradaki hasar, iğrenmeyi tanımakta zorlanmayla ve “içimden bir ses” uyarısı zayıfladıkça değişen risk alma davranışıyla ilişkilendirilir. Buradaki bir inme ağrıyı, sıcaklığı ya da kalbin denetimini de bozabilir.',
     functions: [
       'İç duyular, örneğin kalp atışını hissetmek',
       'İğrenmeyi işleme',
@@ -299,23 +299,23 @@ export const I18N_TRD_REGIONS = {
     keywords: 'iç his hisler iğrenme kalp beden içgüdü',
   },
   corpus_callosum: {
-    one_liner: 'Beynin en büyük lif köprüsü; yarıküreler arasındaki trafiği taşır.',
+    one_liner: 'Beynin en büyük lif köprüsü; yarımküreler arasındaki trafiği taşır.',
     plain: 'Beynin sol ve sağ yarısı arasında mesaj taşıyan en büyük kablo demeti.',
     lesion_plain: 'Kesildiğinde ya da hasar gördüğünde iki yarı bilgi paylaşmayı bırakır: yalnızca sol elle dokunulan bir nesnenin adı söylenemez, çünkü bilgi soldaki dil alanlarına hiç ulaşmaz.',
     functions: [
-      'Duyusal ve bilişsel bilgiyi yarıküreler arasında aktarma',
+      'Duyusal ve bilişsel bilgiyi yarımküreler arasında aktarma',
       'İki taraflı hareketlerin eşgüdümü',
-      'Sol ve sağ yarıkürenin işleyişini birleştirme',
+      'Sol ve sağ yarımkürenin işleyişini birleştirme',
     ],
-    lesion_effects: 'Cerrahi kesi (“bölünmüş beyin”) ya da hasar kopukluk sendromlarına yol açar: yalnızca sol elle dokunulan bir nesne adlandırılamaz, çünkü bilgi sol yarıküredeki dil alanlarına hiç ulaşmaz.',
-    approx_location: 'Orta hatta, singulat korteksin altında, iki beyin yarıküresi arasında kemer gibi uzanır.',
-    famous_case_or_evidence: 'Sperry ve Gazzaniga’nın bölünmüş beyin çalışmaları (1960’lar-70’ler) her yarıkürenin kendine özgü işleyişini ortaya koydu. Not: daha küçük olan ön komissür de yarıküreler arasında trafik taşır; bölünmüş beyin etkilerinin kısmi kalmasının bir nedeni budur. Burada modellenmemiştir.',
-    keywords: 'köprü yarıküre yarım sol sağ bağlantı',
+    lesion_effects: 'Cerrahi kesi (“bölünmüş beyin”) ya da hasar kopukluk sendromlarına yol açar: yalnızca sol elle dokunulan bir nesne adlandırılamaz, çünkü bilgi sol yarımküredeki dil alanlarına hiç ulaşmaz.',
+    approx_location: 'Orta hatta, singulat korteksin altında, iki beyin yarımküresi arasında kemer gibi uzanır.',
+    famous_case_or_evidence: 'Sperry ve Gazzaniga’nın bölünmüş beyin çalışmaları (1960’lar-70’ler) her yarımkürenin kendine özgü işleyişini ortaya koydu. Not: daha küçük olan ön komissür de yarımküreler arasında trafik taşır; bölünmüş beyin etkilerinin kısmi kalmasının bir nedeni budur. Burada modellenmemiştir.',
+    keywords: 'köprü yarımküre yarım sol sağ bağlantı',
   },
   thalamus: {
     one_liner: 'Merkezi aktarma istasyonu ve kapı bekçisi; neredeyse tüm duyusal sinyalleri kortekse yönlendirir.',
     plain: 'Aktarma istasyonu: neredeyse her duyu, dış katmana giderken buradan geçer.',
-    lesion_plain: 'Karşı tarafta his kaybına ve kalıcı, yakıcı bir ağrıya yol açabilir. Orta kısımlarının hasarı uyanıklığı azaltabilir, komaya varacak kadar.',
+    lesion_plain: 'Karşı tarafta his kaybına ve kalıcı, yakıcı bir ağrıya yol açabilir. Orta kısımlarının hasarı uyanıklığı komaya varacak kadar azaltabilir.',
     functions: [
       'Kortekse duyusal aktarma (LGN, MGN, VPL)',
       'Birincil motor kortekse motor aktarma',
@@ -334,7 +334,7 @@ export const I18N_TRD_REGIONS = {
       'Hipofizin ve HPA ekseninin denetimi',
       'Suprakiazmatik çekirdek ile günlük ritim',
     ],
-    lesion_effects: 'Klasik hayvan çalışmalarında ventromedial hasar aşırı yemeye, lateral hasar ise yemenin azalmasına yol açtı; insanlarda hipotalamus hasarı obeziteye, sıcaklık düzensizliğine ya da bozulmuş uykuya yol açabilir. Uyarı: o düzenli “tokluk merkezi ve beslenme merkezi” okuması tarihseldir; leptinin bulunmasından (1994) bu yana iştah dağınık bir hormon ağı olarak tanımlanıyor.',
+    lesion_effects: 'Klasik hayvan çalışmalarında ventromedial hasar aşırı yemeye, lateral hasar ise yemenin azalmasına yol açtı; insanlarda hipotalamus hasarı obeziteye, sıcaklık düzensizliğine ya da bozulmuş uykuya yol açabilir. Not: o derli toplu “tokluk merkezi / beslenme merkezi” yorumu artık tarihsel sayılıyor; leptinin bulunmasından (1994) bu yana iştah dağınık bir hormon ağı olarak tanımlanıyor.',
     approx_location: 'Talamusun altında, beyin sapının üstünde, üçüncü ventrikülün tabanını çevreler.',
     keywords: 'açlık susuzluk uyku hormon sıcaklık denge',
   },
@@ -353,7 +353,7 @@ export const I18N_TRD_REGIONS = {
     keywords: 'korku korkmak duygu tehlike tehdit endişe',
   },
   hippocampus: {
-    one_liner: 'Yeni açık anıları oluşturur ve mekânı haritalar, sonra bunları kortekse öğretir.',
+    one_liner: 'Olgulara ve olaylara dair yeni anıları (açık bellek) oluşturur, mekânın haritasını çıkarır, sonra bunları kortekse öğretir.',
     plain: 'Olgulara ve olaylara dair yeni anılar oluşturur, yerlerin haritasını çıkarır, sonra bunları dış katmana devreder.',
     lesion_plain: 'İki taraflı hasar, olgulara ve olaylara dair yeni anıların oluşmasını durdurur. Beceri öğrenme ve bilgiyi akılda tutma çalışmaya devam eder; eski anılar da çoğu zaman kalır.',
     functions: [
@@ -369,14 +369,14 @@ export const I18N_TRD_REGIONS = {
   striatum: {
     one_liner: 'Bazal gangliyonların giriş merkezi; ödülden hangi eylemlerin seçileceğini öğrenir.',
     plain: 'Ödüllerden hangi eylemleri seçeceğini öğrenir. Hareket seçme döngüsünün giriş kapısıdır.',
-    lesion_plain: 'Özellikle bir bölümünün (kaudat) yavaş yavaş kaybı Huntington hastalığına yol açar: istem dışı sarsıntılı hareketler, gerileyen düşünme ve kişilik değişikliği.',
+    lesion_plain: 'Özellikle bir bölümünün (kaudat) yavaş yavaş kaybı Huntington hastalığına yol açar: istem dışı sarsıntılı hareketler, düşünmede gerileme ve kişilik değişikliği.',
     functions: [
       'Eylem seçiminde kapı görevi',
       'Alışkanlık ve beceri öğrenme',
       'Dopaminin ödül tahmin hatası sinyallerini alır',
     ],
     lesion_effects: 'Özellikle kaudatın ilerleyici yıkımı Huntington hastalığına yol açar: istem dışı sarsıntılı hareketler (kore), bilişsel gerileme ve kişilik değişikliği.',
-    approx_location: 'Kaudat (talamusun çevresinde kavis çizer) ve putamen; derinde, kabuk altında, talamusun yanında.',
+    approx_location: 'Kaudat (talamusun çevresinde kavis çizer) ve putamen; derinde, korteksin altında, talamusun yanında.',
     keywords: 'ödül alışkanlık eylem seçim seçmek',
   },
   globus_pallidus: {
@@ -397,7 +397,7 @@ export const I18N_TRD_REGIONS = {
     plain: 'Rakip hareketleri durduran küçük ama güçlü bir fren.',
     lesion_plain: 'Hasar, karşı taraftaki kol ve bacakların ani, şiddetli savrulmasına yol açar. Parkinson’da yerleştirilen elektrotların en sık hedefidir de; bu hareketi iyileştirir ama insanları daha dürtüsel yapabilir.',
     functions: [
-      'Bazal gangliyonların çıkış çekirdeklerini uyaran sürücü',
+      'Bazal gangliyonların çıkış çekirdeklerini uyarır',
       'Erken ya da rakip eylemleri frenleme',
       'Dürtü denetimine katkı',
     ],
@@ -419,8 +419,8 @@ export const I18N_TRD_REGIONS = {
     keywords: 'ödül zevk bağımlılık istek istemek motivasyon',
   },
   vta: {
-    one_liner: 'Ödül tahminini bildiren ve motivasyonu süren başlıca dopamin kaynağı.',
-    plain: 'Başlıca dopamin kaynaklarından biri: işler beklenenden iyi gidince bunu bildirir ve motivasyonu sürer.',
+    one_liner: 'Ödül tahminini bildiren ve motivasyonu besleyen başlıca dopamin kaynağı.',
+    plain: 'Başlıca dopamin kaynaklarından biri: işler beklenenden iyi gidince bunu bildirir ve motivasyonu artırır.',
     lesion_plain: 'Buradaki sorunlar motivasyonu ve ödülden öğrenmeyi azaltır; bağımlılıkla ve hiçbir şeyden zevk alamamakla ilişkilidir. Bu kanıtların çoğu hayvanlardan gelir.',
     functions: [
       'Dopaminle ödül tahmin hatası sinyali',
@@ -434,7 +434,7 @@ export const I18N_TRD_REGIONS = {
   substantia_nigra: {
     one_liner: 'Motor döngünün dopamin kaynağı; kaybı Parkinson’un ayırt edici işaretidir.',
     plain: 'Hareket döngüsüne dopamin gönderir. Parkinson’a yol açan şey bunun kaybıdır.',
-    lesion_plain: 'Bu dopamin hücrelerinin kaybı Parkinson hastalığına yol açar (yavaş hareket, katılık, dinlenirken titreme). Belirtiler ancak hücrelerin yaklaşık yarısı ya da daha fazlası gittikten sonra ortaya çıkar.',
+    lesion_plain: 'Bu dopamin hücrelerinin kaybı Parkinson hastalığına yol açar (yavaş hareket, katılık, dinlenirken titreme). Belirtiler ancak hücrelerin yaklaşık yarısı ya da daha fazlası kaybolduktan sonra ortaya çıkar.',
     functions: [
       'Striatumu dopaminle düzenleme',
       'Doğrudan yol aracılığıyla hareketi mümkün kılma',
@@ -454,11 +454,11 @@ export const I18N_TRD_REGIONS = {
       'Bazı düşünme ve zamanlama görevlerine katkı',
     ],
     lesion_effects: 'Ataksi, dismetri ve niyet titremesine, ayrıca prizmayla kaydırılmış görmeye ya da alışılmadık kuvvet alanlarına zayıf motor uyuma yol açar. Ham kas gücü normal kalır.',
-    approx_location: 'Arka çukurda, oksipital lobun altında, beyin sapının arkasında.',
+    approx_location: 'Arka kafa çukurunda, oksipital lobun altında, beyin sapının arkasında.',
     keywords: 'denge zamanlama koordinasyon beceri sakarlık',
   },
   locus_coeruleus: {
-    one_liner: 'Beynin başlıca noradrenalin kaynağı; uyanıklığı ve tetikte olmayı sürer.',
+    one_liner: 'Beynin başlıca noradrenalin kaynağı; uyanıklığı ve tetikte olmayı artırır.',
     plain: 'Beynin başlıca noradrenalin kaynağı: seni uyanık ve tetikte tutar.',
     lesion_plain: 'Hücreleri, Alzheimer ve Parkinson’da ilk kaybedilenler arasındadır. Bu kayıp uyanıklık, dikkat ve uyku sorunlarıyla ilişkilidir.',
     functions: [
@@ -466,7 +466,7 @@ export const I18N_TRD_REGIONS = {
       'Önemli ya da yeni olaylarda ani ateşleme',
       'Korteksteki sinyal-gürültü oranını düzenleme',
     ],
-    lesion_effects: 'Nöronları Alzheimer ve Parkinson’da ilk bozulanlar arasındadır; çoğu zaman korteks hastalığın tipik izlerini göstermeden önce. Bu kayıp; bozulmuş uyanıklık, dikkat ve uykuyla ilişkilidir.',
+    lesion_effects: 'Nöronları Alzheimer ve Parkinson’da ilk bozulanlar arasındadır; çoğu zaman korteks hastalığın tipik izlerini göstermeden önce. Bu kayıp, uyanıklık, dikkat ve uyku bozukluklarıyla ilişkilidir.',
     approx_location: 'Dorsal ponsta, dördüncü ventrikülün yakınında küçük bir çekirdek, iki yanda.',
     keywords: 'uyanıklık uyanık dikkat noradrenalin stres alarm',
   },

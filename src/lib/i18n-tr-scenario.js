@@ -66,7 +66,7 @@ export const I18N_TR_SCENARIO = {
   'Not run.': 'Çalıştırılmadı.',
   'Nothing was sent anywhere.': 'Hiçbir yere bir şey gönderilmedi.',
   'writes a fresh sequence': 'yeni bir dizi yazar',
-  'Built-in rules (no AI)': 'Yerleşik kurallar (yapay zekâ yok)',
+  'Built-in rules (no AI)': 'Yerleşik kurallar',
 
   // ---- the result card
   'Broken: {names} is switched off in Atlas': 'Bozuk: {names} Atlas’ta kapalı',
@@ -97,7 +97,7 @@ export const I18N_TR_SCENARIO = {
   'An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.':
     'Bunu bir yapay zekâ yazdı: akla yatkın bir hikâye, kimsenin beyninin okunması değil. Yalnızca bölge adları denetlendi.',
   'Keyword matching, not understanding: it picked the nearest of the eight built-in moments. With your own AI key (Settings) you get a sequence written for your sentence.':
-    'Anlama değil, anahtar kelime eşleştirmesi: sekiz hazır andan en yakınını seçti. Kendi yapay zekâ anahtarınla (Ayarlar) senin cümlene özel yazılmış bir dizi alırsın.',
+    'Anlama değil, sözcük eşleştirme: sekiz hazır andan en yakınını seçti. Kendi yapay zekâ anahtarınla (Ayarlar) senin cümlene özel yazılmış bir dizi alırsın.',
   'More: brain chemistry, reasoning, Neurons': 'Ayrıntılar: beyin kimyası, gerekçe, Nöronlar',
   'Brain chemistry (neuromodulators)': 'Beyin kimyası (nöromodülatörler)',
   'Past the tick = more in play than usual, not a dose.': 'Çizginin ötesi = her zamankinden daha etkin demek, bir doz değil.',
@@ -116,7 +116,7 @@ export const I18N_TR_SCENARIO = {
     'Kanıt değil. Yapay zekâ anahtarı yoksa yerleşik kurallar sekiz ders kitabı anından en yakınını seçer; kendi anahtarınla bir yapay zekâ senin sözlerine özel bir tane yazar.',
   'How each engine works': 'İki yol nasıl çalışır',
   'With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the eight built-in pathways and a small lexicon, and tells you which words it matched.':
-    'Anahtar yoksa bu bir <strong>yerel anahtar kelime tahmini</strong>: sözcüklerini sekiz hazır yolakla ve küçük bir sözlükle eşleştirir, hangi sözcüklerin eşleştiğini de söyler. Türkçe ve İngilizce sözcükleri tanır.',
+    'Anahtar yoksa bu <strong>yerleşik bir sözcük eşleştirme kuralı</strong>: sözcüklerini sekiz hazır yolakla ve küçük bir sözlükle eşleştirir, hangi sözcüklerin eşleştiğini de söyler. Türkçe ve İngilizce sözcükleri tanır.',
   'With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this app cannot verify: unknown region ids, out-of-range numbers, missing fields.':
     'Kendi OpenRouter anahtarınla bir <strong>dil modeline</strong> sorar, sonra uygulamanın doğrulayamadığı her şeyi atar: bilinmeyen bölge kimlikleri, aralık dışı sayılar, eksik alanlar.',
 
@@ -133,13 +133,13 @@ export const I18N_TR_SCENARIO = {
 
   // ---- engine notes
   'The LLM request timed out after 20 seconds, so the local heuristic ran instead.':
-    'Yapay zekâ isteği 20 saniye içinde yanıt alamadı, bu yüzden onun yerine yerel tahmin çalıştı.',
+    'Yapay zekâ isteği 20 saniye içinde yanıt alamadı, bu yüzden onun yerine yerleşik kurallar çalıştı.',
   'The LLM path is blocked in this sandbox — open the hosted version or the local file. The heuristic still works.':
-    'Yapay zekâ yolu bu korumalı ortamda engelli: barındırılan sürümü ya da yerel dosyayı aç. Yerel tahmin yine çalışır.',
+    'Yapay zekâ yolu bu korumalı ortamda engelli: barındırılan sürümü ya da yerel dosyayı aç. Yerleşik kurallar yine çalışır.',
   'The LLM call failed for an unknown reason.': 'Yapay zekâ çağrısı bilinmeyen bir nedenle başarısız oldu.',
-  '{reason} The local heuristic ran instead.': '{reason} Onun yerine yerel tahmin çalıştı.',
+  '{reason} The local heuristic ran instead.': '{reason} Onun yerine yerleşik kurallar çalıştı.',
   'Built-in keyword rules: no AI connected. Connect AI in Settings for a sequence written for your words.':
-    'Yerleşik anahtar kelime kuralları: bağlı bir yapay zekâ yok. Sözlerine özel yazılmış bir dizi için Ayarlar’dan yapay zekâyı bağla.',
+    'Yerleşik sözcük kuralları: bağlı bir yapay zekâ yok. Sözlerine özel yazılmış bir dizi için Ayarlar’dan yapay zekâyı bağla.',
   'Unexpected error while calling OpenRouter.': 'OpenRouter çağrılırken beklenmedik bir hata oldu.',
   'Written by {model} through OpenRouter, then filtered.': '{model} tarafından OpenRouter üzerinden yazıldı, sonra süzüldü.',
   'unknown error': 'bilinmeyen hata',
@@ -172,7 +172,7 @@ export const I18N_TR_SCENARIO = {
   'That citation does not point anywhere in this app.': 'Bu kaynak gösterimi uygulamada hiçbir yere götürmüyor.',
   'Type a question first.': 'Önce bir soru yaz.',
   'Select a region, a pathway step or run a scenario first.': 'Önce bir bölge ya da yolak adımı seç veya bir senaryo çalıştır.',
-  'Ask needs an OpenRouter key — add one in Settings.': 'Sor için bir OpenRouter anahtarı gerekir; Ayarlar’dan ekle.',
+  'Ask needs an OpenRouter key — add one in Settings.': 'Sor özelliği için bir OpenRouter anahtarı gerekir; Ayarlar’dan ekle.',
   'Unexpected error while asking.': 'Soru sorulurken beklenmedik bir hata oldu.',
   'The request timed out after 20 seconds.': 'İstek 20 saniye içinde yanıt alamadı.',
 
@@ -191,9 +191,9 @@ export const I18N_TR_SCENARIO = {
   'OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.':
     'OpenRouter’da bir sunucu hatası oldu (HTTP {status}). Senin hatan değil; birazdan yeniden dene.',
   'OpenRouter returned HTTP {status}.': 'OpenRouter HTTP {status} yanıtı döndürdü.',
-  'No OpenRouter key. Add one in Settings to use Ask.': 'OpenRouter anahtarı yok. Sor’u kullanmak için Ayarlar’dan bir tane ekle.',
+  'No OpenRouter key. Add one in Settings to use Ask.': 'OpenRouter anahtarı yok. Sor özelliğini kullanmak için Ayarlar’dan bir tane ekle.',
   'Nothing is selected, so there is no record to ask about.': 'Hiçbir şey seçili değil, bu yüzden sorulacak bir kayıt yok.',
-  'This environment has no fetch, so Ask is unavailable.': 'Bu ortamda fetch yok, bu yüzden Sor kullanılamıyor.',
+  'This environment has no fetch, so Ask is unavailable.': 'Bu ortamda fetch yok, bu yüzden Sor özelliği kullanılamıyor.',
   'The request was cancelled or timed out.': 'İstek iptal edildi ya da zaman aşımına uğradı.',
   'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.':
     'openrouter.ai’ye ulaşılamadı: istek sayfadan çıkmadan engellendi ya da ağ bağlantısı yok.',
@@ -204,7 +204,7 @@ export const I18N_TR_SCENARIO = {
   'The model returned no steps this app could use (no recognised region ids).':
     'Model, bu uygulamanın kullanabileceği hiçbir adım döndürmedi (tanınan bölge kimliği yok).',
   'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.':
-    'OpenRouter anahtarı yok. Ayarlar’dan bir tane ekle ya da yerel tahminle devam et.',
+    'OpenRouter anahtarı yok. Ayarlar’dan bir tane ekle ya da yerleşik kurallarla devam et.',
   'Nothing to classify — describe a moment first.': 'Sınıflandırılacak bir şey yok: önce bir an yaz.',
   'This environment has no fetch, so the LLM path is unavailable.': 'Bu ortamda fetch yok, bu yüzden yapay zekâ yolu kullanılamıyor.',
 
@@ -213,7 +213,7 @@ export const I18N_TR_SCENARIO = {
   'prolonged load': 'uzun süren yük',
   'reward and novelty': 'ödül ve yenilik',
   'social warmth': 'sosyal sıcaklık',
-  'sustained focus': 'süren odak',
+  'sustained focus': 'uzun süreli odak',
   'alertness and speed': 'uyanıklık ve hız',
   'calm and rest': 'sakinlik ve dinlenme',
   'movement and effort': 'hareket ve çaba',
@@ -248,7 +248,7 @@ export const I18N_TR_SCENARIO = {
   'Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.':
     'Anterior singulat korteks, işin ne kadar çabaya mal olduğunu ve bir şeylerin ters gidip gitmediğini izler.',
   'The description was about focused effort, and effort monitoring usually rides alongside sustained attention.':
-    'Anlattığın an odaklanmış çabayla ilgiliydi; çabayı izlemek genellikle süren dikkatle birlikte gider.',
+    'Anlattığın an odaklanmış çabayla ilgiliydi; çabayı izlemek genellikle uzun süreli dikkatle birlikte gider.',
   'Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.':
     'Rafe çekirdeklerinden gelen serotonin ve ventromedial prefrontal korteks, tek bir hesaplamadan çok anın genel tonunu ayarlar.',
   'The description was calm or social, which in teaching models is framed around slow, mood-setting systems.':
@@ -256,7 +256,7 @@ export const I18N_TR_SCENARIO = {
   'Widespread inhibition keeps the network quiet and stable rather than letting activity spread.':
     'Yaygın baskılama, etkinliğin yayılmasına izin vermek yerine ağı sakin ve dengeli tutar.',
   'The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.':
-    'Anlattığın an dinlendirici görünüyordu; yatışmış bir ağ için genellikle baskılayıcı tondan söz edilir.',
+    'Anlattığın an dinlendirici görünüyordu; yatışmış bir ağ için genellikle baskılayıcı tonustan (GABA tonusu) söz edilir.',
   'Nothing to work with yet': 'Henüz üzerinde çalışılacak bir şey yok',
   'A general cortical response': 'Genel bir kortikal yanıt',
   'There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, parietal orienting, prefrontal control, with every neuromodulator left at its resting value. Type a moment — a few sentences is plenty — and the cues in it will change both halves.':
@@ -272,6 +272,6 @@ export const I18N_TR_SCENARIO = {
   'No modulator cues fired, so the profile is left at its resting values.':
     'Hiçbir kimyasal ipucu yakalanmadı, bu yüzden profil dinlenme değerlerinde kaldı.',
   'Matched on {cues}. {where} {mods} This is keyword matching, not a model of your brain.':
-    'Eşleşen sözcükler: {cues}. {where} {mods} Bu bir anahtar kelime eşleştirmesi, beyninin bir modeli değil.',
-  'no specific keywords': 'belirgin bir anahtar kelime yok',
+    'Eşleşen sözcükler: {cues}. {where} {mods} Bu bir sözcük eşleştirmesi, beyninin bir modeli değil.',
+  'no specific keywords': 'belirgin bir sözcük yok',
 };

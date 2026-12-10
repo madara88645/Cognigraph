@@ -21,7 +21,7 @@ export const I18N_TRD_GLOSSARY = {
   },
   'Action potential': {
     term: 'Aksiyon potansiyeli',
-    plain_definition: 'Bir nöronun boyunca “mesaj gönderirken” ateşlediği kısa elektriksel atım (spike).',
+    plain_definition: 'Bir nöronun “mesaj gönderirken” kendi boyunca ilettiği kısa elektriksel atım (sinir atımı).',
     aliases: ['sinir atımı'],
   },
   'Neurotransmitter': {
@@ -41,7 +41,7 @@ export const I18N_TRD_GLOSSARY = {
   },
   'Noradrenaline (norepinephrine)': {
     term: 'Noradrenalin (norepinefrin)',
-    plain_definition: 'Uyarılmışlığı, uyanıklığı ve stres ya da “savaş ya da kaç” tepkisini süren bir nörotransmitter.',
+    plain_definition: 'Uyarılmışlığı, uyanıklığı ve stres ya da “savaş ya da kaç” tepkisini yöneten bir nörotransmitter.',
     aliases: ['Noradrenalin', 'norepinefrin'],
   },
   'Excitatory vs. inhibitory signaling (glutamate & GABA)': {
@@ -60,9 +60,9 @@ export const I18N_TRD_GLOSSARY = {
     aliases: ['girus', 'sulkus'],
   },
   'Gray matter vs. white matter': {
-    term: 'Gri madde ve ak madde',
-    plain_definition: 'Gri madde çoğunlukla hücre gövdelerinden oluşur, işleme orada olur; ak madde ise bölgeler arasındaki yalıtılmış kablolamadır.',
-    aliases: ['gri madde', 'ak madde'],
+    term: 'Gri madde ve beyaz madde',
+    plain_definition: 'Gri madde çoğunlukla hücre gövdelerinden oluşur, işleme orada olur; beyaz madde ise bölgeler arasındaki yalıtılmış kablolamadır.',
+    aliases: ['gri madde', 'beyaz madde'],
   },
   'Myelin': {
     term: 'Miyelin',
@@ -106,12 +106,12 @@ export const I18N_TRD_GLOSSARY = {
   },
   'Reward prediction error': {
     term: 'Ödül tahmin hatası',
-    plain_definition: 'Beklenen ödülle gerçek ödül arasındaki fark; dopamin patlamalarıyla (beklenenden iyi) ya da düşüşleriyle (daha kötü) bildirilir. Pekiştirmeli öğrenmeyi yürütür.',
+    plain_definition: 'Beklenen ödülle gerçek ödül arasındaki fark; dopamin patlamalarıyla (beklenenden iyi) ya da düşüşleriyle (daha kötü) bildirilir. Pekiştirmeli öğrenmenin itici gücüdür.',
     aliases: [],
   },
   'Working memory': {
     term: 'Çalışma belleği',
-    plain_definition: 'Kullanırken az miktarda bilgiyi saniyelerce tutan ve üzerinde işlem yapan zihinsel “karalama defteri”.',
+    plain_definition: 'Az miktarda bilgiyi, sen onu kullanırken birkaç saniye tutan ve üzerinde işlem yapan zihinsel “karalama defteri”.',
     aliases: [],
   },
   'Executive function': {
@@ -121,7 +121,7 @@ export const I18N_TRD_GLOSSARY = {
   },
   'Declarative memory': {
     term: 'Bildirimsel bellek',
-    plain_definition: 'Bilinçli olarak hatırlanıp söylenebilen olgulara ve olaylara dair bellek (“Hatırlıyorum ki…”).',
+    plain_definition: 'Bilinçli olarak hatırlanıp söylenebilen olgulara ve olaylara dair bellek (“Şunu hatırlıyorum: …”).',
     aliases: [],
   },
   'Procedural memory': {
@@ -151,27 +151,27 @@ export const I18N_TRD_GLOSSARY = {
   },
   'ERP (event-related potential)': {
     term: 'ERP (olaya ilişkin potansiyel)',
-    plain_definition: 'Belirli bir olaya (örneğin bir yüz görmeye) zamanca bağlı küçük bir EEG voltaj örüntüsü; birçok denemenin ortalaması alınarak çıkarılır.',
+    plain_definition: 'Belirli bir olaya (örneğin bir yüz görmeye) zamanlaması bu olaya bağlı küçük bir EEG voltaj örüntüsü; birçok denemenin ortalaması alınarak çıkarılır.',
     aliases: ['olaya ilişkin potansiyel'],
   },
   'fMRI / BOLD signal': {
     term: 'fMRI / BOLD sinyali',
-    plain_definition: 'İşlevsel MRG, etkinliği kandaki oksijen değişimlerinden çıkarır. Uzamsal ayrıntısı çok iyidir, ama gerçek ateşlemenin birkaç saniye gerisinden gelir.',
+    plain_definition: 'İşlevsel MR (fMRI), etkinliği kandaki oksijen değişimlerinden çıkarır. Uzamsal ayrıntısı çok iyidir, ama gerçek ateşlemenin birkaç saniye gerisinden gelir.',
     aliases: ['fMRI', 'BOLD sinyali'],
   },
   'MEG (magnetoencephalography)': {
     term: 'MEG (manyetoensefalografi)',
-    plain_definition: 'Beyin etkinliğinin ürettiği minicik manyetik alanları kaydeder. EEG gibi milisaniye zamanlaması vardır, yerini belirlemesi biraz daha iyidir.',
+    plain_definition: 'Beyin etkinliğinin ürettiği minicik manyetik alanları kaydeder. EEG gibi milisaniye zamanlaması vardır, kaynağın yerini biraz daha iyi belirler.',
     aliases: ['manyetoensefalografi'],
   },
   'N170': {
     term: 'N170',
-    plain_definition: 'Bir yüz gördükten yaklaşık 130-200 ms sonra görülen, hızlı yapısal yüz işlemeye bağlı bir ERP çukuru. fMRI-EEG, fusiform girusu/FFA’yı başlıca katkıcı olarak gösterir ama tek katkıcı olarak değil; oksipital yüz alanı ve üst temporal oluk da işin içindedir.',
+    plain_definition: 'Bir yüz gördükten yaklaşık 130-200 ms sonra görülen, hızlı yapısal yüz işlemeye bağlı negatif bir ERP dalgası (çukuru). fMRI-EEG, fusiform girusu/FFA’yı başlıca katkıda bulunan bölge olarak gösterir, ama tek kaynak olarak değil; oksipital yüz alanı ve üst temporal oluk da işin içindedir.',
     aliases: [],
   },
   'N400': {
     term: 'N400',
-    plain_definition: 'Bir sözcük cümlenin anlamına uymadığında yaklaşık 400 ms’de tepe yapan bir ERP beyin dalgası çukuru.',
+    plain_definition: 'Bir sözcük cümlenin anlamına uymadığında yaklaşık 400 ms’de tepe yapan negatif bir ERP dalgası.',
     aliases: [],
   },
   'P300': {
@@ -181,7 +181,7 @@ export const I18N_TRD_GLOSSARY = {
   },
   'N2pc': {
     term: 'N2pc',
-    plain_definition: 'Görsel dikkatin uzayın bir tarafındaki bir hedefe kaydığını gösteren bir ERP işareti (~200-250 ms).',
+    plain_definition: 'Görsel dikkatin görme alanının bir yanındaki bir hedefe kaydığını gösteren bir ERP işareti (~200-250 ms).',
     aliases: [],
   },
   'Readiness potential (Bereitschaftspotential)': {
@@ -191,7 +191,7 @@ export const I18N_TRD_GLOSSARY = {
   },
   'Sharp-wave ripple': {
     term: 'Keskin dalga dalgacığı',
-    plain_definition: 'Dinlenme ya da uyku sırasında hipokampustaki kısa, hızlı bir etkinlik patlaması; yakın zamandaki deneyimleri “yeniden oynatarak” uzun süreli belleğe pekiştirmeye yardım ettiği düşünülüyor.',
+    plain_definition: 'Dinlenme ya da uyku sırasında hipokampustaki kısa, hızlı bir etkinlik patlaması; yakın zamandaki deneyimleri “yeniden oynatarak” uzun süreli bellekte pekiştirmeye yardım ettiği düşünülüyor.',
     aliases: ['keskin dalga dalgacıkları'],
   },
   'Sleep spindle': {
@@ -246,12 +246,12 @@ export const I18N_TRD_GLOSSARY = {
   },
   'NMDA receptor': {
     term: 'NMDA reseptörü',
-    plain_definition: 'Yalnızca alan hücre zaten etkinken açılıp içeri kalsiyum alan bir glutamat reseptörü: öğrenme için bir rastlantı dedektörü.',
+    plain_definition: 'Yalnızca alan hücre zaten etkinken açılıp içeri kalsiyum alan bir glutamat reseptörü: öğrenme için bir eşzamanlılık (çakışma) algılayıcısı.',
     aliases: ['NMDA reseptörleri'],
   },
   'Three-factor learning rule': {
     term: 'Üç etkenli öğrenme kuralı',
-    plain_definition: 'Değişikliğin kalıcı olması için sinaps öncesi ve sonrası etkinliğe ek olarak kısa süre sonra gelen üçüncü bir sinyale (örneğin dopamine) ihtiyaç duyan öğrenme.',
+    plain_definition: 'Değişikliğin kalıcı olması için sinaps öncesi ve sonrası etkinliğe ek olarak kısa süre sonra gelen üçüncü bir sinyale (örneğin dopamin sinyaline) ihtiyaç duyan öğrenme.',
     aliases: [],
   },
   'Error-driven learning': {

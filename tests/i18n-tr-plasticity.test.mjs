@@ -90,7 +90,7 @@ test('the Turkish story card, close-up and messages read Turkish; the reason cod
   assert.match(html, /Bisiklete binmek · 1\/4/);
   assert.match(html, /Ayrıntılar/);
   assert.match(html, /Meraklısına ayrıntılar/);
-  assert.match(html, /Denge ve zaman merkezi/);
+  assert.match(html, /Zamanlama ve denge merkezi/);
   assert.match(html, /hatalar ayarlar/);
   assert.ok(!/\b(More|Next|Back|stronger|weaker|Details)\b/.test(html), 'no English left on the card');
   assert.match(s.plasZoomLines({ dir: 'up', mech: 'hebbian_ltp' })[2], /alıcı/);
