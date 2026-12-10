@@ -108,4 +108,9 @@ export const I18N_TR_ATLAS = {
     '<strong>Dış yüzey saydamdır</strong>, böylece içine bakabilirsin. Ne kadar saydam olacağını göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı belirler.',
   '<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.':
     '<strong>Bilerek basitleştirildi:</strong> konumlar ölçülmüş değil, orantılıdır; gerçek bir korteks çok daha fazla kıvrılır; insula aslında bir kıvrımın içine gömülüdür; karıncıklar, sinirler ve bağlantıların çoğu hiç çizilmedi.',
+
+  // ==== region card, simple first (region-ui: spec steps 1-6 and 11). One block, so a merge stays easy.
+  'Back to whole brain': 'Tüm beyne dön',
+  'Whole brain (Esc)': 'Tüm beyin (Esc)',
+  // ==== end of the region-card block
 };

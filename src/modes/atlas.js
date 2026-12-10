@@ -228,6 +228,14 @@ function atlasSciLine(r) {
   return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(i18nRegionName(r))}</p>`;
 }
 
+/**
+ * What every region card shares: the everyday name as the title, the textbook name read after it by
+ * screen readers only, no kicker line, and the round close button (Escape too) back to the whole brain.
+ */
+function atlasCardShell(r, app) {
+  return { title: atlasPlain(r), titleSr: ', ' + i18nRegionName(r), kicker: '', onClose: () => atlasWholeBrain(app), card: 'region' };
+}
+
 function atlasRegionCard(r, app) {
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
   // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
@@ -256,7 +264,7 @@ function atlasRegionCard(r, app) {
     atlasLesionLine(app),
   ].join('');
   explain({
-    title: atlasPlain(r),
+    ...atlasCardShell(r, app),
     html,
     badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
     badgeClass: app.lesions.has(r.id) ? 'low' : '',
@@ -265,6 +273,7 @@ function atlasRegionCard(r, app) {
 
 function atlasLesionCard(r, app) {
   explain({
+    ...atlasCardShell(r, app),
     title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
     html: [
       atlasSciLine(r),
@@ -524,6 +533,12 @@ export const AtlasMode = {
   },
 
   onKey(e, app) {
+    // panels.js passes Escape on only when nothing else (menu, drawer, popover, Ask) wanted it
+    if (e.key === 'Escape') {
+      if (!app.selection) return false;
+      atlasWholeBrain(app);
+      return true;
+    }
     if (e.key === 'l' || e.key === 'L') { atlasSetLesionMode(!atlasLesionMode, app); return true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!atlasVisible.length) return false;

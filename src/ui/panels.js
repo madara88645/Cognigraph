@@ -27,6 +27,10 @@ export const UI_PANEL_KEY = 'cg.panel.';
 /** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
 const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
 let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+/** The mode's own kicker line (its one-line description); a card may hide it with kicker: ''. */
+let uiKickerDefault = '';
+/** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
+let uiExplainClose = null;
 
 export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
@@ -45,6 +49,7 @@ export function initUI(app, switchMode) {
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
+  $('explain-close').addEventListener('click', () => { if (uiExplainClose) uiExplainClose(); });
   $('mode-menu-btn').addEventListener('click', () => uiToggleModeMenu());
   // outside clicks close the two small popovers (view menu, phone mode menu)
   document.addEventListener('pointerdown', (e) => {
@@ -95,7 +100,11 @@ function onKey(e) {
     if ($('app').classList.contains('mode-menu-open')) { uiCloseModeMenu(true); return; }
     if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
     if (typeof welcomeClose === 'function' && welcomeClose()) return;
+    const pop = $('glossary-popover');
+    const busy = isDrawerOpen() || (pop && !pop.hidden) || $('app').classList.contains('ask-on');
     closeDrawer(); hidePopover();
+    // nothing else wanted Escape: the mode may use it (Atlas: back to the whole brain)
+    if (!busy && appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) e.preventDefault();
     return;
   }
   // something already handled this key (a list item's own keydown, an overlay): leave it alone
@@ -127,7 +136,8 @@ export function setModeChrome(id, mode) {
   // the card's kicker says, in the tab's own plain words, what this mode is for
   const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
   const kicker = document.querySelector('#explain-panel .explain-kicker');
-  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
+  uiKickerDefault = desc ? desc.textContent : ((mode && mode.label) || '');
+  if (kicker) { kicker.textContent = uiKickerDefault; kicker.hidden = !uiKickerDefault; }
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
@@ -140,14 +150,32 @@ export function setModeChrome(id, mode) {
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
 }
 
-/** Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked. */
-export function explain({ title, html, badge, badgeClass }) {
-  $('explain-title').textContent = title || '';
+/**
+ * Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked.
+ * Optional: titleSr (read after the title by screen readers only, e.g. the textbook name), kicker (a string
+ * replaces the mode's line, '' hides it), onClose (shows the round close button; Escape calls it too when
+ * nothing else is open), card (a name for CSS, set as data-card on the panel).
+ */
+export function explain({ title, titleSr, html, badge, badgeClass, kicker, onClose, card }) {
+  const t = $('explain-title');
+  t.textContent = title || '';
+  if (titleSr) { const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = titleSr; t.appendChild(sr); }
+  const k = document.querySelector('#explain-panel .explain-kicker');
+  if (k) { const line = typeof kicker === 'string' ? kicker : uiKickerDefault; k.textContent = line; k.hidden = !line; }
   const linked = (typeof linkTerms === 'function') ? linkTerms(html || '') : (html || '');
   $('explain-body').innerHTML = linked;
   const b = $('explain-badge');
   if (badge) { b.textContent = badge; b.className = 'badge ' + (badgeClass || ''); b.hidden = false; } else { b.hidden = true; }
-  $('explain-panel').scrollTop = 0;
+  uiExplainClose = typeof onClose === 'function' ? onClose : null;
+  $('explain-close').hidden = !uiExplainClose;
+  const panel = $('explain-panel');
+  panel.classList.toggle('has-close', !!uiExplainClose);
+  if (card) panel.dataset.card = card; else delete panel.dataset.card;
+  // the head floats over the title's top-right corner: keep the title clear of it
+  const right = document.querySelector('#explain-panel .explain-head-right');
+  if (uiExplainClose && right && right.offsetWidth) t.style.paddingRight = (right.offsetWidth + 6) + 'px';
+  else t.style.paddingRight = '';
+  panel.scrollTop = 0;
 }
 
 /** Replace the side panel content. Accepts an HTML string or an Element. */

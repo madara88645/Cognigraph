@@ -173,6 +173,17 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: var(--fs-sm); margin: 8px 0; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; }
 .sci { color: var(--ink-3); font-weight: 400; }
+/* screen-reader-only text (e.g. the textbook name read after a card's everyday title) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; white-space: nowrap; border: 0; clip-path: inset(50%); }
+/* a card with a round close button: the head sits in the top-right corner, beside the title */
+#explain-panel.has-close .explain-head { position: absolute; top: 12px; right: 12px; margin: 0; }
+#explain-panel.has-close .explain-kicker { display: none; }
+.explain-close { position: relative; width: 44px; height: 44px; margin: -7px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+.explain-close::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.05); transition: background .15s; }
+.explain-close:hover::before { background: rgba(255,255,255,0.12); }
+.explain-close:hover { color: var(--ink); }
+.explain-close svg { position: relative; }
+.explain-close:focus-visible { outline-offset: -5px; }
 
 /* ---- badges ---- */
 .badge { display: inline-block; font: 500 var(--fs-xs) var(--font); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: rgba(255,255,255,0.04); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; vertical-align: middle; }
@@ -1569,7 +1580,7 @@ textarea.sc-input {
   </aside>
 
   <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
-    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button></span></div>
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button><button id="explain-close" class="explain-close" type="button" hidden aria-label="Back to whole brain" title="Whole brain (Esc)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>
@@ -1923,6 +1934,11 @@ const I18N_TR_ATLAS = {
     '<strong>Dış yüzey saydamdır</strong>, böylece içine bakabilirsin. Ne kadar saydam olacağını göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı belirler.',
   '<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.':
     '<strong>Bilerek basitleştirildi:</strong> konumlar ölçülmüş değil, orantılıdır; gerçek bir korteks çok daha fazla kıvrılır; insula aslında bir kıvrımın içine gömülüdür; karıncıklar, sinirler ve bağlantıların çoğu hiç çizilmedi.',
+
+  // ==== region card, simple first (region-ui: spec steps 1-6 and 11). One block, so a merge stays easy.
+  'Back to whole brain': 'Tüm beyne dön',
+  'Whole brain (Esc)': 'Tüm beyin (Esc)',
+  // ==== end of the region-card block
 };
 
 // ===================== lib/i18n-tr-glossary.js =====================
@@ -13622,6 +13638,10 @@ const UI_PANEL_KEY = 'cg.panel.';
 /** Set once the reader has opened a folded mode's panel, so the one-time hint on the card link stops. */
 const UI_PANEL_HINT_KEY = 'cg.panel.hint.';
 let uiPanelAppliedFor = null;   // the mode whose folded/open start has already been applied
+/** The mode's own kicker line (its one-line description); a card may hide it with kicker: ''. */
+let uiKickerDefault = '';
+/** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
+let uiExplainClose = null;
 
 function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
@@ -13640,6 +13660,7 @@ function initUI(app, switchMode) {
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
+  $('explain-close').addEventListener('click', () => { if (uiExplainClose) uiExplainClose(); });
   $('mode-menu-btn').addEventListener('click', () => uiToggleModeMenu());
   // outside clicks close the two small popovers (view menu, phone mode menu)
   document.addEventListener('pointerdown', (e) => {
@@ -13690,7 +13711,11 @@ function onKey(e) {
     if ($('app').classList.contains('mode-menu-open')) { uiCloseModeMenu(true); return; }
     if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
     if (typeof welcomeClose === 'function' && welcomeClose()) return;
+    const pop = $('glossary-popover');
+    const busy = isDrawerOpen() || (pop && !pop.hidden) || $('app').classList.contains('ask-on');
     closeDrawer(); hidePopover();
+    // nothing else wanted Escape: the mode may use it (Atlas: back to the whole brain)
+    if (!busy && appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) e.preventDefault();
     return;
   }
   // something already handled this key (a list item's own keydown, an overlay): leave it alone
@@ -13722,7 +13747,8 @@ function setModeChrome(id, mode) {
   // the card's kicker says, in the tab's own plain words, what this mode is for
   const desc = document.querySelector(`.mode-pill[data-mode="${id}"] .pill-desc`);
   const kicker = document.querySelector('#explain-panel .explain-kicker');
-  if (kicker) kicker.textContent = desc ? desc.textContent : ((mode && mode.label) || '');
+  uiKickerDefault = desc ? desc.textContent : ((mode && mode.label) || '');
+  if (kicker) { kicker.textContent = uiKickerDefault; kicker.hidden = !uiKickerDefault; }
   const label = $('mode-menu-label');
   if (label) label.textContent = name ? name.textContent : ((mode && mode.label) || id);
   uiCloseModeMenu();
@@ -13735,14 +13761,32 @@ function setModeChrome(id, mode) {
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
 }
 
-/** Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked. */
-function explain({ title, html, badge, badgeClass }) {
-  $('explain-title').textContent = title || '';
+/**
+ * Update the persistent Explain panel. html is trusted app-authored markup; glossary terms get auto-linked.
+ * Optional: titleSr (read after the title by screen readers only, e.g. the textbook name), kicker (a string
+ * replaces the mode's line, '' hides it), onClose (shows the round close button; Escape calls it too when
+ * nothing else is open), card (a name for CSS, set as data-card on the panel).
+ */
+function explain({ title, titleSr, html, badge, badgeClass, kicker, onClose, card }) {
+  const t = $('explain-title');
+  t.textContent = title || '';
+  if (titleSr) { const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = titleSr; t.appendChild(sr); }
+  const k = document.querySelector('#explain-panel .explain-kicker');
+  if (k) { const line = typeof kicker === 'string' ? kicker : uiKickerDefault; k.textContent = line; k.hidden = !line; }
   const linked = (typeof linkTerms === 'function') ? linkTerms(html || '') : (html || '');
   $('explain-body').innerHTML = linked;
   const b = $('explain-badge');
   if (badge) { b.textContent = badge; b.className = 'badge ' + (badgeClass || ''); b.hidden = false; } else { b.hidden = true; }
-  $('explain-panel').scrollTop = 0;
+  uiExplainClose = typeof onClose === 'function' ? onClose : null;
+  $('explain-close').hidden = !uiExplainClose;
+  const panel = $('explain-panel');
+  panel.classList.toggle('has-close', !!uiExplainClose);
+  if (card) panel.dataset.card = card; else delete panel.dataset.card;
+  // the head floats over the title's top-right corner: keep the title clear of it
+  const right = document.querySelector('#explain-panel .explain-head-right');
+  if (uiExplainClose && right && right.offsetWidth) t.style.paddingRight = (right.offsetWidth + 6) + 'px';
+  else t.style.paddingRight = '';
+  panel.scrollTop = 0;
 }
 
 /** Replace the side panel content. Accepts an HTML string or an Element. */
@@ -14234,6 +14278,14 @@ function atlasSciLine(r) {
   return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(i18nRegionName(r))}</p>`;
 }
 
+/**
+ * What every region card shares: the everyday name as the title, the textbook name read after it by
+ * screen readers only, no kicker line, and the round close button (Escape too) back to the whole brain.
+ */
+function atlasCardShell(r, app) {
+  return { title: atlasPlain(r), titleSr: ', ' + i18nRegionName(r), kicker: '', onClose: () => atlasWholeBrain(app), card: 'region' };
+}
+
 function atlasRegionCard(r, app) {
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
   // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
@@ -14262,7 +14314,7 @@ function atlasRegionCard(r, app) {
     atlasLesionLine(app),
   ].join('');
   explain({
-    title: atlasPlain(r),
+    ...atlasCardShell(r, app),
     html,
     badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
     badgeClass: app.lesions.has(r.id) ? 'low' : '',
@@ -14271,6 +14323,7 @@ function atlasRegionCard(r, app) {
 
 function atlasLesionCard(r, app) {
   explain({
+    ...atlasCardShell(r, app),
     title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
     html: [
       atlasSciLine(r),
@@ -14530,6 +14583,12 @@ const AtlasMode = {
   },
 
   onKey(e, app) {
+    // panels.js passes Escape on only when nothing else (menu, drawer, popover, Ask) wanted it
+    if (e.key === 'Escape') {
+      if (!app.selection) return false;
+      atlasWholeBrain(app);
+      return true;
+    }
     if (e.key === 'l' || e.key === 'L') { atlasSetLesionMode(!atlasLesionMode, app); return true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!atlasVisible.length) return false;
