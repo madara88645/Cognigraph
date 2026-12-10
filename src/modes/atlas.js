@@ -170,13 +170,14 @@ function atlasRenderList(app, query) {
       atlasVisible.push(r.id);
       const les = app.lesions.has(r.id);
       const plain = atlasPlain(r);
-      // Everyday name in the row, the science abbreviation beside it in grey, the full name in the
-      // title (and for screen readers), so no row loses its way back to the textbook name.
+      const hit = atlasSciHit(r, query);
+      // One name per row: the everyday one. Screen readers also get the full textbook name, and a search
+      // that found the row only by its textbook name shows that name as a small grey second line.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
-        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}" title="${atlasEsc(i18nRegionName(r))}">`
-        + `<span class="dot"></span><span class="atlas-name">${atlasEsc(plain)}</span>`
-        + `<span class="atlas-sci">${atlasEsc(atlasShortName(i18nRegionName(r)))}</span>`
-        + `<span class="atlas-full">${atlasEsc(i18nRegionName(r))}</span>`
+        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}">`
+        + `<span class="dot"></span><span class="atlas-names"><span class="atlas-name">${atlasEsc(plain)}</span>`
+        + (hit ? `<span class="atlas-hit" aria-hidden="true">${atlasEsc(hit)}</span>` : '') + '</span>'
+        + `<span class="atlas-full">, ${atlasEsc(i18nRegionName(r))}</span>`
         + (les ? `<span class="atlas-flag">${i18nT('off')}</span>` : '') + '</div>';
     }
     html += '</div>';
@@ -185,6 +186,20 @@ function atlasRenderList(app, query) {
   atlasListEl.innerHTML = html;
   if (atlasCursor >= atlasVisible.length) atlasCursor = atlasVisible.length - 1;
   atlasPaintCursor();
+}
+
+/**
+ * The textbook name to show under a list row when the search matched it only there ("broca" finds
+ * Speech area through "Broca's Area"); '' when the everyday name matched, or the match was elsewhere.
+ */
+export function atlasSciHit(r, query) {
+  const q = atlasNorm(query || '');
+  if (!q) return '';
+  const tr = i18nLang() === 'tr';
+  const plain = atlasNorm([PLX_PLAIN_NAMES[r.id] || '', tr ? i18nPlainName(r.id, '') : ''].join(' '));
+  if (plain.includes(q)) return '';
+  const sci = atlasNorm([r.name, tr ? i18nRegionName(r) : ''].join(' '));
+  return sci.includes(q) ? i18nRegionName(r) : '';
 }
 
 function atlasPaintCursor() {

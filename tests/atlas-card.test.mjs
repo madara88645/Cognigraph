@@ -189,3 +189,17 @@ test('a switched-off part has the same shape: name, what breaks, one honest line
   s.run('atlasOpen = false; atlasTab = null; atlasToggleMore(__app)');
   assert.equal(s.run('atlasTab'), 'stops');
 });
+
+test('list rows: one everyday name, the textbook name for screen readers, a grey hit line only for a science-name match', () => {
+  const s = scope();
+  s.run('atlasListEl = document.getElementById("atlas-list-test")');
+  const list = (q) => { s.run(`atlasRenderList(__app, ${JSON.stringify(q)})`); return s.document.getElementById('atlas-list-test').innerHTML; };
+  const all = list('');
+  assert.doesNotMatch(all, /atlas-sci|atlas-hit|title="/);
+  assert.match(all, /<span class="atlas-name">Speech area<\/span><\/span><span class="atlas-full">, Broca's Area<\/span>/);
+  assert.match(list('broca'), /<span class="atlas-name">Speech area<\/span><span class="atlas-hit" aria-hidden="true">Broca's Area<\/span>/);
+  assert.doesNotMatch(list('speech'), /atlas-hit/, 'the everyday name matched: no second line');
+  assert.equal(s.run('atlasSciHit(REGIONS.find((x) => x.id === "hippocampus"), "memory")'), '', 'a match elsewhere shows nothing');
+  assert.equal(s.run('atlasSciHit(REGIONS.find((x) => x.id === "acc"), "cingulate")'), 'Anterior Cingulate Cortex (ACC)');
+  assert.equal(s.run('atlasSciHit(REGIONS.find((x) => x.id === "acc"), "")'), '');
+});
