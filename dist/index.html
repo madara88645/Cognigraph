@@ -13789,6 +13789,12 @@ function initUI(app, switchMode) {
     <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show the start screen again')}</button></p>`);
 }
 
+/** Escape goes on to the mode only when nothing it should close first is open. Pure: node-tested. */
+function uiEscapeToMode(open) {
+  const o = open || {};
+  return !(o.drawer || o.popover || o.askAnswer);
+}
+
 function onKey(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (e.key === 'Escape') {
@@ -13797,7 +13803,8 @@ function onKey(e) {
     if (!$('view-menu').hidden) { uiToggleViewMenu(false); $('view-btn').focus(); return; }
     if (typeof welcomeClose === 'function' && welcomeClose()) return;
     const pop = $('glossary-popover');
-    const busy = isDrawerOpen() || (pop && !pop.hidden) || $('app').classList.contains('ask-on');
+    // the Ask bar itself (#app.ask-on) is always there once a key is saved, so only an answer on show counts
+    const busy = !uiEscapeToMode({ drawer: isDrawerOpen(), popover: !!(pop && !pop.hidden), askAnswer: $('app').classList.contains('ask-open') });
     closeDrawer(); hidePopover();
     // nothing else wanted Escape: the mode may use it (Atlas: back to the whole brain)
     if (!busy && appRef.mode && appRef.mode.onKey && appRef.mode.onKey(e, appRef)) e.preventDefault();

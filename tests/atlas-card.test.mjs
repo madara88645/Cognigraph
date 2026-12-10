@@ -237,3 +237,36 @@ test('the view line follows the scene as the camera lands (checked every frame, 
   s.run('__app.selection = null; __app.scene.glass = 0; AtlasMode.update(0.016, __app)');
   assert.equal(s.run('atlasViewShown'), 'The outer layer is see-through so you can look inside.', 'nothing chosen: left alone');
 });
+
+/** A class list that remembers, for the few fake elements whose classes the code under test reads. */
+function classSet(...names) {
+  const set = new Set(names);
+  return { add: (c) => set.add(c), remove: (c) => set.delete(c), toggle: (c, on) => ((on ?? !set.has(c)) ? set.add(c) : set.delete(c)), contains: (c) => set.has(c) };
+}
+
+test('Escape reaches the mode only when nothing else is open; the Ask bar alone does not block it', () => {
+  const s = scope();
+  assert.equal(s.run('uiEscapeToMode({})'), true);
+  assert.equal(s.run('uiEscapeToMode({ drawer: true })'), false);
+  assert.equal(s.run('uiEscapeToMode({ popover: true })'), false);
+  assert.equal(s.run('uiEscapeToMode({ askAnswer: true })'), false);
+  // the real key handler, with a key saved (#app.ask-on) and nothing open: Atlas goes back to the whole brain
+  const app = s.document.getElementById('app');
+  app.classList = classSet('ask-on');
+  for (const id of ['view-menu', 'how-drawer', 'glossary-popover', 'welcome']) s.document.getElementById(id).hidden = true;
+  s.run('__app.scene = { glass: 0, anatomy: "atlas", clearHighlights() {}, resetView() {}, highlight() {} }; appRef = __app;');
+  const esc = () => s.run('(() => { let d = false; onKey({ key: "Escape", target: { tagName: "DIV" }, preventDefault() { d = true; } }); return d; })()');
+  s.run('__app.selection = "broca"');
+  assert.equal(esc(), true, 'the mode took Escape');
+  assert.equal(s.run('__app.selection'), null);
+  // with the drawer open, Escape closes the drawer only
+  s.run('__app.selection = "broca"');
+  s.document.getElementById('how-drawer').hidden = false;
+  esc();
+  assert.equal(s.run('__app.selection'), 'broca');
+  // with an Ask answer on show, the part stays chosen
+  s.document.getElementById('how-drawer').hidden = true;
+  app.classList.add('ask-open');
+  esc();
+  assert.equal(s.run('__app.selection'), 'broca');
+});
