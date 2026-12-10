@@ -453,6 +453,16 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* "N switched off · Switch all back on" on every Atlas card while anything is off */
 .atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 
+/* opening card: how to move the brain, one quiet line */
+.atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
+/* region card: the part's own colour as a small swatch before the science name */
+.atlas-swatch {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px;
+  background: var(--dot); vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
+}
+/* the honesty line under the science name, on every region card */
+.atlas-simplified { margin: -4px 0 8px; font-size: var(--fs-xs); color: var(--ink-3); }
+
 
 /* ==== 20-pathways.css ==== */
 /* ==== Pathways mode (Worker B) — scenario list, step list, timeline chrome ==== */
@@ -11118,6 +11128,14 @@ function atlasConnectionChips(r) {
   return `<h4 class="atlas-h">Key connections</h4><div class="atlas-chips">${chips}</div>`;
 }
 
+/** The honesty line every region card carries, right under the science name. */
+const ATLAS_SIMPLIFIED = '<p class="atlas-simplified">Simplified: real jobs are shared across many parts.</p>';
+
+/** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
+function atlasSciLine(r) {
+  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(r.name)}</p>`;
+}
+
 function atlasRegionCard(r, app) {
   const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
   // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
@@ -11127,7 +11145,8 @@ function atlasRegionCard(r, app) {
   const damage = (r.lesion_plain || r.lesion_effects)
     ? `<div class="note"><strong>If it is damaged: </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
   const html = [
-    `<p class="sci">${atlasEsc(r.name)}</p>`,
+    atlasSciLine(r),
+    ATLAS_SIMPLIFIED,
     `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
     damageOnCard ? damage : '',
     `<details class="more"><summary>More: what it does, where it is${damageOnCard ? '' : ', if it is damaged'}</summary>`,
@@ -11155,7 +11174,7 @@ function atlasLesionCard(r, app) {
   explain({
     title: 'Switched off: ' + atlasPlain(r),
     html: [
-      `<p class="sci">${atlasEsc(r.name)}</p>`,
+      atlasSciLine(r),
       `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || 'No lesion description available.')}</p>`,
       '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
       '<p class="muted">Click it again to switch it back on.</p>',
@@ -11192,15 +11211,16 @@ function atlasDrawingNote(r, app) {
 }
 
 function atlasIntroCard(app) {
+  // One sentence, the coloured patches as the thing to do, and one quiet link to the full list.
   explain({
     title: 'Explore the brain',
     html: [
-      '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
+      '<p class="pw-lede">Each colour marks a part. Tap one to see what it helps with.</p>',
+      '<p class="muted atlas-how">Drag to turn it<span class="only-wide">, scroll to zoom</span></p>',
       '<button class="link-btn atlas-all-parts" type="button" data-open-panel>See all ' + REGIONS.length + ' parts</button>',
       uiPanelHintHtml('atlas'),
       atlasLesionLine(app),
-      '<div class="note only-wide">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
-      '<details class="more"><summary>More about this model</summary>',
+      '<details class="more"><summary>More: about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
       atlasIsRealShape(app)
         ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
@@ -11372,7 +11392,8 @@ const AtlasMode = {
       atlasHovered = next;
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
-    hoverLabel(r ? atlasPlain(r) + ' · ' + atlasShortName(r.name) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
+    // Plain name only; the science name waits on the card.
+    hoverLabel(r ? atlasPlain(r) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
   },
 
   onKey(e, app) {
