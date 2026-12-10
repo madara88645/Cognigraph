@@ -108,6 +108,19 @@ test('mesh counts, index ranges and bounds are sane', () => {
   assert.ok(xmax > 0.8 && xmax < 1.0, `hemisphere width ${xmax}`);
 });
 
+test('triangle budget of what ships: the atlas brain, not only the procedural one', () => {
+  // scene-contract.test.mjs budgets the PROCEDURAL brain; this one budgets the default brain.
+  // Drawn per frame: the cortex twice (one baked hemisphere + its mirror), every structure
+  // (twice when mirrored) and the brainstem. Measured in the browser: 336,640 (sc.triangleCount()).
+  const { meshes } = asset();
+  const c = cortex();
+  assert.ok(c.nt <= 125000, `one cortical hemisphere is ${c.nt} triangles (budget 125k)`);
+  let total = 0;
+  for (const m of meshes) total += m.nt * (m.mirror ? 2 : 1);
+  assert.ok(total <= 345000, `the atlas brain draws ${total} triangles a frame (budget 345k)`);
+  assert.ok(total - 2 * c.nt <= 110000, `the structures and brainstem draw ${total - 2 * c.nt} triangles (budget 110k)`);
+});
+
 test('label coverage: every cortical patch has a real share of the surface', () => {
   const { header } = asset();
   const c = cortex();

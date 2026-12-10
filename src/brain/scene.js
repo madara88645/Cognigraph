@@ -92,6 +92,9 @@ const BRAIN_GLASS_COLOR = 0xbcd0ff;
 // The cortical selection's look (see the cortex shader): coloured fill, crisp edge, and
 // the rest of the cortex greyed while a region is in focus.
 const BRAIN_FOCUS_GREY = 0.70;
+// Resting patch colour: a hint in the narrating modes, clearly separated regions in the Atlas.
+const BRAIN_TINT_QUIET = 0.10;
+const BRAIN_TINT_ATLAS = 0.55;
 const BRAIN_HATCH_PX = 9;                            // CSS px between lesion hatch lines
 const BRAIN_LESION_GREY = 0x5a5f6e;
 const BRAIN_LESION_INK = 0xc2475a;
@@ -99,6 +102,21 @@ const BRAIN_LESION_INK = 0xc2475a;
 const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
 // Mean medial-wall weight above which a cortical patch counts as hidden (needs glass to be seen).
 const BRAIN_MEDIAL_PATCH = 0.5;
+// Mean downward normal above which a patch over the cerebellum counts as hidden too.
+const BRAIN_VENTRAL_PATCH = 0.45;
+
+// Folia drawn on the atlas cerebellum: grooves per full turn round the folia axis.
+const BRAIN_FOLIA_COUNT = 130;
+
+/** Object-space centre of the cerebellar folia fan: mid-height, towards the front (+z). */
+function brainFoliaFrame(geo) {
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  const c = b.getCenter(new THREE.Vector3());
+  c.z = b.max.z - 0.18 * (b.max.z - b.min.z);
+  c.y = b.min.y + 0.55 * (b.max.y - b.min.y);
+  return { centre: c };
+}
 
 function brainEaseOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 function brainEaseInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
@@ -210,13 +228,162 @@ function brainXrayMaterial() {
   });
 }
 
+/* --------------------------------------------------- loading note, data credit */
+function brainShowLoading(host) {
+  if (!host || typeof document === 'undefined') return null;
+  const el = document.createElement('div');
+  el.className = 'brain-loading';
+  el.setAttribute('role', 'status');
+  el.textContent = 'Loading the brain model…';
+  host.appendChild(el);
+  return el;
+}
+
+// The atlas data's credit. CC BY 4.0 and the Allen Institute's citation policy want it on the
+// same page as the data, easy to find, in every view: so it is a small line over the canvas
+// itself (not in the disclaimer, which Pathways and phones hide), that opens to the full
+// citation. URLs are plain text: the bundle links no host outside the CDN allowlist.
+const BRAIN_CREDIT_ATLAS = {
+  summary: 'Brain model: Allen Human Reference Atlas · MASSP 2.0 · CC BY 4.0',
+  lines: [
+    'Cortex, cerebellum, brainstem and most deep structures are meshed from the Allen Human Reference Atlas – 3D, 2020. © 2019 Allen Institute for Brain Science. Ding S-L et al. (2020), RRID:SCR_017764. Source: download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/',
+    'VTA and raphe nuclei are meshed from MASSP 2.0 (Bazin, Forstmann, Alkemade, Miletić 2024). Source: doi.org/10.21942/uva.27291579.v2',
+    'Both used under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Modified: meshed, smoothed, decimated, relabelled, rescaled. MNI ICBM 2009b template space © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.',
+    'Approximate, not atlas labels: V4, MT/V5 and FFA are coordinate patches; the locus coeruleus is an enlarged, hand-placed marker.',
+  ],
+};
+const BRAIN_CREDIT_PROCEDURAL = {
+  summary: 'Schematic brain, drawn by code',
+  lines: ['This is the fallback brain: shapes and region positions are proportionally plausible, not scanned and not in MNI coordinates.'],
+};
+
+function brainMountCredit(host, anatomy) {
+  if (!host || typeof document === 'undefined') return null;
+  const c = anatomy === 'atlas' ? BRAIN_CREDIT_ATLAS : BRAIN_CREDIT_PROCEDURAL;
+  const el = document.createElement('details');
+  el.className = 'brain-credit';
+  el.dataset.anatomy = anatomy;
+  const sum = document.createElement('summary');
+  sum.textContent = c.summary;
+  el.appendChild(sum);
+  const body = document.createElement('div');
+  body.className = 'brain-credit-body';
+  for (const line of c.lines) { const pEl = document.createElement('p'); pEl.textContent = line; body.appendChild(pEl); }
+  el.appendChild(body);
+  host.appendChild(el);
+  return el;
+}
+
+/* ------------------------------------------------------------ fast cortex picking */
+// three's Mesh.raycast tests every triangle: ~20 ms per hover pick over the 240k-triangle atlas
+// cortex. A uniform grid of triangle lists, walked cell by cell along the ray (3D DDA), finds
+// the nearest hit after a few hundred triangles instead.
+const BRAIN_GRID_RES = 40;
+
+function brainBuildTriGrid(geo) {
+  const pos = geo.attributes.position.array;
+  const idx = geo.index.array;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const box = geo.boundingBox.clone().expandByScalar(1e-4);
+  const size = box.getSize(new THREE.Vector3());
+  const n = BRAIN_GRID_RES;
+  const inv = [n / size.x, n / size.y, n / size.z];
+  const lo = [box.min.x, box.min.y, box.min.z];
+  const ntri = idx.length / 3;
+  const cellOf = (v, ax) => Math.max(0, Math.min(n - 1, Math.floor((v - lo[ax]) * inv[ax])));
+  const span = new Int32Array(6);
+  function triSpan(t) {
+    for (let ax = 0; ax < 3; ax++) {
+      const a = pos[idx[t * 3] * 3 + ax], b = pos[idx[t * 3 + 1] * 3 + ax], c = pos[idx[t * 3 + 2] * 3 + ax];
+      span[ax] = cellOf(Math.min(a, b, c), ax); span[ax + 3] = cellOf(Math.max(a, b, c), ax);
+    }
+  }
+  const counts = new Uint32Array(n * n * n + 1);
+  for (let t = 0; t < ntri; t++) {
+    triSpan(t);
+    for (let z = span[2]; z <= span[5]; z++) for (let y = span[1]; y <= span[4]; y++) for (let x = span[0]; x <= span[3]; x++) counts[(z * n + y) * n + x + 1]++;
+  }
+  for (let i = 1; i < counts.length; i++) counts[i] += counts[i - 1];
+  const items = new Uint32Array(counts[counts.length - 1]);
+  const fill = counts.slice(0, n * n * n);
+  for (let t = 0; t < ntri; t++) {
+    triSpan(t);
+    for (let z = span[2]; z <= span[5]; z++) for (let y = span[1]; y <= span[4]; y++) for (let x = span[0]; x <= span[3]; x++) items[fill[(z * n + y) * n + x]++] = t;
+  }
+  return { box, n, lo, cell: [size.x / n, size.y / n, size.z / n], start: counts, items, stamp: new Uint32Array(ntri), pass: 0 };
+}
+
+/** Mesh.raycast replacement over a brainBuildTriGrid grid; same hit shape as three's. */
+function brainGridRaycast(mesh, grid, raycaster, intersects) {
+  const T = brainGridRaycast;
+  if (!T.tmp) T.tmp = { inv: new THREE.Matrix4(), ray: new THREE.Ray(), p: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), hit: new THREE.Vector3(), entry: new THREE.Vector3() };
+  const q = T.tmp;
+  q.inv.copy(mesh.matrixWorld).invert();
+  q.ray.copy(raycaster.ray).applyMatrix4(q.inv);
+  const r = q.ray;
+  let tEnter = 0;
+  if (!grid.box.containsPoint(r.origin)) {
+    if (!r.intersectBox(grid.box, q.entry)) return;
+    tEnter = q.entry.distanceTo(r.origin);
+  }
+  const pos = mesh.geometry.attributes.position.array, idx = mesh.geometry.index.array;
+  const cull = mesh.material && mesh.material.side === THREE.FrontSide;
+  const n = grid.n, o = [r.origin.x, r.origin.y, r.origin.z], d = [r.direction.x, r.direction.y, r.direction.z];
+  const cellI = [0, 0, 0], step = [0, 0, 0], tMax = [0, 0, 0], tDelta = [0, 0, 0];
+  for (let ax = 0; ax < 3; ax++) {
+    const p = o[ax] + d[ax] * (tEnter + 1e-6);
+    let c = Math.floor((p - grid.lo[ax]) / grid.cell[ax]);
+    c = Math.max(0, Math.min(n - 1, c));
+    cellI[ax] = c;
+    if (d[ax] > 0) { step[ax] = 1; tMax[ax] = (grid.lo[ax] + (c + 1) * grid.cell[ax] - o[ax]) / d[ax]; tDelta[ax] = grid.cell[ax] / d[ax]; }
+    else if (d[ax] < 0) { step[ax] = -1; tMax[ax] = (grid.lo[ax] + c * grid.cell[ax] - o[ax]) / d[ax]; tDelta[ax] = -grid.cell[ax] / d[ax]; }
+    else { step[ax] = 0; tMax[ax] = Infinity; tDelta[ax] = Infinity; }
+  }
+  grid.pass = (grid.pass + 1) >>> 0;
+  if (grid.pass === 0) { grid.stamp.fill(0); grid.pass = 1; }
+  let best = Infinity, bestTri = -1;
+  for (let guard = 0; guard < 3 * n + 3; guard++) {
+    const ci = (cellI[2] * n + cellI[1]) * n + cellI[0];
+    for (let k = grid.start[ci], e = grid.start[ci + 1]; k < e; k++) {
+      const t = grid.items[k];
+      if (grid.stamp[t] === grid.pass) continue;
+      grid.stamp[t] = grid.pass;
+      const ia = idx[t * 3] * 3, ib = idx[t * 3 + 1] * 3, ic = idx[t * 3 + 2] * 3;
+      q.a.set(pos[ia], pos[ia + 1], pos[ia + 2]); q.b.set(pos[ib], pos[ib + 1], pos[ib + 2]); q.c.set(pos[ic], pos[ic + 1], pos[ic + 2]);
+      // In local space the ray is mirrored along with the mesh, so the local winding is the
+      // right one to cull with even for the mirrored right hemisphere (as in Mesh.raycast).
+      const hit = r.intersectTriangle(q.a, q.b, q.c, cull, q.p);
+      if (!hit) continue;
+      const dist = q.p.distanceTo(r.origin);
+      if (dist < best) { best = dist; bestTri = t; q.hit.copy(q.p); }
+    }
+    const exit = Math.min(tMax[0], tMax[1], tMax[2]);
+    if (best <= exit) break;
+    const ax = tMax[0] === exit ? 0 : (tMax[1] === exit ? 1 : 2);
+    cellI[ax] += step[ax];
+    if (cellI[ax] < 0 || cellI[ax] >= n) break;
+    tMax[ax] += tDelta[ax];
+  }
+  if (bestTri < 0) return;
+  const point = q.hit.clone().applyMatrix4(mesh.matrixWorld);
+  const distance = raycaster.ray.origin.distanceTo(point);
+  if (distance < raycaster.near || distance > raycaster.far) return;
+  intersects.push({
+    distance, point, object: mesh, faceIndex: bestTri,
+    face: { a: idx[bestTri * 3], b: idx[bestTri * 3 + 1], c: idx[bestTri * 3 + 2], normal: new THREE.Vector3(), materialIndex: 0 },
+  });
+}
+
 export async function createScene(canvas, opts = {}) {
   /* ------------------------------------------------------------------ renderer */
   // antialias covers the direct (no bloom) path; the bloom path gets its own multisampled
   // target in brainEnsureComposer, because EffectComposer's default target has samples: 0
   // and that is where the edges used to lose their antialiasing.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  const maxDpr = 1.5;
+  // stencil: the patch x-ray (below) marks each pixel it draws so hidden folds cannot stack
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
+  // Up to 2 on the high tier: a Retina laptop at 1.5 was upscaled 1.33x by the browser, which
+  // softens every sulcus (a direct source of the "blurry" report). Auto steps down to 1.5.
+  const maxDpr = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.setClearColor(BRAIN_BG_EDGE, 1);
   renderer.shadowMap.enabled = false;                       // never: the baked fold shade does that job
@@ -249,7 +416,7 @@ export async function createScene(canvas, opts = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.075;
   controls.rotateSpeed = 0.75;
-  controls.minDistance = 1.3;
+  controls.minDistance = 2.0;   // closer than this the 0.5 mm atlas mesh turns to wax
   controls.maxDistance = 12;
   controls.target.set(BRAIN_HOME_TARGET[0], BRAIN_HOME_TARGET[1], BRAIN_HOME_TARGET[2]);
 
@@ -280,22 +447,65 @@ export async function createScene(canvas, opts = {}) {
   /* ---------------------------------------------------------------- the brain */
   // The anatomical (atlas-derived) brain when its asset loads; the procedural one otherwise.
   // Both descriptors have the same shape, so everything below is the same code path.
+  // The UI starts only after this, so a slow download must not look like a dead page.
+  const host = canvas.parentElement;
+  let loadingEl = null;
+  const loadingTimer = setTimeout(() => { loadingEl = brainShowLoading(host); }, 250);
   const brain = (await brainLoadAnatomy(renderer, opts)) || buildBrain();
+  clearTimeout(loadingTimer);
+  if (loadingEl) loadingEl.remove();
   const anatomy = brain.anatomy === 'atlas' ? 'atlas' : 'procedural';
+  const creditEl = brainMountCredit(host, anatomy);
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
+  {
+    const grids = new Map();   // the atlas hemispheres share one index/position buffer
+    for (const m of hemiMeshes) {
+      const g = m.geometry;
+      if (!g.index || !g.attributes.position) continue;
+      let grid = grids.get(g.index.array);
+      if (!grid) { grid = brainBuildTriGrid(g); grids.set(g.index.array, grid); }
+      m.raycast = (rc, out) => brainGridRaycast(m, grid, rc, out);
+    }
+  }
   const deepIds = new Set(brain.structureIds.filter((id) => !BRAIN_SURFACE_STRUCTURES.includes(id)));
   // A cortical patch that lies on the MEDIAL wall (the ACC) is hidden by the other hemisphere
   // from every outside view, so it gets the glass treatment too.
+  // A patch on the UNDERSIDE behind the temporal pole (FFA, V4 on the fusiform/lingual gyri)
+  // is covered by the cerebellum from below and by the temporal lobe from the side, so it is
+  // treated the same way.
+  brain.group.updateMatrixWorld(true);
+  const cerebBox = brain.cerebellum ? new THREE.Box3().setFromObject(brain.cerebellum) : null;
   for (const h of brain.hemispheres) {
     const med = h.geometry.attributes.medial;
-    if (!med) continue;
+    const nrm = h.geometry.attributes.normal;
     for (const [id, list] of h.patchVerts) {
-      let sum = 0;
-      for (let k = 0; k < list.length; k++) sum += med.getX(list[k]);
-      if (list.length && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+      if (!list.length) continue;
+      let sum = 0, down = 0;
+      for (let k = 0; k < list.length; k++) {
+        if (med) sum += med.getX(list[k]);
+        if (nrm) down -= nrm.getY(list[k]);
+      }
+      if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+      const c = h.patchCentroid.get(id);
+      if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
+        const w = h.mesh.localToWorld(c.clone());
+        if (w.z < cerebBox.max.z + 0.25) deepIds.add(id);
+      }
     }
+  }
+  // Which cortical vertices may show through the glass as an x-ray: those of hidden patches
+  // only. A lateral patch is already drawn on the nearest glass layer; x-raying it as well
+  // only stacked its own hidden folds on top of it.
+  const deepPatchIdx = new Set();
+  CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id)) deepPatchIdx.add(i); });
+  for (const h of brain.hemispheres) {
+    const rid = h.geometry.attributes.regionId;
+    const n = h.geometry.attributes.position.count;
+    const xr = new Float32Array(n);
+    if (rid) for (let i = 0; i < n; i++) xr[i] = deepPatchIdx.has(rid.getX(i)) ? 1 : 0;
+    h.geometry.setAttribute('xray', new THREE.BufferAttribute(xr, 1));
   }
 
   // Depth pre-pass for the glass shell: the shell's own nearest layer writes depth first, so
@@ -314,32 +524,38 @@ export async function createScene(canvas, opts = {}) {
     return p;
   });
 
-  // Hidden part of a highlighted cortical patch, seen through the glass shell. A patch on the
-  // medial wall (the ACC) faces the other hemisphere, so in glass mode the nearest glass layer
-  // (pre-pass depth) covers it. GreaterDepth draws only where something nearer covers the patch,
-  // so the visible part is not drawn twice. Off on the surface style (uAlpha follows the glass).
+  // Hidden part of a highlighted HIDDEN patch (medial: ACC; ventral: FFA, V4), seen through the
+  // glass shell or the cerebellum. GreaterDepth draws only where something nearer covers the
+  // patch. Three guards keep it clean: only vertices flagged `xray` (hidden patches) draw; a
+  // polygon offset pulls it towards the camera so where the patch IS the nearest layer the
+  // depth test fails cleanly instead of flickering against the pre-pass (self z-fighting); and
+  // a stencil mark lets only the first x-ray fragment per pixel through, so folds behind folds
+  // do not pile up into streaks. Off on the surface style (uAlpha follows the glass).
   const brainPatchXrayMat = new THREE.ShaderMaterial({
     uniforms: { uAlpha: { value: 0 } },
     vertexShader: [
-      'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint;',
-      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint; attribute float xray;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
       'void main() {',
-      '  vHi = highlight; vHlCol = hlColor; vIn = tint.a;',
+      '  vHi = highlight; vHlCol = hlColor; vIn = tint.a; vXr = xray;',
       '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
       '}',
     ].join('\n'),
     fragmentShader: [
       'uniform float uAlpha;',
-      'varying float vHi; varying vec3 vHlCol; varying float vIn;',
+      'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
       'void main() {',
-      '  if (vHi < 0.02 || vIn < 0.10) discard;',
-      '  vec3 c = mix(vHlCol / max(vHi, 1e-4), vec3(1.0), 0.2);',
-      '  gl_FragColor = vec4(c, uAlpha * 0.55 * clamp(vHi * 1.8, 0.0, 1.0));',
+      '  if (vXr < 0.5 || vHi < 0.02 || vIn < 0.10) discard;',
+      '  vec3 c = vHlCol / max(vHi, 1e-4);',
+      '  gl_FragColor = vec4(c, uAlpha * 0.62 * clamp(vHi * 1.8, 0.0, 1.0));',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
     ].join('\n'),
     transparent: true, depthTest: true, depthFunc: THREE.GreaterDepth, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp,
   });
   const patchXrays = hemiMeshes.map((m) => {
     const x = new THREE.Mesh(m.geometry, brainPatchXrayMat);
@@ -358,7 +574,7 @@ export async function createScene(canvas, opts = {}) {
     uRim: { value: 0.12 },                                     // a cool edge, not a glow
     uRimColor: { value: new THREE.Color(0x8fa6ff) },
     // At rest the thirteen patches are only a hint; colour appears on selection.
-    uTintMix: { value: 0.10 },
+    uTintMix: { value: BRAIN_TINT_QUIET },
     uSulcusAO: { value: 0.70 },                                // how dark a groove floor gets
     uMedialFade: { value: 0.0 },                               // glass only (set per frame)
     uHiPulse: { value: 0.0 },                                  // selection breathing, set per frame
@@ -493,18 +709,45 @@ export async function createScene(canvas, opts = {}) {
       m.add(xr); fx.xrays.push(xr);
     }
     const les = fx.les;
+    const folia = id === 'cerebellum' && anatomy === 'atlas' ? brainFoliaFrame(s.meshes[0].geometry) : null;
     s.material.onBeforeCompile = (shader) => {
       shader.uniforms.uLes = les;
       shader.uniforms.uHatch = hatchPx;
       shader.uniforms.uLesInk = cortexUniforms.uLesInk;
+      let frag = [
+        '#include <emissivemap_fragment>',
+        'float sHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, uLesInk, sHatch * uLes * 0.85);',
+      ];
+      let fragHead = '#include <common>\nuniform float uLes;\nuniform float uHatch;\nuniform vec3 uLesInk;';
+      if (folia) {
+        // Cerebellar folia. The atlas surface is smoothed past them (they are ~1 mm apart), so
+        // they are drawn: thin dark grooves on lines of constant angle round a left-right axis
+        // in front of the cerebellum, which is how the fissures fan out towards the peduncles
+        // in a lateral view. fwidth fades them out before they could alias into moire.
+        shader.uniforms.uFolC = { value: folia.centre };
+        shader.uniforms.uFolN = { value: BRAIN_FOLIA_COUNT };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vFolP;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFolP = position;');
+        fragHead += '\nuniform vec3 uFolC;\nuniform float uFolN;\nvarying vec3 vFolP;';
+        frag = frag.concat([
+          'vec2 fD = vec2(uFolC.z - vFolP.z, vFolP.y - uFolC.y);',
+          'float fPh = atan(fD.y, fD.x) * uFolN + 1.7 * sin(length(fD) * 17.0 + vFolP.x * 7.0) + 0.8 * sin(vFolP.x * 23.0 - length(fD) * 9.0);',
+          'float fFw = fwidth(fPh);',
+          'float fG = 0.5 - 0.5 * cos(fPh);',                         // 0 on a groove, 1 on a crown
+          'float fK = (1.0 - smoothstep(0.9, 2.2, fFw)) * smoothstep(0.02, 0.12, length(fD));',
+          'diffuseColor.rgb *= 1.0 - fK * (0.30 * (1.0 - smoothstep(0.0, 0.30, fG)) - 0.04 * fG);',
+        ]);
+      }
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uLes;\nuniform float uHatch;\nuniform vec3 uLesInk;')
-        .replace('#include <emissivemap_fragment>', [
-          '#include <emissivemap_fragment>',
-          'float sHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
-          'diffuseColor.rgb = mix(diffuseColor.rgb, uLesInk, sHatch * uLes * 0.85);',
-        ].join('\n'));
+        .replace('#include <common>', fragHead)
+        .replace('#include <emissivemap_fragment>', frag.join('\n'));
     };
+    // three caches programs by onBeforeCompile's SOURCE TEXT, which is the same closure for
+    // every structure: without a distinct key the cerebellum's folia program was reused for
+    // the striatum, the hippocampus and the rest.
+    s.material.customProgramCacheKey = () => (folia ? 'cg-structure-folia' : 'cg-structure');
     s.material.needsUpdate = true;
     structFx.set(id, fx);
   }
@@ -585,6 +828,7 @@ export async function createScene(canvas, opts = {}) {
 
   /* ------------------------------------------- animation clock, pulse and idle drift */
   let sceneTime = 0;
+  let lastWrittenOpacity = -1;
   let pulsePhase = 0;
   let idleRotate = true;          // scene.setIdleRotate(); Pathways turns it off while playing
   let lastInteractAt = 0;
@@ -603,6 +847,7 @@ export async function createScene(canvas, opts = {}) {
   const lesGrey = new THREE.Color(BRAIN_LESION_GREY);
   const lesInk = new THREE.Color(BRAIN_LESION_INK);
   const focusGrey = new THREE.Color(0x6a6f7c);
+  const brainCaveColor = new THREE.Color(0x07080d);
   const white = new THREE.Color(0xffffff);
   const tmpColor = new THREE.Color();
   let focusAmt = 0;            // smoothed: 1 while some region is selected (weight >= 0.9)
@@ -645,10 +890,24 @@ export async function createScene(canvas, opts = {}) {
     mat.color.copy(base);
     // selection keeps the structure's own identity and leans it towards the highlight colour
     if (hl) mat.color.lerp(hl.color, 0.6 * Math.min(1, w));
-    // others step back while one region is in focus
-    const dim = focusAmt * (1 - Math.min(1, w * 1.5)) * 0.55;
+    // Others step back while one region is in focus: greyed, and through the glass also faded
+    // to a ghost that no longer writes depth, so the focus structure draws solid and saturated
+    // even where the striatum or the callosum sits in front of it. A lesion keeps its look.
+    const back = focusAmt * (1 - Math.min(1, w * 1.5)) * (1 - lw);
+    const dim = back * 0.80;
     if (dim > 0.001) mat.color.lerp(focusGrey, dim);
     mat.color.lerp(lesGrey, lw);
+    const glassNow = brainGlassLevel();
+    const ghost = id === 'cerebellum' ? back * glassNow * 0.55 : back * glassNow * 0.78;
+    const wantClear = ghost > 0.01;
+    mat.opacity = 1 - ghost;
+    if (mat.transparent !== wantClear) { mat.transparent = wantClear; mat.depthWrite = !wantClear; mat.needsUpdate = true; }
+    // On the opaque surface a deep structure is only ever seen through the 0.75 mm midline
+    // fissure (and from below). Lit, it read as a bright ivory/green stripe down the fissure;
+    // a real fissure is a dark cleft, so it is shaded into the cleft's dark until the glass
+    // (or its own selection) brings it out.
+    const cave = deepIds.has(id) ? (1 - glassNow) * (1 - Math.min(1, w * 2)) : 0;
+    if (cave > 0.001) mat.color.lerp(brainCaveColor, 0.9 * cave);
     mat.emissive.copy(base);
     if (hl) mat.emissive.lerp(hl.color, Math.min(1, w));
     // Depth cue (glass view): a structure on the far side recedes towards the backdrop navy.
@@ -658,7 +917,7 @@ export async function createScene(canvas, opts = {}) {
     if (cue > 0.001) mat.color.lerp(brainDepthTint, cue);
     const pulse = 1 + pulsePhase * brainStep01(0.55, 1.0, w);
     mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * w)
-      * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue);
+      * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue) * (1 - cave);
     if (fx) {
       fx.les.value = lw;
       const showHull = w > 0.02 || lw > 0.02;
@@ -666,7 +925,7 @@ export async function createScene(canvas, opts = {}) {
       else if (hl) fx.hullMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.55);
       for (const h of fx.hulls) h.visible = showHull;
       const xa = 0.75 * brainStep01(0.3, 1.0, w) * (1 - lw);
-      if (hl) fx.xrayMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.25);
+      if (hl) fx.xrayMat.uniforms.uColor.value.copy(hl.color);   // saturated: it is the focus
       fx.xrayMat.uniforms.uAlpha.value = xa;
       for (const x of fx.xrays) x.visible = xa > 0.01;
     }
@@ -716,7 +975,10 @@ export async function createScene(canvas, opts = {}) {
     }
     for (const p of prepasses) p.visible = transparent && fade > 0.5;
     brainPatchXrayMat.uniforms.uAlpha.value = g * fade;
-    for (const x of patchXrays) x.visible = g > 0.05 && fade > 0.5;
+    // only while a hidden patch is actually lit: otherwise it is a third full-cortex draw for nothing
+    let hiddenLit = false;
+    for (const [id, h] of hlState) if (h.cur > 0.02 && deepIds.has(id) && !brain.structures.has(id)) { hiddenLit = true; break; }
+    for (const x of patchXrays) x.visible = hiddenLit && g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
     const stemClear = g > 0.003;
@@ -819,8 +1081,8 @@ export async function createScene(canvas, opts = {}) {
   }
 
   /* -------------------------------------------------------------- quality */
-  // Tiers: 'high' = MSAA'd bloom chain at DPR <= 1.5; 'reduced' (what Auto falls back to on
-  // a slow device) = no bloom, DPR <= 1.25, still multisampled by the canvas; 'low' = no
+  // Tiers: 'high' = MSAA'd bloom chain at DPR <= 2; 'reduced' (what Auto falls back to on
+  // a slow device) = no bloom, DPR <= 1.5, still multisampled by the canvas; 'low' = no
   // bloom, DPR 1. Auto used to drop straight to DPR 1 after 60 frames, and the first frames
   // include shader compiles, so on many machines the brain was simply rendered at low
   // resolution — a large part of the "blurry" report.
@@ -835,7 +1097,8 @@ export async function createScene(canvas, opts = {}) {
     const size = renderer.getSize(new THREE.Vector2());
     const pr = renderer.getPixelRatio();
     const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.round(size.x * pr)), Math.max(1, Math.round(size.y * pr)), {
-      type: THREE.HalfFloatType, samples: BRAIN_MSAA_SAMPLES,
+      // at DPR 2 the pixels are already small: 2 samples keep the edges clean at half the memory
+      type: THREE.HalfFloatType, samples: pr >= 1.75 ? 2 : BRAIN_MSAA_SAMPLES, stencilBuffer: true,
     });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
@@ -871,7 +1134,7 @@ export async function createScene(canvas, opts = {}) {
     tier = nextTier;
     bloomOn = tier === 'high';
     if (bloomOn) brainEnsureComposer();
-    const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.25 : 1.0);
+    const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     brainResize();
   }
@@ -919,15 +1182,21 @@ export async function createScene(canvas, opts = {}) {
   const pulses = [];
   const pulseGeo = new THREE.SphereGeometry(0.055, 14, 10);
 
-  /** Centroid of one side of a paired region; with no side, the side nearer the camera. */
+  /**
+   * Centroid of one side of a paired region. With no side it is deterministic: the LEFT one,
+   * the hemisphere the home view shows. It must not depend on the camera, because modes cache
+   * it (Plasticity builds its link tubes once and asks again later for rings and the close-up).
+   * 'near' asks for the side nearer the camera right now.
+   */
   function brainCentroid(id, side) {
     const sides = sideCentroids.get(id);
     if (sides) {
       if (side === 'left' || side === 'right') return sides[side].clone();
-      if (side !== 'mid' && side !== 'both') {
+      if (side === 'near') {
         const l = sides.left, r = sides.right;
         return (camera.position.distanceToSquared(l) <= camera.position.distanceToSquared(r) ? l : r).clone();
       }
+      if (side !== 'mid' && side !== 'both') return sides.left.clone();
     }
     const c = centroids.get(id);
     return c ? c.clone() : new THREE.Vector3();
@@ -940,11 +1209,13 @@ export async function createScene(canvas, opts = {}) {
     regionIds,
     /** 'atlas' (meshes baked from the Allen HRA 3D 2020 + MASSP 2.0) or 'procedural' (the fallback). */
     anatomy,
+    /** The on-canvas data credit (a <details> element), for modes that want to point at it. */
+    creditElement: creditEl,
 
     /**
-     * World-space centre of a region. `side` is 'left' | 'right' | 'mid' (both-sides mean);
-     * omitted, a paired region resolves to the side nearer the camera, an unpaired one to
-     * its own centre.
+     * World-space centre of a region. `side` is 'left' | 'right' | 'near' (nearer the camera
+     * now) | 'mid' (both-sides mean); omitted, a paired region resolves to the LEFT side
+     * (fixed, so cached positions stay valid), an unpaired one to its own centre.
      */
     centroid(id, side) {
       return brainCentroid(id, side);
@@ -1053,6 +1324,20 @@ export async function createScene(canvas, opts = {}) {
     },
     get idleRotate() { return idleRotate; },
 
+    /**
+     * How strongly the thirteen cortical patches are coloured at rest: 0..1, or 'atlas' /
+     * 'quiet' for the two tuned looks. Default
+     * BRAIN_TINT_QUIET (a hint, so a narrating mode's highlights pop); the Atlas asks for
+     * BRAIN_TINT_ATLAS so the regions read as regions. Selection still greys the rest.
+     */
+    setRegionTint(v) {
+      const n = v === 'atlas' ? BRAIN_TINT_ATLAS : (v === 'quiet' ? BRAIN_TINT_QUIET : Number(v) || 0);
+      const t = Math.max(0, Math.min(1, n));
+      cortexUniforms.uTintMix.value = t;
+      return t;
+    },
+    get regionTint() { return cortexUniforms.uTintMix.value; },
+
     setQuality(mode) {
       quality = mode || 'auto';
       measure = null;
@@ -1136,11 +1421,14 @@ export async function createScene(canvas, opts = {}) {
       cortexUniforms.uFocus.value = focusAmt;
       if (brainWantsGlass()) glassHold = BRAIN_GLASS_HOLD; else glassHold = Math.max(0, glassHold - dt);
       const glassTarget = glassHold > 0 ? 1 : 0;
+      const glassBefore = brainGlassLevel();
       if (Math.abs(glassAmt - glassTarget) > 0.002) {
         glassAmt += (glassTarget - glassAmt) * kf;
         depthDirty = true;
       } else glassAmt = glassTarget;
       brainApplyShell();
+      const glassMoving = brainGlassLevel() !== glassBefore || cortexOpacity !== lastWrittenOpacity;
+      lastWrittenOpacity = cortexOpacity;
 
       for (const id of touched) brainWrite(id);
       // The depth cue, focus and the selection breath are camera- and time-driven, so the
@@ -1150,7 +1438,7 @@ export async function createScene(canvas, opts = {}) {
         if (touched.has(id)) continue;
         const hl = hlState.get(id), les = lesState.get(id);
         const w = hl ? hl.cur : 0;
-        if (depthMoved || focusMoving || w > 0.005 || (les && les.cur > 0.005)) brainWriteStructure(id);
+        if (depthMoved || focusMoving || glassMoving || w > 0.005 || (les && les.cur > 0.005)) brainWriteStructure(id);
       }
       if (dirtyGeos.size) {
         for (const g of dirtyGeos) {

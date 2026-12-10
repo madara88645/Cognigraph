@@ -12,7 +12,8 @@ import { bmcFromBase64, bmcDecode, bmcWantAnatomy, bmcSideRegionIndex, bmcPatche
 
 const BANA_ASSET_FILE = 'brain-mesh.js';
 const BANA_GLOBAL = 'CG_BRAIN_MESH';
-const BANA_TIMEOUT_MS = 20000;
+// The UI waits for this (with a loading note), so give up sooner than a stalled network would.
+const BANA_TIMEOUT_MS = 12000;
 
 /** Load the asset script once; resolves to the base64 string or null (never rejects). */
 function banaLoadScript(timeoutMs) {

@@ -108,6 +108,26 @@ test('scene.js implements the whole Scene API from CONTRACTS.md', () => {
   assert.ok(/setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, (maxDpr|high \? maxDpr)/.test(src), 'DPR must be capped');
 });
 
+test('review fixes stay in: fixed centroid side, sharp DPR, clean patch x-ray, visible credit', () => {
+  const scn = read('src/brain/scene.js');
+  // centroid() with no side must not depend on the camera: Plasticity caches link endpoints.
+  const fn = scn.slice(scn.indexOf('function brainCentroid'), scn.indexOf('function brainCentroid') + 900);
+  assert.ok(/side === 'near'/.test(fn), "centroid needs the explicit 'near' side");
+  assert.ok(/if \(side !== 'mid' && side !== 'both'\) return sides\.left\.clone\(\)/.test(fn),
+    'centroid with no side must resolve to the fixed left side');
+  // Retina: the high tier renders at up to 2x, not 1.5x upscaled by the browser.
+  const dpr = +(scn.match(/const maxDpr = ([0-9.]+)/) || [])[1];
+  assert.ok(dpr >= 2, `high-tier DPR cap is ${dpr}; below 2 a Retina canvas is upscaled (blurry)`);
+  // The patch x-ray: hidden patches only, no self z-fighting, one layer per pixel.
+  assert.ok(/vXr < 0\.5/.test(scn), 'patch x-ray must be limited to hidden (medial/ventral) patches');
+  assert.ok(/polygonOffset: true/.test(scn) && /stencilFunc: THREE\.NotEqualStencilFunc/.test(scn),
+    'patch x-ray needs its depth bias and its one-layer stencil');
+  assert.ok(/stencil: true/.test(scn) && /stencilBuffer: true/.test(scn), 'the canvas and the bloom target need a stencil buffer');
+  // The CC BY / Allen citation credit lives over the canvas (every mode, every width) and follows the anatomy.
+  assert.ok(/Allen Human Reference Atlas/.test(scn) && /CC BY 4\.0/.test(scn) && /MASSP 2\.0/.test(scn), 'atlas credit text missing');
+  assert.ok(/brainMountCredit\(host, anatomy\)/.test(scn), 'the credit must be mounted from createScene with the actual anatomy');
+});
+
 test('deep structures are lit, not self-lit, at rest — and still pop when selected', () => {
   const s = loadBrainScope();
   const geo = read('src/brain/geometry.js');

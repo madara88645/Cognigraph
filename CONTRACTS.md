@@ -36,8 +36,9 @@ CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .
 ```
 scene.THREE, scene.renderer, scene.camera, scene.scene, scene.controls   // escape hatches
 scene.regionIds: string[]                       // every REGIONS id present in 3D (must be all 28)
-scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'left'|'right'|'both' for paired regions
-                                                // (default: the side nearer the camera)
+scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'left'|'right'|'both'|'near' for paired regions
+                                                // (default: 'left', fixed and camera-independent, so it can be cached;
+                                                //  'near' = the side nearer the camera at the moment of the call)
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
@@ -68,12 +69,12 @@ Cortical regions are patches on the hemisphere mesh (per-vertex regionId), not s
 - `tools/bake_brain.py` bakes it offline from the Allen Human Reference Atlas 3D 2020 and MASSP 2.0, both CC BY 4.0. See `ASSETS-LICENSE.md` and `tools/README.md`.
 
 **When it falls back.** It uses the procedural `buildBrain()` when any of these is true:
-- the asset is missing, malformed or times out (20 s);
+- the asset is missing, malformed or times out (12 s; `build.py` also writes a `<link rel="preload">` so the download starts in parallel with three.js, and the scene shows a "Loading the brain model…" note while it waits);
 - WebGL has no 32-bit indices;
 - the URL has `?brain=procedural` (`proc` and `fallback` also work);
 - `createScene(canvas, {anatomy:'procedural'})` is called.
 
-The fallback is silent: at most one `console.warn`, never a `console.error`.
+The fallback is silent from our code: at most one `console.warn`, never a `console.error`. One exception cannot be avoided from JS: where `brain-mesh.js` is absent (an Artifact host that only receives `index.html`, a partial deploy), the browser itself logs the failed request (404) for the preload and the script element. `?brain=procedural` with the file present costs one unused-preload warning.
 
 **What stays the same.** Both brains return the same descriptor, so the Scene API above, the 28 region ids, picking and highlighting are identical.
 - The atlas cortex is ONE baked left hemisphere. The right hemisphere is drawn as its mirror image (`scale.x = -1`).
@@ -86,7 +87,9 @@ The fallback is silent: at most one `console.warn`, never a `console.error`.
 | `src/brain/anatomy.js` | `bana` / `BANA_` | three.js: script loading, geometry, `brainLoadAnatomy()` / `brainBuildAnatomy()` |
 | `src/assets/brain-mesh.bin` | — | the baked binary (not JS; only `build.py` reads it) |
 
-**Credits.** `ASSETS-LICENSE.md` holds the notices. The header comment of `dist/brain-mesh.js` and the `#disclaimer` line in `src/body.html` carry the attribution. Keep all three in sync.
+**Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, under the top bar on the right, in every mode and at every width; it opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
+
+**Other scene additions.** `scene.setRegionTint(0..1 | 'atlas' | 'quiet')` sets how strongly the 13 cortical patches are coloured at rest (`main.js` asks for 'atlas' in the Atlas and 'quiet' elsewhere). `scene.creditElement` is the credit node. Cortex picking uses a uniform triangle grid (`brainBuildTriGrid`), not three's per-triangle `Mesh.raycast`.
 
 **CI.** The diff check covers `dist/brain-mesh.js` as well as `dist/index.html`.
 

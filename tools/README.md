@@ -20,7 +20,7 @@ Put them anywhere outside the repository and **do not commit them**.
 | File | Source | Licence |
 |---|---|---|
 | `annotation_full.nii.gz` | Allen Human Reference Atlas – 3D, 2020: http://download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/ | CC BY 4.0 |
-| `16.json` (structure graph 16) | https://api.brain-map.org/api/v2/structure_graph_download/16.json | CC BY 4.0 (same atlas) |
+| `16.json` (structure graph 16) | https://api.brain-map.org/api/v2/structure_graph_download/16.json | Allen Institute Terms of Use (published on alleninstitute.org); no CC BY statement for it was found. The README's CC BY 4.0 statement covers the files in the version_1 download directory, which do not include this API graph. It is read at bake time only, to turn label ids into acronyms; nothing from it is written into the asset or redistributed. |
 | `ahead-massp2_avg-bestlabel_decade-18to80.nii.gz` | MASSP 2.0, https://doi.org/10.21942/uva.27291579.v2 (direct: https://ndownloader.figshare.com/files/50077917) | CC BY 4.0 |
 
 These are the SHA-256 checksums of the files the committed asset was baked from. Re-downloads may differ if the hosts re-pack them.

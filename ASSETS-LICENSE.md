@@ -27,7 +27,13 @@ Used for the ventral tegmental area and the raphe nuclei.
 
 ## 3. MNI ICBM 2009b template space
 
-Both atlases are drawn in the MNI ICBM 2009b Nonlinear Symmetric template space. No template image is used or shipped. The Allen atlas README carries the template's notice, which is reproduced here verbatim:
+Both atlases are drawn in the MNI ICBM 2009b Nonlinear Symmetric template space. **No template image is used or shipped**; only meshes derived from the two atlases' label volumes are.
+
+The Allen atlas README carries only the template's copyright line, with a pointer to the BIC website (http://www.bic.mni.mcgill.ca/ServicesAtlases/ICBM152NLin2009):
+
+> Copyright © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University
+
+The permission text for the MNI ICBM 2009 templates, as TemplateFlow publishes it (https://github.com/templateflow/tpl-MNI152NLin2009cAsym/blob/master/LICENSE; that file accompanies the 2009c asymmetric template, and the 2009b symmetric template carries the same copyright holder and years), is reproduced here so it appears with the derived data:
 
 > Copyright (C) 1993-2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Permission to use, copy, modify, and distribute this software and its documentation for any purpose and without fee is hereby granted, provided that the above copyright notice appear in all copies. The authors and McGill University make no representations about the suitability of this software for any purpose. It is provided "as is" without express or implied warranty. The authors are not responsible for any data loss, equipment damage, property loss, or injury to subjects or patients resulting from the use or misuse of this software package.
 
