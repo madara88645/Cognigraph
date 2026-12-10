@@ -193,14 +193,14 @@ function nsRenderPanel() {
     </details>
 
     <details class="more" id="ns-mods">
-      <summary>Brain chemicals (6 neuromodulators)</summary>
+      <summary>Brain chemicals</summary>
       <p class="muted ns-group-note">One line each. Open <em>why</em> for the real-circuit story.</p>
       ${NEUROMOD_UI.map(nsModBlock).join('')}
     </details>
 
     <details class="ns-adv more">
-      <summary>Advanced: raw a, b, c, d</summary>
-      <p class="muted">These override the excitatory preset; ranges are clamped to keep the maths stable.</p>
+      <summary>Advanced</summary>
+      <p class="muted">The model's four raw numbers (a, b, c, d). These override the excitatory preset; ranges are clamped to keep the maths stable.</p>
       ${nsSliderRow('ns-a', 'a — recovery speed', R.a.def, R.a, '')}
       ${nsSliderRow('ns-b', 'b — sub-threshold coupling', R.b.def, R.b, '')}
       ${nsSliderRow('ns-c', 'c — reset voltage', R.c.def, R.c, ' mV')}
@@ -287,7 +287,7 @@ function nsExplainIntro() {
     badge: 'simplified model',
     badgeClass: 'mid',
     html: `
-      <p>150 simple model cells, wired at random: 120 excite their neighbours and 30 calm them down. Nothing
+      <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
       is scripted. Each dot in the spikes plot is one cell firing once.</p>
       <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the sliders</button>
       ${nsMore('How to read the plots', `
@@ -392,7 +392,7 @@ function nsBuildPlotLayout() {
   det.classList.add('ns-more');
 
   const sum = det.querySelector(':scope > summary');
-  if (sum) sum.textContent = 'More plots: voltage, rate, phase portrait';
+  if (sum) sum.textContent = 'More plots';
 
   const rate = nsEl('plot-rate');
   const rateBlock = rate && rate.closest ? rate.closest('.plot') : null;
@@ -454,9 +454,9 @@ function nsUpdatePlotFade() {
 }
 
 const NS_LEGENDS = {
-  'plot-raster': '<span class="key"><i class="swatch e"></i>exc</span><span class="key"><i class="swatch i"></i>inh</span><span class="sep">·</span><span>1 dot = 1 spike · 3 s</span>',
-  'plot-trace': '<span class="key"><i class="swatch e"></i>v</span><span class="key"><i class="swatch i"></i>u</span><span class="sep">·</span><span id="ns-follow">neuron #0</span>',
-  'plot-rate': '<span class="key"><i class="swatch e"></i>exc</span><span class="key"><i class="swatch i"></i>inh</span><span class="sep">·</span><span>Hz · 10 ms bins · 0-40</span>',
+  'plot-raster': '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>1 dot = 1 spike · last 3 s</span>',
+  'plot-trace': '<span class="key"><i class="swatch e"></i>voltage</span><span class="key"><i class="swatch i"></i>recovery</span><span class="sep">·</span><span id="ns-follow">neuron #0</span>',
+  'plot-rate': '<span class="key"><i class="swatch e"></i>excite</span><span class="key"><i class="swatch i"></i>calm</span><span class="sep">·</span><span>Hz · 10 ms bins · 0-40</span>',
   'plot-phase': '<span class="key"><i class="swatch n"></i>dv/dt=0</span><span class="key"><i class="swatch i"></i>du/dt=0</span><span class="sep">·</span><span>amber = live (v, u)</span>',
 };
 
@@ -491,7 +491,7 @@ function nsAddLegends() {
 function nsSetFollowLabel() {
   const el = nsEl('ns-follow');
   if (!el || !ns.net) return;
-  el.textContent = `neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'exc' : 'inh'})`;
+  el.textContent = `cell #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excites' : 'calms'})`;
 }
 
 function nsScroll(p, dx) {
@@ -769,18 +769,18 @@ function nsUpdateOverlay(dt) {
 
 function nsNetworkState() {
   if (ns.rateE < 0.4 && ns.rateI < 0.4) return { label: 'silent', hint: 'nothing is driving it — raise the background current or noise, or lower GABA tone' };
-  if (ns.rateE > 60 || ns.rateI > 120) return { label: 'saturated', hint: 'firing near the model ceiling — this is a runaway regime, not a healthy one' };
-  return { label: 'asynchronous', hint: 'irregular firing, no global lockstep' };
+  if (ns.rateE > 60 || ns.rateI > 120) return { label: 'running away', hint: 'firing near the model ceiling — this is a runaway regime, not a healthy one' };
+  return { label: 'firing out of step', hint: 'irregular firing, no global lockstep (asynchronous)' };
 }
 
 function nsUpdateStatus() {
   if (!ns.statusEl) return;
   const st = nsNetworkState();
   ns.statusEl.innerHTML =
-    `<span class="ns-dot ns-dot-e"></span><span class="mono">${ns.rateE.toFixed(1)} Hz</span>` +
-    `<span class="ns-dot ns-dot-i"></span><span class="mono">${ns.rateI.toFixed(1)} Hz</span>` +
+    `<span class="ns-dot ns-dot-e"></span><span>excite cells: <span class="mono">${Math.round(ns.rateE)}</span> spikes a second</span>` +
+    `<span class="ns-dot ns-dot-i"></span><span>calm cells: <span class="mono">${Math.round(ns.rateI)}</span> a second</span>` +
     `<span class="ns-state">${nsEsc(st.label)}</span>`;
-  ns.statusEl.title = st.hint;
+  ns.statusEl.title = `${st.hint}. Excitatory ${ns.rateE.toFixed(1)} Hz, inhibitory ${ns.rateI.toFixed(1)} Hz.`;
 }
 
 /* ---------- hypothesis card (predicted vs observed) ---------- */

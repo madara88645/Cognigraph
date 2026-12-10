@@ -406,7 +406,7 @@ export const PATHWAYS = [
         ],
         "approx_ms": 15000,
         "what_happens": "As the sequence gets reliable, control shifts toward the striatum, which encodes the whole thing as one learned chunk.",
-        "plain": "As the serve gets reliable, the habit hub starts storing the whole movement as one chunk.",
+        "plain": "As the serve gets reliable, the action-choice hub starts storing the whole movement as one chunk.",
         "why_it_matters": "This chunking is why a practiced serve eventually feels like one smooth motion rather than separate decisions.",
         "evidence_or_method": "Striatal associative-to-sensorimotor shift with automaticity, and action-sequence chunking (Yin & Knowlton, 2006, Nature Reviews Neuroscience; Graybiel, 1998).",
         "evidence_tier": "estimated",
@@ -575,7 +575,7 @@ export const PATHWAYS = [
         ],
         "approx_ms": 8000,
         "what_happens": "Across repeated replay the trace spreads into neocortical networks and leans less on the hippocampus.",
-        "plain": "After many replays the memory is spread across the outer brain and depends less on the memory hub.",
+        "plain": "After many replays the memory is probably spread across the outer brain and leans less on the memory hub.",
         "why_it_matters": "This 'systems consolidation' explains why old memories can survive hippocampal damage (as in H.M.), while very recent memories cannot.",
         "evidence_or_method": "Systems consolidation theory and temporally graded retrograde amnesia in hippocampal amnesia patients (Squire & Alvarez, 1995); whether cortex ever becomes fully hippocampus-independent remains debated (multiple trace theory offers a competing account).",
         "evidence_tier": "estimated",
@@ -583,6 +583,6 @@ export const PATHWAYS = [
       }
     ],
     "accuracy_caveats": "All values here are SCHEMATIC order and spacing, not elapsed time: consolidation runs across whole nights and further nights. REM's specific causal role is still debated and deliberately left out, and systems consolidation competes with multiple trace theory.",
-    "caveat_plain": "This happens across whole nights, so the steps show order only. Some parts, like the role of dreaming sleep, are still debated."
+    "caveat_plain": "This happens over many nights; the steps show order only. Whether memories ever stop needing the memory hub, and what dreaming adds, is still debated."
   }
 ];

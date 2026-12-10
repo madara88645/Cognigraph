@@ -184,8 +184,7 @@ function scSendToLearning() {
   const box = scEl('sc-input');
   const t = box ? box.value.trim() : '';
   if (typeof window !== 'undefined' && window.switchMode) window.switchMode('plasticity');
-  const other = scEl('plas-input');
-  if (other && t) { other.value = t; other.dispatchEvent(new Event('input')); }
+  if (t && typeof plasPrefill === 'function') plasPrefill(t);
 }
 
 /** The one line under the Run button that always says which engine produced (or will produce) a result. */

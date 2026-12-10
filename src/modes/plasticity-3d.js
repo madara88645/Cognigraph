@@ -1040,7 +1040,7 @@ export function plvCloseupStart(opts) {
   for (const v of kit.vData) { v.rel = -1; v.scale = 1; }
   const cortexEl = typeof document !== 'undefined' ? document.getElementById('cortex-opacity') : null;
   plv.cu = {
-    t: 0, step: 0, opts, anchor, camPos, camTo, aimTo, dir,
+    t: 0, step: 0, reach: 0, opts, anchor, camPos, camTo, aimTo, dir,
     pose: { pos: cam.position.clone(), target: sc.controls ? sc.controls.target.clone() : new T.Vector3() },
     cortex0: cortexEl ? parseFloat(cortexEl.value) || 0.63 : 0.63,
     flown: false, back: false, spikes: PLV_CU.spikes.map(() => false), post: false, done: false, open: 0,
@@ -1071,11 +1071,24 @@ export function plvCloseupStep() { return plv.cu && !plv.cu.back ? plv.cu.step :
 export function plvCloseupNext() {
   const cu = plv.cu;
   if (!cu || cu.back) return -1;
+  if (cu.step < cu.reach) { cu.step++; return cu.step; }   // re-reading: only the words and labels move
   if (cu.step < PLV_CU.hold.length - 1) {
     // a step the reader skipped through before its animation finished jumps to that animation's end
     if (cu.t < PLV_CU.hold[cu.step]) cu.t = PLV_CU.hold[cu.step];
     cu.step++;
+    cu.reach = cu.step;
   }
+  return cu.step;
+}
+
+/**
+ * Previous step: the words and labels go back one step; the picture keeps what already happened
+ * (the change is not undone), so re-reading never replays or reverses the animation. Returns the step.
+ */
+export function plvCloseupPrev() {
+  const cu = plv.cu;
+  if (!cu || cu.back) return -1;
+  if (cu.step > 0) cu.step--;
   return cu.step;
 }
 
@@ -1165,7 +1178,7 @@ function plvUpdateCloseup(dt) {
   const C = PLV_CU;
   // the clock waits at the current step's hold until the reader moves on
   if (!cu.back && cu.step >= C.hold.length) cu.back = true;
-  cu.t = cu.back ? cu.t + dt : Math.min(cu.t + dt, C.hold[cu.step]);
+  cu.t = cu.back ? cu.t + dt : Math.min(cu.t + dt, C.hold[Math.max(cu.step, cu.reach || 0)]);
   const t = cu.t;
   const R = plv.reduced;
   const o = cu.opts;

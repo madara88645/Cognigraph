@@ -307,6 +307,6 @@ test('mechanism words on screen are plain and follow the direction', async () =>
   assert.equal(pllMechPlain('hebbian_ltp', 'up'), 'used together → stronger');
   assert.equal(pllMechPlain('ltd', 'down'), 'used less → weaker');
   assert.equal(pllMechPlain('dopamine_gated', 'up'), 'a good surprise makes it stick');
-  assert.equal(pllMechPlain('dopamine_gated', 'down'), 'no surprise → weaker');
+  assert.equal(pllMechPlain('dopamine_gated', 'down'), 'worse than expected → weaker');
   for (const m of Object.keys(PLL_MECHS)) for (const d of ['up', 'down']) assert.ok(!/\b(LTP|LTD|dopamine|consolidation)\b/i.test(pllMechPlain(m, d)), m + d);
 });
