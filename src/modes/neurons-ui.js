@@ -393,7 +393,11 @@ function nsClearStep() {
   ns.show = '';
   nsSetLit(-1, false);
   const app = nsEl('app');
-  if (app) app.classList.remove('nsg-record');
+  if (app) {
+    app.classList.remove('nsg-record');
+    app.classList.toggle('nsg-guide', ns.view !== 'all');   // the guide's card may grow taller (30-neurons.css)
+  }
+  nsPlaceRecord(null);
   if (!ns.full) showNeuronPlots(false);
 }
 
@@ -404,10 +408,30 @@ function nsApplyStep() {
     const app = nsEl('app');
     if (app) app.classList.add('nsg-record');
     showNeuronPlots(true);
+    nsPlaceRecord(ns.discNdc || nsDiscAnchor());
     nsRelayoutPlots();
   }
 }
 
+/**
+ * Guide step 4 on a wide screen: the flash record sits centred under the disc (CSS puts it at the
+ * bottom; this lines it up with the disc and keeps it clear of the card). null puts it back.
+ */
+function nsPlaceRecord(lay) {
+  const box = nsEl('neuron-plots');
+  const app = nsEl('app');
+  if (!box) return;
+  if (!lay || uiNarrow() || !app || !app.classList.contains('nsg-record')) {
+    box.style.left = ''; box.style.width = '';
+    return;
+  }
+  const W = (nsEl('stage') && nsEl('stage').clientWidth) || window.innerWidth || 1440;
+  const ex = nsRect(nsEl('explain-panel'));
+  const right = ex && ex.left > W * 0.5 ? ex.left : W;
+  const half = Math.max(80, Math.min(210, lay.cx - 16, right - 16 - lay.cx));
+  box.style.left = Math.round(lay.cx - half) + 'px';
+  box.style.width = Math.round(half * 2) + 'px';
+}
 
 /** Move the guide to a step and remember it (cg.neurons.level). */
 function nsGo(view) {
@@ -1448,6 +1472,8 @@ export const NeuronsMode = {
   exit(app) {
     nsHypCancel('you left the mode mid-measurement');   // the network stops advancing while away
     nsClearStep();                                          // a dimmed group, a lit cell, the record
+    const host = nsEl('app');
+    if (host) host.classList.remove('nsg-guide');
     nsOffAll();
     const cv = nsEl('plot-raster');
     if (cv) { cv.removeAttribute('tabindex'); cv.removeAttribute('aria-label'); }
@@ -1526,6 +1552,7 @@ export const NeuronsMode = {
       ns.statusAcc = 0;
       ns.discNdc = nsDiscAnchor();          // the disc follows the panel, the card and the plots
       if (ns.ctl) nsPlaceControls(ns.discNdc);
+      if (ns.view === 4 && !ns.full) nsPlaceRecord(ns.discNdc);
     }
     if (document.hidden || (nsEl('neuron-plots') && nsEl('neuron-plots').hidden)) return;
     nsDrawStrips();

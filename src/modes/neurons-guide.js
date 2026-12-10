@@ -183,7 +183,7 @@ export function nsgCard(view, s) {
   return {
     title: 'The flash record',
     html: `
-      <p>Every flash is written down above: one row per cell, the newest on the right.</p>
+      <p>Each flash is also written down in the strip: one row per cell, the newest on the right.</p>
       ${toy}
       <p class="nsg-try">${s.touch ? 'Tap a row to light its dot.' : 'Point at a row to light its dot.'}</p>
       <p class="nsg-state" id="nsg-lit" aria-live="polite">${litLine}</p>

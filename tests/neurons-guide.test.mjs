@@ -134,3 +134,16 @@ test('neurons-ui.js wires the guide: remembered place, keys, undo on leave, hand
   assert.ok(/ArrowRight/.test(key) && /ns\.view !== 'all'/.test(key), 'arrows step the guide, only while it is on the card');
   assert.ok(!/setTimeout|setInterval/.test(ui.slice(ui.indexOf('/* ---------- the guide'), ui.indexOf('function nsExplainMod'))), 'the guide never advances by itself');
 });
+
+test('the guide layout is undone on leave: taller card class, the record placed under the disc', () => {
+  const ui = readFileSync(new URL('../src/modes/neurons-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/30-neurons.css', import.meta.url), 'utf8');
+  const clear = ui.slice(ui.indexOf('function nsClearStep'), ui.indexOf('function nsApplyStep'));
+  assert.ok(/nsPlaceRecord\(null\)/.test(clear), 'leaving step 4 gives the plots their own place back');
+  assert.ok(/toggle\('nsg-guide', ns\.view !== 'all'\)/.test(clear), 'the guide class follows the reader place');
+  const exit = ui.slice(ui.indexOf('  exit(app) {'), ui.indexOf('  lateUpdate(dt, app)'));
+  assert.ok(/classList\.remove\('nsg-guide'\)/.test(exit), 'no guide class outlives the mode');
+  const place = ui.slice(ui.indexOf('function nsPlaceRecord'), ui.indexOf('function nsGo'));
+  assert.ok(/box\.style\.left = ''; box\.style\.width = ''/.test(place), 'null clears the inline placement');
+  assert.ok(/#app\.nsg-guide\[data-mode="neurons"\] #explain-panel/.test(css) && /#app\.nsg-record\[data-mode="neurons"\] #neuron-plots/.test(css));
+});

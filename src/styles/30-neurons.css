@@ -200,10 +200,22 @@
 .nsg-panel-restart { margin: 0 0 10px; font-size: var(--fs-sm); }
 /* step 4 shows the flash record alone; the other plots wait in All controls */
 #app.nsg-record #neuron-plots .more-plots { display: none; }
+/* the guide's cards are a little longer than the opening one: let the card grow upward into the free
+   space rather than scroll its Back / Next out of sight (the plots only show the record meanwhile) */
+#app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 62vh; }
+#app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: calc(100vh - var(--topbar-h) - 62vh - 76px); }
+#app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(62vh - var(--ask-h, 60px)); }
+/* step 4 on a wide screen: the record sits under the disc (neurons-ui.js lines it up with the disc) */
+@media (min-width: 761px) {
+  #app.nsg-record[data-mode="neurons"] #neuron-plots { top: auto; bottom: 44px; right: auto; max-height: 160px; }
+}
 /* the lit row of the flash record */
-.nsg-band { position: absolute; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.55); pointer-events: none; }
+.nsg-band { position: absolute; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.4); pointer-events: none; }
 #plot-raster { cursor: crosshair; }
 @media (max-width: 760px) {
+  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 52vh; }
+  #app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: 30vh; }
+  #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(52vh - var(--ask-h, 60px)); }
   .nsg-nav { margin-top: 10px; }
   .nsg-nav .text-btn, .nsg-show { min-height: 40px; }
 }
