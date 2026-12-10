@@ -26,7 +26,8 @@ import { plgStrands, plgGlow, PLG_STRANDS } from '../learn/plasticity-graph.js';
 
 const PLS_C = Object.freeze({
   accent: 0xec8fd0,     // the plasticity accent: the fibres
-  warm: 0xffc37a,       // a link that just grew
+  warm: 0xffc37a,       // a link that just grew (the flush while it changes)
+  added: 0xffb8c8,      // threads a step added: only a little warmer than the pink they sit among
   cool: 0x7aa7ff,       // a link that just shrank
   slate: 0x9aa9e6,      // a weaker link, settled
   muted: 0x8a8ea6,      // a change that was held back ("no change")
@@ -36,7 +37,7 @@ const PLS_C = Object.freeze({
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
   signal: 0xfff1f8,
-  bgIn: 0x141622, bgOut: 0x040509, bgHaze: 0x1c1830,
+  bgIn: 0x12152b, bgOut: 0x02041a, bgHaze: 0x1c1830,
   socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
 });
 const PLS_FOV = { wide: 30, narrow: 34 };
@@ -51,21 +52,28 @@ const PLS_TONE = 'neutral';
 const PLS_BLOOM = { strength: 0.42, radius: 0.42, threshold: 0.9 };
 const PLS_BLOOM_BRAIN = { strength: 0.35, radius: 0.40, threshold: 0.85 };
 const PLS_SPEC_SCALE = { wide: 1.22, narrow: 1.08 };
+// the specimens' porcelain: a satin glaze, no wet highlight (folds read as gentle cavity shading)
+const PLS_MAT = { rough: 0.55, coat: 0.25 };
 const PLS_HOME_BACK = { wait: 2.6, dur: 1.2 };
+const PLS_REACH_OFF = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45];   // rays beside the centre line (× radius)
 /**
  * The extraction, as one timeline P (0 = the brain view, 1 = the stage). The conductor moves P at
  * 1/3.6 per second out and 1/1.8 back, so every beat below is a window of P and the film can stop
  * or turn round at any frame without a jump. Seconds out = P * 3.6.
- *   where   0.00-0.22  the step's areas light up in place; the brain dims a little around them
- *   release 0.15-0.42  each area comes loose along its own outward line (staggered), turning its face
- *   clear   0.18-0.87  the camera glides back to the stage view and the areas travel with it, on the
- *                      same curve (so none ever rushes at the lens); the brain recedes and dissolves
+ *   where   0.00-0.22  the step's areas light up in place; the brain dims a little around them, and
+ *                      its own links fade (the conductor asks plasticity.js for that)
+ *   release 0.13-0.40  each area comes loose along its own outward line (staggered, bent toward where
+ *                      it will land so no path doubles back), turning its face; the place it leaves
+ *                      goes dark, so an area is never shown twice
+ *   clear   0.27-0.89  only then does the camera glide back to the stage view, the areas travelling
+ *                      with it on the same curve (so none ever rushes at the lens, and they are already
+ *                      apart when the view turns); the brain recedes and dissolves
  *   settle  0.60-0.87  the areas arrive with a small damped overshoot; light pools fade in under them
  *   draw    0.84-0.96  the fibre bundles draw themselves from source to target (the words follow)
  */
 const PLS_FILM = Object.freeze({
-  visA: 0.02, visB: 0.16, stagger: 0.035, relA: 0.15, relLen: 0.2,
-  camA: 0.18, camB: 0.8, veil: [0.04, 0.22, 0.34, 0.72], veilDim: 0.32, fibre: [0.84, 0.96], glow: 0.9,
+  visA: 0.02, visB: 0.16, stagger: 0.035, relA: 0.13, relLen: 0.2,
+  camA: 0.27, camB: 0.82, veil: [0.04, 0.22, 0.36, 0.74], veilDim: 0.32, fibre: [0.84, 0.96], glow: 0.9,
 });
 
 const pls = {
@@ -77,7 +85,7 @@ const pls = {
   tmpl: null, tmplKey: '',  // the thread geometry every link shares
   composer: null, bloom: null, bloomRamp: 0,
   frame: null,              // {C, R, U, F, Y, D, fov, s, ox, oy, W, H, band}
-  bandKey: '',
+  bk: null,                 // the band the frame was fitted to
   film: null,               // {kind: 'film' | 'fade', P, end (stage camera pose the film lands on)}
   nodeN: 0,                 // order of plsNode calls this frame (the release is staggered by it)
   brainCam: null,           // the brain camera's own pose, saved while the film borrows it
@@ -126,13 +134,13 @@ uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2; uniform vec3 uP3;
 uniform vec3 uFwd;
 uniform float uSp; uniform float uArrowT; uniform float uArrowL;
 uniform vec2 uRes; uniform float uPx; uniform float uHaloPx;
-uniform float uHead; uniform float uSig; uniform float uFogNear; uniform float uFogFar;
+uniform float uHead; uniform float uSig; uniform float uFogNear; uniform float uFogFar; uniform float uWeak;
 attribute float aU; attribute float aSide; attribute float aT; attribute float aJit;
 varying float vD; varying float vU; varying float vT; varying float vJit; varying float vFog; varying float vW;
 vec3 plsBez(float t) { float u = 1.0 - t; return u*u*u*uP0 + 3.0*u*u*t*uP1 + 3.0*u*t*t*uP2 + t*t*t*uP3; }
 vec3 plsBezD(float t) { float u = 1.0 - t; return 3.0*u*u*(uP1-uP0) + 6.0*u*t*(uP2-uP1) + 3.0*t*t*(uP3-uP2); }
 float plsSlot(float i) { if (i < 0.5) return 0.0; float k = floor((i + 1.0) * 0.5); return mod(i, 2.0) > 0.5 ? k : -k; }
-float plsPinch(float t) { return mix(0.12, 1.0, pow(sin(3.14159265 * t), 0.7)) * (1.0 - 0.3 * t); }
+float plsPinch(float t) { return mix(0.4, 1.0, pow(sin(3.14159265 * t), 0.7)) * (1.0 - 0.2 * t); }
 vec3 plsStrand(float t) {
   t = clamp(t, 0.0, 1.0);
   vec3 p = plsBez(t);
@@ -175,6 +183,9 @@ void main() {
   float hd = uHead - fract(max(aT, 0.0) * 0.618) * 0.06;
   float near = uSig * exp(-pow((aU - hd) / 0.08, 2.0));
   float halfPx = (w * 0.5 + uHaloPx * (2.4 + 1.6 * near)) * uPx + 1.0;
+  // a very weak link (a few threads) keeps a faint shared glow round its middle thread, so it still
+  // reads as a link; the thread count itself stays honest
+  if (aT > -0.5 && aT < 0.5) halfPx += uWeak * 5.0 * uPx;
   c.xy += n * aSide * halfPx / h * c.w;
   vD = aSide * halfPx;
   vW = w * uPx;
@@ -187,7 +198,7 @@ const PLS_FIBRE_FS = `
 uniform vec3 uCol; uniform vec3 uColNew; uniform vec3 uColGhost; uniform vec3 uTintCol; uniform vec3 uSigCol;
 uniform float uCount; uniform float uBase; uniform float uGhost; uniform float uNewMix; uniform float uOp; uniform float uBright;
 uniform float uTint; uniform float uHead; uniform float uSig; uniform float uStatic; uniform float uReveal; uniform float uDotted;
-uniform float uPx; uniform float uHaloPx; uniform float uHaloK; uniform float uArrow; uniform float uSmax;
+uniform float uPx; uniform float uHaloPx; uniform float uHaloK; uniform float uArrow; uniform float uSmax; uniform float uWeak;
 varying float vD; varying float vU; varying float vT; varying float vJit; varying float vFog; varying float vW;
 float plsCore(float d, float w) { float hw = max(w * 0.5, 0.5); return (1.0 - smoothstep(hw - 0.6, hw + 0.6, d)) * min(1.0, w); }
 void main() {
@@ -214,22 +225,28 @@ void main() {
     float dots = 1.0 - smoothstep(0.28, 0.4, abs(fract(vU * 34.0) - 0.5));
     float ghost = lost * dots * step(0.06, vU) * step(vU, 0.94);
     // threads added this step keep a warm colour until the page changes
-    float isNew = step(uBase - 0.95, vT) * uNewMix;
-    vec3 base = mix(uCol, uColNew, isNew);
+    // spread evenly through the bundle (not on its outer edge, where they read as an outline)
+    float nNew = max(uCount - uBase, 0.0);
+    float fr = nNew / max(uCount, 1.0);
+    float isNew = step(0.5, floor((vT + 1.0) * fr + 0.001) - floor(vT * fr + 0.001)) * step(vT + 0.001, uCount) * uNewMix;
+    vec3 base = mix(uCol, uColNew, isNew * 0.7);
     base = mix(base, uTintCol, uTint * 0.55);
-    float pinch = mix(0.12, 1.0, pow(sin(3.14159265 * vU), 0.7));
+    float pinch = mix(0.4, 1.0, pow(sin(3.14159265 * vU), 0.7));
     float br = uBright * (0.72 + 0.28 * vJit) * mix(0.5, 1.0, pinch);
     float dash = uDotted > 0.5 ? step(0.45, fract(vU * 30.0)) : 1.0;
     // the signal: one pulse, a few hundredths apart per thread, so it reads as light, not a rail
     float hd = uHead - fract(vT * 0.618) * 0.06;
     float pulse = exp(-pow((vU - hd) / 0.028, 2.0)) + (vU < hd ? exp(-(hd - vU) * 12.0) * 0.3 : 0.0);
-    pulse *= uSig * smoothstep(0.0, 0.08, hd) * (1.0 - smoothstep(0.9, 1.02, hd));
+    // it fades in as it leaves the sender and out before it reaches the receiver: light moving along
+    // the threads, never a spark at either end
+    pulse = min(pulse, 1.0) * uSig * smoothstep(0.0, 0.12, hd) * (1.0 - smoothstep(0.88, 1.0, hd));
     // reduced motion: a still highlight at the head instead of a travelling one
     pulse += uStatic * exp(-pow((vU - 0.84) / 0.06, 2.0)) * 0.8;
-    float body = (core + halo) * part * dash * drawn;
-    float gh = (plsCore(d, 1.1 * uPx) * 0.55 + halo * 0.5) * ghost * drawn;
+    float wide = vT < 0.5 ? exp(-(d * d) / pow(max(4.0 * uPx, 0.5), 2.0)) * 0.13 * uWeak : 0.0;
+    float body = (core + halo + wide) * part * dash * drawn;
+    float gh = (plsCore(d, 1.1 * uPx) * 0.5 + halo * 0.35) * ghost * drawn;
     float tp = tip * (core + halo * 2.0) * step(vT + 0.001, uCount);
-    col = base * br * body + uSigCol * pulse * (core * 1.25 + halo * 1.4) * part * drawn + uColGhost * gh + uColNew * tp * 0.8;
+    col = base * br * body + uSigCol * pulse * (core * 0.7 + halo * 0.8) * part * drawn + uColGhost * gh + uCol * tp * 0.8;
     a = max(body * br, max(gh, max(pulse * (core + halo) * part * drawn, tp)));
     a = clamp(a, 0.0, 1.0);
   }
@@ -250,9 +267,16 @@ void main() {
   float r = length(d);
   vec3 c = mix(uIn, uOut, smoothstep(0.0, 0.95, r));
   c += uHaze * smoothstep(0.75, 0.0, length((vUv - vec2(uC.x, 1.05)) * uAsp)) * 0.45;
-  c += (plsN(gl_FragCoord.xy) - 0.5) / 255.0;   // dither: no banding in the dark gradient
-  gl_FragColor = vec4(c, uA);
+  // premultiplied, and the colour weighted by uA twice: while the veil is light it only darkens the brain
+  // behind it (the dim of the film's first beat), it never lifts the near-black toward the backdrop's grey
+  gl_FragColor = vec4(c * uA, uA);
+  // the same tone curve as everything else on both tiers (three applies it here when drawing straight to
+  // the screen, and in the OutputPass when the bloom chain draws): one backdrop colour on every tier
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb *= uA;
+  // dither in the output's own steps (after the sRGB curve): no banding in the dark gradient
+  gl_FragColor.rgb += (plsN(gl_FragCoord.xy) - 0.5) / 255.0 * uA;
 }`;
 
 // the "socket": for a moment, the place an area came out of keeps its glowing outline (edges only,
@@ -314,7 +338,7 @@ export function plsOpen(sc, opts = {}) {
   const bgGeo = plsOwn(new THREE.BufferGeometry());
   bgGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const bgMat = plsOwn(new THREE.ShaderMaterial({
-    vertexShader: PLS_BG_VS, fragmentShader: PLS_BG_FS, depthTest: false, depthWrite: false, transparent: true,
+    vertexShader: PLS_BG_VS, fragmentShader: PLS_BG_FS, depthTest: false, depthWrite: false, transparent: true, premultipliedAlpha: true,
     uniforms: {
       uIn: { value: new THREE.Color(PLS_C.bgIn) }, uOut: { value: new THREE.Color(PLS_C.bgOut) },
       uHaze: { value: new THREE.Color(PLS_C.bgHaze) }, uC: { value: new THREE.Vector2(0.5, 0.55) },
@@ -327,7 +351,7 @@ export function plsOpen(sc, opts = {}) {
   scene.add(pls.bg);
 
   // light: the environment does the fill; a warm key from upper left in front; two rims from behind
-  const key = new THREE.DirectionalLight(0xfff1e0, 1.7);
+  const key = new THREE.DirectionalLight(0xfff1e0, 1.35);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 3.2);
   const rim2 = new THREE.DirectionalLight(0xffa8dc, 2.2);
   for (const l of [key, rim, rim2]) { scene.add(l); scene.add(l.target); }
@@ -344,12 +368,15 @@ export function plsOpen(sc, opts = {}) {
   plsOn(ctl, 'end', () => { pls.drag.active = false; pls.drag.idle = 0; });
   plsOn(canvas, 'dblclick', () => plsResetView());
   plsOn(canvas, 'webglcontextlost', () => { pls.lost = true; plsDropComposer(); plsDropEnv(); });
-  plsOn(canvas, 'webglcontextrestored', () => { pls.lost = false; plsDropComposer(); plsDropEnv(); });
+  plsOn(canvas, 'webglcontextrestored', () => { pls.lost = false; plsDropComposer(); plsDropEnv(); plsForgetGpu(); });
   pls.drag = { active: false, idle: 99, back: null };
-  pls.frame = null; pls.bandKey = ''; pls.film = null; pls.time = 0; pls.bloomRamp = 0; pls.brainCam = null;
+  pls.frame = null; pls.bk = null; pls.film = null; pls.time = 0; pls.bloomRamp = 0; pls.brainCam = null;
 }
 
 export function plsIsOpen() { return pls.on; }
+
+/** prefers-reduced-motion can change while the stage is up: the conductor passes it on every frame. */
+export function plsSetReduced(r) { pls.reduced = !!r; }
 
 /** Free everything the stage made, and give the brain its controls back. */
 export function plsClose() {
@@ -376,9 +403,31 @@ export function plsClose() {
   pls.frame = null; pls.film = null; pls.on = false; pls.sc = null;
 }
 
+/**
+ * After the context came back: everything made before the loss belongs to the dead context, so it is
+ * let go without dispose() (which would only warn) and rebuilt on the next frame by plsNode / plsLink.
+ */
+function plsForgetGpu() {
+  for (const [, s] of pls.specs) { pls.root.remove(s.outer); pls.root.remove(s.pool); pls.root.remove(s.sock); }
+  pls.specs.clear();
+  for (const [, L] of pls.links) pls.root.remove(L.mesh);
+  pls.links.clear();
+  pls.shapes.clear();
+  pls.tmpl = null; pls.tmplKey = ''; pls.tmplPool = null;
+  // the backdrop's buffers: a fresh copy of the same geometry and material
+  if (pls.bg) {
+    const g = pls.bg.geometry.clone(), m = pls.bg.material.clone();
+    m.uniforms = pls.bg.material.uniforms;
+    pls.bg.geometry = g; pls.bg.material = m;
+    pls.owned.length = 0;
+    pls.owned.push(g, m);
+  }
+}
+
 function plsDropComposer() {
   const c = pls.composer;
   if (!c) return;
+  if (c.copyPass && c.copyPass.dispose) { try { c.copyPass.dispose(); } catch (err) { /* dead context */ } }
   for (const p of c.passes) if (p && p.dispose) { try { p.dispose(); } catch (err) { /* dead context */ } }
   for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt) { try { rt.dispose(); } catch (err) { /* dead context */ } }
   c.renderTarget1 = c.renderTarget2 = null;
@@ -432,9 +481,11 @@ function plsStudio(renderer) {
  */
 export function plsFrameBand(band, W, H) {
   if (!pls.on) return;
-  const key = [band.left, band.right, band.top, band.bottom, W, H].map((v) => Math.round(v)).join(',');
-  if (key === pls.bandKey && pls.frame) return;
-  pls.bandKey = key;
+  // compared number by number (this runs every frame: no strings, no arrays)
+  const bk = pls.bk || (pls.bk = new Float64Array(6).fill(-1));
+  const l = Math.round(band.left), r = Math.round(band.right), t = Math.round(band.top), b = Math.round(band.bottom), w = Math.round(W), h = Math.round(H);
+  if (pls.frame && bk[0] === l && bk[1] === r && bk[2] === t && bk[3] === b && bk[4] === w && bk[5] === h) return;
+  bk[0] = l; bk[1] = r; bk[2] = t; bk[3] = b; bk[4] = w; bk[5] = h;
   const sc = pls.sc;
   const narrow = W < 760;
   const fov = narrow ? PLS_FOV.narrow : PLS_FOV.wide;
@@ -567,16 +618,16 @@ function plsPatchShape(id) {
     if (flip) tris.push(tri[0], tri[2], tri[1]); else tris.push(tri[0], tri[1], tri[2]);
   }
   const n = P.length / 3;
-  // neighbours and the border
+  // neighbours and the border (each border edge with the third corner of its triangle: the inside)
   const nb = Array.from({ length: n }, () => new Set());
   const edge = new Map();
   for (let t = 0; t < tris.length; t += 3) {
     for (let k = 0; k < 3; k++) {
-      const a = tris[t + k], c = tris[t + (k + 1) % 3];
+      const a = tris[t + k], c = tris[t + (k + 1) % 3], o = tris[t + (k + 2) % 3];
       nb[a].add(c); nb[c].add(a);
       const key = a < c ? a * n + c : c * n + a;
       const e = edge.get(key);
-      if (e) e.n++; else edge.set(key, { n: 1, a, b: c });
+      if (e) e.n++; else edge.set(key, { n: 1, a, b: c, o });
     }
   }
   const bnb = Array.from({ length: n }, () => []);
@@ -584,67 +635,111 @@ function plsPatchShape(id) {
   const bEdges = [];
   for (const e of edge.values()) if (e.n === 1) { bEdges.push(e); onB[e.a] = 1; onB[e.b] = 1; bnb[e.a].push(e.b); bnb[e.b].push(e.a); }
   // the folds, read off the real (unsmoothed) surface: how far each point sits below or above its
-  // neighbours along the surface normal. Sulci (below) come out dark and rosy, gyral crowns pale, so the
+  // neighbours along the surface normal. Sulci (below) come out darker, gyral crowns pale, so the
   // slab keeps the look of cortex once the mesh is smoothed. 0 = deep in a fold, 1 = on a crown.
   const cav = plsCavity(P, tris, nb, n);
-  // Taubin smoothing, lightly: the inside gently, the border along itself (no shrinking blob). Light
-  // enough that the larger folds survive in the shape itself, not only in the shading.
   const Q = new Float32Array(P);
   const tmp = new Float32Array(Q.length);
-  for (let it = 0; it < 12; it++) {
+  // 1. The border first, along itself only. A region's border follows the atlas mesh's triangle edges,
+  //    a staircase one edge high; extruded as it is, that staircase became a comb of torn fins. Many
+  //    light Taubin passes along the border line (non-shrinking) take out the stairs and keep the outline.
+  for (let it = 0; it < 48; it++) {
     const lam = it % 2 ? -0.53 : 0.5;
     for (let i = 0; i < n; i++) {
-      const list = onB[i] ? bnb[i] : nb[i];
-      let sx = 0, sy = 0, sz = 0, c = 0;
-      for (const j of list) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; c++; }
-      if (!c) { tmp[3 * i] = Q[3 * i]; tmp[3 * i + 1] = Q[3 * i + 1]; tmp[3 * i + 2] = Q[3 * i + 2]; continue; }
-      const w = onB[i] ? lam * 1.25 : lam;
-      tmp[3 * i] = Q[3 * i] + w * (sx / c - Q[3 * i]);
-      tmp[3 * i + 1] = Q[3 * i + 1] + w * (sy / c - Q[3 * i + 1]);
-      tmp[3 * i + 2] = Q[3 * i + 2] + w * (sz / c - Q[3 * i + 2]);
+      const o = 3 * i;
+      tmp[o] = Q[o]; tmp[o + 1] = Q[o + 1]; tmp[o + 2] = Q[o + 2];
+      if (!onB[i] || bnb[i].length < 2) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of bnb[i]) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; }
+      const c = bnb[i].length;
+      tmp[o] += lam * (sx / c - Q[o]); tmp[o + 1] += lam * (sy / c - Q[o + 1]); tmp[o + 2] += lam * (sz / c - Q[o + 2]);
+    }
+    Q.set(tmp);
+  }
+  // 2. Then the inside, with the border held: Taubin smoothing, light enough that the larger folds
+  //    survive in the shape itself, not only in the shading; the points next to the border follow the
+  //    straightened outline, so no triangle folds over it.
+  for (let it = 0; it < 14; it++) {
+    const lam = it % 2 ? -0.53 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const o = 3 * i;
+      tmp[o] = Q[o]; tmp[o + 1] = Q[o + 1]; tmp[o + 2] = Q[o + 2];
+      if (onB[i] || !nb[i].size) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of nb[i]) { sx += Q[3 * j]; sy += Q[3 * j + 1]; sz += Q[3 * j + 2]; }
+      const c = nb[i].size;
+      tmp[o] += lam * (sx / c - Q[o]); tmp[o + 1] += lam * (sy / c - Q[o + 1]); tmp[o + 2] += lam * (sz / c - Q[o + 2]);
     }
     Q.set(tmp);
   }
   // per-vertex normals of the smoothed sheet, and the area-weighted mean (the patch's outward face)
-  const Nn = new Float32Array(Q.length);
   const mean = new THREE.Vector3();
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3(), cr = new THREE.Vector3(), ab = new THREE.Vector3();
   for (let t = 0; t < tris.length; t += 3) {
     pa.fromArray(Q, 3 * tris[t]); pb.fromArray(Q, 3 * tris[t + 1]); pc.fromArray(Q, 3 * tris[t + 2]);
     cr.subVectors(pc, pb); ab.subVectors(pa, pb); cr.cross(ab);
     mean.add(cr);
-    for (let k = 0; k < 3; k++) { const o = 3 * tris[t + k]; Nn[o] += cr.x; Nn[o + 1] += cr.y; Nn[o + 2] += cr.z; }
   }
-  for (let i = 0; i < n; i++) { v.fromArray(Nn, 3 * i).normalize(); v.toArray(Nn, 3 * i); }
   mean.normalize();
-  // a slab: the sheet, a back copy pushed inward, and side walls along the border
   const geo0 = new THREE.BufferGeometry();
   geo0.setAttribute('position', new THREE.BufferAttribute(Q, 3));
   geo0.computeBoundingSphere();
   const rad = geo0.boundingSphere.radius;
   geo0.dispose();
-  const th = rad * 0.2;
-  const all = new Float32Array(Q.length * 2);
+  // 3. A closed slab: the sheet, a back copy pushed inward, and a rounded rim joining them. The rim has
+  //    its own points (top edge, a bulge at mid depth, bottom edge), so its shading never bleeds into
+  //    the face: a clean porcelain edge all the way round.
+  const th = rad * 0.13;
+  const out = new Float32Array(3 * n);     // outward, in the sheet, at each border point
+  for (const e of bEdges) {
+    pa.fromArray(Q, 3 * e.a); pb.fromArray(Q, 3 * e.b); pc.fromArray(Q, 3 * e.o);
+    ab.subVectors(pb, pa);
+    const el = ab.length() || 1e-6;
+    ab.multiplyScalar(1 / el);
+    // from the inside corner, square to the edge: away from the patch
+    cr.copy(pa).add(pb).multiplyScalar(0.5).sub(pc);
+    cr.addScaledVector(ab, -cr.dot(ab)).addScaledVector(mean, -cr.dot(mean));
+    const cl = cr.length();
+    if (cl < 1e-9) continue;
+    cr.multiplyScalar(el / cl);
+    for (const i of [e.a, e.b]) { out[3 * i] += cr.x; out[3 * i + 1] += cr.y; out[3 * i + 2] += cr.z; }
+  }
+  const rimIdx = new Int32Array(n).fill(-1);
+  let nRim = 0;
+  for (let i = 0; i < n; i++) if (onB[i]) rimIdx[i] = nRim++;
+  const total = 2 * n + 3 * nRim;
+  const all = new Float32Array(3 * total);
   all.set(Q);
   for (let i = 0; i < n; i++) {
     all[3 * (n + i)] = Q[3 * i] - mean.x * th;
     all[3 * (n + i) + 1] = Q[3 * i + 1] - mean.y * th;
     all[3 * (n + i) + 2] = Q[3 * i + 2] - mean.z * th;
   }
+  const R0 = 2 * n;
+  for (let i = 0; i < n; i++) {
+    const r = rimIdx[i];
+    if (r < 0) continue;
+    cr.fromArray(out, 3 * i);
+    if (cr.lengthSq() > 1e-12) cr.normalize();
+    for (let ring = 0; ring < 3; ring++) {
+      const d = ring * 0.5, bulge = ring === 1 ? 0.28 : 0;
+      const o = 3 * (R0 + 3 * r + ring);
+      all[o] = Q[3 * i] - mean.x * th * d + cr.x * th * bulge;
+      all[o + 1] = Q[3 * i + 1] - mean.y * th * d + cr.y * th * bulge;
+      all[o + 2] = Q[3 * i + 2] - mean.z * th * d + cr.z * th * bulge;
+    }
+  }
   const index = [];
   for (let t = 0; t < tris.length; t += 3) {
     index.push(tris[t], tris[t + 1], tris[t + 2]);
     index.push(n + tris[t], n + tris[t + 2], n + tris[t + 1]);
   }
-  // border edges, in the winding of their own triangle
-  const dirOf = new Map();
-  for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) { const a = tris[t + k], c = tris[t + (k + 1) % 3]; dirOf.set(a * n + c, 1); }
+  // border edges, in the winding of their own triangle: two bands of quads, top to bulge to bottom
   for (const e of bEdges) {
-    let a = e.a, c = e.b;
-    if (!dirOf.has(a * n + c)) { a = e.b; c = e.a; }
-    index.push(a, n + a, n + c, a, n + c, c);
+    const A = R0 + 3 * rimIdx[e.a], C = R0 + 3 * rimIdx[e.b];
+    for (let ring = 0; ring < 2; ring++) index.push(A + ring, A + ring + 1, C + ring + 1, A + ring, C + ring + 1, C + ring);
   }
-  const cv = new Float32Array(2 * n);
+  const cv = new Float32Array(total);
   cv.set(cav);
   cv.fill(0.62, n);
   const geo = new THREE.BufferGeometry();
@@ -748,16 +843,16 @@ function plsSpecMaterial(sh) {
   const tier = plsTier();
   const cav = !!(sh && sh.geo && sh.geo.getAttribute && sh.geo.getAttribute('aCav'));
   const opts = {
-    color: PLS_C.body, roughness: 0.42, metalness: 0, transparent: true, depthWrite: true,
-    clearcoat: 0.6, clearcoatRoughness: 0.26, sheen: 0.5, sheenColor: new THREE.Color(0xffcdea), sheenRoughness: 0.5,
-    envMapIntensity: 1.15, side: THREE.FrontSide,
+    color: PLS_C.body, roughness: PLS_MAT.rough, metalness: 0, transparent: true, depthWrite: true,
+    clearcoat: PLS_MAT.coat, clearcoatRoughness: 0.4, sheen: 0.4, sheenColor: new THREE.Color(0xffcdea), sheenRoughness: 0.6,
+    envMapIntensity: 0.75, side: THREE.FrontSide,
   };
   if (tier === 'high') { opts.iridescence = 0.22; opts.iridescenceIOR = 1.3; opts.iridescenceThicknessRange = [220, 480]; }
-  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: 0.42, transparent: true, envMapIntensity: 1.0 }) : new THREE.MeshPhysicalMaterial(opts);
+  const m = tier === 'low' ? new THREE.MeshStandardMaterial({ color: PLS_C.body, roughness: PLS_MAT.rough, transparent: true, envMapIntensity: 0.8 }) : new THREE.MeshPhysicalMaterial(opts);
   const u = {
     uRimCol: { value: new THREE.Color(PLS_C.rim) }, uRim: { value: 0.9 },
     uGlowCol: { value: new THREE.Color(PLS_C.glow) }, uGlow: { value: 0.08 },
-    uSssCol: { value: new THREE.Color(0xc25a9c) }, uFold: { value: 1 },
+    uSssCol: { value: new THREE.Color(0x8a7a80) }, uFold: { value: 1 },
     uHatch: { value: 0 }, uHatchPx: { value: 9 },
   };
   m.userData.u = u;
@@ -775,12 +870,12 @@ function plsSpecMaterial(sh) {
       + sh2.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
         float plsFold = mix(1.0, smoothstep(0.0, 0.85, vPlsCav), uFold);
-        diffuseColor.rgb *= mix(0.6, 1.0, plsFold);`)
+        diffuseColor.rgb *= mix(0.75, 1.0, plsFold);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float plsNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
         totalEmissiveRadiance += uRimCol * pow(1.0 - plsNdv, 3.0) * uRim
           + uGlowCol * uGlow * (0.2 + 0.8 * pow(plsNdv, 1.5))
-          + uSssCol * (1.0 - plsFold) * 0.2 * uFold * (0.4 + 0.6 * plsNdv);`)
+          + uSssCol * (1.0 - plsFold) * 0.05 * uFold * (0.4 + 0.6 * plsNdv);`)
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (uHatch > 0.5) { float plsH = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatchPx)); gl_FragColor.rgb *= mix(1.0, 0.62, plsH); }`);
   };
@@ -919,11 +1014,11 @@ function plsNewLink(k) {
     uFwd: { value: new THREE.Vector3(0, 0, 1) }, uSp: { value: 0.01 }, uArrowT: { value: 0.86 }, uArrowL: { value: 0.05 },
     uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uHaloPx: { value: 1.1 }, uHaloK: { value: 0.16 },
     uFogNear: { value: 8 }, uFogFar: { value: 14 },
-    uCol: { value: new THREE.Color(PLS_C.accent) }, uColNew: { value: new THREE.Color(PLS_C.warm) }, uColGhost: { value: new THREE.Color(PLS_C.cool) },
+    uCol: { value: new THREE.Color(PLS_C.accent) }, uColNew: { value: new THREE.Color(PLS_C.added) }, uColGhost: { value: new THREE.Color(PLS_C.cool) },
     uTintCol: { value: new THREE.Color(PLS_C.warm) }, uSigCol: { value: new THREE.Color(PLS_C.signal) },
     uCount: { value: 0 }, uBase: { value: 0 }, uGhost: { value: 0 }, uNewMix: { value: 0 }, uOp: { value: 0 }, uBright: { value: 1 },
     uTint: { value: 0 }, uHead: { value: -1 }, uSig: { value: 0 }, uStatic: { value: 0 }, uReveal: { value: 1 }, uDotted: { value: 0 },
-    uArrow: { value: 1 }, uSmax: { value: PLG_STRANDS },
+    uArrow: { value: 1 }, uSmax: { value: PLG_STRANDS }, uWeak: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     vertexShader: PLS_FIBRE_VS, fragmentShader: PLS_FIBRE_FS, uniforms: u, defines: { PLS_SEG: T.M.toFixed(1) },
@@ -964,6 +1059,7 @@ export function plsLink(k, o) {
   const wb = plsClamp(o.wb == null ? w : o.wb, 0, 1);
   L.w = w;
   u.uCount.value = plgStrands(w);
+  u.uWeak.value = plsClamp(1 - u.uCount.value / 6, 0, 1);
   u.uBase.value = plgStrands(wb);
   u.uGhost.value = wb > w ? plgStrands(wb) : 0;
   u.uNewMix.value = wb < w ? (o.newMix || 0) : 0;
@@ -1093,6 +1189,49 @@ function plsBrainCamRestore() {
 
 /* ---------- per frame ---------- */
 
+/**
+ * How far from a specimen's centre its surface is, along a world direction (world units, at its scale
+ * now). Found by a ray from outside toward the centre against the real mesh, and cached per link end in
+ * the shape's own frame, so it is only cast again when that direction turns by more than a few degrees
+ * (a glide or a page change), never every frame. A miss (a concave shape) falls back to most of the
+ * bounding radius.
+ */
+function plsReach(s, dirW, L, end) {
+  const V = pls.v;
+  const sc = s.outer.scale.x;
+  V.q.copy(s.outer.quaternion).invert();
+  V.c.copy(dirW).applyQuaternion(V.q);   // the direction in the shape's own frame
+  const c = L.reach || (L.reach = [{ d: null, r: 0, id: '' }, { d: null, r: 0, id: '' }]);
+  const e = c[end];
+  if (!e.d || e.id !== s.id || e.d.dot(V.c) < 0.996) {
+    if (!e.d) e.d = new THREE.Vector3();
+    e.d.copy(V.c); e.id = s.id;
+    let r = s.sh.radius * 0.62;
+    try {
+      s.outer.updateMatrixWorld(true);
+      const R = s.sh.radius * sc;
+      const ray = V.ray || (V.ray = new THREE.Raycaster());
+      // the centre line first, then a few lines beside it (a thin or hollow shape can let the middle one
+      // through): the surface point nearest the other shape wins
+      V.b.crossVectors(pls.frame.F, dirW);
+      if (V.b.lengthSq() < 1e-8) V.b.copy(pls.frame.U); else V.b.normalize();
+      let best = -1;
+      for (const off of PLS_REACH_OFF) {
+        V.d.copy(s.outer.position).addScaledVector(dirW, R * 2.2).addScaledVector(V.b, off * R);
+        V.e.copy(dirW).negate();
+        ray.set(V.d, V.e);
+        ray.near = 0; ray.far = R * 4.4;
+        const hit = ray.intersectObject(s.mesh, false);
+        if (hit.length) best = Math.max(best, R * 2.2 - hit[0].distance);
+        if (best > 0 && off === 0) break;
+      }
+      if (best > 0) r = best / sc;
+    } catch (err) { /* keep the fallback */ }
+    e.r = plsClamp(r, s.sh.radius * 0.15, s.sh.radius);
+  }
+  return e.r * sc;
+}
+
 /** Pose everything for this frame (after plsNode/plsLink), then render. Call after the brain's camera moved. */
 export function plsRender(dt) {
   if (!pls.on || !pls.frame || !pls.sc) return;
@@ -1177,20 +1316,31 @@ export function plsRender(dt) {
       sock = plsWin(P, a, a + 0.08) * (1 - plsWin(P, a + 0.18, a + 0.45));
       lastLand = Math.max(lastLand, FL.camB + stagger * i);
     }
-    // an area joining or leaving the step between pages: the same road, a little of it
+    // an area joining or leaving the step between pages rises into its spot from below and behind it
+    // (or sinks away that way), fading as it goes: a path that never crosses another specimen
     const aw = s.away;
     if (aw > 0) {
-      trv = Math.min(trv, 1 - aw); rel = Math.min(rel, 1 - plsSmooth(plsLin(aw, 0.75, 1))); rot = Math.min(rot, 1 - plsSmooth(aw));
-      vis *= 1 - plsSmooth(plsLin(aw, 0.45, 0.95));
-      glow = Math.max(glow, 0.55 * Math.sin(Math.PI * aw));
+      vis *= 1 - plsSmooth(plsLin(aw, 0.35, 0.95));
+      glow = Math.max(glow, 0.35 * Math.sin(Math.PI * aw));
       land = Math.min(land, 1 - aw);
     }
-    // where: from its true place, out along its own line, then on to the composition
-    V.d.copy(sh.centre).addScaledVector(s.out, (f.bsz || 1) * 0.28 * rel);
+    // where: from its true place, out along its own line, then on to the composition. The line is bent
+    // toward where the area lands (dot >= 0.7 with that way), so no path rises and then falls back
+    V.e.subVectors(s.pos, sh.centre);
+    if (V.e.lengthSq() > 1e-10) {
+      V.e.normalize();
+      V.f.copy(s.out);
+      for (let it = 0; it < 8 && V.f.dot(V.e) < 0.7; it++) V.f.lerp(V.e, 0.35).normalize();
+    } else V.f.copy(s.out);
+    V.d.copy(sh.centre).addScaledVector(V.f, (f.bsz || 1) * 0.2 * rel);
     s.outer.position.copy(V.d).lerp(s.pos, trv).addScaledVector(f.F, over * 0.012 * f.D);
+    if (aw > 0) {
+      const Rw = sh.radius * k, e = aw * aw * (3 - 2 * aw);
+      s.outer.position.addScaledVector(f.U, -1.6 * Rw * e).addScaledVector(f.F, -1.2 * Rw * e);
+    }
     s.outer.quaternion.identity().slerp(s.q, rot);
     const sc0 = 1 + (k - 1) * trv;
-    s.outer.scale.setScalar(Math.max(1e-3, sc0 * (0.92 + 0.08 * Math.min(1, s.op * 1.5))));
+    s.outer.scale.setScalar(Math.max(1e-3, sc0 * (0.92 + 0.08 * Math.min(1, s.op * 1.5)) * (1 - 0.15 * aw)));
     const op = s.op * vis * (isFade ? P : 1);
     s.outer.visible = op > 0.004;
     const m = s.mat;
@@ -1198,19 +1348,20 @@ export function plsRender(dt) {
     const uu = m.userData.u;
     if (s.off) { m.color.setHex(PLS_C.bodyOff); m.roughness = 0.9; uu.uRim.value = 0; uu.uGlow.value = 0; uu.uHatch.value = 1; uu.uFold.value = 0.5; if ('clearcoat' in m) m.clearcoat = 0.2; if ('sheen' in m) m.sheen = 0; }
     else {
-      m.color.setHex(s.top < 1 ? 0x9a96a8 : PLS_C.body); m.roughness = 0.42;
-      if ('clearcoat' in m) m.clearcoat = 0.6;
-      if ('sheen' in m) m.sheen = 0.5;
+      m.color.setHex(s.top < 1 ? 0x9a96a8 : PLS_C.body); m.roughness = PLS_MAT.rough;
+      if ('clearcoat' in m) m.clearcoat = PLS_MAT.coat;
+      if ('sheen' in m) m.sheen = 0.4;
       uu.uRim.value = 0.7 * s.top; uu.uHatch.value = 0; uu.uFold.value = 1;
       uu.uGlow.value = (0.03 + 0.05 * s.top) * breath + glow;
       // lit from within: the light runs from the usual faint pink toward a warm white as it swells
       uu.uGlowCol.value.setHex(PLS_C.glow).lerp(V.white, plsClamp(glow / FL.glow, 0, 1) * 0.7);
     }
     uu.uHatchPx.value = 9 * renderer.getPixelRatio();
-    // light pool below: only once it has (nearly) landed
-    s.pool.position.copy(s.outer.position).addScaledVector(f.Y, -s.rw * 1.3);
-    s.pool.scale.setScalar(s.rw * 3.6);
-    s.poolMat.uniforms.uA.value = (s.off ? 0.25 : 0.5) * op * plsSmooth(plsLin(land, 0.6, 1)) * s.top;
+    // a light pool on the floor just under and behind it, so the shape itself hides most of it and the
+    // name below stays on clean dark ground; only once it has all but landed, and moving with it
+    s.pool.position.copy(s.outer.position).addScaledVector(f.Y, -s.rw * 0.6).addScaledVector(f.F, -s.rw * 0.9);
+    s.pool.scale.setScalar(s.rw * 2.4);
+    s.poolMat.uniforms.uA.value = (s.off ? 0.12 : 0.25) * op * plsSmooth(plsLin(land, 0.9, 1)) * s.top;
     // the socket outline at its true place
     const sa = sock * (1 - 0.6 * plsLin(veil, 0.5, 1)) * (s.off ? 0.4 : 1);
     s.sock.visible = sa > 0.004;
@@ -1230,9 +1381,12 @@ export function plsRender(dt) {
     const dir = V.a.subVectors(pb, pa);
     const dist = Math.max(dir.length(), 1e-4);
     dir.multiplyScalar(1 / dist);
-    const ra = a.sh.radius * a.outer.scale.x, rb = b.sh.radius * b.outer.scale.x;   // world radius now
-    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, ra * 0.62);
-    const P3 = u0.uP3.value.copy(pb).addScaledVector(dir, -rb * 0.62);
+    // each end on the shape's real surface (where the centre line meets it), a few px inside it, so
+    // the bundle plugs into the tissue instead of stopping short in the air
+    const into = f.s * 4;
+    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, Math.max(0, plsReach(a, dir, L, 0) - into));
+    V.f.copy(dir).negate();
+    const P3 = u0.uP3.value.copy(pb).addScaledVector(V.f, Math.max(0, plsReach(b, V.f, L, 1) - into));
     const span = P0.distanceTo(P3);
     const side = V.b.crossVectors(f.F, dir).normalize();   // in the picture plane, across the link
     // a link the layout bends (a loop, a skip past a middle area, a two-way pair) bows by as much in

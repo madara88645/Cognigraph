@@ -284,3 +284,30 @@ test('a link that skips a column bows clearly away from the straight links at it
   const ang = Math.atan2(Math.abs(bends[0]), 340) * 180 / Math.PI;
   assert.ok(ang >= 15, `departs at ${ang.toFixed(1)} degrees`);
 });
+
+test('plgBoxCost / plgPlace: a readout keeps off other bundles and a name off other shapes', () => {
+  const bounds = { x: 0, y: 0, w: 400, h: 300 };
+  const own = { ax: 0, ay: 100, bx: 400, by: 100, hw: 3, own: 'l:0' };
+  const other = { ax: 0, ay: 160, bx: 400, by: 160, hw: 3, own: 'l:1' };
+  const box = { x: 100, y: 150, w: 60, h: 20 };   // on the other bundle
+  const plain = plgBoxCost(box, { segs: [own, other], pad: 0 });
+  const strict = plgBoxCost(box, { segs: [own, other], pad: 0 }, { own: 'l:0', segK: 40 });
+  assert.ok(strict > plain * 10, 'covering another bundle costs far more');
+  // the own bundle is not "another" one, whatever type its key has
+  assert.equal(plgBoxCost({ x: 100, y: 95, w: 60, h: 20 }, { segs: [own], pad: 0 }, { own: 'l:0', segK: 40, near: 22, nearK: 60 }),
+    plgBoxCost({ x: 100, y: 95, w: 60, h: 20 }, { segs: [own], pad: 0 }));
+  // sitting within `near` px of another bundle costs something; well clear of it costs nothing
+  assert.ok(plgBoxCost({ x: 100, y: 125, w: 60, h: 20 }, { segs: [other], pad: 0 }, { own: 'l:0', near: 22, nearK: 60 }) > 0);
+  assert.equal(plgBoxCost({ x: 100, y: 60, w: 60, h: 20 }, { segs: [other], pad: 0 }, { own: 'l:0', near: 22, nearK: 60 }), 0);
+  // two pill spots, the cheaper one on another bundle: the strict label takes the other
+  const pills = plgPlace([{ key: 'l:0', w: 60, h: 20, own: 'l:0', segK: 40, near: 22, nearK: 60,
+    cands: [{ x: 100, y: 150, cost: 0 }, { x: 100, y: 60, cost: 2000 }] }], { segs: [own, other], bounds, pad: 2 });
+  assert.equal(pills['l:0'].i, 1);
+  // a name nearer another shape than its own is refused
+  const A = { x: 100, y: 100, r: 30 }, B = { x: 220, y: 100, r: 30 };
+  const nm = plgPlace([{ key: 'n:a', w: 50, h: 16, anchor: A, cands: [{ x: 165, y: 92, cost: 0 }, { x: 75, y: 140, cost: 500 }] }], { circles: [A, B], bounds, pad: 2 });
+  assert.equal(nm['n:a'].i, 1);
+  // a spot cut by the screen edge loses to one a little further away
+  const edge = plgPlace([{ key: 'x', w: 60, h: 20, cands: [{ x: -30, y: 10, cost: 0 }, { x: 10, y: 10, cost: 3000 }] }], { bounds, pad: 0 });
+  assert.equal(edge.x.i, 1);
+});

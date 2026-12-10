@@ -28,6 +28,7 @@ export const plv = {
   links: [], pulse: null, rings: [], kit: null, cu: null, time: 0, rng: null, tmp: null,
   labelsOn: false, lastLabelAt: 0,
   tags: [], tagBox: null, tagsOn: true, lastTagAt: -1,
+  veil: null,   // {value: 0..1}: one uniform every overlay material shares; 1 = the overlay is gone (plvSetVeil)
 };
 
 /**
@@ -93,7 +94,7 @@ const PLV_LINK_VS = `
   }`;
 
 const PLV_LINK_FS = `
-  uniform float uWeight, uTime, uSweep, uSweepAmp, uFade, uBlocked, uReveal, uGain, uActive;
+  uniform float uWeight, uTime, uSweep, uSweepAmp, uFade, uBlocked, uReveal, uGain, uActive, uVeil;
   uniform vec3 uColLow, uColHigh, uColHot;
   varying float vU;
   varying vec3 vNormal;
@@ -111,12 +112,12 @@ const PLV_LINK_FS = `
     float head = (uReveal < 1.0) ? exp(-pow((vU - uReveal) * 30.0, 2.0)) : 0.0;
     bright += 1.5 * head;
     if (uBlocked > 0.5) { col = vec3(0.23, 0.26, 0.33); bright = 0.30 * step(0.5, fract(vU * 24.0)) + 0.05; }
-    gl_FragColor = vec4(col * bright, (0.35 + 0.65 * pow(facing, 0.8)) * (1.0 - uFade * 0.7));
+    gl_FragColor = vec4(col * bright, (0.35 + 0.65 * pow(facing, 0.8)) * (1.0 - uFade * 0.7) * (1.0 - uVeil));
     ${PLV_TONE}
   }`;
 
 const PLV_HALO_FS = `
-  uniform float uWeight, uFade, uBlocked, uReveal, uActive;
+  uniform float uWeight, uFade, uBlocked, uReveal, uActive, uVeil;
   uniform vec3 uColHigh;
   varying float vU;
   varying vec3 vNormal;
@@ -125,7 +126,7 @@ const PLV_HALO_FS = `
     if (vU > uReveal || uBlocked > 0.5) discard;
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
     float a = 0.16 * pow(facing, 2.0) * (0.25 + uWeight) * (1.0 - uFade * 0.8) * (0.25 + 0.75 * uActive);
-    gl_FragColor = vec4(uColHigh * (0.6 + 0.8 * uWeight), a);
+    gl_FragColor = vec4(uColHigh * (0.6 + 0.8 * uWeight), a * (1.0 - uVeil));
     ${PLV_TONE}
   }`;
 
@@ -146,6 +147,7 @@ const PLV_POINTS_VS = `
 
 const PLV_POINTS_FS = `
   uniform vec3 uCol, uCol2, uCol3;
+  uniform float uVeil;
   varying float vAlpha;
   varying float vTint;
   void main() {
@@ -155,7 +157,7 @@ const PLV_POINTS_FS = `
     float core = exp(-d * d * 7.0);
     float soft = pow(1.0 - d, 1.6);
     vec3 col = vTint < 0.5 ? uCol : (vTint < 1.5 ? uCol2 : uCol3);
-    gl_FragColor = vec4(col * (0.55 + 1.6 * core), vAlpha * (0.45 * soft + 0.55 * core));
+    gl_FragColor = vec4(col * (0.55 + 1.6 * core), vAlpha * (0.45 * soft + 0.55 * core) * (1.0 - uVeil));
     ${PLV_TONE}
   }`;
 
@@ -164,12 +166,12 @@ const PLV_RING_VS = `
   void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const PLV_RING_FS = `
   uniform vec3 uColor;
-  uniform float uT;
+  uniform float uT, uVeil;
   varying vec2 vUv;
   void main() {
     float r = length(vUv - 0.5) * 2.0;
     float ring = exp(-pow((r - 0.78) / 0.13, 2.0)) + 0.25 * exp(-r * r * 6.0) * (1.0 - uT);
-    float a = ring * 0.8 * (1.0 - uT);
+    float a = ring * 0.8 * (1.0 - uT) * (1.0 - uVeil);
     if (a < 0.003) discard;
     gl_FragColor = vec4(uColor * 1.4, a);
     ${PLV_TONE}
@@ -258,6 +260,7 @@ export function plvInit(scene, opts = {}) {
     v2: new T.Vector2(), q: new T.Quaternion(), col: new T.Color(),
     m: new T.Matrix4(), s: new T.Vector3(), p: new T.Vector3(),
   };
+  plv.veil = { value: 0 };
   plv.root = new T.Group();
   plv.root.name = 'plasticity';
   scene.addOverlay(plv.root);
@@ -298,7 +301,7 @@ function plvLinkMaterialUniforms(w0) {
     uSweep: { value: -1 }, uSweepAmp: { value: 1 }, uFade: { value: 0 }, uBlocked: { value: 0 },
     uReveal: { value: 1 }, uGain: { value: plv.tier === 'high' ? 1 : 1.15 }, uActive: { value: 0 },
     uColLow: { value: new T.Color(PLV_COL.low) }, uColHigh: { value: new T.Color(PLV_COL.high) },
-    uColHot: { value: new T.Color(PLV_COL.hot) },
+    uColHot: { value: new T.Color(PLV_COL.hot) }, uVeil: plv.veil,
   };
 }
 
@@ -357,7 +360,7 @@ export function plvAddLink(link, opts = {}) {
   if (high && !link.blocked) {
     const hu = {
       uWidth: { value: uniforms.uWidth.value * 3.2 }, uWeight: uniforms.uWeight, uFade: uniforms.uFade,
-      uBlocked: uniforms.uBlocked, uReveal: uniforms.uReveal, uActive: uniforms.uActive, uColHigh: uniforms.uColHigh,
+      uBlocked: uniforms.uBlocked, uReveal: uniforms.uReveal, uActive: uniforms.uActive, uColHigh: uniforms.uColHigh, uVeil: plv.veil,
     };
     haloMat = plvTrack(new T.ShaderMaterial({
       uniforms: hu, vertexShader: PLV_LINK_VS, fragmentShader: PLV_HALO_FS,
@@ -414,6 +417,18 @@ export function plvSweep(k, stall, dur) {
 export function plvSetActivity(k, a) { const L = plv.links[k]; if (L) L.activity = a; }
 export function plvSetAllActivity(a) { for (const L of plv.links) L.activity = a; }
 
+/**
+ * Fade the whole overlay (the arcs, their glow, the travelling sparks and the rings) without touching
+ * its state: 0 = as it is, 1 = gone. The Diagram view's extraction film uses it, so the brain view's
+ * own links step back as soon as the areas start to come out (and come back when the film runs home).
+ */
+export function plvSetVeil(f) {
+  if (!plv.veil || !plv.root) return;
+  const v = f < 0 ? 0 : (f > 1 ? 1 : f);
+  plv.veil.value = v;
+  plv.root.visible = v < 0.999;
+}
+
 /** A few pulses detach and sink, for LTD. */
 export function plvShed(k) {
   const L = plv.links[k], P = plv.pulse;
@@ -446,7 +461,7 @@ function plvBuildPulses() {
   geo.setAttribute('aAlpha', new T.BufferAttribute(alpha, 1).setUsage(T.DynamicDrawUsage));
   geo.setAttribute('aTint', new T.BufferAttribute(tint, 1).setUsage(T.DynamicDrawUsage));
   const mat = plvTrack(new T.ShaderMaterial({
-    uniforms: { uPx: { value: 600 }, uCol: { value: new T.Color(PLV_COL.pulse) }, uCol2: { value: new T.Color(0x5d6478) }, uCol3: { value: new T.Color(PLV_COL.down) } },
+    uniforms: { uPx: { value: 600 }, uCol: { value: new T.Color(PLV_COL.pulse) }, uCol2: { value: new T.Color(0x5d6478) }, uCol3: { value: new T.Color(PLV_COL.down) }, uVeil: plv.veil },
     vertexShader: PLV_POINTS_VS, fragmentShader: PLV_POINTS_FS,
     transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
   }));
@@ -568,7 +583,7 @@ function plvBuildRings() {
   const geo = plvTrack(new T.PlaneGeometry(1, 1));
   for (let i = 0; i < 6; i++) {
     const mat = plvTrack(new T.ShaderMaterial({
-      uniforms: { uColor: { value: new T.Color(PLV_COL.hot) }, uT: { value: 1 } },
+      uniforms: { uColor: { value: new T.Color(PLV_COL.hot) }, uT: { value: 1 }, uVeil: plv.veil },
       vertexShader: PLV_RING_VS, fragmentShader: PLV_RING_FS,
       transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending,
     }));

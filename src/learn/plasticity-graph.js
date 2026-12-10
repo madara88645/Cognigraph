@@ -408,30 +408,40 @@ function plgBoxDist(b, x, y) {
 
 /**
  * How badly a label box sits: px² of overlap with every obstacle, plus what pokes out of bounds.
- * avoid: {rects: [{x,y,w,h}], circles: [{x,y,r}], segs: [{ax,ay,bx,by,hw}], bounds: {x,y,w,h}, pad}
+ * avoid: {rects: [{x,y,w,h}], circles: [{x,y,r}], segs: [{ax,ay,bx,by,hw,own?}], bounds: {x,y,w,h}, pad}
+ * lab (optional, the label's own rules): own = the bundle it belongs to (a seg with another `own` is
+ * "another bundle"); segK = how much more covering another bundle costs; near / nearK = a readout
+ * sitting within `near` px of another bundle reads as that bundle's, so that costs nearK per px of
+ * it; circK = how much more covering a shape costs.
  */
-export function plgBoxCost(box, avoid = {}) {
+export function plgBoxCost(box, avoid = {}, lab = {}) {
   const pad = plgNum(avoid.pad, 4);
+  const L = lab || {};
+  const segK = plgNum(L.segK, 1), circK = plgNum(L.circK, 1), near = plgNum(L.near, 0), nearK = plgNum(L.nearK, 0);
   let c = 0;
   for (const r of avoid.rects || []) c += plgBoxOverlap(box, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad }) * plgNum(r.k, 1);
   const side = Math.min(box.w, box.h);
   for (const ci of avoid.circles || []) {
     const d = ci.r + pad - plgBoxDist(box, ci.x, ci.y);
-    if (d > 0) c += d * side * 2 * plgNum(ci.k, 1);
+    if (d > 0) c += d * side * 2 * plgNum(ci.k, 1) * circK;
   }
   for (const sg of avoid.segs || []) {
     const len = Math.hypot(sg.bx - sg.ax, sg.by - sg.ay);
     const n = Math.max(1, Math.ceil(len / 6));
+    const other = sg.own != null && String(sg.own) !== String(L.own);
+    const k = other ? segK : 1;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const d = plgNum(sg.hw, 1) + pad - plgBoxDist(box, sg.ax + (sg.bx - sg.ax) * t, sg.ay + (sg.by - sg.ay) * t);
-      if (d > 0) c += d * (len / n) * 1.5;
+      const dist = plgBoxDist(box, sg.ax + (sg.bx - sg.ax) * t, sg.ay + (sg.by - sg.ay) * t);
+      const d = plgNum(sg.hw, 1) + pad - dist;
+      if (d > 0) c += d * (len / n) * 1.5 * k;
+      if (other && near > 0) { const dn = plgNum(sg.hw, 1) + near - dist; if (dn > 0) c += dn * nearK; }
     }
   }
   const bd = avoid.bounds;
   if (bd) {
     const inside = plgBoxOverlap(box, bd);
-    c += (box.w * box.h - inside) * 6;
+    c += (box.w * box.h - inside) * 60;   // a word is never cut by the edge of the screen
   }
   return c;
 }
@@ -441,8 +451,10 @@ export function plgBoxCost(box, avoid = {}) {
  * own cost plus its clash with every obstacle and every label already placed is lowest. Pure and
  * deterministic; the caller runs it only when the picture comes to rest, never every frame.
  * @param {Array<{key:string, w:number, h:number, cands:Array<{x:number,y:number,cost?:number}>}>} labels
- *   x, y: the top-left corner of the box at that candidate; cost: a preference in px² (0 = first choice)
- * @param {object} avoid see plgBoxCost
+ *   x, y: the top-left corner of the box at that candidate; cost: a preference in px² (0 = first choice).
+ *   A label may also carry plgBoxCost's own rules (own, segK, near, nearK, circK) and anchor {x, y, r}:
+ *   the shape a name belongs to (a spot nearer another shape than this one costs 20000).
+ * @param {object} avoid see plgBoxCost; plus gap: extra clear px kept around every label already placed
  * @returns {Object<string,{i:number,x:number,y:number,w:number,h:number,score:number}>}
  */
 export function plgPlace(labels, avoid = {}) {
@@ -453,11 +465,21 @@ export function plgPlace(labels, avoid = {}) {
     let best = null;
     L.cands.forEach((c, i) => {
       const box = { x: c.x, y: c.y, w: L.w, h: L.h };
-      const score = plgNum(c.cost, 0) + plgBoxCost(box, av);
+      let score = plgNum(c.cost, 0) + plgBoxCost(box, av, L);
+      // a name must sit nearer its own shape than any other, or it reads as the other's
+      if (L.anchor && avoid.circles) {
+        const mine = plgBoxDist(box, L.anchor.x, L.anchor.y) - L.anchor.r;
+        for (const ci of avoid.circles) {
+          if (ci.x === L.anchor.x && ci.y === L.anchor.y) continue;
+          if (plgBoxDist(box, ci.x, ci.y) - ci.r < mine - 2) { score += 20000; break; }
+        }
+      }
       if (!best || score < best.score - 1e-9) best = { i, x: c.x, y: c.y, w: L.w, h: L.h, score };
     });
     out[L.key] = best;
-    av.rects.push({ x: best.x, y: best.y, w: best.w, h: best.h, k: 1.5 });
+    // a label placed keeps a clear gap of its own (gap px more than pad) around it from later ones
+    const gap = plgNum(avoid.gap, 0);
+    av.rects.push({ x: best.x - gap, y: best.y - gap, w: best.w + 2 * gap, h: best.h + 2 * gap, k: 1.5 });
   }
   return out;
 }

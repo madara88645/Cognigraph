@@ -20,11 +20,12 @@ import { pllStreamPlasticity, pllValidateScenario, pllMechPlain, pllPlainLine, p
 import { plmSimulate } from '../learn/plasticity-model.js';
 import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageSeconds } from '../learn/plasticity-pace.js';
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
-import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
+import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
 
 const PLAS_ACCENT = 0xec8fd0;
+const PLAS_HOLE = [22, 24, 40];   // rgb: the dark place an area leaves in the brain when it lifts out
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
 // story level: even the best-supported story mixes findings in people with animal work, hence "Partly"
@@ -32,7 +33,7 @@ const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferre
 const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
 const PLAS_AI_BADGE = 'Written by an AI, not checked';
 const PLAS_VIEW_KEY = 'cg.plas.view';
-const PLAS_DGM_MORE = 'In this picture each circle stands for a whole brain area, not one nerve cell. Line thickness is the model’s link strength; once the step’s change happens, a thin dashed outline shows how thick the line was before.';
+const PLAS_DGM_MORE = 'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.';
 
 const plas = {
   app: null,
@@ -55,6 +56,7 @@ const plas = {
   dview: 'brain',        // 'brain' | 'diagram': how the story is shown (saved as cg.plas.view)
   dwhole: false,         // diagram only: show the whole story's wiring instead of this step's piece
   row: null, sw: null,
+  hlIds: [],             // the regions in focus on the brain now (plasHighlight / plasHighlightStory)
 };
 
 /* ---------- helpers ---------- */
@@ -369,7 +371,7 @@ function plasDiagramFrame(dt) {
 
 function plasDiagramCtx() {
   return {
-    plas, app: plas.app, plain: plasPlain, lesioned: plasLesioned,
+    plas, app: plas.app, plain: plasPlain, lesioned: plasLesioned, brainVeil: plasBrainVeil,
     toggleWhole: () => { plas.dwhole = !plas.dwhole; },
     cardHtmls: () => plas.pages.map((pg, i) => plasPageHtml(plas.scen, pg, plasPageOpts(i))),
   };
@@ -510,7 +512,7 @@ function plasEndHtml() {
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
     lead = dgm
-      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each thin dashed outline shows how thick a connection ended up with the signal, and the line shows where it ends up without it. “Same” means the signal made no difference there.</p>`
+      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.</p>`
       : `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
@@ -551,7 +553,7 @@ function plasEndHtml() {
       ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
     : `<p class="plas-kicker">What to remember</p>
       <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">${dgm ? 'Where a connection changed, a thin dashed outline shows how thick it was at the start; the line shows where it ended, over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
+      <p class="plas-small">${dgm ? 'Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
       <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
@@ -854,12 +856,14 @@ function plasHighlight(pg) {
   const sc = plas.app && plas.app.scene;
   if (!sc) return;
   sc.clearHighlights();
+  plas.hlIds = [];
   if (!pg) return;
   const ids = new Set();
   for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { ids.add(l.from); ids.add(l.to); } }
   // Full weight puts the page's regions in focus: the scene greys every other part, so the
   // see-through brain shows only what this page is about.
-  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
+  plas.hlIds = [...ids].filter((id) => !plasLesioned(id));
+  for (const id of plas.hlIds) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
 /**
@@ -873,7 +877,24 @@ function plasHighlightStory() {
   sc.clearHighlights();
   const ids = new Set();
   for (const l of (plas.scen && plas.scen.links) || []) { ids.add(l.from); ids.add(l.to); }
-  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
+  plas.hlIds = [...ids].filter((id) => !plasLesioned(id));
+  for (const id of plas.hlIds) sc.highlight(id, 1, PLAS_ACCENT);
+}
+
+/**
+ * The Diagram view's extraction film, on the brain it leaves behind. arcs 0..1: the brain view's own
+ * links and sparks fade out (1 = gone). hole 0..1: the regions in focus give up their pink fill for a
+ * dark empty place (still in focus, so the rest of the brain stays as it was), because their real
+ * shapes are now lifting out of them: an area is never shown twice. Both 0 puts everything back.
+ */
+function plasBrainVeil(arcs, hole) {
+  plvSetVeil(arcs);
+  const sc = plas.app && plas.app.scene;
+  if (!sc) return;
+  const h = hole < 0 ? 0 : (hole > 1 ? 1 : hole);
+  const ar = (PLAS_ACCENT >> 16) & 255, ag = (PLAS_ACCENT >> 8) & 255, ab = PLAS_ACCENT & 255;
+  const col = (Math.round(ar + (PLAS_HOLE[0] - ar) * h) << 16) | (Math.round(ag + (PLAS_HOLE[1] - ag) * h) << 8) | Math.round(ab + (PLAS_HOLE[2] - ab) * h);
+  for (const id of plas.hlIds) sc.highlight(id, 1, col);
 }
 
 /** The strip of the view the story card leaves free: {top, bottom, h} in px (bottom = the card's top). */
@@ -1151,6 +1172,7 @@ function plasReset() {
   plas.zoom = null; plas.zoomUsed = false; plas.whatIf = null;
   plas.sim = plas.ghost = null;
   plas.pages = [];
+  plas.hlIds = [];
   if (plas.app && plas.app.scene) plas.app.scene.clearHighlights();
 }
 
