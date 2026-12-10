@@ -135,6 +135,8 @@ let atlasCursor = -1;         // keyboard cursor into atlasVisible
 let atlasLesionMode = false;
 let atlasChipHandler = null;
 let atlasHovered = null;      // region id currently under the cursor (3D hover highlight)
+let atlasOpen = false;        // "Tell me more" is open; kept from part to part, reset by the ✕
+let atlasViewTimer = 0;       // repaints the view line once the camera has landed
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -217,15 +219,85 @@ function atlasConnectionChips(r) {
   return `<h4 class="atlas-h">${i18nT('Key connections')}</h4><div class="atlas-chips">${chips}</div>`;
 }
 
-/** The honesty line every region card carries, right under the science name. */
-function atlasSimplified() { return `<p class="atlas-simplified">${i18nT('Simplified: real jobs are shared across many parts.')}</p>`; }
+/** Glass above this counts as "see-through" for the view line. */
+const ATLAS_GLASS_SHOWN = 0.5;
 
-/** The way back from one part to the opening card, on every region card. */
-function atlasWholeBrainBtn() { return `<div class="explain-actions"><button class="text-btn atlas-whole" type="button">${i18nT('Whole brain')}</button></div>`; }
+/**
+ * The one muted line that says why the brain looks the way it does: cut open, or see-through.
+ * Chosen from what the scene is doing ({cut, glass}), never from region data; '' for a plain view.
+ */
+export function atlasViewLine(view) {
+  const v = view || {};
+  if (v.cut) return i18nT('Cut down the middle to show the inner wall.');
+  if (typeof v.glass === 'number' && v.glass >= ATLAS_GLASS_SHOWN) return i18nT('The outer layer is see-through so you can look inside.');
+  return '';
+}
+/** What the scene is doing now. `cut` exists only on scenes that can cut the brain open. */
+function atlasViewState(app) {
+  const sc = app && app.scene;
+  return { cut: !!(sc && sc.cut), glass: sc && typeof sc.glass === 'number' ? sc.glass : 0 };
+}
+function atlasViewLineHtml(app) {
+  const line = atlasViewLine(atlasViewState(app));
+  return `<p class="atlas-view"${line ? '' : ' hidden'}>${atlasEsc(line)}</p>`;
+}
+/** After the camera has landed (and the shell has turned to glass or not), bring the view line up to date. */
+function atlasPaintView(app) {
+  const body = document.getElementById('explain-body');
+  if (!body) return;
+  const line = atlasViewLine(atlasViewState(app));
+  body.querySelectorAll('.atlas-view').forEach((el) => { el.textContent = line; el.hidden = !line; });
+}
+function atlasQueueView(app) {
+  clearTimeout(atlasViewTimer);
+  atlasViewTimer = setTimeout(() => atlasPaintView(app), ATLAS_VIEW_DELAY_MS);
+}
+/** A little longer than the camera flight (0.85 s), so the line describes where it landed. */
+const ATLAS_VIEW_DELAY_MS = 1100;
 
-/** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
-function atlasSciLine(r) {
-  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(i18nRegionName(r))}</p>`;
+/** The one expand control: "Tell me more", which turns into "Show less" in place. */
+function atlasMoreBtn(open, quiet) {
+  return `<button class="${quiet ? 'link-btn atlas-more-quiet' : 'text-btn'} atlas-more-btn" type="button" aria-expanded="${open ? 'true' : 'false'}" aria-controls="atlas-more">`
+    + `<span>${open ? i18nT('Show less') : i18nT('Tell me more')}</span>`
+    + '<svg class="atlas-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>';
+}
+
+/** The state the reader created (switching off is on, N parts off), under a hairline, only while it applies. */
+function atlasStateHtml(app) {
+  const lines = atlasLesionLine(app);
+  return lines ? `<div class="atlas-state">${lines}</div>` : '';
+}
+
+/** True when keyboard focus is inside the card, so a redraw can put it back on the same control. */
+function atlasCardHasFocus() {
+  const p = document.getElementById('explain-panel');
+  return !!(p && typeof document !== 'undefined' && document.activeElement && p.contains && p.contains(document.activeElement));
+}
+function atlasFocusCard(sel) {
+  const el = document.querySelector('#explain-panel ' + sel);
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** "Tell me more" / "Show less": the open state is remembered across parts until the ✕ resets it. */
+function atlasToggleMore(app) {
+  atlasOpen = !atlasOpen;
+  atlasRefreshCard(app);
+  atlasFocusCard('.atlas-more-btn');
+}
+
+function atlasOldMore(r, app) {
+  const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
+  return [
+    r.plain && r.one_liner ? `<p class="more-h">${i18nT('In science words')}</p><p>${atlasEsc(r.one_liner)}</p>` : '',
+    fns ? `<ul>${fns}</ul>` : '',
+    `<dl class="kv"><dt>${i18nT('Location')}</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
+      + `<dt>${i18nT('System')}</dt><dd>${atlasEsc(i18nGroup(r.group || ''))}</dd></dl>`,
+    atlasConnectionChips(r),
+    (r.lesion_plain || r.lesion_effects) ? `<div class="note"><strong>${i18nT('If it is damaged:')} </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '',
+    r.lesion_plain && r.lesion_effects ? `<p class="more-h">${i18nT('Damage, in science words')}</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
+    r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
+    atlasDrawingNote(r, app),
+  ].join('');
 }
 
 /**
@@ -236,39 +308,29 @@ function atlasCardShell(r, app) {
   return { title: atlasPlain(r), titleSr: ', ' + i18nRegionName(r), kicker: '', onClose: () => atlasWholeBrain(app), card: 'region' };
 }
 
+/**
+ * A region's card, first look: the everyday name, the one plain sentence, the view line when the brain is
+ * cut or see-through, "Tell me more", and the reader's own state line. Everything else waits behind the button.
+ */
 function atlasRegionCard(r, app) {
-  const fns = (r.functions || []).map((f) => `<li>${atlasEsc(f)}</li>`).join('');
-  // The card leads with one everyday sentence. "If it is damaged" joins it when it matters (switching
-  // off is on, or this one is off); the science wording, the functions, the location, the
-  // connections and the evidence wait under "More".
-  const damageOnCard = atlasLesionMode || app.lesions.has(r.id);
-  const damage = (r.lesion_plain || r.lesion_effects)
-    ? `<div class="note"><strong>${i18nT('If it is damaged:')} </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
+  const refocus = atlasCardHasFocus();
+  const open = atlasOpen;
   const html = [
-    atlasSciLine(r),
-    atlasSimplified(),
-    `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
-    damageOnCard ? damage : '',
-    atlasWholeBrainBtn(),
-    `<details class="more"><summary>${damageOnCard ? i18nT('More: what it does, where it is') : i18nT('More: what it does, where it is, if it is damaged')}</summary>`,
-    r.plain && r.one_liner ? `<p class="more-h">${i18nT('In science words')}</p><p>${atlasEsc(r.one_liner)}</p>` : '',
-    fns ? `<ul>${fns}</ul>` : '',
-    `<dl class="kv"><dt>${i18nT('Location')}</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
-      + `<dt>${i18nT('System')}</dt><dd>${atlasEsc(i18nGroup(r.group || ''))}</dd></dl>`,
-    atlasConnectionChips(r),
-    damageOnCard ? '' : damage,
-    r.lesion_plain && r.lesion_effects ? `<p class="more-h">${i18nT('Damage, in science words')}</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
-    r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
-    atlasDrawingNote(r, app),
-    '</details>',
-    atlasLesionLine(app),
+    open ? `<p class="atlas-sub" aria-hidden="true">${atlasEsc(i18nRegionName(r))}</p>` : '',
+    `<p class="atlas-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
+    open ? '' : atlasViewLineHtml(app),
+    `<div class="explain-actions atlas-actions">${atlasMoreBtn(open)}</div>`,
+    open ? `<div id="atlas-more" class="atlas-more">${atlasOldMore(r, app)}</div>` : '',
+    atlasStateHtml(app),
   ].join('');
   explain({
     ...atlasCardShell(r, app),
+    card: open ? 'region-open' : 'region',
     html,
     badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
     badgeClass: app.lesions.has(r.id) ? 'low' : '',
   });
+  if (refocus) atlasFocusCard('.atlas-more-btn');
 }
 
 function atlasLesionCard(r, app) {
@@ -276,12 +338,10 @@ function atlasLesionCard(r, app) {
     ...atlasCardShell(r, app),
     title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
     html: [
-      atlasSciLine(r),
       `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
       `<div class="note">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</div>`,
       `<p class="muted">${i18nT('Click it again to switch it back on.')}</p>`,
       atlasLesionLine(app),
-      atlasWholeBrainBtn(),
       (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>${i18nT('More: the science words, how we know')}</summary>`
         + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
         + (r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
@@ -378,6 +438,8 @@ function atlasResetLesions(app) {
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
 function atlasWholeBrain(app) {
   app.selection = null;
+  atlasOpen = false;
+  clearTimeout(atlasViewTimer);
   app.scene.clearHighlights();
   atlasHovered = null;
   app.scene.resetView({ ifMoved: true });
@@ -395,6 +457,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
   app.scene.highlight(id, 1, AtlasMode.accent);
   if (fly) { app.scene.flyTo(id, { distance: 3.5, duration: 0.85 }); hoverLabel(null); }   // the name under the pointer goes stale as the view moves
   atlasRegionCard(r, app);
+  atlasQueueView(app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
   if (i >= 0) { atlasCursor = i; atlasPaintCursor(); }
@@ -413,6 +476,7 @@ function atlasToggleLesion(id, app) {
   }
   app.selection = id;
   if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
+  atlasQueueView(app);
   atlasSyncActive(app);
   atlasUpdateLesionChrome(app);
 }
@@ -478,7 +542,7 @@ export const AtlasMode = {
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
       if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
-      if (e.target.closest('.atlas-whole')) { e.preventDefault(); atlasWholeBrain(app); return; }
+      if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
       e.preventDefault();
@@ -508,6 +572,7 @@ export const AtlasMode = {
     }
     atlasBody = atlasListEl = atlasSearchEl = atlasLesionBtn = atlasLesionBar = null;
     atlasVisible = []; atlasCursor = -1; atlasHovered = null;
+    clearTimeout(atlasViewTimer);
   },
 
   update() { /* the scene does the smoothing */ },

@@ -22,11 +22,7 @@ export const I18N_TR_ATLAS = {
 
   // ---- the region card
   'Key connections': 'Başlıca bağlantılar',
-  'Simplified: real jobs are shared across many parts.': 'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır.',
-  'Whole brain': 'Tüm beyin',
   'If it is damaged:': 'Hasar görürse:',
-  'More: what it does, where it is': 'Ayrıntılar: ne işe yarar, nerededir',
-  'More: what it does, where it is, if it is damaged': 'Ayrıntılar: ne işe yarar, nerededir, hasar görürse ne olur',
   'In science words': 'Bilimsel dille',
   'Location': 'Konum',
   'System': 'Sistem',
@@ -112,5 +108,9 @@ export const I18N_TR_ATLAS = {
   // ==== region card, simple first (region-ui: spec steps 1-6 and 11). One block, so a merge stays easy.
   'Back to whole brain': 'Tüm beyne dön',
   'Whole brain (Esc)': 'Tüm beyin (Esc)',
+  'Tell me more': 'Daha fazla anlat',
+  'Show less': 'Daha az göster',
+  'Cut down the middle to show the inner wall.': 'İç yüzü görünsün diye beyin ortadan ikiye kesildi.',
+  'The outer layer is see-through so you can look inside.': 'İçini görebilesin diye dış katman saydam.',
   // ==== end of the region-card block
 };

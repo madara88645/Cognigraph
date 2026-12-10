@@ -50,17 +50,30 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* the textbook name only on the chosen row (and under the pointer): twenty-eight of them was clutter */
 .list-item:not(.active):not(:hover) .atlas-sci { visibility: hidden; }
 .list-item.atlas-lesioned .atlas-sci { opacity: .6; }
-#explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }
 
 /* "N switched off · Switch all back on" on every Atlas card while anything is off */
 .atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 
 /* opening card: how to move the brain, one quiet line */
 .atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
-/* region card: the part's own colour as a small swatch before the science name */
-.atlas-swatch {
-  display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px;
-  background: var(--dot); vertical-align: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
+
+/* ---- region card: one name, one sentence, "Tell me more" ---- */
+#explain-panel[data-card^="region"] #explain-title { font-size: 26px; margin-bottom: 6px; }
+#explain-panel[data-card^="region"] #explain-ask { display: none; }   /* Ask lives in "How we know" */
+#explain-body .atlas-sub { margin: -4px 0 8px; font-size: var(--fs-sm); color: var(--ink-3); }
+#explain-body .atlas-lede { font-size: 15.5px; line-height: 1.5; color: var(--ink); margin: 0 0 6px; }
+#explain-body .atlas-view { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.atlas-actions { margin: 12px 0 2px; }
+.atlas-actions .text-btn.atlas-more-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: var(--fs-sm);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
-/* the honesty line under the science name, on every region card */
-.atlas-simplified { margin: -4px 0 8px; font-size: var(--fs-xs); color: var(--ink-3); }
+.atlas-actions .text-btn.atlas-more-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.atlas-more-quiet { display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--ink-2); font-size: var(--fs-sm); padding: 7px 6px; }
+.atlas-more-quiet:hover { color: var(--ink); }
+.atlas-chev { flex: none; transition: transform .15s; }
+.atlas-more-btn[aria-expanded="true"] .atlas-chev { transform: rotate(180deg); }
+/* the reader's own state (switching off is on, N off) under a hairline */
+.atlas-state { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
+.atlas-state .atlas-lesion-line { margin: 8px 0 0; }
+
