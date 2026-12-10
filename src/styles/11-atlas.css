@@ -82,6 +82,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 14px);
 }
+/* with a key saved the Ask bar lifts the card by its own height, so the ceiling comes down by as much */
+#app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 26px - var(--ask-h, 60px)); }
 #explain-panel[data-card="region-open"] #explain-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-width: none; }
 #explain-panel[data-card="region-open"] .atlas-tabs { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 #explain-panel[data-card="region-open"] .ui-tabpanel { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
@@ -110,6 +112,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   #explain-panel[data-card^="region"] #explain-title { font-size: 23px; }
   /* open: the sheet grows to fit, up to 62vh, and scrolls as one; the tab row stays at the top of it */
   #explain-panel[data-card="region-open"] { display: block; overflow-y: auto; max-height: 62vh; }
+  /* the Ask bar's own phone rule (two ids) would hold the open sheet at 38vh: out-rank it */
+  #app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(62vh - 12px - var(--ask-h, 60px)); }
   #explain-panel[data-card="region-open"] #explain-body,
   #explain-panel[data-card="region-open"] .atlas-tabs { display: block; }
   #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
