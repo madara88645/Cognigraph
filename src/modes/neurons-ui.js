@@ -17,14 +17,17 @@ const NS_TICKS_PER_SEC = 120;     // at speed 1x: 120 simulated ms per real seco
 const NS_KEEP_MS = NS_WINDOW_MS * 1.2;   // slack the rolling buffers keep beyond the drawn window
 const NS_SPIKES_PER_MS = 3;       // assumed population ceiling (150 cells at ~20 Hz mean) for the spike buffer
 
-/* The 3D population disc is an inset, not part of the anatomy: it is anchored in SCREEN space at the
-   bottom left of the stage (clear of the side panel, and never over the brainstem) and drawn in front
-   of everything. Sizes are fractions of the viewport, so they hold at any window size. */
+/* The 3D population disc is the subject of this mode: anchored in SCREEN space in the middle of the
+   free stage, in front of a ghosted brain, and drawn over everything. Its diameter is the smaller of
+   a height fraction and a width fraction, re-measured on resize; on a phone it also fits the gap
+   between the top bar and the card, so nothing ever covers it. */
 const NS_DISC_DIST = 1.15;        // world units in front of the camera (the brain sits ~4.5 away)
-const NS_DISC_FRAC = 0.08;        // disc DIAMETER as a fraction of viewport height
-const NS_DISC_DOT = 1.35;         // dot size relative to a straight scale-down, so they stay visible
-const NS_DISC_GAP = 64;           // px to the right of the side panel's edge
-const NS_DISC_Y = 0.78;           // down the stage, 0 = top
+const NS_DISC_HFRAC = 0.4;        // disc DIAMETER: at most this fraction of the stage height…
+const NS_DISC_WFRAC = 0.55;       // …and at most this fraction of its width
+const NS_DISC_DOT = 1.1;          // dot size relative to the cell spacing (1 = a straight scale-down)
+const NS_CTL_H = 46;              // px kept free under the disc for its Pause button
+const NS_GHOST = 0.9;             // how far the brain fades behind the disc (scene.setGhost)
+const NS_PUSH_HINT_KEY = 'cg.neurons.hint.push';   // the one-time "More push, more flashes." line
 
 /* Hypothesis card: 3 s of simulated time on each side of the profile change. */
 const NS_HYP_MS = 3000;
@@ -51,7 +54,12 @@ const ns = {
   lastExplainKey: '',
   applied: null,                          // {beforeParams, before, after, profile} from the last Scenario hand-off
   hyp: null,                              // live hypothesis card (see nsSetHypothesis)
-  discNdc: null,                          // cached screen anchor for the population disc
+  discNdc: null,                          // cached screen layout of the population disc (nsDiscAnchor)
+  discD: 0,                               // diameter (px) the instance matrices were last written for
+  discUnit: null,                         // per cell: x, y on a unit disc and its size factor
+  ctl: null,                              // the Pause button by the disc
+  full: false,                            // the plots are revealed (the reader opened All controls)
+  pushHintNow: false,                     // the one-time push line is showing in this visit
 };
 
 /* ---------- helpers ---------- */
@@ -162,8 +170,6 @@ function nsRenderPanel() {
   const R = NSIM_RANGES;
   const body = setSidePanel(`
     <div class="panel-title">Neurons</div>
-    <p class="note ns-disclaimer"><strong>A toy network, not a brain</strong>: nothing here thinks, feels or
-      remembers.</p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
 
     <div class="ns-status" id="ns-status">warming up…</div>
@@ -215,13 +221,50 @@ function nsRenderPanel() {
 
 function nsSetVal(id, text) { const el = nsEl(id + '-val'); if (el) el.textContent = text; }
 
+/** Run or pause the network; the panel's button and the one by the disc always say the same thing. */
+function nsSetRunning(on) {
+  ns.running = !!on;
+  for (const id of ['ns-toggle', 'ns-pause']) {
+    const b = nsEl(id);
+    if (!b) continue;
+    b.textContent = ns.running ? 'Pause' : 'Resume';
+    b.setAttribute('aria-pressed', ns.running ? 'false' : 'true');
+  }
+}
+
+/**
+ * The card's own slider moved: it IS Background drive (same range, same value), so the panel slider
+ * follows it. The card stays put (no explain swap), and the first move ever adds one line.
+ */
+function nsPushInput(e) {
+  const v = parseFloat(e.target.value);
+  if (!isFinite(v) || !ns.params) return;
+  ns.params.I_bg = v;
+  const panel = nsEl('ns-I_bg');
+  if (panel) panel.value = String(v);
+  nsSetVal('ns-I_bg', String(Math.round(v * 100) / 100));
+  const hint = nsEl('ns-push-hint');
+  if (hint && !ns.pushHintNow) {             // the slot is only rendered while the line is still unseen
+    ns.pushHintNow = true;
+    hint.textContent = 'More push, more flashes.';
+    hint.classList.add('on');
+    try { localStorage.setItem(NS_PUSH_HINT_KEY, 'seen'); } catch (err) { /* private mode: it shows once per visit */ }
+  }
+}
+
+/** The one-time line's slot: reserved (but blank) until the first move, so the card never jumps under a finger. */
+function nsPushHintHtml() {
+  let seen = false;
+  try { seen = localStorage.getItem(NS_PUSH_HINT_KEY) === 'seen'; } catch (err) { seen = true; }
+  if (seen && !ns.pushHintNow) return '';
+  return `<p class="ns-push-hint${ns.pushHintNow ? ' on' : ''}" id="ns-push-hint" aria-live="polite">${ns.pushHintNow ? 'More push, more flashes.' : ''}</p>`;
+}
+
 function nsWirePanel(body) {
   const p = ns.params;
 
-  nsOn(nsEl('ns-toggle'), 'click', () => {
-    ns.running = !ns.running;
-    nsEl('ns-toggle').textContent = ns.running ? 'Pause' : 'Resume';
-  });
+  nsOn(nsEl('ns-toggle'), 'click', () => nsSetRunning(!ns.running));
+  nsSetRunning(ns.running);
   nsOn(nsEl('ns-reset'), 'click', () => {
     resetNetwork(ns.net);
     nsClearBuffers();
@@ -241,7 +284,11 @@ function nsWirePanel(body) {
     });
   };
   bindSlider('ns-speed', 'speed', '×');
-  bindSlider('ns-I_bg', 'I_bg', '', () => nsExplainDrive('I_bg'));
+  bindSlider('ns-I_bg', 'I_bg', '', (v) => {
+    const push = nsEl('ns-push');            // the card's "Push on the cells" is the same value
+    if (push) push.value = String(v);
+    nsExplainDrive('I_bg');
+  });
   bindSlider('ns-noise', 'noise', '', () => nsExplainDrive('noise'));
 
   for (const m of NEUROMOD_UI) {
@@ -281,24 +328,35 @@ function nsWirePanel(body) {
 
 function nsExplainIntro() {
   ns.lastExplainKey = 'intro';
+  const R = NSIM_RANGES.I_bg;
+  const v = ns.params ? ns.params.I_bg : R.def;
   explain({
-    title: 'A small network of model cells',
-    badge: 'simplified model',
-    badgeClass: 'mid',
+    title: 'Each dot is a model brain cell',
     html: `
-      <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
-      is scripted. Each dot in the spikes plot is one cell firing once.</p>
-      <div class="explain-actions ns-open-row"><button class="text-btn primary" type="button" data-open-panel>All controls</button>${uiPanelHintHtml('neurons')}</div>
-      <div class="note">A generic network, not any real brain circuit. It shows how simple cells behave
-      together; it never thinks or remembers.</div>
-      ${nsMore('How to read the plots', `
-        <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
-        neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which
-        shows the same events as a continuous voltage <em>v</em> with its recovery variable <em>u</em>.</p>
-        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Move any slider for its
-        own explanation, or open <strong>How it works → Neuron equations</strong> for the maths in plain
-        English.</p>`)}`,
+      <p>When a dot flashes, that cell just sent a signal.</p>
+      <p class="ns-toy">A toy network of 150 cells, not a real brain.</p>
+      <div class="ns-push">
+        <label class="ns-push-label" for="ns-push">Push on the cells</label>
+        <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
+          <input type="range" id="ns-push" min="${R.min}" max="${R.max}" step="${R.step}" value="${v}">
+          <span class="ns-push-end" aria-hidden="true">more</span></div>
+        ${nsPushHintHtml()}
+      </div>
+      <div class="ns-open-row"><button class="link-btn" type="button" data-open-panel>All controls</button>${uiPanelHintHtml('neurons')}</div>
+      ${nsMore('More: what this is', `
+        <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
+        to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
+        <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
+        "Push on the cells" is a steady background current into every cell (Background drive in All controls).</p>
+        <p>All controls also shows the flash record: one dot per spike, rows are cells, columns are time. Click a
+        row to follow that cell in the trace under "More plots", which shows the same events as a continuous
+        voltage <em>v</em> with its recovery variable <em>u</em>.</p>
+        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
+        <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`)}`,
   });
+  const push = nsEl('ns-push');
+  nsOn(push, 'input', nsPushInput);
+  nsOn(push, 'keydown', (e) => e.stopPropagation());   // arrows belong to the slider here
 }
 
 function nsExplainMod(m) {
@@ -656,38 +714,58 @@ function nsClearBuffers() {
 
 /* ---------- 3D overlay ---------- */
 
+/** A visible element's box, or null. */
+function nsRect(el) {
+  try {
+    if (el && !el.hidden) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) return b; }
+  } catch (err) { /* detached */ }
+  return null;
+}
+
 /**
- * Where the population sits: an inset in the bottom-left of the stage, anchored in SCREEN space.
+ * Where the population sits and how big it is: the middle of the free stage, anchored in SCREEN space.
  *
- * It used to be a disc parked under the brain in world space, which put 150 glowing dots straight
- * through the brainstem and over the disclaimer. It is not anatomy and pretending otherwise cost more
- * than it bought, so it is now a small panel that keeps its place while the camera moves: clear of the
- * side panel on the left, low enough to stay out of the brain, and drawn in front of everything.
+ * The disc is the subject here, so it is large: its diameter is the smaller of NS_DISC_HFRAC of the
+ * height and NS_DISC_WFRAC of the width. It keeps clear of the top bar, the side panel, the card and
+ * the plots, and leaves NS_CTL_H under itself for its Pause button. On a phone the card is a bottom
+ * sheet, so the disc fills the gap above it (and shrinks if that gap is smaller), never under it.
  *
- * @returns {{x:number, y:number}} normalised device coordinates (-1..1, y up)
+ * @returns {{x:number, y:number, d:number, cx:number, cy:number, H:number}} the centre in normalised
+ *   device coordinates (-1..1, y up), the diameter and centre in px, and the stage height in px
  */
 function nsDiscAnchor() {
   const stage = nsEl('stage');
   const W = (stage && stage.clientWidth) || window.innerWidth || 1440;
   const H = (stage && stage.clientHeight) || window.innerHeight || 900;
-  const panel = document.getElementById('side-panel');
-  let left = 12;
-  try {
-    if (panel && !panel.classList.contains('collapsed')) left = panel.getBoundingClientRect().right;
-  } catch (err) { /* fall back to the gutter */ }
-  let x = Math.min(left + NS_DISC_GAP, W * 0.42);
-  let y = H * NS_DISC_Y;
+  const bar = nsRect(nsEl('topbar'));
+  const ex = nsRect(nsEl('explain-panel'));
+  const plots = nsRect(nsEl('neuron-plots'));
+  let top = (bar ? bar.bottom : 64) + 12;
+  let bottom = H - 36;                        // the footer disclaimer
+  let left = 0, right = W;
   if (W <= 760) {
-    // Phones: the side panel is an overlay (not a column) and the Explain card is a bottom sheet
-    // that covers 78 % down. Sit at the left edge, just above the card, so the disc stays seen.
-    const r = (NS_DISC_FRAC * H) / 2;
-    x = 12 + r + 8;
-    const ex = document.getElementById('explain-panel');
-    let top = H;
-    try { if (ex && !ex.hidden) { const b = ex.getBoundingClientRect(); if (b.height > 0) top = b.top; } } catch (err) { /* keep H */ }
-    y = Math.max(H * 0.3, Math.min(y, top - r - 14));
+    const credit = nsRect(document.querySelector('.brain-credit'));
+    if (credit) top = Math.max(top, credit.bottom + 8);
+    if (plots) top = Math.max(top, plots.bottom + 10);
+    if (ex) bottom = Math.min(bottom, ex.top - 6);
+  } else {
+    const side = nsEl('side-panel');
+    if (side && !side.classList.contains('collapsed')) { const r = nsRect(side); if (r) left = r.right; }
+    // the card and the plots sit in a right-hand column; a card that spans the bottom is a floor instead
+    for (const r of [ex, plots]) {
+      if (!r) continue;
+      if (r.left > W * 0.5) right = Math.min(right, r.left);
+      else if (r.top > H * 0.5) bottom = Math.min(bottom, r.top - 6);
+    }
   }
-  return { x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 };
+  bottom -= NS_CTL_H;
+  const d = Math.max(48, Math.min(H * NS_DISC_HFRAC, W * NS_DISC_WFRAC, bottom - top, right - left - 32));
+  let cx = W / 2;
+  const lo = left + 16 + d / 2, hi = right - 16 - d / 2;
+  cx = lo <= hi ? Math.min(hi, Math.max(lo, cx)) : (left + right) / 2;
+  let cy = W <= 760 ? (top + bottom) / 2 : H * 0.5;
+  if (W > 760) cy = Math.min(bottom - d / 2, Math.max(top + d / 2, cy));
+  return { x: (cx / W) * 2 - 1, y: 1 - (cy / H) * 2, d, cx, cy, H };
 }
 
 /** Keep the inset at its screen anchor, face-on to the camera, one fixed distance in front of it. */
@@ -697,6 +775,7 @@ function nsAnchorOverlay(app) {
   if (!mesh || !scene || !scene.camera || !scene.THREE) return;
   const cam = scene.camera;
   if (!ns.discNdc) ns.discNdc = nsDiscAnchor();
+  if (Math.abs(ns.discNdc.d - ns.discD) > 0.5) nsSizeOverlay(scene, ns.discNdc);
   cam.updateMatrixWorld();                        // the camera moved this frame and has not been rendered yet
   const v = new scene.THREE.Vector3(ns.discNdc.x, ns.discNdc.y, 0.5);
   v.unproject(cam);
@@ -711,12 +790,39 @@ function nsCameraFovRad(scene) {
   return (typeof fov === 'number' && fov > 1 && fov < 179) ? (fov * Math.PI) / 180 : 0;
 }
 
+/** Rewrite the 150 instance matrices for a disc of lay.d px on a stage lay.H px tall, and move the Pause button under it. */
+function nsSizeOverlay(scene, lay) {
+  const mesh = ns.overlay, unit = ns.discUnit;
+  if (!mesh || !unit || !scene || !scene.THREE) return;
+  const halfFov = (nsCameraFovRad(scene) || 0.698) / 2;
+  const R = (lay.d / Math.max(1, lay.H)) * NS_DISC_DIST * Math.tan(halfFov);   // world radius of lay.d px
+  const dummy = ns.dummy || (ns.dummy = new scene.THREE.Object3D());
+  const N = unit.length / 3;
+  for (let i = 0; i < N; i++) {
+    dummy.position.set(unit[i * 3] * R, unit[i * 3 + 1] * R, 0);
+    dummy.scale.setScalar(unit[i * 3 + 2] * R * NS_DISC_DOT);    // geometry is a 0.05-radius sphere
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  ns.discD = lay.d;
+  nsPlaceControls(lay);
+}
+
+/** The Pause button sits centred just under the disc. */
+function nsPlaceControls(lay) {
+  const el = ns.ctl;
+  if (!el || !lay) return;
+  el.style.left = Math.round(lay.cx) + 'px';
+  el.style.top = Math.round(lay.cy + lay.d / 2 + 8) + 'px';
+}
+
 function nsBuildOverlay(app) {
   const scene = app && app.scene;
   if (!scene || !scene.THREE || typeof scene.addOverlay !== 'function') return;
   const THREE = scene.THREE;
   const net = ns.net;
-  const geo = new THREE.SphereGeometry(0.05, 8, 6);
+  const geo = new THREE.SphereGeometry(0.05, 12, 8);
   const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 0.95,
     depthWrite: false, depthTest: false, fog: false,   // an inset in front of the scene, not inside it
@@ -724,37 +830,34 @@ function nsBuildOverlay(app) {
   const mesh = new THREE.InstancedMesh(geo, mat, net.N);
   mesh.frustumCulled = false;
   mesh.renderOrder = 999;
-  const dummy = new THREE.Object3D();
   const col = new THREE.Color();
-  // Radius that renders as NS_DISC_FRAC of the viewport height at NS_DISC_DIST, whatever the window is.
-  const halfFov = (nsCameraFovRad(scene) || 0.698) / 2;
-  const R = NS_DISC_FRAC * NS_DISC_DIST * Math.tan(halfFov);
-  const scale = R * NS_DISC_DOT;                  // geometry is a 0.05-radius sphere
+  // A unit disc: 120 excitatory cells on a phyllotaxis spiral, 30 inhibitory ones on a ring around them.
+  // nsSizeOverlay scales it to the current diameter.
+  const unit = new Float32Array(net.N * 3);
   let e = 0, inh = 0;
   for (let i = 0; i < net.N; i++) {
     const exc = net.isExc[i] === 1;
     const n = exc ? net.nExc : net.nInh;
     const k = exc ? e++ : inh++;
     let x, y;
-    if (exc) {                                    // 120 excitatory: phyllotaxis disc
-      const r = R * 0.82 * Math.sqrt((k + 0.5) / n);
+    if (exc) {
+      const r = 0.82 * Math.sqrt((k + 0.5) / n);
       const a = k * 2.39996323;
       x = Math.cos(a) * r; y = Math.sin(a) * r;
-    } else {                                      // 30 inhibitory: a ring around them
+    } else {
       const a = (k / n) * Math.PI * 2;
-      x = Math.cos(a) * R; y = Math.sin(a) * R;
+      x = Math.cos(a); y = Math.sin(a);
     }
-    dummy.position.set(x, y, 0);
-    dummy.scale.setScalar((exc ? 1 : 1.25) * scale);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
+    unit[i * 3] = x; unit[i * 3 + 1] = y; unit[i * 3 + 2] = exc ? 1 : 1.25;
     mesh.setColorAt(i, col.set(exc ? NS_COL_E : NS_COL_I).multiplyScalar(0.18));
   }
-  mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   scene.addOverlay(mesh);
-  ns.discNdc = nsDiscAnchor();
   ns.overlay = mesh;
+  ns.discUnit = unit;
+  ns.discD = 0;
+  ns.discNdc = nsDiscAnchor();
+  nsSizeOverlay(scene, ns.discNdc);
   ns.act = new Float32Array(net.N);
   ns.colE = new THREE.Color(NS_COL_E);
   ns.colI = new THREE.Color(NS_COL_I);
@@ -1068,6 +1171,30 @@ export function nsApplyModulators(profile) {
 
 /* ---------- mode ---------- */
 
+/**
+ * The reader opened All controls (or a hand-off opened it for them): the plots and the status chip
+ * join the stage for the rest of this visit, so a phone, where the panel is an overlay, can see them too.
+ */
+function nsRevealFull() {
+  if (ns.full) return;
+  ns.full = true;
+  showNeuronPlots(true);
+  nsRelayoutPlots();
+  nsUpdateStatus();
+}
+
+/** The Pause button that sits by the disc (Space does the same). Removed again in exit(). */
+function nsMountControls() {
+  const host = nsEl('app');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = 'ns-stage-ctl';
+  el.innerHTML = '<button class="text-btn" id="ns-pause" type="button" title="Pause or resume the cells (Space)">Pause</button>';
+  host.appendChild(el);
+  ns.ctl = el;
+  nsOn(nsEl('ns-pause'), 'click', () => nsSetRunning(!ns.running));
+}
+
 export const NeuronsMode = {
   id: 'neurons',
   label: 'Neurons',
@@ -1081,17 +1208,22 @@ export const NeuronsMode = {
       ns.params = { ...NSIM_DEFAULTS };
     }
     ns.running = true;
-    showNeuronPlots(true);
+    ns.full = false;
+    // the dots are the subject: the brain stays, still and faint, behind them
+    if (app && app.scene && typeof app.scene.setGhost === 'function') app.scene.setGhost(NS_GHOST);
+    showNeuronPlots(false);
+    nsMountControls();
     nsRenderPanel();
     nsBuildPlotLayout();
     nsAddLegends();
     nsSetupPlots();
     nsClearBuffers();
     nsUpdatePlotFade();
-    nsBuildOverlay(app);
-    nsAnchorOverlay(app);
     if (typeof askMount === 'function') askMount(app);
     nsExplainIntro();
+    nsSetRunning(true);
+    nsBuildOverlay(app);
+    nsAnchorOverlay(app);
     app.neurons = ns.net;                 // debug/verification handle: NeuroScope.neurons
     if (typeof ns.net.debug !== 'function') {
       Object.defineProperty(ns.net, 'debug', { value: nsDebug, enumerable: false, configurable: true });
@@ -1132,7 +1264,12 @@ export const NeuronsMode = {
       if (ns.overlay.material) ns.overlay.material.dispose();
     }
     ns.overlay = null;
+    ns.discUnit = null; ns.discD = 0; ns.discNdc = null;
+    if (ns.ctl) { ns.ctl.remove(); ns.ctl = null; }
+    ns.full = false;
     ns.statusEl = null;
+    // every other mode gets the brain back exactly as it was
+    if (app && app.scene && typeof app.scene.setGhost === 'function') app.scene.setGhost(0);
   },
 
   /** Pin the disc to its screen spot AFTER the camera moved this frame (main.js calls this after scene.update). */
@@ -1181,14 +1318,22 @@ export const NeuronsMode = {
 
     nsUpdateOverlay(dt);
     nsHypTick();
+    if (!ns.full) {
+      const side = nsEl('side-panel');
+      if (side && !side.classList.contains('collapsed')) nsRevealFull();
+    }
+    ns.statusAcc += dt;
+    const tick = ns.statusAcc > 0.25;
+    if (tick) {
+      ns.statusAcc = 0;
+      ns.discNdc = nsDiscAnchor();          // the disc follows the panel, the card and the plots
+      if (ns.ctl) nsPlaceControls(ns.discNdc);
+    }
     if (document.hidden || (nsEl('neuron-plots') && nsEl('neuron-plots').hidden)) return;
     nsDrawStrips();
     nsDrawPhase();
-    ns.statusAcc += dt;
-    if (ns.statusAcc > 0.25) {
-      ns.statusAcc = 0;
+    if (tick) {
       nsUpdateStatus();
-      ns.discNdc = nsDiscAnchor();          // the anchor follows the side panel, which can collapse
       const prog = nsEl('ns-hyp-progress');
       if (prog && ns.hyp && ns.hyp.phase !== 'done') prog.textContent = nsHypProgressText();
     }
@@ -1199,9 +1344,7 @@ export const NeuronsMode = {
 
   onKey(e) {
     if (e.key === ' ' || e.key === 'Spacebar') {
-      ns.running = !ns.running;
-      const b = nsEl('ns-toggle');
-      if (b) b.textContent = ns.running ? 'Pause' : 'Resume';
+      nsSetRunning(!ns.running);
       return true;
     }
     return false;

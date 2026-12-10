@@ -20,7 +20,7 @@ export const NSIM_DEFAULTS = {
   sero: 0.5,      // serotonin: E/I set-point shift (0.5 = baseline)
   gaba: 1,        // GABA tone: inhibitory weight gain
   cortisol: 0,    // cortisol: noise + opposite-direction excitability on two labelled subgroups
-  speed: 2,       // UI speed multiplier (not used by nsimStep(); the UI decides how many ticks to run)
+  speed: 1,       // UI speed multiplier (not used by nsimStep(); the UI decides how many ticks to run)
   presetE: 'RS',
   presetI: 'FS',
   advanced: null, // {a,b,c,d} override for the excitatory population
@@ -36,7 +36,7 @@ export const NSIM_RANGES = {
   sero: { min: 0, max: 1, step: 0.01, def: 0.5 },
   gaba: { min: 0, max: 2, step: 0.01, def: 1 },
   cortisol: { min: 0, max: 1, step: 0.01, def: 0 },
-  speed: { min: 0.25, max: 8, step: 0.25, def: 2 },
+  speed: { min: 0.25, max: 8, step: 0.25, def: 1 },
   a: { min: 0.005, max: 0.2, step: 0.001, def: 0.02 },
   b: { min: 0.05, max: 0.35, step: 0.005, def: 0.2 },
   c: { min: -75, max: -45, step: 0.5, def: -65 },
