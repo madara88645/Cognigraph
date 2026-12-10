@@ -190,13 +190,12 @@ One primary action per screen, science words one click away, nothing important o
 - **Pacing**: selecting a pathway opens it **paused** on step 1 (`pwOpen(id)` is exported for the welcome card). "Next step ›" moves by hand; ▶ plays with each step held `plpHoldSeconds(words)` = max(6 s, words / 2.5). Scenario never auto-plays; "Play it on the brain" opens step 1 and waits for Next (`pwPlayExternal(p, {autoplay:false})`); "Watch it play by itself" on the last step uses the same reading-paced clock.
 - **Keys**: Escape closes only the topmost thing (mode menu → view menu → welcome card → drawer/popover); it no longer re-opens the side panel. The Ask button is hidden until an OpenRouter key is saved.
 - **Disclaimer** `#disclaimer` is always visible (centred in the gap between the panels; full width in Plasticity; hidden on phones in Plasticity only, where the bottom sheet covers it and carries its own "Simplified model" badge).
-- **Neurons guide** (simple-first step 11): four reader-paced cards over the dot disc (Step n of 4, ‹ Back / Next ›, ←/→; nothing advances by itself). The reader's place is `cg.neurons.level` (`1`..`4`, or `all` once they chose All controls, which offers "Start the guide again"); the Scenario hand-off lands in All controls without changing it. Bundled before `neurons-ui.js` (modes sort by name).
+- **Neurons guide** (simple-first step 11): four reader-paced cards over the dot disc (Step n of 4, ‹ Back / Next ›, ←/→; nothing advances by itself). The reader's place is `cg.neurons.level` (`1`..`4`, or `all` once they chose All controls, which offers "Start the guide again"); the Scenario hand-off lands in All controls without changing it. Bundled before `neurons-ui.js` (modes sort by name). `cg.neurons.hint.push` marks the one-time "More push, more flashes." line as seen.
+- **Motion**: `#app.reduced-motion` / `prefers-reduced-motion` turn off the micro-animations; a global `:focus-visible` ring is in 00-base.css.
 
 | File | Prefix | Role |
 |---|---|---|
-| `src/modes/neurons-guide.js` | `nsg` / `NSG_` | pure guide: card text per step (`nsgCard`), the stored place, step maths, group dim factors, raster row → cell (node-tested); `neurons-ui.js` renders and wires it |
-
-- **Motion**: `#app.reduced-motion` / `prefers-reduced-motion` turn off the micro-animations; a global `:focus-visible` ring is in 00-base.css.
+| `src/modes/neurons-guide.js` | `nsg` / `NSG_` | pure guide: card text per step (`nsgCard`), the stored place, step maths, group dim factors, raster row → cell, changed-settings check (node-tested); `neurons-ui.js` renders and wires it |
 
 ## Verification rules (both workers)
 - `python3 build.py && node --test 'tests/*.test.mjs'` must pass before you report.
