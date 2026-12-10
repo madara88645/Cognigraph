@@ -89,6 +89,6 @@ test('remembering is a no-op for modes outside the fold map (Plasticity, Quiz)',
 test('the fold map lists only modes whose card has a visible panel link, never Plasticity or Quiz', () => {
   const s = scope();
   const folded = JSON.parse(s.run('JSON.stringify(Object.keys(UI_PANEL_FOLD).sort())'));
-  assert.deepEqual(folded, ['atlas', 'scenario']);
+  assert.deepEqual(folded, ['atlas', 'neurons', 'scenario']);
   assert.ok(!folded.includes('plasticity') && !folded.includes('learn'));
 });

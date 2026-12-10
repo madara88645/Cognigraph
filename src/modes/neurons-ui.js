@@ -4,7 +4,7 @@
 import { NEURON_PRESETS, NEUROMOD_DEFS } from '../data/neuro.js';
 import { NEUROMOD_UI, neuroConfidenceBadge, registerHowTabs } from '../data/howitworks.js';
 import { createNetwork, nsimStep, nsimSanitize, resetNetwork, nsimBufferCap, nsimTrim, NSIM_DEFAULTS, NSIM_RANGES } from './neurons-core.js';
-import { explain, setSidePanel, showNeuronPlots, toast } from '../ui/panels.js';
+import { explain, setSidePanel, showNeuronPlots, toast, uiPanelHintHtml, uiNarrow } from '../ui/panels.js';
 import { askMount } from '../ui/ask.js';
 
 const NS_ACCENT = 0xf5b74a;
@@ -162,7 +162,6 @@ function nsRenderPanel() {
   const R = NSIM_RANGES;
   const body = setSidePanel(`
     <div class="panel-title">Neurons</div>
-    <div class="panel-sub">150 simple model cells, firing live. Move a slider and watch the dots.</div>
     <p class="note ns-disclaimer"><strong>A toy network, not a brain</strong>: nothing here thinks, feels or
       remembers.</p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
@@ -289,7 +288,8 @@ function nsExplainIntro() {
     html: `
       <p>150 simple model cells, wired at random: 120 excite the cells they connect to and 30 calm them down. Nothing
       is scripted. Each dot in the spikes plot is one cell firing once.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Open the sliders</button>
+      <button class="text-btn primary" type="button" data-open-panel>All controls</button>
+      ${uiPanelHintHtml('neurons')}
       ${nsMore('How to read the plots', `
         <p>The raster shows one dot per <span class="term" data-term="Action potential">spike</span>: rows are
         neurons, columns are time. Click a row to follow that neuron in the trace under "More plots", which
@@ -1057,6 +1057,7 @@ export function nsApplyModulators(profile) {
     badge: 'not a measurement',
     badgeClass: 'low',
     html: `
+      ${uiNarrow() ? '' : '<p class="muted">Showing all controls</p>'}
       <p>The six sliders now sit where the Scenario result put them.</p>
       ${nsFold('what moved', `<dl class="kv">${rows}</dl>`)}
       <div class="note">Nothing here knows what the scenario was. Moving knobs in a generic population does
