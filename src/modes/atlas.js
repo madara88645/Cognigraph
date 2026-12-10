@@ -2,7 +2,7 @@
 // No top-level side effects; all state lives on `app` or in module-level `let` slots that
 // are only written from enter()/exit().
 
-import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
+import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
 import { regionColor } from '../brain/geometry.js';
@@ -319,8 +319,27 @@ function atlasIntroCard(app) {
  */
 function atlasLesionLine(app) {
   const n = app && app.lesions ? app.lesions.size : 0;
-  if (!n) return '';
-  return `<p class="atlas-lesion-line">${n} switched off · <button class="link-btn atlas-lesion-all" type="button">Switch all back on</button></p>`;
+  // switching off is a mode the reader turned on (L or the panel toggle): it is named here with its
+  // undo, because the panel toggle that shows it may be folded away
+  const mode = atlasLesionMode
+    ? '<p class="atlas-lesion-line">Switching off is on: tap a part to see what breaks · <button class="link-btn atlas-lesion-mode-off" type="button">Turn it off</button></p>'
+    : '';
+  if (!n) return mode;
+  return mode + `<p class="atlas-lesion-line">${n} switched off · <button class="link-btn atlas-lesion-all" type="button">Switch all back on</button></p>`;
+}
+
+/** Redraw whichever card is showing, so a change of mode or count is on it at once. */
+function atlasRefreshCard(app) {
+  const r = app.selection && REGIONS.find((x) => x.id === app.selection);
+  if (!r) atlasIntroCard(app);
+  else if (app.lesions.has(r.id)) atlasLesionCard(r, app);
+  else atlasRegionCard(r, app);
+}
+
+/** True while the side panel (the list, the search box, the switch-off toggle) is out of sight. */
+function atlasPanelFolded() {
+  const p = document.getElementById('side-panel');
+  return !!(p && p.classList && p.classList.contains('collapsed'));
 }
 
 /** Switch every part back on (the card line and the panel bar share this), then redraw the card. */
@@ -396,6 +415,7 @@ function atlasSetLesionMode(on, app) {
   atlasLesionMode = !!on;
   atlasUpdateLesionChrome(app);
   toast(atlasLesionMode ? 'Switching off is on: click a region to see what breaks' : 'Switching off is off');
+  if (app && app.mode && app.mode.id === 'atlas') atlasRefreshCard(app);
 }
 
 /* ----------------------------------------------------------------- the mode */
@@ -437,6 +457,7 @@ export const AtlasMode = {
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
+      if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
       if (e.target.closest('.atlas-whole')) { e.preventDefault(); atlasWholeBrain(app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
@@ -495,6 +516,8 @@ export const AtlasMode = {
     if (e.key === 'l' || e.key === 'L') { atlasSetLesionMode(!atlasLesionMode, app); return true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!atlasVisible.length) return false;
+      // the cursor lives in the list: on desktop, show the list first (a key press is not a stored choice)
+      if (atlasPanelFolded() && !uiNarrow()) setPanelCollapsed(false);
       const step = e.key === 'ArrowDown' ? 1 : -1;
       if (atlasCursor < 0) atlasCursor = step > 0 ? 0 : atlasVisible.length - 1;
       else atlasCursor = (atlasCursor + step + atlasVisible.length) % atlasVisible.length;
@@ -503,7 +526,7 @@ export const AtlasMode = {
     }
     if (e.key === 'Enter') {
       const id = atlasVisible[atlasCursor];
-      if (!id) return false;
+      if (!id || atlasPanelFolded()) return false;   // never act on a list nobody can see
       if (atlasLesionMode) atlasToggleLesion(id, app); else atlasSelect(id, app);
       return true;
     }
