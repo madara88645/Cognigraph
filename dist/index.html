@@ -376,9 +376,10 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
 .brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }
-/* Phones: the view (eye) button sits at the top right, so the credit line stops short of it. */
+/* Phones: the credit line sits in the gap right under the top bar and stops short of the view
+   button at the top right. */
 @media (max-width: 760px) {
-  .brain-credit { right: 68px; max-width: calc(100vw - 86px); }
+  .brain-credit { top: calc(var(--topbar-h) + 9px); right: 62px; max-width: calc(100vw - 76px); font-size: 10px; }
   .brain-credit[open] { right: 12px; max-width: calc(100vw - 24px); z-index: 41; }
 }
 
@@ -15032,6 +15033,10 @@ function plasSetChromeClass() {
   appEl.classList.add('plas-on');
   appEl.classList.toggle('plas-story', plas.view !== 'start');
   if (plas.home) plas.home.hidden = plas.view === 'start';
+  // A story's links run inside the brain, so the outer layer stays see-through for the whole story
+  // instead of switching when the first page begins.
+  const sc = plas.app && plas.app.scene;
+  if (sc && sc.setCortexStyle) sc.setCortexStyle(plas.view !== 'start' ? 'glass' : 'auto');
 }
 
 function plasOnCardClick(e) {
@@ -15489,7 +15494,9 @@ function plasHighlight(pg) {
   if (!pg) return;
   const ids = new Set();
   for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { ids.add(l.from); ids.add(l.to); } }
-  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 0.3, PLAS_ACCENT);
+  // Full weight puts the page's regions in focus: the scene greys every other part, so the
+  // see-through brain shows only what this page is about.
+  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
 /** Ease the camera to frame the story's regions, a little above the story card. */
@@ -15924,6 +15931,7 @@ const PlasticityMode = {
     if (sc) {
       const v = plasEl('cortex-opacity');
       sc.setCortexOpacity(v && Number.isFinite(parseFloat(v.value)) ? parseFloat(v.value) : 1);
+      if (sc.setCortexStyle) sc.setCortexStyle('auto');
       sc.setIdleRotate(true);
       sc.clearHighlights();
       sc.clearLesions();

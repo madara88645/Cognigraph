@@ -27,9 +27,10 @@
   border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
 .brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }
-/* Phones: the view (eye) button sits at the top right, so the credit line stops short of it. */
+/* Phones: the credit line sits in the gap right under the top bar and stops short of the view
+   button at the top right. */
 @media (max-width: 760px) {
-  .brain-credit { right: 68px; max-width: calc(100vw - 86px); }
+  .brain-credit { top: calc(var(--topbar-h) + 9px); right: 62px; max-width: calc(100vw - 76px); font-size: 10px; }
   .brain-credit[open] { right: 12px; max-width: calc(100vw - 24px); z-index: 41; }
 }
 

@@ -268,6 +268,10 @@ function plasSetChromeClass() {
   appEl.classList.add('plas-on');
   appEl.classList.toggle('plas-story', plas.view !== 'start');
   if (plas.home) plas.home.hidden = plas.view === 'start';
+  // A story's links run inside the brain, so the outer layer stays see-through for the whole story
+  // instead of switching when the first page begins.
+  const sc = plas.app && plas.app.scene;
+  if (sc && sc.setCortexStyle) sc.setCortexStyle(plas.view !== 'start' ? 'glass' : 'auto');
 }
 
 function plasOnCardClick(e) {
@@ -725,7 +729,9 @@ function plasHighlight(pg) {
   if (!pg) return;
   const ids = new Set();
   for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { ids.add(l.from); ids.add(l.to); } }
-  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 0.3, PLAS_ACCENT);
+  // Full weight puts the page's regions in focus: the scene greys every other part, so the
+  // see-through brain shows only what this page is about.
+  for (const id of ids) if (!plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
 }
 
 /** Ease the camera to frame the story's regions, a little above the story card. */
@@ -1160,6 +1166,7 @@ export const PlasticityMode = {
     if (sc) {
       const v = plasEl('cortex-opacity');
       sc.setCortexOpacity(v && Number.isFinite(parseFloat(v.value)) ? parseFloat(v.value) : 1);
+      if (sc.setCortexStyle) sc.setCortexStyle('auto');
       sc.setIdleRotate(true);
       sc.clearHighlights();
       sc.clearLesions();
