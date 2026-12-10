@@ -106,7 +106,7 @@ export const I18N_TR_ATLAS = {
   'The outer layer is see-through so you can look inside.': 'Dış katman saydam, böylece içine bakabilirsin.',
   'Where': 'Nerede',
   'If it stops': 'Çalışmazsa',
-  'Science words': 'Bilimsel terimler',
+  'Science words': 'Bilim dili',
   'atlas tab|How we know': 'Nereden biliyoruz',
   'Works with': 'Birlikte çalıştığı bölgeler',
   'If damaged': 'Hasar görürse',
