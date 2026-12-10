@@ -141,7 +141,10 @@ test('How we know always exists and carries the honesty line; empty pages are le
     for (const id of p.ids) assert.ok(p.text[id].length > 0, `${r.id}: empty ${id}`);
   }
   assert.match(pages(s, 'v1', '{ keyed: true }').text.know, /Ask AI about this/);
-  assert.match(pages(s, 'broca', '{ lesioned: true }').text.stops, /Switch back on/);
+  // switched off: the head carries the sentence, the honest line and "Switch back on"; the page only goes on
+  const off = pages(s, 'broca', '{ lesioned: true }').text.stops;
+  assert.match(off, /^Damage crosses region boundaries/);
+  assert.doesNotMatch(off, /Switch|Real injuries are never this clean/);
   assert.match(pages(s, 'broca').text.stops, /Switch it off and see.*Real injuries are never this clean\./);
   assert.match(pages(s, 'hippocampus', '{ view: { glass: 1 } }').text.where, /The outer layer is see-through/);
 });
@@ -183,11 +186,18 @@ test('a switched-off part has the same shape: name, what breaks, one honest line
   assert.equal(s.document.getElementById('explain-badge').textContent, 'Switched off');
   assert.equal(text(c.body), `${text(r.lesion_plain)} Real injuries are never this clean. Switch back on Tell me more 1 switched off · Switch all back on`);
   assert.doesNotMatch(c.body, /Click it again|details class="more"/);
-  // "Tell me more" from here opens on If it stops, and How we know carries the long injury note
-  const know = s.run('atlasSections(REGIONS.find((x) => x.id === "broca"), { lesioned: true })').find((x) => x.id === 'know');
-  assert.match(text(know.html), /A real injury \(a lesion\) is never this clean\./);
+  // "Tell me more" from here opens on If it stops, and nothing on the open card is said twice
   s.run('atlasOpen = false; atlasTab = null; atlasToggleMore(__app)');
   assert.equal(s.run('atlasTab'), 'stops');
+  for (const r2 of s.run('REGIONS')) {
+    const head = s.card(r2.id, `__app.lesions.add(${JSON.stringify(r2.id)}); atlasOpen = true`).body;
+    const list = s.run(`atlasSections(REGIONS.find((x) => x.id === ${JSON.stringify(r2.id)}), { lesioned: true })`);
+    const all = text(head) + ' ' + list.map((p) => text(p.html)).join(' ');
+    for (const line of [text(r2.lesion_plain || ''), 'Switch back on', 'Real injuries are never this clean.'].filter(Boolean)) {
+      assert.equal(all.split(line).length - 1, 1, `${r2.id}: "${line.slice(0, 30)}" said more than once`);
+    }
+  }
+  s.run('atlasOpen = false');
 });
 
 test('list rows: one everyday name, the textbook name for screen readers, a grey hit line only for a science-name match', () => {

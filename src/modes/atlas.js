@@ -287,10 +287,15 @@ export function atlasSections(r, ctx = {}) {
     `<p class="atlas-view"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
     atlasWorksWith(r),
   ].join('') });
-  if (r.lesion_plain) {
+  if (r.lesion_plain && ctx.lesioned) {
+    // switched off, the card's head already says what breaks, says the honest line and has "Switch back on":
+    // this page only goes on from there, so nothing on the open card is said twice
+    out.push({ id: 'stops', label: i18nT('If it stops'), html:
+      `<p>${i18nT('Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".')}</p>` });
+  } else if (r.lesion_plain) {
     out.push({ id: 'stops', label: i18nT('If it stops'), html: [
       `<p>${atlasEsc(r.lesion_plain)}</p>`,
-      `<p class="atlas-tab-act"><button class="text-btn atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${ctx.lesioned ? i18nT('Switch back on') : i18nT('Switch it off and see')}</button></p>`,
+      `<p class="atlas-tab-act"><button class="text-btn atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${i18nT('Switch it off and see')}</button></p>`,
       `<p class="muted">${i18nT('Real injuries are never this clean.')}</p>`,
     ].join('') });
   }
@@ -308,7 +313,6 @@ export function atlasSections(r, ctx = {}) {
     r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     `<p class="muted">${i18nT('Simplified: real jobs are shared across many parts, and the coloured borders are approximate.')}</p>`,
     atlasDrawingNote(r, ctx.anatomy),
-    ctx.lesioned ? `<p class="muted">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</p>` : '',
     `<p class="atlas-tab-act"><button class="link-btn atlas-about" type="button">${i18nT('About this model')}</button>`
       + (ctx.keyed ? `<button class="text-btn atlas-ask" type="button">${i18nT('Ask AI about this')}</button>` : '') + '</p>',
   ].join('') });

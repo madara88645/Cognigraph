@@ -1921,8 +1921,6 @@ const I18N_TR_ATLAS = {
   // ---- the region card
   'Location': 'Konum',
   'No lesion description available.': 'Hasar için bir açıklama yok.',
-  'A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".':
-    'Gerçek bir yaralanma (lezyon) hiçbir zaman bu kadar temiz olmaz. Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
   'Drawing note: {note}': 'Çizim notu: {note}',
   'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).':
     'Atlasta V4’ün kendine ait bir sınırı yok; bu yüzden yaklaşık bir alan olarak gösteriliyor (beynin arkasındaki fusiform girusun tamamı).',
@@ -2012,6 +2010,8 @@ const I18N_TR_ATLAS = {
   'Switch back on': 'Yeniden aç',
   'Switched off': 'Kapalı',
   'Real injuries are never this clean.': 'Gerçek yaralanmalar hiçbir zaman bu kadar temiz olmaz.',
+  'Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".':
+    'Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bu yüzden bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
   'Simplified: real jobs are shared across many parts, and the coloured borders are approximate.':
     'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır, renkli sınırlar da yaklaşıktır.',
   'About this model': 'Bu model hakkında',
@@ -14521,10 +14521,15 @@ function atlasSections(r, ctx = {}) {
     `<p class="atlas-view"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
     atlasWorksWith(r),
   ].join('') });
-  if (r.lesion_plain) {
+  if (r.lesion_plain && ctx.lesioned) {
+    // switched off, the card's head already says what breaks, says the honest line and has "Switch back on":
+    // this page only goes on from there, so nothing on the open card is said twice
+    out.push({ id: 'stops', label: i18nT('If it stops'), html:
+      `<p>${i18nT('Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. So read this as "what tends to break", not "what will happen".')}</p>` });
+  } else if (r.lesion_plain) {
     out.push({ id: 'stops', label: i18nT('If it stops'), html: [
       `<p>${atlasEsc(r.lesion_plain)}</p>`,
-      `<p class="atlas-tab-act"><button class="text-btn atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${ctx.lesioned ? i18nT('Switch back on') : i18nT('Switch it off and see')}</button></p>`,
+      `<p class="atlas-tab-act"><button class="text-btn atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${i18nT('Switch it off and see')}</button></p>`,
       `<p class="muted">${i18nT('Real injuries are never this clean.')}</p>`,
     ].join('') });
   }
@@ -14542,7 +14547,6 @@ function atlasSections(r, ctx = {}) {
     r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     `<p class="muted">${i18nT('Simplified: real jobs are shared across many parts, and the coloured borders are approximate.')}</p>`,
     atlasDrawingNote(r, ctx.anatomy),
-    ctx.lesioned ? `<p class="muted">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</p>` : '',
     `<p class="atlas-tab-act"><button class="link-btn atlas-about" type="button">${i18nT('About this model')}</button>`
       + (ctx.keyed ? `<button class="text-btn atlas-ask" type="button">${i18nT('Ask AI about this')}</button>` : '') + '</p>',
   ].join('') });
