@@ -1042,7 +1042,7 @@ export function plvCloseupStart(opts) {
   plv.cu = {
     t: 0, step: 0, opts, anchor, camPos, camTo, aimTo, dir,
     pose: { pos: cam.position.clone(), target: sc.controls ? sc.controls.target.clone() : new T.Vector3() },
-    cortex0: cortexEl ? parseFloat(cortexEl.value) || 0.63 : 0.63,
+    cortex0: cortexEl && Number.isFinite(parseFloat(cortexEl.value)) ? parseFloat(cortexEl.value) : 1,
     flown: false, back: false, spikes: PLV_CU.spikes.map(() => false), post: false, done: false, open: 0,
     reduced: plv.reduced, faded: false,
   };

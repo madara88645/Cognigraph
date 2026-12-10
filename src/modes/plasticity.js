@@ -1159,7 +1159,7 @@ export const PlasticityMode = {
     const sc = app && app.scene;
     if (sc) {
       const v = plasEl('cortex-opacity');
-      sc.setCortexOpacity(v ? parseFloat(v.value) || 0.63 : 0.63);
+      sc.setCortexOpacity(v && Number.isFinite(parseFloat(v.value)) ? parseFloat(v.value) : 1);
       sc.setIdleRotate(true);
       sc.clearHighlights();
       sc.clearLesions();

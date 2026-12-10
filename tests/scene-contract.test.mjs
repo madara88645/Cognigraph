@@ -108,6 +108,26 @@ test('scene.js implements the whole Scene API from CONTRACTS.md', () => {
   assert.ok(/setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, (maxDpr|high \? maxDpr)/.test(src), 'DPR must be capped');
 });
 
+test('review fixes stay in: fixed centroid side, sharp DPR, clean patch x-ray, visible credit', () => {
+  const scn = read('src/brain/scene.js');
+  // centroid() with no side must not depend on the camera: Plasticity caches link endpoints.
+  const fn = scn.slice(scn.indexOf('function brainCentroid'), scn.indexOf('function brainCentroid') + 900);
+  assert.ok(/side === 'near'/.test(fn), "centroid needs the explicit 'near' side");
+  assert.ok(/if \(side !== 'mid' && side !== 'both'\) return sides\.left\.clone\(\)/.test(fn),
+    'centroid with no side must resolve to the fixed left side');
+  // Retina: the high tier renders at up to 2x, not 1.5x upscaled by the browser.
+  const dpr = +(scn.match(/const maxDpr = ([0-9.]+)/) || [])[1];
+  assert.ok(dpr >= 2, `high-tier DPR cap is ${dpr}; below 2 a Retina canvas is upscaled (blurry)`);
+  // The patch x-ray: hidden patches only, no self z-fighting, one layer per pixel.
+  assert.ok(/vXr < 0\.5/.test(scn), 'patch x-ray must be limited to hidden (medial/ventral) patches');
+  assert.ok(/polygonOffset: true/.test(scn) && /stencilFunc: THREE\.NotEqualStencilFunc/.test(scn),
+    'patch x-ray needs its depth bias and its one-layer stencil');
+  assert.ok(/stencil: true/.test(scn) && /stencilBuffer: true/.test(scn), 'the canvas and the bloom target need a stencil buffer');
+  // The CC BY / Allen citation credit lives over the canvas (every mode, every width) and follows the anatomy.
+  assert.ok(/Allen Human Reference Atlas/.test(scn) && /CC BY 4\.0/.test(scn) && /MASSP 2\.0/.test(scn), 'atlas credit text missing');
+  assert.ok(/brainMountCredit\(host, anatomy\)/.test(scn), 'the credit must be mounted from createScene with the actual anatomy');
+});
+
 test('deep structures are lit, not self-lit, at rest — and still pop when selected', () => {
   const s = loadBrainScope();
   const geo = read('src/brain/geometry.js');
@@ -116,9 +136,17 @@ test('deep structures are lit, not self-lit, at rest — and still pop when sele
   // cortex and the brain read as glowing beads in jelly.
   const rest = +(geo.match(/STRUCTURE_REST_EMISSIVE\s*=\s*([0-9.]+)/) || [])[1];
   assert.ok(rest > 0 && rest <= 0.06, `resting emissive intensity is ${rest}, expected <= 0.06`);
+  // Stage 1 (crisp render): a selected structure is made unmistakable by its COLOUR, a crisp
+  // outline hull and an x-ray silhouette through whatever covers it — not by glowing. Under
+  // tone mapping + bloom a 1.85 emissive ramp blew the selection out into a featureless blob,
+  // so the ramp is now a modest lift on top of the colour change.
   const gain = +(scn.match(/BRAIN_EMISSIVE_GAIN\s*=\s*([0-9.]+)/) || [])[1];
-  assert.ok(gain >= 1.5, `selection ramp is only ${gain} — a selected structure has to be unmistakable`);
+  assert.ok(gain >= 0.3 && gain <= 1.0, `selection emissive ramp ${gain}: below 0.3 it does not lift, above 1.0 it blooms out`);
   assert.ok(/BRAIN_EMISSIVE_REST \+ BRAIN_EMISSIVE_GAIN \* w/.test(scn), 'the ramp is not wired to the highlight weight');
+  assert.ok(/mat\.color\.lerp\(hl\.color, 0\.[4-9][0-9]* \* Math\.min\(1, w\)\)/.test(scn),
+    'a selected structure must take on the highlight colour');
+  assert.ok(/function brainHullMaterial/.test(scn) && /function brainXrayMaterial/.test(scn),
+    'a selected deep structure needs its outline hull and its x-ray silhouette');
 });
 
 test('the cortex surface is a few large folds, not noise', () => {
@@ -127,10 +155,16 @@ test('the cortex surface is a few large folds, not noise', () => {
   // The crumpled look has one cause every time: displacement whose wavelength is close to
   // the vertex spacing. These four numbers are the guard rails against re-introducing it.
   assert.ok(s.BRAIN.foldOctaves <= 2, `${s.BRAIN.foldOctaves} octaves puts detail at the vertex spacing`);
-  assert.ok(s.BRAIN.foldFreq <= 2.0, `fold frequency ${s.BRAIN.foldFreq} is too high for readable gyri`);
+  // Stage 1 raised this from <= 2.0: at 1.55 the brain read as a smooth blob (the "blurry"
+  // complaint). 2.3 still keeps a groove ~10 vertex spacings apart at detail 48.
+  assert.ok(s.BRAIN.foldFreq <= 2.6, `fold frequency ${s.BRAIN.foldFreq} is too high for readable gyri`);
   assert.equal(s.BRAIN.fineAmp, undefined, 'the fine high-frequency octave is back');
   const depthPct = 100 * s.BRAIN.sulcusDepth / s.BRAIN.meanRadius;
-  assert.ok(depthPct >= 2.0 && depthPct <= 3.5, `sulcus depth is ${depthPct.toFixed(1)}% of the radius`);
+  // Stage 1: the cortex is now an OPAQUE lit surface, so relief has to come from real geometry
+  // (and the shading baked from it), not from painting grooves dark through a translucent shell.
+  assert.ok(depthPct >= 4.0 && depthPct <= 6.5, `sulcus depth is ${depthPct.toFixed(1)}% of the radius`);
+  assert.ok(/function brainBakeCurvature/.test(geo) && /brainBakeCurvature\(geo\)/.test(geo),
+    'the fold shading must be baked from the final mesh (depth + curvature attributes)');
   assert.ok(s.BRAIN.sylvianDepth > s.BRAIN.sulcusDepth && s.BRAIN.centralDepth > s.BRAIN.sulcusDepth,
     'the two named fissures must be deeper than the anonymous folds');
   // domain warp, and the relaxation pass that removes the icosahedron's own faceting
@@ -184,18 +218,26 @@ test('the default camera is a left-lateral three-quarter, and resetView returns 
   const right = [-fwd[2] / rLen, 0, fwd[0] / rLen];
   const pan = tgt[0] * right[0] + tgt[2] * right[2];
   assert.ok(pan > 0.03, `the rig is panned by ${pan.toFixed(3)}: the brain will drift under the Explain card`);
-  // resetView must fly to the SAME constants, not to a second hard-coded pose
+  // resetView must fly to the SAME constants, not to a second hard-coded pose. Since Stage 1 it
+  // goes through brainHomePose(aspect), which returns those constants unchanged on a desktop
+  // aspect and only widens / re-centres the framing on narrow (portrait) screens.
   const reset = src.slice(src.indexOf('resetView()'), src.indexOf('resetView()') + 400);
-  assert.ok(/BRAIN_HOME_POS\[0\]/.test(reset) && /BRAIN_HOME_TARGET\[0\]/.test(reset), 'resetView does not use the home constants');
+  assert.ok(/brainHomePose\(camera\.aspect\)/.test(reset), 'resetView does not use the home pose');
+  const home = src.slice(src.indexOf('function brainHomePose'), src.indexOf('function brainFitScale'));
+  assert.ok(/BRAIN_HOME_POS\[0\]/.test(home) && /BRAIN_HOME_TARGET\[0\]/.test(home), 'brainHomePose does not start from the home constants');
+  assert.ok(/if \(!\(aspect < 1\.15\)\) return \{ pos, target \};/.test(home), 'a desktop aspect must get the home constants untouched');
 });
 
-test('the cortex is the primary object: cool, semi-matte, front faces, one blended skin', () => {
+test('the cortex is the primary object: cool, matte, front faces, opaque by default with a glass view', () => {
   const geo = read('src/brain/geometry.js');
   const body = read('src/body.html');
   const sceneDefault = +(read('src/brain/scene.js').match(/setCortexOpacity\(([0-9.]+)\)/) || [])[1];
   const sliderDefault = +(body.match(/id="cortex-opacity"[^>]*value="([0-9.]+)"/) || [])[1];
   assert.equal(sceneDefault, sliderDefault, 'scene default and the #cortex-opacity slider disagree');
-  assert.equal(sceneDefault, 0.63, `a ${sceneDefault} shell is not the agreed default`);
+  // Stage 1: the default is an OPAQUE surface (1). The 0.63 translucent shell was the main
+  // reason the brain read as blurry: every fold was blended with whatever sat behind it.
+  // See-through is now the glass style (setCortexStyle / auto when a deep structure is in play).
+  assert.equal(sceneDefault, 1, `a ${sceneDefault} shell is not the agreed default`);
   const mat = geo.slice(geo.indexOf('const cortexMaterial'), geo.indexOf('const hemispheres'));
   const rough = +(mat.match(/roughness:\s*([0-9.]+)/) || [])[1];
   assert.ok(rough >= 0.45 && rough <= 0.65, `cortex roughness ${rough}: too glossy hides the gyri, too matte kills the sheen`);
@@ -206,8 +248,13 @@ test('the cortex is the primary object: cool, semi-matte, front faces, one blend
   assert.ok(b > r, `cortex colour #${hex.toString(16)} is warm (r ${r} >= b ${b})`);
   assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 60, 'the cortex must stay desaturated');
   assert.ok(/side: THREE\.FrontSide/.test(mat), 'the shell must render front faces only');
-  assert.ok(/depthWrite: false/.test(mat), 'a translucent shell that writes depth hides the structures behind it');
-  assert.ok(/forceSinglePass: true/.test(mat), 'the shell must be a single blended skin');
+  assert.ok(/transparent: false/.test(mat) && /depthWrite: true/.test(mat), 'the resting cortex must be an opaque, depth-writing surface');
+  assert.ok(/forceSinglePass: true/.test(mat), 'the glass shell must be a single blended skin');
+  const scn = read('src/brain/scene.js');
+  assert.ok(/setCortexStyle\(style\)/.test(scn), 'scene.setCortexStyle is missing from the API');
+  // in glass the shell stops writing depth, and a depth-only prepass keeps it to ONE layer
+  assert.ok(/m\.depthWrite = !transparent;/.test(scn), 'glass must stop writing depth');
+  assert.ok(/colorWrite: false/.test(scn), 'no depth prepass for the glass shell');
   assert.ok(!/transmission:\s*[1-9.]/.test(mat), 'no transmission: it costs a second scene render and looks like glass');
 });
 
@@ -261,7 +308,8 @@ test('the view drifts when it is left alone and stops the moment you touch it', 
     assert.ok(new RegExp(`addEventListener\\('${ev}'[^\n]*brainNoteInteraction`).test(src),
       `${ev} does not stop the idle drift`);
   }
-  assert.ok(/controls\.addEventListener\('start', \(\) => \{ fly = null; brainNoteInteraction\(\); \}\)/.test(src),
+  // (Stage 1 added `atHome = false;` to the same handler, for the portrait re-fit on resize)
+  assert.ok(/controls\.addEventListener\('start', \(\) => \{ fly = null; brainNoteInteraction\(\);[^}]*\}\)/.test(src),
     'an orbit drag does not stop the idle drift');
   assert.ok(/if \(idleRotate && !fly && !pulses\.length/.test(src),
     'the drift must be suspended while a flight or a pulse is running');
@@ -276,8 +324,12 @@ test('the selected region breathes, and only the selected one', () => {
   assert.ok(/uniforms\.uHiPulse\.value = pulsePhase/.test(src), 'the cortex pulse uniform is never driven');
   assert.ok(/smoothstep\(0\.55, 1\.0, bHi\)/.test(src),
     'the pulse must be gated on the highlight weight so a HOVERED patch does not flicker');
-  assert.ok(/float bHi = vHi \* vTint\.a;/.test(src),
-    'the selection glow must be feathered like the resting tint, or it reads as a jagged sticker');
+  // Stage 1: the patch is now cut at a fixed level of the feathered tint field with a
+  // screen-space (fwidth) ramp — one pixel of anti-aliasing, so the fill has a crisp edge
+  // instead of the old soft halo — and a thin light outline is drawn along that cut.
+  assert.ok(/float bFill = clamp\(bD \+ 0\.5, 0\.0, 1\.0\);/.test(src) && /fwidth\(vTint\.a\)/.test(src),
+    'the selection fill must be cut with a screen-space anti-aliased edge');
+  assert.ok(/float bHi = bW \* bFill;/.test(src), 'the selection weight is not gated by the patch fill');
   assert.ok(/pulsePhase \* brainStep01\(0\.55, 1\.0, w\)/.test(src), 'deep structures do not share the breath');
 });
 
@@ -285,19 +337,23 @@ test('quality Low keeps the vignette, the baked shade and the depth cue — it o
   const src = read('src/brain/scene.js');
   const q = src.slice(src.indexOf('function brainApplyQuality'), src.indexOf('/* ------'
     , src.indexOf('function brainApplyQuality')));
-  assert.ok(/bloomOn = !!high/.test(q) && /setPixelRatio/.test(q) && /clearcoat/.test(q),
-    'brainApplyQuality should still gate bloom, pixel density and the clearcoat sheen');
+  // Stage 1: three tiers (high / reduced / low) instead of a boolean, and no clearcoat any more
+  // (the cortex is a matte MeshStandardMaterial lit by an environment map).
+  assert.ok(/bloomOn = tier === 'high'/.test(q) && /setPixelRatio/.test(q),
+    'brainApplyQuality should still gate bloom and pixel density');
   for (const forbidden of ['background', 'groundGlow', 'uSulcusAO', 'BRAIN_DEPTH_CUE', 'idleRotate']) {
     assert.ok(!q.includes(forbidden), `quality Low must not turn off ${forbidden}`);
   }
 });
 
-test('the sulcal shade is what makes the folds readable through a translucent shell', () => {
+test('the baked sulcal shade makes the folds readable, solid or glass', () => {
   const src = read('src/brain/scene.js');
-  const ao = +(src.match(/uSulcusAO = \{ value: ([0-9.]+) \}/) || [])[1];
-  assert.ok(ao >= 0.85, `groove darkening is only ${ao}: the folds go back to being a haze`);
-  // crowns lifted as well as floors dropped, and a contrast curve on the relaxed attribute
-  assert.ok(/float bSul = smoothstep\([0-9.]+, [0-9.]+, vSul\);/.test(src), 'the sulcus attribute has no contrast curve');
+  // Stage 1: the cortex is opaque and lit, so the real geometry already shades the folds;
+  // the baked shade only has to deepen it (0.85+ crushed the opaque grooves to black).
+  const ao = +(src.match(/uSulcusAO: \{ value: ([0-9.]+) \}/) || [])[1];
+  assert.ok(ao >= 0.5 && ao <= 0.85, `groove darkening ${ao}: below 0.5 the folds go flat, above 0.85 they go black`);
+  // crowns lifted as well as floors dropped, from the depth baked off the final mesh
+  assert.ok(/float bSul = 1\.0 - smoothstep\([0-9.]+, [0-9.]+, vDep\);/.test(src), 'the baked sulcal depth has no contrast curve');
   const lift = +(src.match(/float bAo = mix\(([0-9.]+), 1\.0 - uSulcusAO/) || [])[1];
   assert.ok(lift > 1.0 && lift < 1.15, `crown lift ${lift}: above ~1.15 the gyri clip into bright worms`);
   // a warm crown against a cool groove floor: the tone ramp is what reads as relief
@@ -305,9 +361,9 @@ test('the sulcal shade is what makes the folds readable through a translucent sh
   assert.ok(tone, 'no crown-to-groove tone ramp');
   assert.ok(+tone[1] > +tone[2], 'crowns must be the WARM end of the ramp (r > b)');
   assert.ok(+tone[4] > +tone[3], 'groove floors must be the COOL end of the ramp (b > r)');
-  // grooves are painted more solidly, not made thinner: see the comment in scene.js
-  assert.ok(/diffuseColor\.a = clamp\(diffuseColor\.a \* \(1\.0 \+ 0\.[0-9]+ \* bSul\)/.test(src),
-    'grooves must be MORE opaque than crowns, otherwise the fold pattern reads as haze');
+  // in the glass view grooves are painted more solidly than crowns, or the folds read as haze
+  assert.ok(/float gA = [0-9.]+ \+ [0-9.]+ \* gF \+ 0\.[0-9]+ \* bSul;/.test(src),
+    'glass grooves must be MORE opaque than crowns, otherwise the fold pattern reads as haze');
 });
 
 test('a lost WebGL context rebuilds the post-processing chain instead of reusing it', () => {

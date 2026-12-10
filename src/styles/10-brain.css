@@ -13,3 +13,27 @@
 /* the cortex slider is the main way to see through the shell: give it room to read */
 #view-controls label span { letter-spacing: 0.02em; }
 #view-controls input[type=range] { width: 96px; }
+
+/* Atlas data credit (CC BY 4.0), created by brain/scene.js over the canvas. It sits in the gap
+   between the top bar and the panels so it is visible in every mode and at every width; it
+   opens to the full citation. */
+.brain-credit { position: absolute; top: calc(var(--topbar-h) + 13px); right: 18px; z-index: 16; max-width: min(460px, calc(100vw - 36px));
+  font-size: 10.5px; line-height: 1.25; color: var(--ink-3); text-align: right; }
+.brain-credit summary { cursor: pointer; list-style: none; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brain-credit summary::-webkit-details-marker { display: none; }
+.brain-credit summary::after { content: " ⓘ"; }
+.brain-credit summary:hover, .brain-credit[open] summary { opacity: 1; color: var(--ink-2, var(--ink)); }
+.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 10px; background: rgba(8, 9, 13, 0.94);
+  border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
+.brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }
+/* Phones: the view (eye) button sits at the top right, so the credit line stops short of it. */
+@media (max-width: 760px) {
+  .brain-credit { right: 68px; max-width: calc(100vw - 86px); }
+  .brain-credit[open] { right: 12px; max-width: calc(100vw - 24px); z-index: 41; }
+}
+
+/* shown only if the brain mesh takes more than a moment to arrive (the UI starts after it) */
+.brain-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; color: var(--ink-3);
+  font-size: 13px; letter-spacing: 0.02em; animation: brain-loading-pulse 1.4s ease-in-out infinite; }
+@keyframes brain-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }

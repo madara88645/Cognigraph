@@ -20,7 +20,7 @@ jobs:
         run: node --test 'tests/*.test.mjs'
       - name: Committed dist must match the build
         run: |
-          if ! git diff --exit-code -- dist/index.html; then
-            echo "dist/index.html is stale. Run python3 build.py and commit the result."
+          if ! git diff --exit-code -- dist/index.html dist/brain-mesh.js; then
+            echo "dist/ is stale. Run python3 build.py and commit the result."
             exit 1
           fi

@@ -15,6 +15,9 @@ The deliverable is ONE file: `dist/index.html`, produced by `python3 build.py` f
   `three/addons/...` — those imports are hoisted and de-duplicated.
 - CDN allowlist (Artifact sandbox CSP): scripts only from `cdn.jsdelivr.net/npm/` (three@0.170.0 core+addons, already in the importmap)
   and `cdnjs.cloudflare.com`; fonts from Google Fonts. **No other hosts, no external images/GLB/JSON/fetch.** Inline everything else.
+  **One exception:** the anatomical brain mesh, `dist/brain-mesh.js`. It is a same-origin sibling script that `build.py` writes
+  from `src/assets/brain-mesh.bin`, and it is loaded with a `<script>` element so it also works from `file://`.
+  Where it is missing or blocked (for example, inside an Artifact host), the app uses the procedural brain. See "Anatomical brain" below.
 - `dist/index.html` is body-only (no doctype/html/head/body) because the Artifact host wraps it. It still opens from `file://`.
 
 ## File ownership (hard rule — edit only your files; ask the orchestrator for skeleton changes)
@@ -33,22 +36,62 @@ CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .
 ```
 scene.THREE, scene.renderer, scene.camera, scene.scene, scene.controls   // escape hatches
 scene.regionIds: string[]                       // every REGIONS id present in 3D (must be all 28)
-scene.centroid(id) -> THREE.Vector3             // world-space centre (paired structures: midpoint or dominant side)
+scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'left'|'right'|'both'|'near' for paired regions
+                                                // (default: 'left', fixed and camera-independent, so it can be cached;
+                                                //  'near' = the side nearer the camera at the moment of the call)
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
 scene.flyTo(id | Vector3, {distance, duration}) // eased camera move; never snaps
 scene.resetView()
-scene.setCortexOpacity(0..1)                    // cortex shell; subcortical stays opaque
-scene.setQuality('auto'|'high'|'low')           // bloom / transmission gating, DPR cap ≤ 1.5
+scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass
+                                                // shell (fully glass at 0.4), below 0.4 the glass itself fades out
+scene.setCortexStyle('auto'|'surface'|'glass')  // 'auto' (default): glass while a deep structure is highlighted,
+                                                // lesioned or pulsed (held 1.2 s after), surface otherwise
+scene.glass -> 0..1 ; scene.cortexStyle         // read-only: current glass amount / requested style
+scene.setQuality('auto'|'high'|'low')           // high: bloom + DPR ≤ 1.5; auto falls back to 'reduced' (no bloom,
+                                                // DPR ≤ 1.25) on slow frames; low: DPR 1. scene.qualityTier reads it
 scene.onPick(cb(id|null, {x,y}))                // click (not drag). id is a REGIONS id or null
 scene.onHover(cb(id|null, {x,y}))               // pointermove; cheap (throttled raycast ok)
 scene.pulse(fromId, toId, {color, duration}) -> Promise   // one traveling particle along a curve between centroids
 scene.addOverlay(obj3d) / scene.removeOverlay(obj3d)      // modes may add custom objects (Neurons uses this)
 scene.setIdleRotate(on)                          // slow camera drift when idle (default on); Pathways turns it off while playing
 scene.update(dt) ; scene.render()               // called every frame by main.js
+scene.anatomy -> 'atlas'|'procedural'           // read-only: which brain geometry is on screen
 ```
 Cortical regions are patches on the hemisphere mesh (per-vertex regionId), not separate meshes; picking must still resolve to a REGIONS id. Regions that are not in the parcellation resolve to `null` (hover shows nothing).
+
+## Anatomical brain (Stage 2)
+
+**What is built.** `createScene` first tries the atlas-derived mesh:
+- the file is `dist/brain-mesh.js`, which sets `window.CG_BRAIN_MESH` to the base64 of `src/assets/brain-mesh.bin`;
+- `build.py` writes it deterministically;
+- `tools/bake_brain.py` bakes it offline from the Allen Human Reference Atlas 3D 2020 and MASSP 2.0, both CC BY 4.0. See `ASSETS-LICENSE.md` and `tools/README.md`.
+
+**When it falls back.** It uses the procedural `buildBrain()` when any of these is true:
+- the asset is missing, malformed or times out (12 s; `build.py` also writes a `<link rel="preload">` so the download starts in parallel with three.js, and the scene shows a "Loading the brain model…" note while it waits);
+- WebGL has no 32-bit indices;
+- the URL has `?brain=procedural` (`proc` and `fallback` also work);
+- `createScene(canvas, {anatomy:'procedural'})` is called.
+
+The fallback is silent from our code: at most one `console.warn`, never a `console.error`. One exception cannot be avoided from JS: where `brain-mesh.js` is absent (an Artifact host that only receives `index.html`, a partial deploy), the browser itself logs the failed request (404) for the preload and the script element. `?brain=procedural` with the file present costs one unused-preload warning.
+
+**What stays the same.** Both brains return the same descriptor, so the Scene API above, the 28 region ids, picking and highlighting are identical.
+- The atlas cortex is ONE baked left hemisphere. The right hemisphere is drawn as its mirror image (`scale.x = -1`).
+- Broca and Wernicke are left-only.
+- Paired deep structures are mirrored as `<id>-r`.
+
+| File | Prefix | Role |
+|---|---|---|
+| `src/brain/meshcodec.js` | `bmc` / `BMC_` | pure decoder for the `CGBM` container, plus pure loader helpers (node-tested) |
+| `src/brain/anatomy.js` | `bana` / `BANA_` | three.js: script loading, geometry, `brainLoadAnatomy()` / `brainBuildAnatomy()` |
+| `src/assets/brain-mesh.bin` | — | the baked binary (not JS; only `build.py` reads it) |
+
+**Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, under the top bar on the right, in every mode and at every width; it opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
+
+**Other scene additions.** `scene.setRegionTint(0..1 | 'atlas' | 'quiet')` sets how strongly the 13 cortical patches are coloured at rest (`main.js` asks for 'atlas' in the Atlas and 'quiet' elsewhere). `scene.creditElement` is the credit node. Cortex picking uses a uniform triangle grid (`brainBuildTriGrid`), not three's per-triangle `Mesh.raycast`.
+
+**CI.** The diff check covers `dist/brain-mesh.js` as well as `dist/index.html`.
 
 ## Mode API (each `modes/*.js` exports one object; `main.js` registers `AtlasMode`, `PathwaysMode`, `NeuronsMode`)
 ```

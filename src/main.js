@@ -61,6 +61,7 @@ function switchMode(id) {
   app.scene.clearHighlights();
   app.mode = app.modes[id];
   if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  if (app.scene.setRegionTint) app.scene.setRegionTint(id === 'atlas' ? 'atlas' : 'quiet'); // Atlas shows its regions in colour
   setModeChrome(id, app.mode);
   app.mode.enter(app);
 }
