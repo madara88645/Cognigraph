@@ -376,7 +376,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
   if (fly) {
     // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
     const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
-    if (view) app.scene.flyToPose(view.pos, view.target, { duration: 0.85 });
+    if (view) { app.scene.flyToPose(view.pos, view.target, { duration: 0.85 }); if (app.scene.setCut) app.scene.setCut(view.cut || null); }
     else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
     hoverLabel(null);
   }   // the name under the pointer goes stale as the view moves

@@ -794,6 +794,7 @@ function pwFrameStep(step) {
     const view = sc.viewFor ? sc.viewFor(step.region_ids) : null;
     if (view) {
       if (pw.under !== view.key && sc.flyToPose) { sc.flyToPose(view.pos, view.target, { duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
+      if (sc.setCut) sc.setCut(view.cut || null);   // a medial-wall area: the near hemisphere is opened away
       pw.under = view.key;
     } else if (pw.under) {
       pw.under = null;

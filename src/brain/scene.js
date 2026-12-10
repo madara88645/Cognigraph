@@ -128,6 +128,8 @@ const BRAIN_VIS_MIN = 0.10;
 // Camera directions (from the target, world frame; +x is the left hemisphere's lateral side)
 // scene.viewFor() may choose for a region that is hidden from the home view. The first is home.
 // A solid cortex turned towards the region reads crisply; the glass shell is the last resort.
+// The medial cut's camera: on the (hidden) left side, a little above, looking at the right hemisphere's medial wall.
+const BRAIN_VIEW_MEDIAL = [0.96, 0.22, 0.08];
 const BRAIN_VIEW_DIRS = [
   ['back', [0.55, 0.32, -0.77]],          // V1 at the pole and on the cuneus
   ['back-low', [0.47, -0.30, -0.83]],     // V4 on the lingual and fusiform gyri, V1 too
@@ -540,6 +542,7 @@ export async function createScene(canvas, opts = {}) {
   // is covered by the cerebellum from below and by the temporal lobe from the side, so it is
   // treated the same way.
   brain.group.updateMatrixWorld(true);
+  const medialIds = new Set();      // atlas medial-wall patches (shown by the medial cut)
   const backPatches = new Map();   // id -> [{ n: mean world normal, c: world centre }] per side, atlas only
   const cerebBox = brain.cerebellum ? new THREE.Box3().setFromObject(brain.cerebellum) : null;
   for (const h of brain.hemispheres) {
@@ -552,7 +555,12 @@ export async function createScene(canvas, opts = {}) {
         if (med) sum += med.getX(list[k]);
         if (nrm) { down -= nrm.getY(list[k]); back -= nrm.getZ(list[k]); }
       }
-      if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
+      // On the atlas brain a medial-wall patch (the ACC) is view-dependent too: hidden from every
+      // outside view, in plain view once the near hemisphere is cut away (scene.setCut).
+      if (med && sum / list.length > BRAIN_MEDIAL_PATCH) {
+        if (anatomy === 'atlas') { if (!backPatches.has(id)) backPatches.set(id, []); medialIds.add(id); }
+        else deepIds.add(id);
+      }
       // A patch that faces the back of the head (V1 on the atlas brain: the occipital pole and
       // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps,
       // but it is in plain view once the camera goes round the back (Atlas flies there). So it is
@@ -665,6 +673,28 @@ export async function createScene(canvas, opts = {}) {
     let c = visCache.get(id);
     if (!c || c.p.distanceToSquared(cam) > 0.0025) { c = { p: cam.clone(), v: brainVisibleFrac(id, cam) }; visCache.set(id, c); }
     return c.v < BRAIN_VIS_MIN;
+  }
+  // The medial cut: one hemisphere hidden, with the deep structures on its side, so the other
+  // hemisphere's medial wall faces the camera as a solid, shaded surface. Midline structures stay
+  // and turn a quiet neutral (see brainWriteStructure) instead of the near-black of a fissure.
+  let cutSide = null;
+  const cutHidden = [];      // structure meshes the cut hid (restored exactly, nothing else touched)
+  const cutWho = new Map();  // structure mesh -> 'left' | 'right' | 'mid'
+  for (const [, st] of brain.structures) for (const m of st.meshes) {
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    const c = m.localToWorld(m.geometry.boundingSphere.center.clone());
+    cutWho.set(m, c.x > 0.05 ? 'left' : (c.x < -0.05 ? 'right' : 'mid'));
+  }
+  function brainApplyCut(side) {
+    const next = side === 'left' || side === 'right' ? side : null;
+    if (next === cutSide) return;
+    for (const m of cutHidden) m.visible = true;
+    cutHidden.length = 0;
+    cutSide = next;
+    for (const h of brain.hemispheres) h.mesh.visible = cortexOpacity > 0.015 && h.side !== cutSide;
+    if (cutSide) for (const [m, who] of cutWho) if (who === cutSide && m.visible) { m.visible = false; cutHidden.push(m); }
+    visCache.clear();
+    depthDirty = true;
   }
   /** Needs the glass to be seen right now: a deep structure, a hidden patch, or a back patch seen from the front. */
   function brainIsHidden(id) { return deepIds.has(id) || brainBackFacing(id); }
@@ -1016,6 +1046,7 @@ export async function createScene(canvas, opts = {}) {
   const lesInk = new THREE.Color(BRAIN_LESION_INK);
   const focusGrey = new THREE.Color(0x6a6f7c);
   const brainCaveColor = new THREE.Color(0x07080d);
+  const brainCutColor = new THREE.Color(0x868b98);   // midline structures at the medial cut: quiet, never a black hole
   const white = new THREE.Color(0xffffff);
   const tmpColor = new THREE.Color();
   let focusAmt = 0;            // smoothed: 1 while some region is selected (weight >= 0.9)
@@ -1075,7 +1106,7 @@ export async function createScene(canvas, opts = {}) {
     // a real fissure is a dark cleft, so it is shaded into the cleft's dark until the glass
     // (or its own selection) brings it out.
     const cave = deepIds.has(id) ? (1 - glassNow) * (1 - Math.min(1, w * 2)) : 0;
-    if (cave > 0.001) mat.color.lerp(brainCaveColor, 0.9 * cave);
+    if (cave > 0.001) mat.color.lerp(cutSide ? brainCutColor : brainCaveColor, (cutSide ? 0.75 : 0.9) * cave);
     mat.emissive.copy(base);
     if (hl) mat.emissive.lerp(hl.color, Math.min(1, w));
     // Depth cue (glass view): a structure on the far side recedes towards the backdrop navy.
@@ -1084,8 +1115,9 @@ export async function createScene(canvas, opts = {}) {
     const cue = BRAIN_DEPTH_CUE * (structDepth.get(id) || 0) * veil * (1 - w) * (1 - lw);
     if (cue > 0.001) mat.color.lerp(brainDepthTint, cue);
     const pulse = 1 + pulsePhase * brainStep01(0.55, 1.0, w);
+    const caveDark = cutSide ? 0 : cave;
     mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * w)
-      * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue) * (1 - cave);
+      * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue) * (1 - caveDark);
     if (fx) {
       fx.les.value = lw;
       const showHull = w > 0.02 || lw > 0.02;
@@ -1180,9 +1212,10 @@ export async function createScene(canvas, opts = {}) {
     if (!r.width || !r.height) return null;
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(brain.pickables, false);
+    // three r170's Raycaster does not skip invisible objects: the medial cut hides some
+    const hits = raycaster.intersectObjects(brain.pickables.filter((o) => o.visible), false);
     const shellOn = brain.cortexMaterial.opacity >= 0.03 && hemiMeshes.some((m) => m.visible);
-    const hh = shellOn ? raycaster.intersectObjects(hemiMeshes, false) : [];
+    const hh = shellOn ? raycaster.intersectObjects(hemiMeshes.filter((m) => m.visible), false) : [];
     const cortexHit = hh.length && hh[0].face ? hh[0] : null;
     // An opaque surface hides what is under it, so the NEAREST hit wins. Through glass the
     // deep structures are what you are pointing at, so they win.
@@ -1294,9 +1327,19 @@ export async function createScene(canvas, opts = {}) {
     for (const [key, dir] of BRAIN_VIEW_DIRS) {
       const pose = brainViewPose(dir, cort, opts);
       const s = score(pose.pos);
-      if (!best || s > best.s + 0.02) best = { key, s, pos: pose.pos, target: pose.target };
+      if (!best || s > best.s + 0.02) best = { key, s, pos: pose.pos, target: pose.target, cut: null };
     }
-    return best && best.s >= BRAIN_VIS_MIN ? { key: best.key, pos: best.pos, target: best.target, visible: +best.s.toFixed(2) } : null;
+    // A medial-wall region: also try the medial cut (the near, left hemisphere hidden, the camera on
+    // its side looking at the right hemisphere's medial wall), scored with the cut actually applied.
+    if (cort.some((id) => medialIds.has(id))) {
+      const was = cutSide;
+      brainApplyCut('left');
+      const pose = brainViewPose(BRAIN_VIEW_MEDIAL, cort, Object.assign({}, opts, { focus: opts.focus != null ? opts.focus : 0.15 }));
+      const s = score(pose.pos);
+      brainApplyCut(was);
+      if (!best || s > best.s + 0.02) best = { key: 'medial', s, pos: pose.pos, target: pose.target, cut: 'left' };
+    }
+    return best && best.s >= BRAIN_VIS_MIN ? { key: best.key, pos: best.pos, target: best.target, cut: best.cut, visible: +best.s.toFixed(2) } : null;
   }
 
   /* -------------------------------------------------------------- quality */
@@ -1536,6 +1579,7 @@ export async function createScene(canvas, opts = {}) {
     },
 
     flyTo(target, options = {}) {
+      brainApplyCut(null);
       const duration = options.duration != null ? options.duration : 0.85;
       const p = (typeof target === 'string') ? api.centroid(target) : target.clone();
       const camDir = camera.position.clone().sub(controls.target);
@@ -1587,6 +1631,14 @@ export async function createScene(canvas, opts = {}) {
       return brainViewFor(Array.isArray(ids) ? ids : [ids], opts);
     },
 
+    /**
+     * The medial cut: 'left' | 'right' hides that hemisphere and the deep structures on its side
+     * (picking skips them), null restores the whole brain. viewFor() asks for it (view.cut) for a
+     * medial-wall region; resetView() and flyTo() clear it, so it never leaks into another view.
+     */
+    setCut(side) { brainApplyCut(side); return cutSide; },
+    get cut() { return cutSide; },
+
     flyToPose(pos, target, options = {}) {
       const duration = options.duration != null ? options.duration : 0.85;
       brainNoteInteraction();
@@ -1596,6 +1648,7 @@ export async function createScene(canvas, opts = {}) {
 
     /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
     resetView(options = {}) {
+      brainApplyCut(null);
       if (options.ifMoved && atHome && !fly) return;
       brainNoteInteraction();
       const home = brainHomePose(camera.aspect);
@@ -1611,7 +1664,7 @@ export async function createScene(canvas, opts = {}) {
       const o = Math.max(0, Math.min(1, v));
       cortexOpacity = o;
       brain.cortexMaterial.opacity = o;
-      for (const m of hemiMeshes) m.visible = o > 0.015;
+      for (const h of brain.hemispheres) h.mesh.visible = o > 0.015 && h.side !== cutSide;
       brainApplyShell();
       depthDirty = true;    // with the shell open, nothing should still be receding behind it
     },
