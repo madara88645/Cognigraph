@@ -1661,6 +1661,9 @@ const I18N_FIELDS = Object.freeze({
   PATHWAY_STEPS: ['what_happens', 'plain', 'why_it_matters', 'evidence_or_method', 'tier_reason'],
   MODULATION: ['why'],
   NEUROMOD_UI: ['caution', 'short', 'real', 'sim'],
+  ARCHETYPES: ['chip', 'sub', 'title', 'hook', 'sure_plain', 'tier_reason', 'caveat', 'takeaway', 'takeaway_detail', 'rationale'],
+  ARCHETYPE_LINKS: ['role'],
+  ARCHETYPE_STAGES: ['label', 'plain', 'text'],
 });
 
 /** Fields that must never be overlaid in any table (code reads them as identifiers or parses them). */
@@ -1715,6 +1718,26 @@ function i18nOverlayPathways(list, tr) {
   return n;
 }
 
+/**
+ * PLX_ARCHETYPES (the built-in Plasticity stories): the story's own display fields, then each link's
+ * `role` and each stage's words, by position, only when the Turkish has exactly as many of each.
+ */
+function i18nOverlayArchetypes(list, tr) {
+  let n = 0;
+  if (!Array.isArray(list) || !tr) return 0;
+  for (const a of list) {
+    const t = a && tr[a.id];
+    if (!t) continue;
+    n += i18nOverlayOne(a, t, I18N_FIELDS.ARCHETYPES);
+    for (const [key, fields] of [['links', I18N_FIELDS.ARCHETYPE_LINKS], ['stages', I18N_FIELDS.ARCHETYPE_STAGES]]) {
+      if (Array.isArray(t[key]) && Array.isArray(a[key]) && t[key].length === a[key].length) {
+        a[key].forEach((x, i) => { if (t[key][i]) n += i18nOverlayOne(x, t[key][i], fields); });
+      }
+    }
+  }
+  return n;
+}
+
 /** The key of one MODULATION rule in I18N_TRD_MODULATION: "pathway#step#modulator". */
 function i18nModKey(rule) { return `${rule.pathway_id}#${rule.step_index}#${rule.modulator}`; }
 
@@ -1738,6 +1761,7 @@ function i18nApplyData() {
   if (typeof MODULATION !== 'undefined') n += i18nOverlayList(MODULATION, I18N_TRD_MODULATION, I18N_FIELDS.MODULATION, i18nModKey);
   if (typeof NEUROMOD_UI !== 'undefined') n += i18nOverlayList(NEUROMOD_UI, I18N_TRD_NEUROMOD_UI, I18N_FIELDS.NEUROMOD_UI, (m) => m.key);
   if (typeof ACCURACY_PITFALLS !== 'undefined') n += i18nOverlayStrings(ACCURACY_PITFALLS, I18N_TRD_PITFALLS);
+  if (typeof PLX_ARCHETYPES !== 'undefined') n += i18nOverlayArchetypes(PLX_ARCHETYPES, I18N_TRD_ARCHETYPES);
   return n;
 }
 
@@ -3090,6 +3114,418 @@ const I18N_TRD_MODULATION = {
   'making_decision#2#gaba': 'Baskılayıcı etkinliği artırmak çalışma belleğini ve çatışma izlemeyi ağırlaştırır; ne kadar ağırlaştırdığını henüz kimse kesin olarak bilmiyor.',
 };
 
+// ===================== lib/i18n-tr-plasticity.js =====================
+// Turkish for Plasticity mode: the story card, the start and end cards, the close-up, the "Details for
+// the curious" panel and the How-it-works tab (src/modes/plasticity.js), the Diagram view
+// (plasticity-diagram.js), the close-up labels (plasticity-3d.js), the words the validator and the
+// mechanisms put on screen (src/llm/plasticity-llm.js), and the built-in stories
+// (src/data/plasticity-examples.js). Phase 6.
+//   I18N_TR_PLASTICITY   keyed by the English text, merged into the dictionary by i18nDict()
+//   I18N_TRD_ARCHETYPES  the built-in stories by id, laid over PLX_ARCHETYPES at boot (i18n-data.js)
+// The plain level of a story (hook, label, plain, role, takeaway, sure_plain) uses everyday words only:
+// "hafıza merkezi", "iyi sürpriz", "hata sinyali"; the science words live in the detail level.
+// Only plain object literals: no top-level calls.
+
+const I18N_TR_PLASTICITY = {
+  // ---- the start card
+  'When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.':
+    'Bir şeyi çalıştıkça beynindeki bazı bağlantılar güçlenir, bazıları zayıflar. Nasıl olduğunu izle.',
+  'Write your own…': 'Kendi hikâyeni yaz…',
+  '(needs your own AI key)': '(kendi yapay zekâ anahtarın gerekir)',
+  'What are you learning? For example: a new language, juggling, chess openings':
+    'Ne öğreniyorsun? Örneğin: yeni bir dil, jonglörlük, satranç açılışları',
+  'Write my story': 'Hikâyemi yaz',
+  'Show the closest example': 'En yakın örneği göster',
+  'An AI (<span class="mono">{model}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.':
+    'Hikâyeyi bir yapay zekâ (<span class="mono">{model}</span>) senin OpenRouter anahtarınla yazar; anahtar bu tarayıcıda kalır. Yapay zekâ hikâyeleri denetlenmez.',
+  'Writing your own story can’t run inside this preview. Open the hosted version to use a key.':
+    'Kendi hikâyeni yazmak bu önizlemede çalışmaz. Anahtar kullanmak için yayındaki sürümü aç.',
+  'To get a story written for your words, add your own OpenRouter key.':
+    'Senin sözlerine göre bir hikâye yazılsın istiyorsan kendi OpenRouter anahtarını ekle.',
+  'Add a key': 'Anahtar ekle',
+  'Example: {title}': 'Örnek: {title}',
+
+  // ---- the story card
+  'Story': 'Hikâye',
+  '← Stories': '← Hikâyeler',
+  'How to show the story': 'Hikâye nasıl gösterilsin',
+  'Brain': 'Beyin',
+  'Diagram': 'Şema',
+  'A plain picture of just this step': 'Yalnızca bu adımın sade bir resmi',
+  'Diagram: showing only the part of the story this step is about.': 'Şema: hikâyenin yalnızca bu adımla ilgili kısmı gösteriliyor.',
+  'Brain view.': 'Beyin görünümü.',
+  'Your story': 'Senin hikâyen',
+  'Your learning story': 'Senin öğrenme hikâyen',
+  '{name} · {n} of {total}': '{name} · {n}/{total}',
+  '{badge} · cut short': '{badge} · yarım kaldı',
+  'Written by an AI, not checked': 'Yapay zekâ yazdı, denetlenmedi',
+  'Simplified model': 'Basitleştirilmiş model',
+  'Partly shown in people': 'Kısmen insanlarda gösterildi',
+  'Mostly from animal studies': 'Çoğunlukla hayvan çalışmalarından',
+  'human-direct': 'doğrudan insanda',
+  'animal-inferred': 'hayvanlardan çıkarım',
+  'estimated': 'tahmini',
+  'Zoom into one connection': 'Tek bir bağlantıya yakınlaş',
+  'Zoom in': 'Yakınlaş',
+  'Writing the next part…': 'Sonraki kısım yazılıyor…',
+  'Finish': 'Bitir',
+  'Back': 'Geri',
+  'Next': 'İleri',
+  'More': 'Ayrıntılar',
+  'Play the next steps by themselves': 'Sonraki adımlar kendi kendine oynasın',
+  'Stop autoplay': 'Otomatik oynatmayı durdur',
+  'Details for the curious': 'Meraklısına ayrıntılar',
+  'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.':
+    'Bu resimde her şekil tek bir sinir hücresi değil, koca bir beyin bölgesi; her iplik demeti de bir bağlantı. Modelde iplik ne kadar çoksa bağlantı o kadar güçlü. Adımın değişikliği olunca biraz daha sıcak renkli iplikler eklenenler, noktalı iplikler de eksilenler.',
+  'Science words': 'Bilimsel terimler',
+  'How sure': 'Ne kadar emin olabiliriz',
+  '{badge}. The app only checks that the brain areas exist, and works out the strengths itself.':
+    '{badge}. Uygulama yalnızca beyin bölgelerinin gerçekten var olup olmadığına bakar; güçleri kendisi hesaplar.',
+  'no change': 'değişiklik yok',
+  '▲ stronger': '▲ daha güçlü',
+  '▼ weaker': '▼ daha zayıf',
+  'same': 'aynı',
+  '▲ stronger overall': '▲ sonuçta daha güçlü',
+  '▼ weaker overall': '▼ sonuçta daha zayıf',
+  'The {name} is switched off in Atlas, so this link can’t change.': '{name} Atlas’ta kapalı, bu yüzden bu bağlantı değişemiyor.',
+  'Without the surprise signal, this weakening can’t happen either.': 'Sürpriz sinyali olmadan bu zayıflama da olamıyor.',
+  'Marked, but no good surprise came, so the change fades.': 'Değişiklik işaretlendi ama iyi bir sürpriz gelmedi, bu yüzden siliniyor.',
+  'Sleep replay needs the memory hub, which is switched off in Atlas.': 'Uykuda yeniden oynatma için hafıza merkezi gerekir; o da Atlas’ta kapalı.',
+  'This change was blocked.': 'Bu değişiklik engellendi.',
+
+  // ---- writing (with a key)
+  'Writing your story…': 'Hikâyen yazılıyor…',
+  'An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.':
+    'Bir yapay zekâ beyin bölgelerini ve her adımda neyin değiştiğini seçiyor. Uygulama bunu denetliyor, güçleri hesaplıyor ve çiziyor.',
+  '{n} connection so far.': 'Şimdiye kadar {n} bağlantı.',
+  '{n} connections so far.': 'Şimdiye kadar {n} bağlantı.',
+  'Stop': 'Durdur',
+
+  // ---- the end card
+  '{name} · the end': '{name} · son',
+  'What to remember': 'Aklında kalsın',
+  'Practice changed which connections are strong.': 'Pratik, hangi bağlantıların güçlü olduğunu değiştirdi.',
+  'Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.':
+    'Her şekil koca bir beyin bölgesi; iplik ne kadar çoksa bağlantı o kadar güçlü. Noktalı iplikler, bir bağlantının hikâye boyunca kaybettikleri.',
+  'The small line marks where each connection started; the bar shows where it ended, over the whole story.':
+    'Küçük çizgi her bağlantının nereden başladığını, çubuk da hikâyenin sonunda nereye vardığını gösteriyor.',
+  'An experiment': 'Bir deney',
+  'What if there’s no good surprise?': 'Ya iyi sürpriz hiç gelmezse?',
+  'Bring the good surprise back': 'İyi sürprizi geri getir',
+  'Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.':
+    'İyi sürpriz sinyali olmadan, ona ihtiyaç duyan değişiklikler kalıcı olmuyor. Noktalı iplikler, bir bağlantının sinyalle sahip olduğu ama sinyalsiz eksik kalan kısmı. “Aynı”, sinyalin orada bir fark yaratmadığı anlamına geliyor.',
+  'Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.':
+    'İyi sürpriz sinyali olmadan, ona ihtiyaç duyan değişiklikler kalıcı olmuyor. Her küçük çizgi bir bağlantının sinyalle nereye vardığını, çubuk da sinyalsiz nereye vardığını gösteriyor. “Aynı”, sinyalin orada bir fark yaratmadığı anlamına geliyor.',
+  'How sure is science about this?': 'Bilim bundan ne kadar emin?',
+  'An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.':
+    'Bu hikâyeyi bir yapay zekâ yazdı ve bilimsel doğruluğunu hiçbir şey denetlemiyor. Uygulama yalnızca beyin bölgelerinin var olup olmadığına bakıyor, her gücü kendisi hesaplıyor ve çiziyor.',
+  'Why the AI chose these areas': 'Yapay zekâ bu bölgeleri neden seçti',
+  'The answer stopped early, so this is the part that arrived.': 'Cevap erken kesildi; bu, gelebilen kısmı.',
+  'Evidence: {tier}.': 'Kanıt: {tier}.',
+  'The story is a hand-written example; the app’s simple model worked out every strength.':
+    'Bu hikâye elle yazılmış bir örnek; her gücü uygulamanın basit modeli hesapladı.',
+  'The app’s simple model worked out every strength.': 'Her gücü uygulamanın basit modeli hesapladı.',
+  'Replay': 'Yeniden oynat',
+  'Try a built-in story': 'Hazır bir hikâye dene',
+  'Try: riding a bike': 'Dene: bisiklete binmek',
+  'Try: learning a name': 'Dene: bir isim öğrenmek',
+
+  // ---- the close-up of one connection
+  'Zoomed in · {n} of 3': 'Yakın plan · {n}/3',
+  'One connection on {from} → {to}': '{from} → {to} yolundaki tek bir bağlantı',
+  'You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.':
+    'Tek bir bağlantıya yakınlaştın. Bir sinir hücresi buraya sinyal gönderiyor, sonraki hücre de bu sinyalleri alıyor.',
+  'A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.':
+    'Bir sinyal geliyor ve gönderen hücre dar bir aralığın öbür yanına minicik kimyasal paketler bırakıyor.',
+  'The change was marked, but no good surprise followed, so it fades and nothing is added.':
+    'Değişiklik işaretlendi ama ardından iyi bir sürpriz gelmedi; bu yüzden siliniyor ve hiçbir şey eklenmiyor.',
+  'This connection can’t change right now: one end is switched off in Atlas.':
+    'Bu bağlantı şu an değişemez: uçlarından biri Atlas’ta kapalı.',
+  'This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.':
+    'Bu sefer bazı alıcılar sökülüyor; aynı sinyalin etkisi küçülüyor. Zayıflamak da öğrenmenin bir parçası.',
+  'A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.':
+    'Bir iyi sürpriz sinyali (mor leke) de geliyor, bu yüzden değişiklik kalıcı oluyor: yeni alıcılar ekleniyor. Aynı sinyalin etkisi artık daha büyük.',
+  'They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.':
+    'Paketler alıcılara konuyor. Pratikten sonra burada daha çok alıcı var, bu yüzden aynı sinyalin etkisi daha büyük.',
+  'Nothing changes here on this step.': 'Bu adımda burada hiçbir şey değişmiyor.',
+  'Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.':
+    'Gerçeğinden çok daha büyük çizildi: aralık yaklaşık milimetrenin 20 milyonda biri kadar. Çizilen tek bağlantı birçok bağlantıyı temsil ediyor.',
+  'Connection: a synapse': 'Bağlantı: bir sinaps',
+  'Sending cell: the axon terminal, with its packets (vesicles) of glutamate': 'Gönderen hücre: glutamat paketleriyle (keseciklerle) akson ucu',
+  'Gap: the synaptic cleft, about 20 nanometres wide': 'Aralık: sinaptik aralık, yaklaşık 20 nanometre genişliğinde',
+  'Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens':
+    'Alıcılar: dendritik diken üzerindeki AMPA reseptörleri; bağlantı güçlenince diken de büyür',
+  'Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)':
+    'Mor leke: bir dopamin lifi; değişikliğin kalıcı olup olmayacağına onun sinyali karar verir (üç etkenli kural)',
+  'Back to the brain': 'Beyne dön',
+  'Sending cell': 'Gönderen hücre',
+  'Receiving cell': 'Alan hücre',
+  'Gap': 'Aralık',
+  'Receivers': 'Alıcılar',
+
+  // ---- "Details for the curious" (side panel)
+  'Writing your own stories uses <span class="mono">{model}</span> with your OpenRouter key, which stays in this browser.':
+    'Kendi hikâyelerin <span class="mono">{model}</span> ile, senin OpenRouter anahtarınla yazılır; anahtar bu tarayıcıda kalır.',
+  'No AI key connected: you can watch the built-in stories.': 'Bağlı bir yapay zekâ anahtarı yok: hazır hikâyeleri izleyebilirsin.',
+  'Details for the curious: the numbers behind the story.': 'Meraklısına ayrıntılar: hikâyenin ardındaki sayılar.',
+  'Pick a story first. Its numbers, “what if” sliders and connection table appear here.':
+    'Önce bir hikâye seç. Sayıları, “ya şöyle olsaydı” kaydırıcıları ve bağlantı tablosu burada görünür.',
+  'AI key settings': 'Yapay zekâ anahtarı ayarları',
+  'How this model works': 'Bu model nasıl çalışır',
+  'What if': 'Ya şöyle olsaydı',
+  'Good-surprise signal (dopamine)': 'İyi sürpriz sinyali (dopamin)',
+  'direction only': 'yalnızca yön',
+  'Stress (cortisol)': 'Stres (kortizol)',
+  'Re-runs the app’s simple model instantly; nothing is sent to the AI.':
+    'Uygulamanın basit modelini anında yeniden çalıştırır; yapay zekâya hiçbir şey gönderilmez.',
+  'Switched off in Atlas: {names}.': 'Atlas’ta kapalı: {names}.',
+  'Nothing switched off in Atlas.': 'Atlas’ta kapalı bölge yok.',
+  'Switch areas off in Atlas': 'Atlas’ta bölge kapat',
+  'Connection strengths': 'Bağlantı güçleri',
+  'Link': 'Bağlantı',
+  'Strength (0–1)': 'Güç (0–1)',
+  'Rule': 'Kural',
+  'end {w}': 'son {w}',
+  'How much changed, step by step': 'Adım adım ne kadar değişti',
+  'How much the connections changed, step by step': 'Bağlantıların adım adım ne kadar değiştiği',
+  'Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.':
+    'Soldan sağa: pratik. Yukarı doğru: bağlantıların, hikâyenin onları götürdüğü yere ne kadar yaklaştığı. Uygulamanın basit modeli; ölçüm değil.',
+  'Dashed: without your “what if” changes.': 'Kesikli çizgi: senin “ya şöyle olsaydı” değişikliklerin olmadan.',
+  'Why these areas': 'Neden bu bölgeler',
+  'Written by <span class="mono">{model}</span> · its own confidence {c}': 'Yazan: <span class="mono">{model}</span> · kendi güven düzeyi {c}',
+  'Hand-written example': 'Elle yazılmış örnek',
+  'Ignored: {list}': 'Yok sayılanlar: {list}',
+  '{n} unknown region': '{n} bilinmeyen bölge',
+  '{n} unknown regions': '{n} bilinmeyen bölge',
+  '{n} unusable line': '{n} kullanılamayan satır',
+  '{n} unusable lines': '{n} kullanılamayan satır',
+  '{n} unusable link': '{n} kullanılamayan bağlantı',
+  '{n} unusable links': '{n} kullanılamayan bağlantı',
+  '{n} unusable change': '{n} kullanılamayan değişiklik',
+  '{n} unusable changes': '{n} kullanılamayan değişiklik',
+  '{n} empty step': '{n} boş adım',
+  '{n} empty steps': '{n} boş adım',
+  '{n} over the size limit': 'boyut sınırını aşan {n} öğe',
+  '{n} direction corrected to match the mechanism': 'mekanizmaya uysun diye düzeltilen {n} yön',
+  '{n} directions corrected to match the mechanism': 'mekanizmaya uysun diye düzeltilen {n} yön',
+  '{n} over-long text shortened': 'kısaltılan {n} uzun metin',
+  '{n} over-long texts shortened': 'kısaltılan {n} uzun metin',
+  'Some wording reads like medical advice. It isn’t; this is a teaching sketch.':
+    'Bazı ifadeler tıbbi tavsiye gibi okunuyor. Değil; bu bir öğretim taslağı.',
+
+  // ---- on the brain, and messages
+  '{name} (off)': '{name} (kapalı)',
+  '{name} · science name: {sci}': '{name} · bilimsel adı: {sci}',
+  '{name} is not part of this story.': '{name} bu hikâyenin parçası değil.',
+  '{body} Nothing was sent anywhere.': '{body} Hiçbir yere hiçbir şey gönderilmedi.',
+  'Here is the closest built-in example instead.': 'Onun yerine en yakın hazır örnek burada.',
+  'The AI didn’t answer within 12 seconds.': 'Yapay zekâ 12 saniye içinde cevap vermedi.',
+  'This page can’t reach the AI right now (blocked here, or no network).': 'Bu sayfa şu an yapay zekâya ulaşamıyor (burada engelli ya da ağ yok).',
+  'The AI service returned an error.': 'Yapay zekâ hizmeti bir hata döndürdü.',
+  'The AI’s answer couldn’t be used.': 'Yapay zekânın cevabı kullanılamadı.',
+  'Type something you are learning first.': 'Önce öğrendiğin bir şeyi yaz.',
+  'This is the closest built-in example. It wasn’t written for your words.': 'Bu, en yakın hazır örnek. Senin sözlerin için yazılmadı.',
+  'This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.':
+    'Bu önizleme yapay zekâya ulaşamıyor. Kendi hikâyeni yazmak için yayındaki sürümü aç. En yakın hazır örnek burada.',
+  'Stopped. Showing what arrived.': 'Durduruldu. Gelen kısım gösteriliyor.',
+  'The answer stopped early; showing what arrived.': 'Cevap erken kesildi; gelen kısım gösteriliyor.',
+  'Stopped before anything arrived.': 'Hiçbir şey gelmeden durduruldu.',
+
+  // ---- the Diagram view
+  'one shape = one brain area': 'bir şekil = bir beyin bölgesi',
+  'more threads = stronger': 'daha çok iplik = daha güçlü',
+  'warm = added this step': 'sıcak = bu adımda eklendi',
+  'dotted = lost this step': 'noktalı = bu adımda eksildi',
+  'grey dotted = switched off': 'gri noktalı = kapalı',
+  'warm = added along the way': 'sıcak = yol boyunca eklendi',
+  'dotted = lost along the way': 'noktalı = yol boyunca eksildi',
+  'warm = more than with the signal': 'sıcak = sinyalliden fazla',
+  'dotted = lost without the signal': 'noktalı = sinyalsiz eksildi',
+  'Shapes not to scale, each from one side of the brain; the real brain uses many more areas.':
+    'Şekiller ölçekli değil, her biri beynin tek bir yarısından; gerçek beyin çok daha fazla bölge kullanır.',
+  'The whole story; this step’s links are the bright ones. Shapes not to scale, from one side of the brain.':
+    'Hikâyenin tamamı; parlak olanlar bu adımın bağlantıları. Şekiller ölçekli değil, beynin tek bir yarısından.',
+  'The whole story, start to end. Shapes not to scale, from one side of the brain; the real brain uses many more areas.':
+    'Hikâyenin baştan sona tamamı. Şekiller ölçekli değil, beynin tek bir yarısından; gerçek beyin çok daha fazla bölge kullanır.',
+  'Not to scale, one side of the brain; the real brain uses many more areas.':
+    'Ölçekli değil, beynin tek yarısı; gerçek beyin çok daha fazla bölge kullanır.',
+  'The whole story; this step’s links are the bright ones. Not to scale, one side of the brain.':
+    'Hikâyenin tamamı; parlak olanlar bu adımın bağlantıları. Ölçekli değil, beynin tek yarısı.',
+  'The whole story, start to end. Not to scale, one side of the brain; the real brain uses many more areas.':
+    'Hikâyenin baştan sona tamamı. Ölçekli değil, beynin tek yarısı; gerçek beyin çok daha fazla bölge kullanır.',
+  'Show the whole story': 'Hikâyenin tamamını göster',
+  'Show just this step': 'Yalnızca bu adımı göster',
+  'Whole story': 'Tüm hikâye',
+  'Just this step': 'Yalnızca bu adım',
+  'replaying in sleep': 'uykuda yeniden oynatıyor',
+
+  // ---- mechanisms and the validator's own words (src/llm/plasticity-llm.js)
+  'used together → stronger': 'birlikte çalışır → güçlenir',
+  'used less → weaker': 'az kullanılır → zayıflar',
+  'a good surprise makes it stick': 'iyi bir sürpriz kalıcı kılar',
+  'worse than expected → weaker': 'beklenenden kötü → zayıflar',
+  'mistakes tune it': 'hatalar ayarlar',
+  'replayed in sleep': 'uykuda yeniden oynatılır',
+  'gets weaker': 'zayıflar',
+  'gets stronger': 'güçlenir',
+  'long-term potentiation (LTP)': 'uzun süreli güçlenme (LTP)',
+  'long-term depression (LTD)': 'uzun süreli zayıflama (LTD)',
+  'Dopamine-gated': 'Dopamin kapılı',
+  'dopamine-gated (three-factor) learning': 'dopaminle kapılanan (üç etkenli) öğrenme',
+  'Error-driven': 'Hataya dayalı',
+  'error-driven learning': 'hataya dayalı öğrenme',
+  'Sleep replay': 'Uykuda yeniden oynatma',
+  'memory replay and consolidation': 'bellekte yeniden oynatma ve pekiştirme',
+  'These areas work at the same moment, so the link between them gets stronger.': 'Bu bölgeler aynı anda çalışıyor, bu yüzden aralarındaki bağlantı güçleniyor.',
+  'This link is used less, so it gets weaker.': 'Bu bağlantı daha az kullanılıyor, bu yüzden zayıflıyor.',
+  'A good surprise comes soon after, so this change sticks.': 'Hemen ardından iyi bir sürpriz geliyor, bu yüzden bu değişiklik kalıcı oluyor.',
+  'Things turn out worse than expected, so this link gets weaker.': 'İşler beklenenden kötü gidiyor, bu yüzden bu bağlantı zayıflıyor.',
+  'A mistake signal tunes this link, and here it gets stronger.': 'Bir hata sinyali bu bağlantıyı ayarlıyor; burada bağlantı güçleniyor.',
+  'A mistake signal weakens the link that led to the mistake.': 'Bir hata sinyali, hataya yol açan bağlantıyı zayıflatıyor.',
+  'During sleep the memory hub replays the day, and this link slowly gets stronger.': 'Uykuda hafıza merkezi günü yeniden oynatıyor ve bu bağlantı yavaş yavaş güçleniyor.',
+  'This link gets stronger with practice.': 'Bu bağlantı pratikle güçleniyor.',
+  'This link gets weaker.': 'Bu bağlantı zayıflıyor.',
+  'Step {n}': '{n}. adım',
+  'The model’s answer could not be used (no recognised regions or changes).': 'Modelin cevabı kullanılamadı (tanınan bir bölge ya da değişiklik yok).',
+  'The model didn’t answer within {s} seconds.': 'Model {s} saniye içinde cevap vermedi.',
+  'The request was cancelled.': 'İstek iptal edildi.',
+  'The answer was too long.': 'Cevap çok uzundu.',
+  'The answer stopped before anything usable arrived.': 'Cevap, işe yarar bir şey gelmeden kesildi.',
+
+  // ---- How it works: the Plasticity tab
+  '<strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.':
+    '<strong>Plastisite</strong>, pratiğin beyin bölgeleri arasındaki bağlantıları nasıl değiştirdiğini gösterir. Hikâyeyi bir dil modeli (kendi anahtarınla) ya da elle yazılmış bir örnek seçer; her sayıyı bu uygulama hesaplar.',
+  'Real physiology': 'Gerçek fizyoloji',
+  'Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).':
+    'Uzun süreli güçlenme ve zayıflama gerçekten vardır ve iyi incelenmiştir; ilk olarak hipokampus kesitlerinde (Bliss ve Lømo 1973).',
+  'With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.':
+    'LTP ile dendritik dikenler büyür ve yeni AMPA reseptörleri kazanır (Matsuzaki ve ark. 2004). Yakın plan, alan taraftaki bu değişikliği gösterir.',
+  'Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.':
+    'Dopamin nöronları ödül tahmin hatasını bildirir (Schultz ve ark. 1997) ve korteks ile striatum arasındaki plastisitenin kapısını açar: üç etkenli bir öğrenme kuralı.',
+  'Cerebellar learning uses climbing-fibre error signals (Ito).': 'Beyincikteki öğrenme, tırmanıcı liflerin taşıdığı hata sinyallerini kullanır (Ito).',
+  'The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).': 'Hipokampus yakın zamandaki deneyimleri uykuda yeniden oynatır (Wilson ve McNaughton 1994).',
+  'The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).':
+    'Yeni bilgiler için hipokampus gerekir, yeni hareket becerileri için gerekmez (H.M.: Scoville ve Milner 1957; Milner 1962).',
+  'One glowing link stands for millions of synapses along a route.': 'Parlayan tek bir bağlantı, bir yol boyunca milyonlarca sinapsı temsil eder.',
+  '"Strength" is a single number; real connections change in many ways.': '“Güç” tek bir sayı; gerçek bağlantılar pek çok şekilde değişir.',
+  'A step of the story has no real duration.': 'Hikâyenin bir adımının gerçek bir süresi yok.',
+  'The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).': 'Sinaptik aralık yaklaşık 3 milyon kat geniş çizildi (gerçek aralık yaklaşık 20 nm).',
+  'Release probability is fixed in the drawing.': 'Çizimde salınım olasılığı sabit.',
+  'On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".':
+    'Ekranda bölgelerin gündelik adları var (“hafıza merkezi”); bilimsel adlar “Ayrıntılar” altında, bir dokunuş uzakta.',
+  'The rule (a textbook soft-bounded update, not fitted to data)': 'Kural (ders kitabındaki yumuşak sınırlı güncelleme; verilere uydurulmadı)',
+  'up: Δw = +η · a · g · (1 − w)': 'artış: Δw = +η · a · g · (1 − w)',
+  'down: Δw = −η · a · g · (w − 0.02)': 'azalış: Δw = −η · a · g · (w − 0.02)',
+  "η = 0.30 per round · a = the story's amount (0.1–1)": 'η = tur başına 0.30 · a = hikâyedeki miktar (0.1–1)',
+  'The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.':
+    'Kapı <code>g</code>: bağlantının uçlarından biri hasarlıysa 0. LTP: 1; stres (kortizol) 0,5’in üstündeyse hipokampus bağlantıları için 0,6. LTD: 1. Dopamin kapılı: dopamin ÷ 0,25, en çok 1,6 (VTA ya da substantia nigra hasarlıysa yarıya iner, ikisi birden hasarlıysa 0). Hataya dayalı: 1 − başarı (en az 0,15); yani sen geliştikçe hatalar daha az öğretir. Uykuda yeniden oynatma: yalnızca hipokampus sağlamken bir uyku aşamasında 1.',
+  'Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.':
+    'Hikâyenin her adımı bir aşamadır ve birkaç pratik turu içerebilir; karttaki çubuklar gücü adımın tamamından önce ve sonra gösterir. Öğrenme eğrisi (“Meraklısına ayrıntılar” altında), değişen her bağlantının hedefine doğru ortalama ilerlemesidir. Bu oyuncak modelin bir çıktısıdır, ölçülmüş bir öğrenme eğrisi değil.',
+  'Not modelled': 'Modelde olmayanlar',
+  'Spike timing (no STDP window), individual synapses or neurons.': 'Sinir atımlarının zamanlaması (STDP penceresi yok), tek tek sinapslar ya da nöronlar.',
+  'Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.':
+    'Oturumlar arasında unutma (hikâyenin istediği LTD dışında), metaplastisite, homeostatik ölçekleme, anılar arasındaki karışma.',
+  'Real time constants, and noradrenaline, serotonin or acetylcholine effects.': 'Gerçek zaman sabitleri ve noradrenalin, serotonin ya da asetilkolinin etkileri.',
+  'Whether a route really exists: the app only checks that the region ids are real.': 'Bir yolun gerçekten var olup olmadığı: uygulama yalnızca bölge kimliklerinin gerçek olduğuna bakar.',
+  'Written by the language model vs computed by the app': 'Dil modelinin yazdıkları ve uygulamanın hesapladıkları',
+  'The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.':
+    'Bölgeleri, yolları, her aşamanın mekanizmasını, göreli miktarları ve bütün sözcükleri model seçer. Yanılabilir ve bilimsel doğruluğunu hiçbir şey denetlemez. Uygulama yapıyı doğrular, her bölgeye gündelik adını kendisi verir, her ağırlığı, eğriyi, hasar ve dopamin etkilerini hesaplar ve her şeyi çizer.',
+};
+
+/**
+ * The built-in stories (PLX_ARCHETYPES) by id: only the display fields i18n-data.js lets through
+ * (I18N_FIELDS.ARCHETYPES, and each link's `role`, each stage's `label` / `plain` / `text`, by position).
+ * The plain level stays inside the validator's limits: label ≤ 40, plain ≤ 140, hook ≤ 90 characters.
+ */
+const I18N_TRD_ARCHETYPES = {
+  name: {
+    chip: 'Yeni bir isim öğrenmek',
+    sub: 'bir bilgi',
+    title: 'Yeni bir arkadaşın adını öğrenmek',
+    hook: 'Yeni biriyle tanışıyorsun ve adını duyuyorsun.',
+    sure_plain: 'Yeni bilgileri öğrenmek için hafıza merkezinin gerektiğini, bu merkezi hasar görmüş insanlar gösterdi. Tek tek bağlantıların güçlendiği tablo ise çoğunlukla hayvanların beyin dokusundan geliyor. Eski anıların bir gün bu merkeze ihtiyaç duymayı bırakıp bırakmadığı hâlâ tartışmalı.',
+    tier_reason: 'Hipokampusun gerekli olduğu hastalarda gösterildi (H.M., Scoville ve Milner 1957); sinaps düzeyindeki LTP tablosu kemirgen beyin kesitlerinden geliyor (Bliss ve Lømo 1973).',
+    caveat: 'Anıların bir gün hipokampusa hiç ihtiyaç duymaz hâle gelip gelmediği hâlâ tartışmalı (standart pekiştirme kuramı ile çoklu iz kuramı).',
+    links: [
+      { role: 'yüz → hafıza merkezi' },
+      { role: 'duyulan ad → hafıza merkezi' },
+      { role: 'yüz → ad, doğrudan bir bağlantı' },
+    ],
+    stages: [
+      { label: 'Bir kez duyuyorsun',
+        plain: 'Yüz ve ad aynı anda geliyor; bu yüzden ikisini hafıza merkezine taşıyan bağlantılar güçleniyor.',
+        text: 'Hafıza merkezi hipokampustur; yüz fusiform yüz alanından, ad Wernicke alanından gelir. Aynı anda çalışan bağlantılar güçlenir: uzun süreli güçlenme (LTP).' },
+      { label: 'Adı tekrar söylüyorsun',
+        plain: 'Adı her söylediğinde aynı bağlantılar yeniden çalışıyor ve biraz daha güçleniyor.',
+        text: 'Adı hatırlamak (geri çağırma alıştırması) muhtemelen hipokampusa giden aynı yüz ve sözcük girdilerini yeniden çalıştırır ve onları daha da güçlendirir (LTP).' },
+      { label: 'O gece, uykuda',
+        plain: 'Sen uyurken hafıza merkezi yüzü ve adı yeniden oynatıyor. Bu muhtemelen yüzden ada doğrudan bir bağlantı kurulmasına yardım ediyor.',
+        text: 'Derin uykuda hipokampus yakın zamandaki deneyimleri yeniden oynatır (bellekte yeniden oynatma). Bunun, korteksin yüzü ve adı daha doğrudan bağlamasına yardım ettiği düşünülüyor (sistem pekiştirmesi).' },
+      { label: 'Bir hafta sonra',
+        plain: 'Artık yüz, adı daha çok kendi başına hatırlatabiliyor; hafıza merkezine giden bağlantının önemi biraz azalabilir.',
+        text: 'Hatırlama daha çok doğrudan kortikal yola dayanır, hipokampusa giden girdi bir ölçüde zayıflar (uzun süreli zayıflama, LTD). Bu devrin ne kadar tam olduğu hâlâ tartışmalı.' },
+    ],
+    takeaway: 'Yeni bir adı önce bir hafıza merkezi tutar. Uyku ve kullanımla beynin geri kalanı da onu öğrenir.',
+    takeaway_detail: 'Önce hipokampus, sonra kortekse sistem pekiştirmesi. Kanıt: hasta H.M. ve kemirgenlerde LTP çalışmaları; devrin ne kadar tam olduğu hâlâ tartışmalı.',
+    rationale: 'Hazır örnek, bu uygulama için elle yazıldı. Ders kitaplarındaki pekiştirme anlatımını izliyor.',
+  },
+  bike: {
+    chip: 'Bisiklete binmek',
+    sub: 'bir beceri',
+    title: 'Bisiklete binmeyi öğrenmek',
+    hook: 'İlk kez bir bisiklete biniyorsun.',
+    sure_plain: 'Bunların çoğu, hayvanlarda göz hareketleri, uzanma ve manivelaya basma üzerine yapılan çalışmalardan geliyor. Bisiklete binmeyi bağlantı bağlantı inceleyen olmadı.',
+    tier_reason: 'Beyincikte hataya dayalı öğrenme ve korteks ile striatum arasında dopaminle kapılanan plastisite, büyük ölçüde hayvanlarda göz hareketleri, uzanma ve manivelaya basma üzerine yapılan çalışmalardan geliyor.',
+    caveat: 'Bisiklete binmenin kendisi hiçbir zaman sinaps sinaps incelenmedi. Beyinciğin içinde değişiklik çoğunlukla paralel lif sinapslarında LTD biçiminde; burada girdi bağlantısının üzerine çiziliyor.',
+    links: [
+      { role: 'beden hissi → denge ve zaman merkezi' },
+      { role: 'zamanlama düzeltmeleri → hareket alanı' },
+      { role: 'hareket alanı → eylem seçme merkezi' },
+    ],
+    stages: [
+      { label: 'Yalpalıyorsun',
+        plain: 'Her yalpalama bir hata ve hata sinyali ona yol açan bağlantıları zayıflatıyor. Zayıflamak da öğrenmenin bir parçası.',
+        text: 'Hata beyinciğe (tırmanıcı lifler yoluyla) ulaşır ve hatadan hemen önce çalışan girdileri zayıflatır: hataya dayalı öğrenme. Beyincikte bu çoğunlukla paralel lif sinapslarında LTD’dir.' },
+      { label: 'Dengede kalmak iyi geliyor',
+        plain: 'Dengede kalmak beklediğinden iyi gidiyor. Bu iyi sürpriz, işe yarayan hareketlerin güçlenmesine yardım ediyor.',
+        text: 'Beklenenden iyi bir sonuç bir dopamin patlaması getirir; bu da yeni çalışmış motor korteks → striatum bağlantılarının güçlenmesine izin verir (üç etkenli kural). Kanıtlar çoğunlukla hayvanlardan.' },
+      { label: 'İşin püf noktasını kapıyorsun',
+        plain: 'Denge ve zaman merkezin artık seni yalpalamadan önce düzeltiyor; hareket alanına giden bağlantısı her sürüşte güçleniyor.',
+        text: 'Beyincikten motor kortekse giden çıktı (talamus üzerinden) güçlenirken çiziliyor (LTP); dopamin de motor korteks → striatum yolunu pekiştirmeyi sürdürüyor.' },
+      { label: 'Kendi kendine işliyor',
+        plain: 'Pek çok sürüşten sonra hareket bir alışkanlığa dönüşüyor. Az dikkatle işliyor ve artık iyi sürprize ihtiyaç duymuyor.',
+        text: 'Çok pratikten sonra denetimin, ödüle artık bağlı olmayan striatumdaki alışkanlık devrelerine kaydığı düşünülüyor (motor korteks → striatum üzerinde LTP olarak çiziliyor).' },
+    ],
+    takeaway: 'Becerileri hatalar ve iyi sürprizler ayarlar; adları tutan hafıza merkezine çoğunlukla gerek kalmadan.',
+    takeaway_detail: 'Beyincikte hataya dayalı öğrenme ve striatumda dopaminle kapılanan öğrenme. Hasta H.M., hipokampusları olmadan da yeni bir hareket becerisi öğrenebildi (ayna çizimi, Milner 1962).',
+    rationale: 'Hazır örnek, bu uygulama için elle yazıldı. H.M. yeni hareket becerilerini yine de öğrenebildi (ayna çizimi, Milner 1962); bu yol bu yüzden hipokampusa uğramıyor.',
+  },
+  bell: {
+    sub: 'bir bağ',
+    title: 'Bir ipucunun ödülü haber verdiğini öğrenmek',
+    hook: 'Bir zil duyuyorsun, ardından yemek geliyor.',
+    sure_plain: 'Bu, çoğunlukla hayvanlarda ödül sinyalleri üzerine yapılan çalışmalardan geliyor. İnsanlarda beyin taramaları benzer sinyaller gösteriyor, ama bağlantı düzeyindeki hikâye hayvanlardan çıkarılıyor.',
+    tier_reason: 'Maymunlarda öğrenme ilerledikçe dopamin nöronları ateşlenmelerini ödülden ipucuna kaydırır (Schultz ve ark. 1997); amigdaladaki ipucu öğrenmesi kemirgenlerde koşullanma çalışmalarından geliyor.',
+    caveat: 'İnsanlarda görüntüleme benzer sinyaller gösteriyor, ama sinaps düzeyindeki hikâye hayvanlardan çıkarılıyor.',
+    links: [
+      { role: 'ses → duygu merkezi' },
+      { role: 'duygu merkezi → ödül merkezi' },
+      { role: 'iyi sürpriz sinyali → ödül merkezi' },
+    ],
+    stages: [
+      { label: 'Zil, sonra yemek',
+        plain: 'Zilden sonra gelen yemek hoş bir sürpriz. Bu sürpriz, zilin bağlantılarının güçlenmesini sağlıyor.',
+        text: 'Zilden sonra gelen yemek beklenenden iyidir; dopamin patlaması, zilin amigdalaya ve nükleus akumbense giden bağlantılarının güçlenmesine izin verir (üç etkenli kural).' },
+      { label: 'Yalnızca zil',
+        plain: 'Artık zil yemeği haber veriyor, yani yemek sürpriz değil. Sürpriz sinyali bu kez zil çalınca geliyor.',
+        text: 'Zil yemeği haber vermeye başlayınca dopamin patlaması zile kayar, yemeğin kendisine verilen yanıt küçülür (ödül tahmin hatası). Beklenen bir ödül pek az şey öğretir.' },
+    ],
+    takeaway: 'Öğrenmeyi sürpriz yönlendirir: bir ödül beklenir hâle gelince daha az şey öğretir.',
+    takeaway_detail: 'Ödül tahmin hatası: dopamin nöronları beklenmedik ödüllerde ateşlenir ve ipucu ödülü haber vermeye başlayınca ipucuna kayar (Schultz ve ark. 1997).',
+    rationale: 'Hazır örnek, bu uygulama için elle yazıldı.',
+  },
+};
+
 // ===================== lib/i18n-tr-regions.js =====================
 // Turkish for the 28 regions (Phase 6): the display fields laid over REGIONS at boot (I18N_TRD_REGIONS,
 // whitelist in i18n-data.js), plus the lookups for the fields code reads and so never overlays: the
@@ -4051,7 +4487,7 @@ function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO, I18N_TR_PLASTICITY]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;
@@ -5745,6 +6181,7 @@ const PATHWAYS = [
 // `takeaway`, `sure_plain`) is what a curious beginner reads by default: everyday words, no
 // abbreviations. The detail level (stage `text`, `takeaway_detail`, `tier_reason`, `caveat`) carries
 // the proper terms and the citations, one tap away under "More". Plain words, never wrong words.
+// Turkish: the display text is laid over these objects at boot (I18N_TRD_ARCHETYPES, i18n-data.js).
 
 const PLX_ARCHETYPES = [
   { id: 'name', chip: 'Learning a new name', sub: 'a fact', kind: 'fact',
@@ -5858,6 +6295,13 @@ const PLX_SKILL_WORDS = ['ride', 'riding', 'bike', 'bicycle', 'swim', 'swimming'
   'ski', 'skiing', 'balance', 'draw', 'drawing', 'write by hand'];
 const PLX_ASSOC_WORDS = ['bell', 'reward', 'treat', 'food', 'dog', 'cue', 'habit', 'notification', 'smell',
   'conditioned', 'coffee'];
+// Turkish stems (Turkish page only), folded like the text; matched with a left boundary only, because
+// Turkish adds its endings to the word ("bisiklete", "köpeğim").
+const PLX_SKILL_WORDS_TR = ['bisiklet', 'yüzme', 'yüzmey', 'araba kullan', 'araba sür', 'piyano', 'gitar', 'keman', 'bateri',
+  'dans', 'klavye', 'fırlat', 'tekme', 'paten', 'kaykay', 'kayak', 'denge', 'çizim', 'resim yap', 'jonglör', 'tenis',
+  'futbol', 'basketbol', 'voleybol', 'yüzücü', 'kas hafıza'];
+const PLX_ASSOC_WORDS_TR = ['zil', 'ödül', 'mama', 'köpek', 'köpeğ', 'ipucu', 'alışkanlık', 'bildirim', 'koku', 'şartlan', 'kahve',
+  'ikram', 'zili'];
 
 /** Lower-case, Turkish dotted/dotless i mapped by hand, accents stripped — the llmFold approach. */
 function plxFold(s) {
@@ -5875,6 +6319,16 @@ function plxHits(text, words) {
   return n;
 }
 
+/** Turkish stems: a left word boundary only (the stem may carry any ending). */
+function plxHitsTr(text, words) {
+  let n = 0;
+  for (const w of words) {
+    const re = new RegExp('(^|[^a-z])' + plxFold(w).replace(/ /g, '\\s+'));
+    if (re.test(text)) n++;
+  }
+  return n;
+}
+
 /**
  * The no-key fallback: count keyword hits and hand back the closest of the three examples. It never
  * pretends to have analysed the reader's words — the title says "Example:".
@@ -5882,8 +6336,9 @@ function plxHits(text, words) {
  */
 function plxLocalPick(text) {
   const t = plxFold(text);
-  const skill = plxHits(t, PLX_SKILL_WORDS);
-  const assoc = plxHits(t, PLX_ASSOC_WORDS);
+  const tr = i18nLang() === 'tr';
+  const skill = plxHits(t, PLX_SKILL_WORDS) + (tr ? plxHitsTr(t, PLX_SKILL_WORDS_TR) : 0);
+  const assoc = plxHits(t, PLX_ASSOC_WORDS) + (tr ? plxHitsTr(t, PLX_ASSOC_WORDS_TR) : 0);
   let id = 'name';
   if (skill > 0 && skill > assoc) id = 'bike';
   else if (assoc > 0 && assoc > skill) id = 'bell';
@@ -5894,7 +6349,7 @@ function plxLocalPick(text) {
 function plxTemplate(id) {
   const a = PLX_ARCHETYPES.find((x) => x.id === id) || PLX_ARCHETYPES[0];
   const c = JSON.parse(JSON.stringify(a));
-  c.title = 'Example: ' + a.title;
+  c.title = i18nT('Example: {title}', { title: a.title });
   c.source = 'local';
   c.matchedTo = a.id;
   return c;
@@ -7734,24 +8189,24 @@ const PLL_KINDS = ['fact', 'skill', 'habit', 'association', 'other'];
  * `plain` is what the reader sees on screen; `name` (the science term) only appears under "More".
  */
 const PLL_MECHS = Object.freeze({
-  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'long-term potentiation (LTP)', plain: 'used together → stronger',
+  hebbian_ltp: { dir: 'up', short: 'LTP', name: i18nK('long-term potentiation (LTP)'), plain: i18nK('used together → stronger'),
     line: 'Links that are used at the same moment get stronger.' },
-  ltd: { dir: 'down', short: 'LTD', name: 'long-term depression (LTD)', plain: 'used less → weaker',
+  ltd: { dir: 'down', short: 'LTD', name: i18nK('long-term depression (LTD)'), plain: i18nK('used less → weaker'),
     line: 'A link that is used less, or at the wrong moment, gets weaker.' },
-  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'dopamine-gated (three-factor) learning',
-    plain: 'a good surprise makes it stick', plainDown: 'worse than expected → weaker',
+  dopamine_gated: { dir: null, def: 'up', short: i18nK('Dopamine-gated'), name: i18nK('dopamine-gated (three-factor) learning'),
+    plain: i18nK('a good surprise makes it stick'), plainDown: i18nK('worse than expected → weaker'),
     line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after. A link weakens only when things turn out worse than expected; an outcome that was fully expected changes nothing.' },
-  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'error-driven learning', plain: 'mistakes tune it',
+  error_driven: { dir: null, def: 'down', short: i18nK('Error-driven'), name: i18nK('error-driven learning'), plain: i18nK('mistakes tune it'),
     line: 'A mistake signal weakens the links that led to it.' },
-  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'memory replay and consolidation', plain: 'replayed in sleep',
+  replay_consolidation: { dir: 'up', short: i18nK('Sleep replay'), name: i18nK('memory replay and consolidation'), plain: i18nK('replayed in sleep'),
     line: 'During sleep the memory hub replays the day, and the rest of the brain slowly learns it.' },
 });
 
 /** The on-screen words for one change: plain, direction-aware, never an abbreviation. */
 function pllMechPlain(mech, dir) {
   const m = PLL_MECHS[mech];
-  if (!m) return dir === 'down' ? 'gets weaker' : 'gets stronger';
-  return dir === 'down' && m.plainDown ? m.plainDown : m.plain;
+  if (!m) return dir === 'down' ? i18nT('gets weaker') : i18nT('gets stronger');
+  return i18nTK(dir === 'down' && m.plainDown ? m.plainDown : m.plain);
 }
 
 const PLL_MAX_PLAIN = 140;
@@ -7785,12 +8240,12 @@ function pllCapSentence(s, max) {
 function pllMechSentence(mech, dir) {
   const up = dir !== 'down';
   switch (mech) {
-    case 'hebbian_ltp': return 'These areas work at the same moment, so the link between them gets stronger.';
-    case 'ltd': return 'This link is used less, so it gets weaker.';
-    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'Things turn out worse than expected, so this link gets weaker.';
-    case 'error_driven': return up ? 'A mistake signal tunes this link, and here it gets stronger.' : 'A mistake signal weakens the link that led to the mistake.';
-    case 'replay_consolidation': return 'During sleep the memory hub replays the day, and this link slowly gets stronger.';
-    default: return up ? 'This link gets stronger with practice.' : 'This link gets weaker.';
+    case 'hebbian_ltp': return i18nT('These areas work at the same moment, so the link between them gets stronger.');
+    case 'ltd': return i18nT('This link is used less, so it gets weaker.');
+    case 'dopamine_gated': return up ? i18nT('A good surprise comes soon after, so this change sticks.') : i18nT('Things turn out worse than expected, so this link gets weaker.');
+    case 'error_driven': return up ? i18nT('A mistake signal tunes this link, and here it gets stronger.') : i18nT('A mistake signal weakens the link that led to the mistake.');
+    case 'replay_consolidation': return i18nT('During sleep the memory hub replays the day, and this link slowly gets stronger.');
+    default: return up ? i18nT('This link gets stronger with practice.') : i18nT('This link gets weaker.');
   }
 }
 
@@ -7929,7 +8384,7 @@ function pllAcceptMeta(o, st) {
   const kind = typeof kindRaw === 'string' && PLL_KINDS.indexOf(kindRaw.trim().toLowerCase()) >= 0
     ? kindRaw.trim().toLowerCase() : 'other';
   st.meta = {
-    title: llmText(pllGet(o, 'title'), 80) || 'Your learning story',
+    title: llmText(pllGet(o, 'title'), 80) || i18nT('Your learning story'),
     hook: pllCapSentence(llmText(pllGet(o, 'hook'), 400), PLL_MAX_HOOK),
     kind,
     confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
@@ -8011,7 +8466,7 @@ function pllAcceptStage(o, st) {
   const plain = pllPlainLine(pllGet(o, 'plain'), rawText, pllMechSentence(changes[0].mech, changes[0].dir));
   if (text.length < rawText.length || (rawPlain && plain.length < rawPlain.length)) st.dropped.trimmed++;
   const stage = {
-    label: llmText(pllGet(o, 'label'), 40) || ('Step ' + n),
+    label: llmText(pllGet(o, 'label'), 40) || i18nT('Step {n}', { n }),
     repeats,
     sleep: pllGet(o, 'sleep') === true || ctx.needsSleep,
     plain,
@@ -8075,7 +8530,7 @@ function pllAcceptLine(line, st) {
 function pllFinish(st, extra = {}) {
   const fields = [];
   const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
-  const meta = st.meta || { title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5 };
+  const meta = st.meta || { title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5 };
   screen(meta.title, 'title');
   screen(meta.hook, 'hook');
   st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));
@@ -8105,7 +8560,8 @@ function pllFinish(st, extra = {}) {
     dropped: Object.assign({}, st.dropped),
     screened: { flagged: fields.length > 0, fields },
   };
-  if (!ok) out.reason = extra.reason || 'The model’s answer could not be used (no recognised regions or changes).';
+  // code: what the mode tests (the reason is in the reader's language)
+  if (!ok) { out.reason = extra.reason || i18nT('The model’s answer could not be used (no recognised regions or changes).'); if (!extra.reason) out.code = 'unusable'; }
   else if (extra.reason) out.reason = extra.reason;
   return out;
 }
@@ -8174,9 +8630,9 @@ async function pllStreamPlasticity(text, opts = {}) {
     .filter((id) => typeof id === 'string' && id);
 
   // same wording as classifyWithOpenRouter (a test pins the parity); the mode never shows these, it checks first
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
-  if (!content0) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.') };
+  if (!content0) return { ok: false, reason: i18nT('Nothing to classify — describe a moment first.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so the LLM path is unavailable.') };
 
   const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : null;
   const emit = (ev) => { if (!onEvent) return; try { onEvent(ev); } catch (err) { /* a broken listener never breaks the stream */ } };
@@ -8280,11 +8736,11 @@ async function pllStreamPlasticity(text, opts = {}) {
   } catch (err) {
     clearTimers();
     if (opts.signal && onUserAbort) { try { opts.signal.removeEventListener('abort', onUserAbort); } catch (e2) { /* ignore */ } }
-    if (timedOut) return { ok: false, timedOut, reason: 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.' };
-    if ((err && err.name === 'AbortError') || userAborted) return { ok: false, aborted: true, reason: 'The request was cancelled.' };
-    return { ok: false, blocked: true, reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.' };
+    if (timedOut) return { ok: false, timedOut, reason: i18nT('The model didn’t answer within {s} seconds.', { s: Math.round(firstMs / 1000) }) };
+    if ((err && err.name === 'AbortError') || userAborted) return { ok: false, aborted: true, reason: i18nT('The request was cancelled.') };
+    return { ok: false, blocked: true, reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.') };
   }
-  if (!res || typeof res.status !== 'number') { clearTimers(); return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' }; }
+  if (!res || typeof res.status !== 'number') { clearTimers(); return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') }; }
   if (!res.ok) { clearTimers(); return { ok: false, status: res.status, reason: llmHttpReason(res.status) }; }
 
   let ctype = '';
@@ -8329,16 +8785,16 @@ async function pllStreamPlasticity(text, opts = {}) {
     interrupted = true;
   }
 
-  if (tooLong) return finish({ partial: true, reason: 'The answer was too long.' });
+  if (tooLong) return finish({ partial: true, reason: i18nT('The answer was too long.') });
   if (apiError) return finish({ partial: true, reason: apiError });
   if (interrupted || timedOut) {
     const r = finish({ partial: true });
     if (timedOut) r.timedOut = timedOut;
     if (userAborted && !timedOut) r.aborted = true;
     if (!r.ok) {
-      r.reason = userAborted && !timedOut ? 'The request was cancelled.'
-        : (timedOut === 'first' ? 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.'
-          : 'The answer stopped before anything usable arrived.');
+      r.reason = userAborted && !timedOut ? i18nT('The request was cancelled.')
+        : (timedOut === 'first' ? i18nT('The model didn’t answer within {s} seconds.', { s: Math.round(firstMs / 1000) })
+          : i18nT('The answer stopped before anything usable arrived.'));
     }
     return r;
   }
@@ -19224,10 +19680,10 @@ function plvBuildKit() {
     host.appendChild(box);
     // plain words, introduced a step at a time (science names live in the card's "More")
     const defs = [
-      ['Sending cell', new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
-      ['Receiving cell', new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
-      ['Gap', new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
-      ['Receivers', new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
+      [i18nT('Sending cell'), new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
+      [i18nT('Receiving cell'), new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
+      [i18nT('Gap'), new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
+      [i18nT('Receivers'), new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
     ];
     for (const [text, local, side, step] of defs) {
       const el = document.createElement('span');
@@ -19710,21 +20166,27 @@ const PLD_FS = { name: 14, nameNarrow: 13, pill: 12.5, num: 12 };
 const PLD_PILL_H = 22;
 // the legend: one quiet line; each key shows only while that kind of mark is on screen
 const PLD_KEYS = [
-  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', 'one shape = one brain area'],
-  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', 'more threads = stronger'],
-  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffb38a" stroke-width="1.1" fill="none"/></svg>', 'warm = added this step'],
-  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', 'dotted = lost this step'],
-  ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', 'grey dotted = switched off'],
+  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', i18nK('one shape = one brain area')],
+  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', i18nK('more threads = stronger')],
+  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffb38a" stroke-width="1.1" fill="none"/></svg>', i18nK('warm = added this step')],
+  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', i18nK('dotted = lost this step')],
+  ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', i18nK('grey dotted = switched off')],
 ];
 const PLD_CAPTION = {
-  piece: 'Shapes not to scale, each from one side of the brain; the real brain uses many more areas.',
-  whole: 'The whole story; this step’s links are the bright ones. Shapes not to scale, from one side of the brain.',
-  end: 'The whole story, start to end. Shapes not to scale, from one side of the brain; the real brain uses many more areas.',
+  piece: i18nK('Shapes not to scale, each from one side of the brain; the real brain uses many more areas.'),
+  whole: i18nK('The whole story; this step’s links are the bright ones. Shapes not to scale, from one side of the brain.'),
+  end: i18nK('The whole story, start to end. Shapes not to scale, from one side of the brain; the real brain uses many more areas.'),
+};
+// the same captions on a phone, where the line is narrower (written out whole, so each language has its own)
+const PLD_CAPTION_NARROW = {
+  piece: i18nK('Not to scale, one side of the brain; the real brain uses many more areas.'),
+  whole: i18nK('The whole story; this step’s links are the bright ones. Not to scale, one side of the brain.'),
+  end: i18nK('The whole story, start to end. Not to scale, one side of the brain; the real brain uses many more areas.'),
 };
 const PLD_KEY_WORDS = {
-  page: { added: 'warm = added this step', lost: 'dotted = lost this step' },
-  end: { added: 'warm = added along the way', lost: 'dotted = lost along the way' },
-  whatIf: { added: 'warm = more than with the signal', lost: 'dotted = lost without the signal' },
+  page: { added: i18nK('warm = added this step'), lost: i18nK('dotted = lost this step') },
+  end: { added: i18nK('warm = added along the way'), lost: i18nK('dotted = lost along the way') },
+  whatIf: { added: i18nK('warm = more than with the signal'), lost: i18nK('dotted = lost without the signal') },
 };
 
 const pld = {
@@ -19831,7 +20293,7 @@ function pldEnsureDom() {
   const lg = document.createElement('div');
   lg.className = 'pld-legend';
   lg.setAttribute('aria-hidden', 'true');
-  lg.innerHTML = PLD_KEYS.map(([k, icon, text]) => `<span class="pld-key" data-k="${k}">${icon}<span class="pld-key-l">${text}</span></span>`).join('') + '<span class="pld-cap"></span>';
+  lg.innerHTML = PLD_KEYS.map(([k, icon, text]) => `<span class="pld-key" data-k="${k}">${icon}<span class="pld-key-l">${i18nTK(text)}</span></span>`).join('') + '<span class="pld-cap"></span>';
   host.appendChild(lg);
   pld.legend = lg;
   pld.cap = lg.querySelector('.pld-cap');
@@ -19843,8 +20305,8 @@ function pldEnsureDom() {
   map.type = 'button';
   map.className = 'pld-map';
   map.setAttribute('aria-pressed', 'false');
-  map.setAttribute('aria-label', 'Show the whole story');
-  map.innerHTML = '<svg class="pld-map-svg" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"></svg><span class="pld-map-l">Whole story</span>';
+  map.setAttribute('aria-label', i18nT('Show the whole story'));
+  map.innerHTML = `<svg class="pld-map-svg" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"></svg><span class="pld-map-l">${i18nT('Whole story')}</span>`;
   // in the tab order right after the Brain | Diagram row it sits beside, before the card
   const row = document.getElementById('plas-row');
   if (row && row.parentNode === host) host.insertBefore(map, row.nextSibling); else host.appendChild(map);
@@ -19857,7 +20319,7 @@ function pldEnsureDom() {
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'pld-reset';
-  reset.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.6 7.6A4.6 4.6 0 1 0 4 3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M1.6 1.6 4.4 3.2 2.6 5.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reset view</span>';
+  reset.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.6 7.6A4.6 4.6 0 1 0 4 3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M1.6 1.6 4.4 3.2 2.6 5.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + i18nT('Reset view') + '</span>';
   if (map.parentNode) map.parentNode.insertBefore(reset, map.nextSibling); else host.appendChild(reset);
   pld.reset = reset;
   pldOn(reset, 'click', () => plsResetView());
@@ -20040,15 +20502,15 @@ function pldBand() {
 // was held back (no good surprise, no sleep): the link keeps its strength, so the word is the card
 // row's own "no change".
 function pldWordFor(dir, off, gated, end, whatIf) {
-  if (off) return { text: 'switched off', cls: 'off' };
-  if (gated) return { text: 'no change', cls: 'off' };
-  if (end && whatIf) return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'same'), cls: dir };
-  if (end) return { text: dir === 'up' ? '▲ stronger overall' : (dir === 'down' ? '▼ weaker overall' : 'no change'), cls: dir };
-  return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: dir };
+  if (off) return { text: i18nT('switched off'), cls: 'off' };
+  if (gated) return { text: i18nT('no change'), cls: 'off' };
+  if (end && whatIf) return { text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('same')), cls: dir };
+  if (end) return { text: dir === 'up' ? i18nT('▲ stronger overall') : (dir === 'down' ? i18nT('▼ weaker overall') : i18nT('no change')), cls: dir };
+  return { text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('no change')), cls: dir };
 }
 
 function pldLinkOff(l) { const les = pld.ctx.lesioned; return les(l.from) || les(l.to); }
-function pldNum(w) { return (Math.round(w * 100) / 100).toFixed(2); }
+function pldNum(w) { return i18nDec((Math.round(w * 100) / 100).toFixed(2)); }
 
 /**
  * The spots of one picture: a page's piece (or the whole story when whole), laid out in the band.
@@ -20083,7 +20545,7 @@ function pldLayFor(pg, whole, band) {
   // than the old circles did (colMax / rowMax), so the stage uses the free band instead of a strip of it
   const r0 = narrow ? Math.round(plgClamp(0.12 * box.h, 28, 50)) : Math.round(plgClamp(0.235 * box.h, 48, 112));
   const fs = narrow ? PLD_FS.nameNarrow : PLD_FS.name, lineH = fs + 4, nameW = narrow ? 110 : 150;
-  const noteOf = (id) => (ctx.lesioned(id) ? 'switched off' : (drivers.indexOf(id) >= 0 ? 'replaying in sleep' : ''));
+  const noteOf = (id) => (ctx.lesioned(id) ? i18nT('switched off') : (drivers.indexOf(id) >= 0 ? i18nT('replaying in sleep') : ''));
   const anyOff = ids.some((id) => !!noteOf(id));
   const labelRoom = 8 + 2 * lineH + (anyOff ? 16 : 0);
   const lay = plgLayout(ids, linkObjs, box, { r: r0, pad: narrow ? Math.max(r0, nameW / 2) + 8 : r0 + 90, labelRoom, labelW: nameW, narrow, rank, arcRoom: 12, colMax: narrow ? undefined : 440, rowMax: narrow ? undefined : 215 });
@@ -20263,7 +20725,7 @@ function pldNewNode(id) {
   const lead = pldMk('line', { class: 'pld-lead', x1: 0, y1: 0, x2: 0, y2: 0 }, pld.gNodes);
   const name = pldMk('text', { class: 'pld-name' }, g);
   const off = pldMk('text', { class: 'pld-offword' }, g);
-  off.textContent = 'switched off';
+  off.textContent = i18nT('switched off');
   const tf = pldTf(g);
   const n = {
     id, g, lead, name, off, tf, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false,
@@ -20801,7 +21263,8 @@ function pldDrawChrome(m) {
   }
   for (const [id] of pld.nodes) if (ctx.lesioned(id)) off = true;
   const words = end ? (plas.whatIf && plas.ghost ? PLD_KEY_WORDS.whatIf : PLD_KEY_WORDS.end) : PLD_KEY_WORDS.page;
-  const cap = end ? PLD_CAPTION.end : (plas.dwhole ? PLD_CAPTION.whole : PLD_CAPTION.piece);
+  const capKey = end ? 'end' : (plas.dwhole ? 'whole' : 'piece');
+  const cap = PLD_CAPTION[capKey];
   // every key the picture will need has its slot from the start (pld.lay.keys), so the line never
   // changes shape mid-page: a key's slot stays empty (hidden) until its mark is on screen
   const want = pld.lay ? pld.lay.keys : null;
@@ -20820,9 +21283,9 @@ function pldDrawChrome(m) {
       pldStyle(key.el, 'display', slot[k] ? '' : 'none');
       pldStyle(key.el, 'visibility', on[k] ? '' : 'hidden');
     }
-    pld.keys.added.l.textContent = words.added;
-    pld.keys.lost.l.textContent = words.lost;
-    pld.cap.textContent = narrow ? cap.replace('Shapes not to scale, each from one side of the brain', 'Not to scale, one side of the brain').replace('Shapes not to scale, from one side of the brain', 'Not to scale, one side of the brain') : cap;
+    pld.keys.added.l.textContent = i18nTK(words.added);
+    pld.keys.lost.l.textContent = i18nTK(words.lost);
+    pld.cap.textContent = i18nTK(narrow ? PLD_CAPTION_NARROW[capKey] : cap);
   }
   const cr = pldRect(plas.card);
   // (held still while the film runs back: the card behind it is already the Brain view's)
@@ -20869,8 +21332,8 @@ function pldDrawChrome(m) {
   pldStyle(pld.map, 'pointerEvents', m > 0.5 ? '' : 'none');
   const whole = !!plas.dwhole;
   pldSet(pld.map, 'aria-pressed', whole ? 'true' : 'false');
-  pldSet(pld.map, 'aria-label', whole ? 'Show just this step' : 'Show the whole story');
-  const lab = whole ? 'Just this step' : 'Whole story';
+  pldSet(pld.map, 'aria-label', whole ? i18nT('Show just this step') : i18nT('Show the whole story'));
+  const lab = whole ? i18nT('Just this step') : i18nT('Whole story');
   if (pld.mapLabel.textContent !== lab) pld.mapLabel.textContent = lab;
   pldDrawThumb();
 }
@@ -22625,11 +23088,11 @@ const PLAS_HOLE = [44, 54, 88];   // rgb: the quiet glass-slate place an area le
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
 // story level: even the best-supported story mixes findings in people with animal work, hence "Partly"
-const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
-const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
-const PLAS_AI_BADGE = 'Written by an AI, not checked';
+const PLAS_TIER_PLAIN = { human_direct: i18nK('Partly shown in people'), animal_inferred: i18nK('Mostly from animal studies'), estimated: i18nK('Educated guess') };
+const PLAS_TIER_SCIENCE = { human_direct: i18nK('human-direct'), animal_inferred: i18nK('animal-inferred'), estimated: i18nK('estimated') };
+const PLAS_AI_BADGE = i18nK('Written by an AI, not checked');
 const PLAS_VIEW_KEY = 'cg.plas.view';
-const PLAS_DGM_MORE = 'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.';
+const PLAS_DGM_MORE = i18nK('In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.');
 
 const plas = {
   app: null,
@@ -22680,9 +23143,13 @@ function plasOffDoc() {
   plas.docListeners.length = 0;
 }
 
-function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? r.name : id; }
+function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? i18nRegionName(r) : id; }
 /** The everyday name the reader sees ("Memory hub"); the app owns this map, not the model. */
-function plasPlain(id) { return PLX_PLAIN_NAMES[id] || plasRegionName(id); }
+function plasPlain(id) { return (PLX_PLAIN_NAMES[id] && i18nPlainName(id, PLX_PLAIN_NAMES[id])) || plasRegionName(id); }
+/** A plain name inside a sentence: lower case in English ("the memory hub"), as written in Turkish (it leads the sentence). */
+function plasPlainIn(id) { return i18nLang() === 'tr' ? plasPlain(id) : plasPlain(id).toLowerCase(); }
+/** The AI badge in the reader's language. */
+function plasAiBadge() { return i18nTK(PLAS_AI_BADGE); }
 
 function plasReducedMotion() {
   try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; }
@@ -22701,14 +23168,14 @@ function plasTemplateInfo() {
 function plasStoryName() {
   const a = plasTemplateInfo();
   if (a) return a.chip || a.title;
-  return (plas.scen && plas.scen.title) || 'Your story';
+  return (plas.scen && plas.scen.title) || i18nT('Your story');
 }
 
 /** The always-visible honesty badge on the card. */
 function plasCardBadge() {
   const m = plas.meta || {};
-  if (m.source === 'llm') return { text: m.partial ? PLAS_AI_BADGE + ' · cut short' : PLAS_AI_BADGE, cls: 'low' };
-  return { text: 'Simplified model', cls: 'mid' };
+  if (m.source === 'llm') return { text: m.partial ? i18nT('{badge} · cut short', { badge: plasAiBadge() }) : plasAiBadge(), cls: 'low' };
+  return { text: i18nT('Simplified model'), cls: 'mid' };
 }
 
 function plasStageWords(st, pg) {
@@ -22726,10 +23193,10 @@ function plasBlockedWhy(scen, c, lesioned) {
   if (!c || !c.blocked) return '';
   const l = scen.links[c.k];
   const off = l ? [l.from, l.to].filter((id) => lesioned(id)) : [];
-  if (off.length) return `The ${plasPlain(off[0]).toLowerCase()} is switched off in Atlas, so this link can’t change.`;
-  if (c.mech === 'dopamine_gated') return c.want === 'down' ? 'Without the surprise signal, this weakening can’t happen either.' : 'Marked, but no good surprise came, so the change fades.';
-  if (c.mech === 'replay_consolidation') return 'Sleep replay needs the memory hub, which is switched off in Atlas.';
-  return 'This change was blocked.';
+  if (off.length) return i18nT('The {name} is switched off in Atlas, so this link can’t change.', { name: plasPlainIn(off[0]) });
+  if (c.mech === 'dopamine_gated') return c.want === 'down' ? i18nT('Without the surprise signal, this weakening can’t happen either.') : i18nT('Marked, but no good surprise came, so the change fades.');
+  if (c.mech === 'replay_consolidation') return i18nT('Sleep replay needs the memory hub, which is switched off in Atlas.');
+  return i18nT('This change was blocked.');
 }
 
 /**
@@ -22743,8 +23210,8 @@ function plasChangeRowHtml(scen, c, opt = {}) {
   const l = scen && scen.links ? scen.links[c.k] : null;
   if (!l) return '';
   const dir = c.blocked ? 'none' : (c.dir || plpDir((c.after || 0) - (c.before || 0)));
-  const pill = opt.pill != null ? opt.pill : (c.blocked ? 'no change' : pllMechPlain(c.mech, c.want || c.dir));
-  const words = opt.words || ['▲ stronger', '▼ weaker', 'no change'];
+  const pill = opt.pill != null ? opt.pill : (c.blocked ? i18nT('no change') : pllMechPlain(c.mech, c.want || c.dir));
+  const words = opt.words || [i18nT('▲ stronger'), i18nT('▼ weaker'), i18nT('no change')];
   const word = dir === 'up' ? words[0] : (dir === 'down' ? words[1] : words[2]);
   const b = plpFill(c.before), a = plpFill(c.after);
   const meter = opt.compact ? '' : `<span class="plas-meter" role="img" aria-label="${word}"><span class="plas-meter-was" style="width:${b}%"></span><span class="plas-meter-now" style="width:${b}%" data-to="${a}"></span></span>`;
@@ -22767,17 +23234,17 @@ function plasScienceWords(scen, pg) {
     const m = PLL_MECHS[c.mech];
     if (!m || seen.has('m:' + c.mech)) continue;
     seen.add('m:' + c.mech);
-    items.push(`<li>“${plasEsc(pllMechPlain(c.mech, c.want))}”: ${plasEsc(m.name)}</li>`);
+    items.push(`<li>“${plasEsc(pllMechPlain(c.mech, c.want))}”: ${plasEsc(i18nTK(m.name))}</li>`);
   }
-  return items.length ? `<p class="plas-more-h">Science words</p><ul class="plas-words">${items.join('')}</ul>` : '';
+  return items.length ? `<p class="plas-more-h">${i18nT('Science words')}</p><ul class="plas-words">${items.join('')}</ul>` : '';
 }
 
 function plasEvidenceLine() {
   const m = plas.meta || {};
-  if (m.source === 'llm') return `<p class="plas-more-h">How sure</p><p>${PLAS_AI_BADGE}. The app only checks that the brain areas exist, and works out the strengths itself.</p>`;
+  if (m.source === 'llm') return `<p class="plas-more-h">${i18nT('How sure')}</p><p>${i18nT('{badge}. The app only checks that the brain areas exist, and works out the strengths itself.', { badge: plasAiBadge() })}</p>`;
   const a = plasTemplateInfo();
   if (!a) return '';
-  return `<p class="plas-more-h">How sure</p><p><span class="badge mid">${plasEsc(PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess')}</span> ${plasEsc(a.sure_plain || '')}</p>`;
+  return `<p class="plas-more-h">${i18nT('How sure')}</p><p><span class="badge mid">${plasEsc(i18nTK(PLAS_TIER_PLAIN[a.evidence_tier] || PLAS_TIER_PLAIN.estimated))}</span> ${plasEsc(a.sure_plain || '')}</p>`;
 }
 
 /**
@@ -22796,13 +23263,13 @@ function plasPageHtml(scen, pg, opts = {}) {
   const rows = pg.changes.map((c) => plasChangeRowHtml(scen, c, opts.diagram ? { pill: '', compact: true } : {})).join('');
   const why = [];
   for (const c of pg.changes) { const w = plasBlockedWhy(scen, c, lesioned); if (w && why.indexOf(w) < 0) why.push(w); }
-  const badge = opts.badge || { text: 'Simplified model', cls: 'mid' };
-  const zoomBtn = plasBtn('zoom', '<span class="plas-long">Zoom into one connection</span><span class="plas-short">Zoom in</span>', 'plas-zoom', ' title="Zoom into one connection"');
+  const badge = opts.badge || { text: i18nT('Simplified model'), cls: 'mid' };
+  const zoomBtn = plasBtn('zoom', `<span class="plas-long">${i18nT('Zoom into one connection')}</span><span class="plas-short">${i18nT('Zoom in')}</span>`, 'plas-zoom', ` title="${i18nT('Zoom into one connection')}"`);
   let next;
-  if (last && opts.streaming) next = `<button class="text-btn primary plas-btn plas-next" type="button" disabled>Writing the next part…</button>`;
-  else next = plasBtn('next', last ? 'Finish' : 'Next', 'primary plas-next', ' aria-keyshortcuts="ArrowRight"');
+  if (last && opts.streaming) next = `<button class="text-btn primary plas-btn plas-next" type="button" disabled>${i18nT('Writing the next part…')}</button>`;
+  else next = plasBtn('next', last ? i18nT('Finish') : i18nT('Next'), 'primary plas-next', ' aria-keyshortcuts="ArrowRight"');
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc(opts.name || '')} · ${i + 1} of ${total}${opts.streaming ? '+' : ''}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('{name} · {n} of {total}', { name: plasEsc(opts.name || ''), n: i + 1, total: total + (opts.streaming ? '+' : '') })}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
     <div class="plas-body">
       ${opts.notice ? `<p class="plas-note">${plasEsc(opts.notice)}</p>` : ''}
       ${i === 0 && opts.hook ? `<p class="plas-hook">${plasEsc(opts.hook)}</p>` : ''}
@@ -22810,20 +23277,20 @@ function plasPageHtml(scen, pg, opts = {}) {
       <p class="plas-plain">${plasEsc(plain)}</p>
       <div class="plas-changes">${rows}</div>
       ${why.map((w) => `<p class="plas-why">${plasEsc(w)}</p>`).join('')}
-      <details class="plas-more"><summary>More</summary>
+      <details class="plas-more"><summary>${i18nT('More')}</summary>
         ${st.text && st.text !== plain ? `<p>${plasEsc(st.text)}</p>` : ''}
         ${plasScienceWords(scen, pg)}
         ${opts.evidence || ''}
         ${opts.zoomInMore ? `<div class="plas-zoomrow">${zoomBtn}</div>` : ''}
-        <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> Play the next steps by themselves</label>
-        <p>${plasBtn('details', 'Details for the curious', 'plas-quiet')}</p>
-        ${opts.diagram ? `<p class="plas-dgm-more">${PLAS_DGM_MORE}</p>` : ''}
+        <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> ${i18nT('Play the next steps by themselves')}</label>
+        <p>${plasBtn('details', i18nT('Details for the curious'), 'plas-quiet')}</p>
+        ${opts.diagram ? `<p class="plas-dgm-more">${i18nTK(PLAS_DGM_MORE)}</p>` : ''}
       </details>
     </div>
     <div class="plas-foot">
-      ${plasBtn('back', 'Back', 'plas-back', i === 0 ? ' disabled' : ' aria-keyshortcuts="ArrowLeft"')}
+      ${plasBtn('back', i18nT('Back'), 'plas-back', i === 0 ? ' disabled' : ' aria-keyshortcuts="ArrowLeft"')}
       ${opts.zoomHere ? zoomBtn : ''}
-      ${opts.auto ? plasBtn('auto-off', 'Stop autoplay', 'plas-quiet') : ''}
+      ${opts.auto ? plasBtn('auto-off', i18nT('Stop autoplay'), 'plas-quiet') : ''}
       ${next}
     </div>`;
 }
@@ -22838,7 +23305,7 @@ function plasEnsureChrome() {
     el.id = 'plas-card';
     el.className = 'glass plas-card';
     el.setAttribute('aria-live', 'polite');
-    el.setAttribute('aria-label', 'Story');
+    el.setAttribute('aria-label', i18nT('Story'));
     host.appendChild(el);
     plas.card = el;
     plasOn(el, 'click', plasOnCardClick);
@@ -22873,7 +23340,7 @@ function plasEnsureChrome() {
     b.id = 'plas-home';
     b.type = 'button';
     b.className = 'text-btn plas-home';
-    b.textContent = '← Stories';
+    b.textContent = i18nT('← Stories');
     b.hidden = true;
     plas.row.appendChild(b);
     plas.home = b;
@@ -22884,10 +23351,10 @@ function plasEnsureChrome() {
     sw.id = 'plas-viewswitch';
     sw.className = 'pld-switch';
     sw.setAttribute('role', 'group');
-    sw.setAttribute('aria-label', 'How to show the story');
+    sw.setAttribute('aria-label', i18nT('How to show the story'));
     sw.hidden = true;
-    sw.innerHTML = '<button type="button" data-dview="brain" aria-pressed="true">Brain</button>'
-      + '<button type="button" data-dview="diagram" aria-pressed="false" title="A plain picture of just this step">Diagram</button>'
+    sw.innerHTML = `<button type="button" data-dview="brain" aria-pressed="true">${i18nT('Brain')}</button>`
+      + `<button type="button" data-dview="diagram" aria-pressed="false" title="${i18nT('A plain picture of just this step')}">${i18nT('Diagram')}</button>`
       + '<span class="pld-sr" aria-live="polite"></span>';
     plas.row.appendChild(sw);
     plas.sw = sw;
@@ -22941,7 +23408,7 @@ function plasSetView(v, animate) {
   plas.dview = next;
   plasSaveView(next);
   const live = plas.sw && plas.sw.querySelector ? plas.sw.querySelector('.pld-sr') : null;
-  if (live) live.textContent = next === 'diagram' ? 'Diagram: showing only the part of the story this step is about.' : 'Brain view.';
+  if (live) live.textContent = next === 'diagram' ? i18nT('Diagram: showing only the part of the story this step is about.') : i18nT('Brain view.');
   if (next === 'diagram') {
     if (plvCloseupActive()) { plvCloseupAbort(); plas.zoom = null; }
     plasRenderCard();
@@ -23079,20 +23546,20 @@ function plasStartHtml() {
   if (plas.ownOpen) {
     const sandbox = scSandboxed();
     own = `<div class="plas-own">
-      <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}" placeholder="What are you learning? For example: a new language, juggling, chess openings">${plasEsc(plas.text)}</textarea>
-      <div class="plas-own-row">${key && !sandbox ? plasBtn('write', 'Write my story', 'primary') : plasBtn('write', 'Show the closest example', '')}</div>
+      <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}" placeholder="${i18nT('What are you learning? For example: a new language, juggling, chess openings')}">${plasEsc(plas.text)}</textarea>
+      <div class="plas-own-row">${key && !sandbox ? plasBtn('write', i18nT('Write my story'), 'primary') : plasBtn('write', i18nT('Show the closest example'), '')}</div>
       <p class="plas-small">${key && !sandbox
-        ? `An AI (<span class="mono">${plasEsc(llmStoredModel())}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.`
-        : (sandbox ? 'Writing your own story can’t run inside this preview. Open the hosted version to use a key.'
-          : `To get a story written for your words, add your own OpenRouter key. ${plasBtn('key', 'Add a key', 'plas-quiet')}`)}</p>
+        ? i18nT('An AI (<span class="mono">{model}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.', { model: plasEsc(llmStoredModel()) })
+        : (sandbox ? i18nT('Writing your own story can’t run inside this preview. Open the hosted version to use a key.')
+          : `${i18nT('To get a story written for your words, add your own OpenRouter key.')} ${plasBtn('key', i18nT('Add a key'), 'plas-quiet')}`)}</p>
     </div>`;
   }
   return `
     <div class="plas-body">
       ${n ? `<div class="plas-note${n.kind === 'refusal' ? ' plas-refusal' : ''}">${n.title ? `<strong>${plasEsc(n.title)}</strong> ` : ''}${plasEsc(n.text)}</div>` : ''}
-      <h2 class="plas-title plas-hero">When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.</h2>
+      <h2 class="plas-title plas-hero">${i18nT('When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.')}</h2>
       <div class="plas-choices">${cards}</div>
-      <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">Write your own… <span class="plas-small">(needs your own AI key)</span></button>
+      <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">${i18nT('Write your own…')} <span class="plas-small">${i18nT('(needs your own AI key)')}</span></button>
       ${own}
     </div>`;
 }
@@ -23100,13 +23567,13 @@ function plasStartHtml() {
 function plasWritingHtml() {
   const arrived = plas.scen ? plas.scen.links.length : 0;
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc((plas.scen && plas.scen.title) || 'Your story')}</span><span class="badge low plas-fixed">${PLAS_AI_BADGE}</span></div>
+    <div class="plas-head"><span class="plas-step">${plasEsc((plas.scen && plas.scen.title) || i18nT('Your story'))}</span><span class="badge low plas-fixed">${plasAiBadge()}</span></div>
     <div class="plas-body">
-      <h2 class="plas-title"><span class="sc-spinner" aria-hidden="true"></span> Writing your story…</h2>
-      <p class="plas-plain">An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.</p>
-      ${arrived ? `<p class="plas-small">${arrived} connection${arrived === 1 ? '' : 's'} so far.</p>` : ''}
+      <h2 class="plas-title"><span class="sc-spinner" aria-hidden="true"></span> ${i18nT('Writing your story…')}</h2>
+      <p class="plas-plain">${i18nT('An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.')}</p>
+      ${arrived ? `<p class="plas-small">${arrived === 1 ? i18nT('{n} connection so far.', { n: arrived }) : i18nT('{n} connections so far.', { n: arrived })}</p>` : ''}
     </div>
-    <div class="plas-foot">${plasBtn('stop', 'Stop', '')}</div>`;
+    <div class="plas-foot">${plasBtn('stop', i18nT('Stop'), '')}</div>`;
 }
 
 function plasEndHtml() {
@@ -23120,56 +23587,56 @@ function plasEndHtml() {
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
     lead = dgm
-      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.</p>`
-      : `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
+      ? `<p class="plas-plain">${i18nT('Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.')}</p>`
+      : `<p class="plas-plain">${i18nT('Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.')}</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
       return { k, before, after, dir: plpDir(after - before) };
     }).sort((x, y) => (x.dir === 'none') - (y.dir === 'none') || x.k - y.k)
-      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'], compact: dgm })).join('');
+      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: [i18nT('▲ stronger'), i18nT('▼ weaker'), i18nT('same')], compact: dgm })).join('');
   } else {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
       const blocked = plas.sim.blocked.indexOf(k) >= 0;
       // "overall": a link can weaken on one page and still end the story stronger than it started
       return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' },
-        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'], compact: dgm });
+        { pill: blocked ? i18nT('switched off') : '', words: [i18nT('▲ stronger overall'), i18nT('▼ weaker overall'), i18nT('no change')], compact: dgm });
     }).join('');
   }
   const ev = m.source === 'llm'
-    ? `<span class="badge low">${PLAS_AI_BADGE}</span>`
-    : `<span class="badge mid">${plasEsc(a ? (PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess') : 'Simplified model')}</span>`;
+    ? `<span class="badge low">${plasAiBadge()}</span>`
+    : `<span class="badge mid">${plasEsc(a ? i18nTK(PLAS_TIER_PLAIN[a.evidence_tier] || PLAS_TIER_PLAIN.estimated) : i18nT('Simplified model'))}</span>`;
   let sure;
   if (m.source === 'llm') {
-    sure = `<p>An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.</p>
-      ${scen.takeaway_detail ? `<p class="plas-more-h">In science words</p><p>${plasEsc(scen.takeaway_detail)}</p>` : ''}
-      ${scen.rationale ? `<p class="plas-more-h">Why the AI chose these areas</p><p>${plasEsc(scen.rationale)}</p>` : ''}
-      ${m.partial ? '<p>The answer stopped early, so this is the part that arrived.</p>' : ''}`;
+    sure = `<p>${i18nT('An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.')}</p>
+      ${scen.takeaway_detail ? `<p class="plas-more-h">${i18nT('In science words')}</p><p>${plasEsc(scen.takeaway_detail)}</p>` : ''}
+      ${scen.rationale ? `<p class="plas-more-h">${i18nT('Why the AI chose these areas')}</p><p>${plasEsc(scen.rationale)}</p>` : ''}
+      ${m.partial ? `<p>${i18nT('The answer stopped early, so this is the part that arrived.')}</p>` : ''}`;
   } else if (a) {
     sure = `<p>${plasEsc(a.sure_plain || '')}</p>
-      <p class="plas-more-h">In science words</p>
+      <p class="plas-more-h">${i18nT('In science words')}</p>
       <p>${plasEsc(scen.takeaway_detail || a.takeaway_detail || '')}</p>
-      <p>Evidence: ${plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] || a.evidence_tier)}. ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
-      <p>The story is a hand-written example; the app’s simple model worked out every strength.</p>`;
-  } else sure = '<p>The app’s simple model worked out every strength.</p>';
-  const other = m.source === 'llm' ? plasBtn('home', 'Try a built-in story', 'plas-quiet') : plasBtn('other', a && a.id === 'name' ? 'Try: riding a bike' : 'Try: learning a name', 'plas-quiet');
-  const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', 'Bring the good surprise back', '') : plasBtn('whatif', 'What if there’s no good surprise?', '')) : '';
+      <p>${i18nT('Evidence: {tier}.', { tier: plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] ? i18nTK(PLAS_TIER_SCIENCE[a.evidence_tier]) : a.evidence_tier) })} ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
+      <p>${i18nT('The story is a hand-written example; the app’s simple model worked out every strength.')}</p>`;
+  } else sure = `<p>${i18nT('The app’s simple model worked out every strength.')}</p>`;
+  const other = m.source === 'llm' ? plasBtn('home', i18nT('Try a built-in story'), 'plas-quiet') : plasBtn('other', a && a.id === 'name' ? i18nT('Try: riding a bike') : i18nT('Try: learning a name'), 'plas-quiet');
+  const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', i18nT('Bring the good surprise back'), '') : plasBtn('whatif', i18nT('What if there’s no good surprise?'), '')) : '';
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc(plasStoryName())} · the end</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('{name} · the end', { name: plasEsc(plasStoryName()) })}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
     <div class="plas-body">
-      ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
-    : `<p class="plas-kicker">What to remember</p>
-      <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">${dgm ? 'Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
+      ${lead ? `<p class="plas-kicker">${i18nT('An experiment')}</p><h2 class="plas-title plas-takeaway">${i18nT('What if there’s no good surprise?')}</h2>${lead}`
+    : `<p class="plas-kicker">${i18nT('What to remember')}</p>
+      <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || i18nT('Practice changed which connections are strong.'))}</h2>
+      <p class="plas-small">${dgm ? i18nT('Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.') : i18nT('The small line marks where each connection started; the bar shows where it ended, over the whole story.')}</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
-      <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
+      <details class="plas-more"><summary>${i18nT('How sure is science about this?')}</summary>${sure}</details>
     </div>
     <div class="plas-foot plas-foot-end">
-      ${plasBtn('replay', 'Replay', 'primary')}
+      ${plasBtn('replay', i18nT('Replay'), 'primary')}
       ${whatIf}
-      <span class="plas-foot-links">${other}${plasBtn('details', 'Details for the curious', 'plas-quiet')}</span>
+      <span class="plas-foot-links">${other}${plasBtn('details', i18nT('Details for the curious'), 'plas-quiet')}</span>
     </div>`;
 }
 
@@ -23183,15 +23650,15 @@ function plasZoomLines(z) {
   const dir = z ? z.dir : 'up';
   const mech = z ? z.mech : '';
   let third;
-  if (z && z.blocked && mech === 'dopamine_gated') third = 'The change was marked, but no good surprise followed, so it fades and nothing is added.';
-  else if (z && z.blocked) third = 'This connection can’t change right now: one end is switched off in Atlas.';
-  else if (dir === 'down') third = 'This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.';
-  else if (dir === 'up' && mech === 'dopamine_gated') third = 'A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.';
-  else if (dir === 'up') third = 'They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.';
-  else third = 'Nothing changes here on this step.';
+  if (z && z.blocked && mech === 'dopamine_gated') third = i18nT('The change was marked, but no good surprise followed, so it fades and nothing is added.');
+  else if (z && z.blocked) third = i18nT('This connection can’t change right now: one end is switched off in Atlas.');
+  else if (dir === 'down') third = i18nT('This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.');
+  else if (dir === 'up' && mech === 'dopamine_gated') third = i18nT('A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.');
+  else if (dir === 'up') third = i18nT('They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.');
+  else third = i18nT('Nothing changes here on this step.');
   return [
-    'You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.',
-    'A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.',
+    i18nT('You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.'),
+    i18nT('A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.'),
     third,
   ];
 }
@@ -23203,26 +23670,26 @@ function plasZoomHtml() {
   const l = plas.scen && plas.scen.links[z.k];
   const last = step >= lines.length - 1;
   return `
-    <div class="plas-head"><span class="plas-step">Zoomed in · ${step + 1} of 3</span><span class="badge mid plas-fixed">Simplified model</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('Zoomed in · {n} of 3', { n: step + 1 })}</span><span class="badge mid plas-fixed">${i18nT('Simplified model')}</span></div>
     <div class="plas-body">
-      ${l && step === 0 ? `<p class="plas-hook">One connection on ${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}</p>` : ''}
+      ${l && step === 0 ? `<p class="plas-hook">${i18nT('One connection on {from} → {to}', { from: plasEsc(plasPlain(l.from)), to: plasEsc(plasPlain(l.to)) })}</p>` : ''}
       <p class="plas-plain">${plasEsc(lines[step])}</p>
-      <p class="plas-small">Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.</p>
-      <details class="plas-more"><summary>More</summary>
-        <p class="plas-more-h">Science words</p>
+      <p class="plas-small">${i18nT('Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.')}</p>
+      <details class="plas-more"><summary>${i18nT('More')}</summary>
+        <p class="plas-more-h">${i18nT('Science words')}</p>
         <ul class="plas-words">
-          <li>Connection: a synapse</li>
-          <li>Sending cell: the axon terminal, with its packets (vesicles) of glutamate</li>
-          <li>Gap: the synaptic cleft, about 20 nanometres wide</li>
-          <li>Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens</li>
-          ${z && z.mech === 'dopamine_gated' ? '<li>Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)</li>' : ''}
+          <li>${i18nT('Connection: a synapse')}</li>
+          <li>${i18nT('Sending cell: the axon terminal, with its packets (vesicles) of glutamate')}</li>
+          <li>${i18nT('Gap: the synaptic cleft, about 20 nanometres wide')}</li>
+          <li>${i18nT('Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens')}</li>
+          ${z && z.mech === 'dopamine_gated' ? `<li>${i18nT('Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)')}</li>` : ''}
         </ul>
       </details>
     </div>
     <div class="plas-foot">
-      ${plasBtn('cu-prev', 'Back', '', step === 0 ? ' disabled' : '')}
-      ${last ? '' : plasBtn('cu-next', 'Next', 'primary plas-next')}
-      ${plasBtn('cu-home', 'Back to the brain', last ? 'primary' : 'plas-quiet')}
+      ${plasBtn('cu-prev', i18nT('Back'), '', step === 0 ? ' disabled' : '')}
+      ${last ? '' : plasBtn('cu-next', i18nT('Next'), 'primary plas-next')}
+      ${plasBtn('cu-home', i18nT('Back to the brain'), last ? 'primary' : 'plas-quiet')}
     </div>`;
 }
 
@@ -23267,13 +23734,13 @@ function plasRenderPanel(keepOpen) {
   const open = keepOpen === undefined ? plasPanelOpen() : keepOpen;
   const key = llmStoredKey();
   const keyLine = key
-    ? `Writing your own stories uses <span class="mono">${plasEsc(llmStoredModel())}</span> with your OpenRouter key, which stays in this browser.`
-    : 'No AI key connected: you can watch the built-in stories.';
+    ? i18nT('Writing your own stories uses <span class="mono">{model}</span> with your OpenRouter key, which stays in this browser.', { model: plasEsc(llmStoredModel()) })
+    : i18nT('No AI key connected: you can watch the built-in stories.');
   const body = setSidePanel(`
-    <div class="panel-title">Plasticity</div>
-    <div class="panel-sub">Details for the curious: the numbers behind the story.</div>
-    <div id="plas-details-body">${plas.scen && plas.sim ? '' : '<p class="muted">Pick a story first. Its numbers, “what if” sliders and connection table appear here.</p>'}</div>
-    <p class="muted plas-panel-foot">${keyLine} <a href="#" id="plas-key">AI key settings</a> · <a href="#" id="plas-how">How this model works</a></p>`);
+    <div class="panel-title">${i18nT('Plasticity')}</div>
+    <div class="panel-sub">${i18nT('Details for the curious: the numbers behind the story.')}</div>
+    <div id="plas-details-body">${plas.scen && plas.sim ? '' : `<p class="muted">${i18nT('Pick a story first. Its numbers, “what if” sliders and connection table appear here.')}</p>`}</div>
+    <p class="muted plas-panel-foot">${keyLine} <a href="#" id="plas-key">${i18nT('AI key settings')}</a> · <a href="#" id="plas-how">${i18nT('How this model works')}</a></p>`);
   plasOn(plasEl('plas-key'), 'click', (e) => { e.preventDefault(); scOpenSettings(); });
   plasOn(plasEl('plas-how'), 'click', (e) => { e.preventDefault(); openDrawer('plasticity'); });
   if (body) plasRenderDetails();
@@ -23341,44 +23808,45 @@ function plasRenderDetails() {
     const mechs = [];
     for (const s of plas.scen.stages) for (const c of s.changes) if (c.link === l.id && mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
     const now = pg ? (plas.learned ? pg.after[k] : pg.before[k]) : fin[k];
-    return `<tr><td>${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}${l.blocked ? ' <span class="badge danger">switched off</span>' : ''}
+    return `<tr><td>${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}${l.blocked ? ` <span class="badge danger">${i18nT('switched off')}</span>` : ''}
       <div class="muted">${plasEsc(plasRegionName(l.from))} → ${plasEsc(plasRegionName(l.to))}</div></td>
-      <td class="mono">${l.w0.toFixed(2)} → ${(typeof now === 'number' ? now : l.w0).toFixed(2)}<div class="muted">end ${(typeof fin[k] === 'number' ? fin[k] : l.w0).toFixed(2)}</div></td>
-      <td>${mechs.map((m) => `<span class="plas-pill">${plasEsc(PLL_MECHS[m] ? PLL_MECHS[m].short : m)}</span>`).join(' ')}</td></tr>`;
+      <td class="mono">${i18nN(l.w0, 2)} → ${i18nN(typeof now === 'number' ? now : l.w0, 2)}<div class="muted">${i18nT('end {w}', { w: i18nN(typeof fin[k] === 'number' ? fin[k] : l.w0, 2) })}</div></td>
+      <td>${mechs.map((m) => `<span class="plas-pill">${plasEsc(PLL_MECHS[m] ? i18nTK(PLL_MECHS[m].short) : m)}</span>`).join(' ')}</td></tr>`;
   }).join('');
   const d = plas.scen.dropped || {};
   const ign = [];
-  if (d.region_ids) ign.push(d.region_ids + ' unknown region' + (d.region_ids === 1 ? '' : 's'));
-  if (d.lines) ign.push(d.lines + ' unusable line' + (d.lines === 1 ? '' : 's'));
-  if (d.links) ign.push(d.links + ' unusable link' + (d.links === 1 ? '' : 's'));
-  if (d.changes) ign.push(d.changes + ' unusable change' + (d.changes === 1 ? '' : 's'));
-  if (d.stages) ign.push(d.stages + ' empty step' + (d.stages === 1 ? '' : 's'));
-  if (d.capped) ign.push(d.capped + ' over the size limit');
-  if (d.coerced) ign.push(d.coerced + ' direction' + (d.coerced === 1 ? '' : 's') + ' corrected to match the mechanism');
-  if (d.trimmed) ign.push(d.trimmed + ' over-long text' + (d.trimmed === 1 ? '' : 's') + ' shortened');
+  const n1 = (n, one, many) => (n === 1 ? one : many);
+  if (d.region_ids) ign.push(n1(d.region_ids, i18nT('{n} unknown region', { n: d.region_ids }), i18nT('{n} unknown regions', { n: d.region_ids })));
+  if (d.lines) ign.push(n1(d.lines, i18nT('{n} unusable line', { n: d.lines }), i18nT('{n} unusable lines', { n: d.lines })));
+  if (d.links) ign.push(n1(d.links, i18nT('{n} unusable link', { n: d.links }), i18nT('{n} unusable links', { n: d.links })));
+  if (d.changes) ign.push(n1(d.changes, i18nT('{n} unusable change', { n: d.changes }), i18nT('{n} unusable changes', { n: d.changes })));
+  if (d.stages) ign.push(n1(d.stages, i18nT('{n} empty step', { n: d.stages }), i18nT('{n} empty steps', { n: d.stages })));
+  if (d.capped) ign.push(i18nT('{n} over the size limit', { n: d.capped }));
+  if (d.coerced) ign.push(n1(d.coerced, i18nT('{n} direction corrected to match the mechanism', { n: d.coerced }), i18nT('{n} directions corrected to match the mechanism', { n: d.coerced })));
+  if (d.trimmed) ign.push(n1(d.trimmed, i18nT('{n} over-long text shortened', { n: d.trimmed }), i18nT('{n} over-long texts shortened', { n: d.trimmed })));
   const meta = plas.meta || {};
   body.innerHTML = `
-    <h3>What if</h3>
-    <div class="slider-row"><span class="label">Good-surprise signal (dopamine) <span class="badge low">direction only</span></span><span class="value" id="plas-da-v">${da.toFixed(2)}</span>
+    <h3>${i18nT('What if')}</h3>
+    <div class="slider-row"><span class="label">${i18nT('Good-surprise signal (dopamine)')} <span class="badge low">${i18nT('direction only')}</span></span><span class="value" id="plas-da-v">${i18nN(da, 2)}</span>
       <input type="range" id="plas-da" min="0" max="1" step="0.01" value="${da}"></div>
-    <div class="slider-row"><span class="label">Stress (cortisol) <span class="badge low">direction only</span></span><span class="value" id="plas-co-v">${co.toFixed(2)}</span>
+    <div class="slider-row"><span class="label">${i18nT('Stress (cortisol)')} <span class="badge low">${i18nT('direction only')}</span></span><span class="value" id="plas-co-v">${i18nN(co, 2)}</span>
       <input type="range" id="plas-co" min="0" max="1" step="0.01" value="${co}"></div>
-    <p class="muted">Re-runs the app’s simple model instantly; nothing is sent to the AI.</p>
-    <p class="muted">${les.length ? 'Switched off in Atlas: ' + plasEsc(les.map(plasPlain).join(', ')) + '.' : 'Nothing switched off in Atlas.'} <a href="#" id="plas-to-atlas">Switch areas off in Atlas</a></p>
-    <h3>Connection strengths</h3>
-    <table class="plas-table"><thead><tr><th>Link</th><th>Strength (0–1)</th><th>Rule</th></tr></thead><tbody>${rows}</tbody></table>
-    <h3>How much changed, step by step</h3>
-    <canvas id="plas-chart" class="plas-chart" aria-label="How much the connections changed, step by step"></canvas>
-    <p class="muted plas-chart-note">Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.${plas.ghost ? ' Dashed: without your “what if” changes.' : ''}</p>
-    ${plas.scen.rationale ? `<h3>Why these areas</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
-    <p class="muted">${meta.source === 'llm' ? 'Written by <span class="mono">' + plasEsc(meta.model || '') + '</span> · its own confidence ' + (typeof plas.scen.confidence === 'number' ? plas.scen.confidence.toFixed(2) : '—') : 'Hand-written example'}${ign.length ? ' · Ignored: ' + plasEsc(ign.join(', ')) : ''}</p>
-    ${plas.scen.screened && plas.scen.screened.flagged ? '<div class="note">Some wording reads like medical advice. It isn’t; this is a teaching sketch.</div>' : ''}`;
+    <p class="muted">${i18nT('Re-runs the app’s simple model instantly; nothing is sent to the AI.')}</p>
+    <p class="muted">${les.length ? i18nT('Switched off in Atlas: {names}.', { names: plasEsc(les.map(plasPlain).join(', ')) }) : i18nT('Nothing switched off in Atlas.')} <a href="#" id="plas-to-atlas">${i18nT('Switch areas off in Atlas')}</a></p>
+    <h3>${i18nT('Connection strengths')}</h3>
+    <table class="plas-table"><thead><tr><th>${i18nT('Link')}</th><th>${i18nT('Strength (0–1)')}</th><th>${i18nT('Rule')}</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3>${i18nT('How much changed, step by step')}</h3>
+    <canvas id="plas-chart" class="plas-chart" aria-label="${i18nT('How much the connections changed, step by step')}"></canvas>
+    <p class="muted plas-chart-note">${i18nT('Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.')}${plas.ghost ? ' ' + i18nT('Dashed: without your “what if” changes.') : ''}</p>
+    ${plas.scen.rationale ? `<h3>${i18nT('Why these areas')}</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
+    <p class="muted">${meta.source === 'llm' ? i18nT('Written by <span class="mono">{model}</span> · its own confidence {c}', { model: plasEsc(meta.model || ''), c: typeof plas.scen.confidence === 'number' ? i18nN(plas.scen.confidence, 2) : '—' }) : i18nT('Hand-written example')}${ign.length ? ' · ' + i18nT('Ignored: {list}', { list: plasEsc(ign.join(', ')) }) : ''}</p>
+    ${plas.scen.screened && plas.scen.screened.flagged ? `<div class="note">${i18nT('Some wording reads like medical advice. It isn’t; this is a teaching sketch.')}</div>` : ''}`;
   const onSlider = (id, key, vid) => plasOn(plasEl(id), 'input', (e) => {
     const v = parseFloat(e.target.value);
     if (!plas.app.modulators) plas.app.modulators = {};
     plas.app.modulators[key] = v;
     plas.whatIf = null;
-    const ve = plasEl(vid); if (ve) ve.textContent = v.toFixed(2);
+    const ve = plasEl(vid); if (ve) ve.textContent = i18nN(v, 2);
     plasResim(true);
   });
   onSlider('plas-da', 'dopamine', 'plas-da-v');
@@ -23438,7 +23906,7 @@ function plasTags(pg, showChange) {
   const cur = new Set();
   if (pg) for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { cur.add(l.from); cur.add(l.to); } }
   const list = plasStoryRegions().map((id) => ({
-    key: 'r:' + id, region: id, text: plasPlain(id) + (plasLesioned(id) ? ' (off)' : ''),
+    key: 'r:' + id, region: id, text: plasLesioned(id) ? i18nT('{name} (off)', { name: plasPlain(id) }) : plasPlain(id),
     cls: 'plas-tag-region' + (pg && !cur.has(id) ? ' plas-tag-dim' : ''),
   }));
   if (showChange) {
@@ -23448,7 +23916,7 @@ function plasTags(pg, showChange) {
       const pk = l ? plas.linkK.get(l.id) : undefined;
       if (pk === undefined || pk < 0) continue;
       const dir = c.blocked ? 'none' : c.dir;
-      list.push({ key: 'l:' + l.id, link: pk, text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: 'plas-tag-link plas-tag-' + dir });
+      list.push({ key: 'l:' + l.id, link: pk, text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('no change')), cls: 'plas-tag-link plas-tag-' + dir });
     }
   }
   plvSetTags(list);
@@ -23860,18 +24328,18 @@ function plasRefuse(kind) {
   plas.streaming = false;
   plas.view = 'start';
   const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
-  plas.notice = { kind: 'refusal', title: copy.title, text: copy.body + ' Nothing was sent anywhere.' };
-  explain({ title: copy.title, html: `<p class="sc-refusal">${plasEsc(copy.body)}</p>` });
+  plas.notice = { kind: 'refusal', title: i18nTK(copy.title), text: i18nT('{body} Nothing was sent anywhere.', { body: i18nTK(copy.body) }) };
+  explain({ title: i18nTK(copy.title), html: `<p class="sc-refusal">${plasEsc(i18nTK(copy.body))}</p>` });
   plasRenderCard();
 }
 
 /** Plain words for why a story could not be written. Always ends by saying what is shown instead. */
 function plasFailNote(res) {
-  const tail = ' Here is the closest built-in example instead.';
-  if (res && res.timedOut === 'first') return 'The AI didn’t answer within 12 seconds.' + tail;
-  if (res && res.blocked) return 'This page can’t reach the AI right now (blocked here, or no network).' + tail;
-  if (res && res.status) return (res.reason || 'The AI service returned an error.') + tail;
-  if (res && res.reason && /could not be used/.test(res.reason)) return 'The AI’s answer couldn’t be used.' + tail;
+  const tail = ' ' + i18nT('Here is the closest built-in example instead.');
+  if (res && res.timedOut === 'first') return i18nT('The AI didn’t answer within 12 seconds.') + tail;
+  if (res && res.blocked) return i18nT('This page can’t reach the AI right now (blocked here, or no network).') + tail;
+  if (res && res.status) return (res.reason || i18nT('The AI service returned an error.')) + tail;
+  if (res && (res.code === 'unusable' || (res.reason && /could not be used/.test(res.reason)))) return i18nT('The AI’s answer couldn’t be used.') + tail;
   return (res && res.reason ? res.reason + ' ' : '') + tail.trim();
 }
 
@@ -23883,7 +24351,7 @@ function plasWriteOwn() {
 
 async function plasRun(text) {
   const t = String(text == null ? '' : text).trim().slice(0, PLAS_MAX_INPUT);
-  if (!t) { toast('Type something you are learning first.'); return; }
+  if (!t) { toast(i18nT('Type something you are learning first.')); return; }
   plas.text = t;
 
   const sensitive = llmDetectSensitive(t);
@@ -23891,8 +24359,8 @@ async function plasRun(text) {
   if (sensitive.medical) { plasRefuse('medical'); return; }
 
   const key = llmStoredKey();
-  if (!key) { plasLocal(t, 'This is the closest built-in example. It wasn’t written for your words.'); return; }
-  if (scSandboxed()) { plasLocal(t, 'This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.'); return; }
+  if (!key) { plasLocal(t, i18nT('This is the closest built-in example. It wasn’t written for your words.')); return; }
+  if (scSandboxed()) { plasLocal(t, i18nT('This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.')); return; }
 
   const model = llmStoredModel();
   const lesions = plasLesions();
@@ -23900,7 +24368,7 @@ async function plasRun(text) {
   plasReset();
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   plas.ctl = ctl;
-  plas.scen = { ok: false, title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
+  plas.scen = { ok: false, title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
   plas.meta = { source: 'llm', model, partial: false };
   plas.streaming = true;
   plas.notice = null;
@@ -23928,7 +24396,7 @@ async function plasRun(text) {
   try {
     res = await pllStreamPlasticity(t, { key, model, lesions, signal: ctl ? ctl.signal : undefined, onEvent });
   } catch (err) {
-    res = { ok: false, reason: 'Unexpected error while calling OpenRouter.' };
+    res = { ok: false, reason: i18nT('Unexpected error while calling OpenRouter.') };
   }
   if (plas.ctl !== ctl) return;       // superseded by a new request, or the mode was left (Stop keeps ctl)
   plas.ctl = null;
@@ -23938,14 +24406,14 @@ async function plasRun(text) {
     // the final result is the authority (same validator, same order); keep the already-drawn links
     plas.scen = res;
     plas.meta = { source: 'llm', model: res.model || model, partial: !!res.partial };
-    if (res.partial) plas.notice = { kind: 'note', text: res.aborted ? 'Stopped. Showing what arrived.' : 'The answer stopped early; showing what arrived.' };
+    if (res.partial) plas.notice = { kind: 'note', text: res.aborted ? i18nT('Stopped. Showing what arrived.') : i18nT('The answer stopped early; showing what arrived.') };
     plasResim(false);
     if (plas.view === 'writing') plasStartStory(); else plasRefreshPageCard();
     return;
   }
   if (res && res.aborted && plas.scen && !plas.scen.stages.length) {
     plasReset(); plas.scen = null; plas.view = 'start';
-    plas.notice = { kind: 'note', text: 'Stopped before anything arrived.' };
+    plas.notice = { kind: 'note', text: i18nT('Stopped before anything arrived.') };
     plasRenderCard();
     return;
   }
@@ -23963,40 +24431,40 @@ function plasRefreshPageCard() {
 function plasRegisterHowTab() {
   if (typeof registerDrawerTab !== 'function') return;
   registerDrawerTab('plasticity', i18nT('Plasticity'), `
-    <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.</p>
-    <h3>Real physiology</h3>
+    <p>${i18nT('<strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.')}</p>
+    <h3>${i18nT('Real physiology')}</h3>
     <ul>
-      <li>Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).</li>
-      <li>With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.</li>
-      <li>Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.</li>
-      <li>Cerebellar learning uses climbing-fibre error signals (Ito).</li>
-      <li>The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).</li>
-      <li>The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).</li>
+      <li>${i18nT('Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).')}</li>
+      <li>${i18nT('With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.')}</li>
+      <li>${i18nT('Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.')}</li>
+      <li>${i18nT('Cerebellar learning uses climbing-fibre error signals (Ito).')}</li>
+      <li>${i18nT('The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).')}</li>
+      <li>${i18nT('The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).')}</li>
     </ul>
-    <h3>Metaphor</h3>
+    <h3>${i18nT('Metaphor')}</h3>
     <ul>
-      <li>One glowing link stands for millions of synapses along a route.</li>
-      <li>"Strength" is a single number; real connections change in many ways.</li>
-      <li>A step of the story has no real duration.</li>
-      <li>The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).</li>
-      <li>Release probability is fixed in the drawing.</li>
-      <li>On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".</li>
+      <li>${i18nT('One glowing link stands for millions of synapses along a route.')}</li>
+      <li>${i18nT('"Strength" is a single number; real connections change in many ways.')}</li>
+      <li>${i18nT('A step of the story has no real duration.')}</li>
+      <li>${i18nT('The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).')}</li>
+      <li>${i18nT('Release probability is fixed in the drawing.')}</li>
+      <li>${i18nT('On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".')}</li>
     </ul>
-    <h3>The rule (a textbook soft-bounded update, not fitted to data)</h3>
-    <div class="eq">up:   Δw = +η · a · g · (1 − w)
-down: Δw = −η · a · g · (w − 0.02)
-η = 0.30 per round · a = the story's amount (0.1–1)</div>
-    <p>The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.</p>
-    <p>Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.</p>
-    <h3>Not modelled</h3>
+    <h3>${i18nT('The rule (a textbook soft-bounded update, not fitted to data)')}</h3>
+    <div class="eq">${i18nT('up:   Δw = +η · a · g · (1 − w)')}
+${i18nT('down: Δw = −η · a · g · (w − 0.02)')}
+${i18nT("η = 0.30 per round · a = the story's amount (0.1–1)")}</div>
+    <p>${i18nT('The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.')}</p>
+    <p>${i18nT('Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.')}</p>
+    <h3>${i18nT('Not modelled')}</h3>
     <ul>
-      <li>Spike timing (no STDP window), individual synapses or neurons.</li>
-      <li>Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.</li>
-      <li>Real time constants, and noradrenaline, serotonin or acetylcholine effects.</li>
-      <li>Whether a route really exists: the app only checks that the region ids are real.</li>
+      <li>${i18nT('Spike timing (no STDP window), individual synapses or neurons.')}</li>
+      <li>${i18nT('Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.')}</li>
+      <li>${i18nT('Real time constants, and noradrenaline, serotonin or acetylcholine effects.')}</li>
+      <li>${i18nT('Whether a route really exists: the app only checks that the region ids are real.')}</li>
     </ul>
-    <h3>Written by the language model vs computed by the app</h3>
-    <p>The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.</p>`);
+    <h3>${i18nT('Written by the language model vs computed by the app')}</h3>
+    <p>${i18nT('The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.')}</p>`);
 }
 
 /* ---------- mode ---------- */
@@ -24090,8 +24558,8 @@ const PlasticityMode = {
     if (!id || pldIsOn()) return;   // the brain under the diagram's stage is not what the reader sees
     const sci = plasRegionName(id);
     const ids = plasStoryRegions();
-    if (!ids.length) { toast(plasPlain(id) + ' · science name: ' + sci); return; }
-    toast(ids.indexOf(id) >= 0 ? plasPlain(id) + ' · science name: ' + sci : plasPlain(id) + ' is not part of this story.');
+    if (!ids.length) { toast(i18nT('{name} · science name: {sci}', { name: plasPlain(id), sci })); return; }
+    toast(ids.indexOf(id) >= 0 ? i18nT('{name} · science name: {sci}', { name: plasPlain(id), sci }) : i18nT('{name} is not part of this story.', { name: plasPlain(id) }));
   },
 
   onHover(id, app, pos) { hoverLabel(id && !pldIsOn() ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },

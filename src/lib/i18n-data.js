@@ -10,6 +10,7 @@ import { I18N_TRD_REGIONS, I18N_TRD_REGION_NAMES, I18N_TRD_PLAIN_NAMES, I18N_TRD
 import { I18N_TRD_PATHWAYS, I18N_TRD_MODULATION } from './i18n-tr-pathways.js';
 import { I18N_TRD_GLOSSARY } from './i18n-tr-glossary.js';
 import { I18N_TRD_NEUROMOD_UI, I18N_TRD_NEURO_CONFIDENCE, I18N_TRD_PRESETS, I18N_TRD_PITFALLS, I18N_TRD_MODEL_NOTE } from './i18n-tr-how.js';
+import { I18N_TRD_ARCHETYPES } from './i18n-tr-plasticity.js';
 
 /**
  * The overlay whitelist: for each data table, the only fields a Turkish table may replace.
@@ -21,6 +22,9 @@ export const I18N_FIELDS = Object.freeze({
   PATHWAY_STEPS: ['what_happens', 'plain', 'why_it_matters', 'evidence_or_method', 'tier_reason'],
   MODULATION: ['why'],
   NEUROMOD_UI: ['caution', 'short', 'real', 'sim'],
+  ARCHETYPES: ['chip', 'sub', 'title', 'hook', 'sure_plain', 'tier_reason', 'caveat', 'takeaway', 'takeaway_detail', 'rationale'],
+  ARCHETYPE_LINKS: ['role'],
+  ARCHETYPE_STAGES: ['label', 'plain', 'text'],
 });
 
 /** Fields that must never be overlaid in any table (code reads them as identifiers or parses them). */
@@ -75,6 +79,26 @@ export function i18nOverlayPathways(list, tr) {
   return n;
 }
 
+/**
+ * PLX_ARCHETYPES (the built-in Plasticity stories): the story's own display fields, then each link's
+ * `role` and each stage's words, by position, only when the Turkish has exactly as many of each.
+ */
+export function i18nOverlayArchetypes(list, tr) {
+  let n = 0;
+  if (!Array.isArray(list) || !tr) return 0;
+  for (const a of list) {
+    const t = a && tr[a.id];
+    if (!t) continue;
+    n += i18nOverlayOne(a, t, I18N_FIELDS.ARCHETYPES);
+    for (const [key, fields] of [['links', I18N_FIELDS.ARCHETYPE_LINKS], ['stages', I18N_FIELDS.ARCHETYPE_STAGES]]) {
+      if (Array.isArray(t[key]) && Array.isArray(a[key]) && t[key].length === a[key].length) {
+        a[key].forEach((x, i) => { if (t[key][i]) n += i18nOverlayOne(x, t[key][i], fields); });
+      }
+    }
+  }
+  return n;
+}
+
 /** The key of one MODULATION rule in I18N_TRD_MODULATION: "pathway#step#modulator". */
 export function i18nModKey(rule) { return `${rule.pathway_id}#${rule.step_index}#${rule.modulator}`; }
 
@@ -98,6 +122,7 @@ export function i18nApplyData() {
   if (typeof MODULATION !== 'undefined') n += i18nOverlayList(MODULATION, I18N_TRD_MODULATION, I18N_FIELDS.MODULATION, i18nModKey);
   if (typeof NEUROMOD_UI !== 'undefined') n += i18nOverlayList(NEUROMOD_UI, I18N_TRD_NEUROMOD_UI, I18N_FIELDS.NEUROMOD_UI, (m) => m.key);
   if (typeof ACCURACY_PITFALLS !== 'undefined') n += i18nOverlayStrings(ACCURACY_PITFALLS, I18N_TRD_PITFALLS);
+  if (typeof PLX_ARCHETYPES !== 'undefined') n += i18nOverlayArchetypes(PLX_ARCHETYPES, I18N_TRD_ARCHETYPES);
   return n;
 }
 

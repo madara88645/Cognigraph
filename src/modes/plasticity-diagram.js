@@ -15,6 +15,7 @@
 // only when the picture comes to rest (after the film, a page glide or a drag), never every frame;
 // in between they ride along with their shapes. Nothing here runs at load time.
 import { PLP_PACE, plpDir } from '../learn/plasticity-pace.js';
+import { i18nT, i18nK, i18nTK, i18nDec } from '../lib/i18n.js';
 import { plsOpen, plsClose, plsIsOpen, plsFrameBand, plsNode, plsLink, plsSweep, plsTransition, plsRender, plsSpecAt, plsLinkAt, plsLinkHalfPx, plsCamStamp, plsTurned, plsResetView, plsSetReduced, plsHomeXY } from './plasticity-stage.js';
 import { plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgPlace, plgSettle } from '../learn/plasticity-graph.js';
 
@@ -32,21 +33,27 @@ const PLD_FS = { name: 14, nameNarrow: 13, pill: 12.5, num: 12 };
 const PLD_PILL_H = 22;
 // the legend: one quiet line; each key shows only while that kind of mark is on screen
 const PLD_KEYS = [
-  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', 'one shape = one brain area'],
-  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', 'more threads = stronger'],
-  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffb38a" stroke-width="1.1" fill="none"/></svg>', 'warm = added this step'],
-  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', 'dotted = lost this step'],
-  ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', 'grey dotted = switched off'],
+  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', i18nK('one shape = one brain area')],
+  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', i18nK('more threads = stronger')],
+  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffb38a" stroke-width="1.1" fill="none"/></svg>', i18nK('warm = added this step')],
+  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', i18nK('dotted = lost this step')],
+  ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', i18nK('grey dotted = switched off')],
 ];
 const PLD_CAPTION = {
-  piece: 'Shapes not to scale, each from one side of the brain; the real brain uses many more areas.',
-  whole: 'The whole story; this step’s links are the bright ones. Shapes not to scale, from one side of the brain.',
-  end: 'The whole story, start to end. Shapes not to scale, from one side of the brain; the real brain uses many more areas.',
+  piece: i18nK('Shapes not to scale, each from one side of the brain; the real brain uses many more areas.'),
+  whole: i18nK('The whole story; this step’s links are the bright ones. Shapes not to scale, from one side of the brain.'),
+  end: i18nK('The whole story, start to end. Shapes not to scale, from one side of the brain; the real brain uses many more areas.'),
+};
+// the same captions on a phone, where the line is narrower (written out whole, so each language has its own)
+const PLD_CAPTION_NARROW = {
+  piece: i18nK('Not to scale, one side of the brain; the real brain uses many more areas.'),
+  whole: i18nK('The whole story; this step’s links are the bright ones. Not to scale, one side of the brain.'),
+  end: i18nK('The whole story, start to end. Not to scale, one side of the brain; the real brain uses many more areas.'),
 };
 const PLD_KEY_WORDS = {
-  page: { added: 'warm = added this step', lost: 'dotted = lost this step' },
-  end: { added: 'warm = added along the way', lost: 'dotted = lost along the way' },
-  whatIf: { added: 'warm = more than with the signal', lost: 'dotted = lost without the signal' },
+  page: { added: i18nK('warm = added this step'), lost: i18nK('dotted = lost this step') },
+  end: { added: i18nK('warm = added along the way'), lost: i18nK('dotted = lost along the way') },
+  whatIf: { added: i18nK('warm = more than with the signal'), lost: i18nK('dotted = lost without the signal') },
 };
 
 const pld = {
@@ -153,7 +160,7 @@ function pldEnsureDom() {
   const lg = document.createElement('div');
   lg.className = 'pld-legend';
   lg.setAttribute('aria-hidden', 'true');
-  lg.innerHTML = PLD_KEYS.map(([k, icon, text]) => `<span class="pld-key" data-k="${k}">${icon}<span class="pld-key-l">${text}</span></span>`).join('') + '<span class="pld-cap"></span>';
+  lg.innerHTML = PLD_KEYS.map(([k, icon, text]) => `<span class="pld-key" data-k="${k}">${icon}<span class="pld-key-l">${i18nTK(text)}</span></span>`).join('') + '<span class="pld-cap"></span>';
   host.appendChild(lg);
   pld.legend = lg;
   pld.cap = lg.querySelector('.pld-cap');
@@ -165,8 +172,8 @@ function pldEnsureDom() {
   map.type = 'button';
   map.className = 'pld-map';
   map.setAttribute('aria-pressed', 'false');
-  map.setAttribute('aria-label', 'Show the whole story');
-  map.innerHTML = '<svg class="pld-map-svg" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"></svg><span class="pld-map-l">Whole story</span>';
+  map.setAttribute('aria-label', i18nT('Show the whole story'));
+  map.innerHTML = `<svg class="pld-map-svg" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"></svg><span class="pld-map-l">${i18nT('Whole story')}</span>`;
   // in the tab order right after the Brain | Diagram row it sits beside, before the card
   const row = document.getElementById('plas-row');
   if (row && row.parentNode === host) host.insertBefore(map, row.nextSibling); else host.appendChild(map);
@@ -179,7 +186,7 @@ function pldEnsureDom() {
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'pld-reset';
-  reset.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.6 7.6A4.6 4.6 0 1 0 4 3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M1.6 1.6 4.4 3.2 2.6 5.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reset view</span>';
+  reset.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.6 7.6A4.6 4.6 0 1 0 4 3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M1.6 1.6 4.4 3.2 2.6 5.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + i18nT('Reset view') + '</span>';
   if (map.parentNode) map.parentNode.insertBefore(reset, map.nextSibling); else host.appendChild(reset);
   pld.reset = reset;
   pldOn(reset, 'click', () => plsResetView());
@@ -362,15 +369,15 @@ function pldBand() {
 // was held back (no good surprise, no sleep): the link keeps its strength, so the word is the card
 // row's own "no change".
 function pldWordFor(dir, off, gated, end, whatIf) {
-  if (off) return { text: 'switched off', cls: 'off' };
-  if (gated) return { text: 'no change', cls: 'off' };
-  if (end && whatIf) return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'same'), cls: dir };
-  if (end) return { text: dir === 'up' ? '▲ stronger overall' : (dir === 'down' ? '▼ weaker overall' : 'no change'), cls: dir };
-  return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: dir };
+  if (off) return { text: i18nT('switched off'), cls: 'off' };
+  if (gated) return { text: i18nT('no change'), cls: 'off' };
+  if (end && whatIf) return { text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('same')), cls: dir };
+  if (end) return { text: dir === 'up' ? i18nT('▲ stronger overall') : (dir === 'down' ? i18nT('▼ weaker overall') : i18nT('no change')), cls: dir };
+  return { text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('no change')), cls: dir };
 }
 
 function pldLinkOff(l) { const les = pld.ctx.lesioned; return les(l.from) || les(l.to); }
-function pldNum(w) { return (Math.round(w * 100) / 100).toFixed(2); }
+function pldNum(w) { return i18nDec((Math.round(w * 100) / 100).toFixed(2)); }
 
 /**
  * The spots of one picture: a page's piece (or the whole story when whole), laid out in the band.
@@ -405,7 +412,7 @@ function pldLayFor(pg, whole, band) {
   // than the old circles did (colMax / rowMax), so the stage uses the free band instead of a strip of it
   const r0 = narrow ? Math.round(plgClamp(0.12 * box.h, 28, 50)) : Math.round(plgClamp(0.235 * box.h, 48, 112));
   const fs = narrow ? PLD_FS.nameNarrow : PLD_FS.name, lineH = fs + 4, nameW = narrow ? 110 : 150;
-  const noteOf = (id) => (ctx.lesioned(id) ? 'switched off' : (drivers.indexOf(id) >= 0 ? 'replaying in sleep' : ''));
+  const noteOf = (id) => (ctx.lesioned(id) ? i18nT('switched off') : (drivers.indexOf(id) >= 0 ? i18nT('replaying in sleep') : ''));
   const anyOff = ids.some((id) => !!noteOf(id));
   const labelRoom = 8 + 2 * lineH + (anyOff ? 16 : 0);
   const lay = plgLayout(ids, linkObjs, box, { r: r0, pad: narrow ? Math.max(r0, nameW / 2) + 8 : r0 + 90, labelRoom, labelW: nameW, narrow, rank, arcRoom: 12, colMax: narrow ? undefined : 440, rowMax: narrow ? undefined : 215 });
@@ -585,7 +592,7 @@ function pldNewNode(id) {
   const lead = pldMk('line', { class: 'pld-lead', x1: 0, y1: 0, x2: 0, y2: 0 }, pld.gNodes);
   const name = pldMk('text', { class: 'pld-name' }, g);
   const off = pldMk('text', { class: 'pld-offword' }, g);
-  off.textContent = 'switched off';
+  off.textContent = i18nT('switched off');
   const tf = pldTf(g);
   const n = {
     id, g, lead, name, off, tf, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false,
@@ -1123,7 +1130,8 @@ function pldDrawChrome(m) {
   }
   for (const [id] of pld.nodes) if (ctx.lesioned(id)) off = true;
   const words = end ? (plas.whatIf && plas.ghost ? PLD_KEY_WORDS.whatIf : PLD_KEY_WORDS.end) : PLD_KEY_WORDS.page;
-  const cap = end ? PLD_CAPTION.end : (plas.dwhole ? PLD_CAPTION.whole : PLD_CAPTION.piece);
+  const capKey = end ? 'end' : (plas.dwhole ? 'whole' : 'piece');
+  const cap = PLD_CAPTION[capKey];
   // every key the picture will need has its slot from the start (pld.lay.keys), so the line never
   // changes shape mid-page: a key's slot stays empty (hidden) until its mark is on screen
   const want = pld.lay ? pld.lay.keys : null;
@@ -1142,9 +1150,9 @@ function pldDrawChrome(m) {
       pldStyle(key.el, 'display', slot[k] ? '' : 'none');
       pldStyle(key.el, 'visibility', on[k] ? '' : 'hidden');
     }
-    pld.keys.added.l.textContent = words.added;
-    pld.keys.lost.l.textContent = words.lost;
-    pld.cap.textContent = narrow ? cap.replace('Shapes not to scale, each from one side of the brain', 'Not to scale, one side of the brain').replace('Shapes not to scale, from one side of the brain', 'Not to scale, one side of the brain') : cap;
+    pld.keys.added.l.textContent = i18nTK(words.added);
+    pld.keys.lost.l.textContent = i18nTK(words.lost);
+    pld.cap.textContent = i18nTK(narrow ? PLD_CAPTION_NARROW[capKey] : cap);
   }
   const cr = pldRect(plas.card);
   // (held still while the film runs back: the card behind it is already the Brain view's)
@@ -1191,8 +1199,8 @@ function pldDrawChrome(m) {
   pldStyle(pld.map, 'pointerEvents', m > 0.5 ? '' : 'none');
   const whole = !!plas.dwhole;
   pldSet(pld.map, 'aria-pressed', whole ? 'true' : 'false');
-  pldSet(pld.map, 'aria-label', whole ? 'Show just this step' : 'Show the whole story');
-  const lab = whole ? 'Just this step' : 'Whole story';
+  pldSet(pld.map, 'aria-label', whole ? i18nT('Show just this step') : i18nT('Show the whole story'));
+  const lab = whole ? i18nT('Just this step') : i18nT('Whole story');
   if (pld.mapLabel.textContent !== lab) pld.mapLabel.textContent = lab;
   pldDrawThumb();
 }
