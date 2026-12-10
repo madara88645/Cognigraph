@@ -14649,7 +14649,7 @@ function atlasPaintView(app) {
 
 /** The one expand control: "Tell me more", which turns into "Show less" in place. */
 function atlasMoreBtn(open, quiet) {
-  return `<button class="${quiet ? 'link-btn atlas-more-quiet' : 'text-btn'} atlas-more-btn" type="button" aria-expanded="${open ? 'true' : 'false'}" aria-controls="atlas-more">`
+  return `<button class="${quiet ? 'link-btn atlas-more-quiet' : 'text-btn'} atlas-more-btn" type="button" aria-expanded="${open ? 'true' : 'false'}"${open ? ' aria-controls="atlas-more"' : ''}>`
     + `<span>${open ? i18nT('Show less') : i18nT('Tell me more')}</span>`
     + '<svg class="atlas-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>';
 }
@@ -14920,6 +14920,13 @@ const AtlasMode = {
     atlasLesionBar = atlasBody.querySelector('.atlas-lesion-bar');
 
     atlasSearchEl.addEventListener('input', () => { atlasCursor = -1; atlasRenderList(app, atlasSearchEl.value); });
+    // Escape in the search field: first clear it, then (on a phone, where the list is a drawer) close the list
+    atlasSearchEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (atlasSearchEl.value) { atlasSearchEl.value = ''; atlasCursor = -1; atlasRenderList(app, ''); return; }
+      uiPanelDone();   // phones only; focus goes back to the list button
+    });
     atlasLesionBtn.addEventListener('click', () => atlasSetLesionMode(!atlasLesionMode, app));
     atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => atlasResetLesions(app));
     atlasListEl.addEventListener('click', (e) => {
@@ -14967,7 +14974,7 @@ const AtlasMode = {
     }
     atlasBody = atlasListEl = atlasSearchEl = atlasLesionBtn = atlasLesionBar = null;
     atlasVisible = []; atlasCursor = -1; atlasHovered = null;
-    },
+  },
 
   update(dt, app) { atlasPaintView(app); },
 
