@@ -364,7 +364,7 @@ function scShowResult(result, note) {
       ${sc.lastText ? `<p class="sc-quote">${scEsc(sc.lastText)}</p>` : ''}
       ${scLesionNoteHtml(result)}
       ${scStepsHtml(result)}
-      <div class="explain-actions">
+      <div class="explain-actions" id="sc-replay-row">
         <button class="text-btn primary" id="sc-replay" type="button">Play it on the brain</button>
       </div>
       <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators))}</p>
@@ -390,7 +390,15 @@ function scShowResult(result, note) {
     askSetContext({ label: result.title || 'This scenario', records: [askScenarioRecord(result)].filter(Boolean) });
   }
 
-  scOn(scEl('sc-replay'), 'click', scReplay);
+  // the row is re-drawn on every step, so its buttons are delegated
+  scOn(scEl('sc-replay-row'), 'click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'sc-replay') scReplay(false);
+    else if (b.id === 'sc-step-next') scStep(1);
+    else if (b.id === 'sc-step-back') scStep(-1);
+    else if (b.id === 'sc-autoplay') scReplay(true);
+  });
   scOn(scEl('sc-neurons'), 'click', scToNeurons);
   // Only the open step shows its sentence, so the list stays a list; clicking another one opens it.
   const list = scEl('sc-steps');
@@ -452,20 +460,45 @@ function scMarkStep(i) {
   });
 }
 
+/**
+ * While the replay is on the brain, the card's action row says where it is and moves only when the
+ * reader presses Next. Playing by itself is offered once the last step is reached.
+ */
+function scReplayRow(i, n) {
+  const row = scEl('sc-replay-row');
+  if (!row) return;
+  const last = i >= n - 1;
+  row.innerHTML = `<span class="muted">Step ${i + 1} of ${n}</span>
+    ${i > 0 ? '<button class="text-btn" id="sc-step-back" type="button">‹ Back</button>' : ''}
+    ${last
+    ? '<button class="text-btn" id="sc-autoplay" type="button">Watch it play by itself</button>'
+    : '<button class="text-btn primary" id="sc-step-next" type="button">Next ›</button>'}`;
+}
+
+/** Back / Next on the replay: the same route the arrow keys take into the borrowed Pathways engine. */
+function scStep(delta) {
+  if (!sc.replaying) return;
+  PathwaysMode.onKey({ key: delta > 0 ? 'ArrowRight' : 'ArrowLeft' }, sc.app);
+}
+
 /* ---------- actions ---------- */
 
-function scReplay() {
+/**
+ * Show the result on the brain. By default it opens on step 1, lit, and waits for Next; autoplay
+ * (offered on the last step as "Watch it play by itself") runs the same reading-paced clock as Pathways.
+ */
+function scReplay(autoplay) {
   if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast('Nothing to replay yet.'); return; }
+  const onStep = (i, step, p) => { scMarkStep(i); scReplayRow(i, p && p.steps ? p.steps.length : 1); };
   const played = pwPlayExternal({
     id: 'scenario-run',
     title: sc.result.title,
     scenario_sentence: sc.lastText,
     steps: sc.result.steps,
     accuracy_caveats: SC_CAVEATS,
-  }, { app: sc.app, onStep: scMarkStep, color: SC_ACCENT });
+  }, { app: sc.app, onStep, color: SC_ACCENT, autoplay: autoplay === true });
   if (!played) { toast('This result has no usable steps to replay.'); return; }
   sc.replaying = true;
-  toast(played.timeline === 'ms' ? 'Playing step by step, slow enough to read.' : 'Playing step by step: order only, no timings claimed.');
 }
 
 function scToNeurons() {

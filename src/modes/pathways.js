@@ -821,7 +821,8 @@ function pwWireTimeline() {
  * its own result card). Driving it needs `PathwaysMode.update(dt, app)` to be called each frame.
  *
  * @param {object} pathwayLike {title, scenario_sentence?, steps[{region_ids[], approx_ms|null, what_happens, why_it_matters}], accuracy_caveats?}
- * @param {object} opts {app, onStep}
+ * @param {object} opts {app, onStep, color, autoplay}: autoplay (default true) starts the reading-paced
+ *   clock; autoplay:false opens step 1, lit, and waits for the caller's Next
  * @returns {object|null} the transient pathway actually played, or null if it had no usable steps
  */
 export function pwPlayExternal(pathwayLike, opts = {}) {
@@ -860,7 +861,7 @@ export function pwPlayExternal(pathwayLike, opts = {}) {
   };
   pw.index = 0;
   pw.elapsed = 0;
-  pw.playing = true;
+  pw.playing = opts.autoplay !== false;
   showTimeline(true);
   pwWireTimeline();
   pwBuildTimeline();
