@@ -4,7 +4,8 @@
 import { NEURON_PRESETS, NEUROMOD_DEFS } from '../data/neuro.js';
 import { NEUROMOD_UI, neuroConfidenceBadge, registerHowTabs } from '../data/howitworks.js';
 import { createNetwork, nsimStep, nsimSanitize, resetNetwork, nsimBufferCap, nsimTrim, NSIM_DEFAULTS, NSIM_RANGES } from './neurons-core.js';
-import { explain, setSidePanel, showNeuronPlots, toast, uiPanelHintHtml, uiNarrow } from '../ui/panels.js';
+import { explain, setSidePanel, showNeuronPlots, toast, uiPanelHintHtml, uiNarrow, setPanelCollapsed } from '../ui/panels.js';
+import { nsgCard, nsgDim, nsgRowAt, nsgLoadLevel, nsgSaveLevel, nsgStepBy } from './neurons-guide.js';
 import { askMount } from '../ui/ask.js';
 
 const NS_ACCENT = 0xf5b74a;
@@ -60,6 +61,12 @@ const ns = {
   ctl: null,                              // the Pause button by the disc
   full: false,                            // the plots are revealed (the reader opened All controls)
   pushHintNow: false,                     // the one-time push line is showing in this visit
+  view: 1,                                // the guide step on the card (1..NSG_COUNT) or 'all' (neurons-guide.js)
+  show: '',                               // guide step 2: 'e' or 'i' lights only that group ('' = both)
+  lit: -1,                                // the cell lit from the flash record (-1 = none)
+  litPinned: false,                       // lit by a tap or a key (stays) rather than by hovering
+  discR: 0,                               // world radius of the disc, for re-scaling the lit dot
+  band: null,                             // the highlight over the lit row of the flash record
 };
 
 /* ---------- helpers ---------- */
@@ -170,6 +177,7 @@ function nsRenderPanel() {
   const R = NSIM_RANGES;
   const body = setSidePanel(`
     <div class="panel-title">Neurons</div>
+    <p class="nsg-panel-restart"><button class="link-btn" type="button" id="nsg-restart-panel">Start the guide again</button></p>
     <div class="ns-hyp" id="ns-hyp" hidden></div>
 
     <div class="ns-status" id="ns-status">warming up…</div>
@@ -252,6 +260,16 @@ function nsPushInput(e) {
   }
 }
 
+/** The guide's "Chatter from the rest of the brain" slider is Noise: the panel slider follows it. */
+function nsChatterInput(e) {
+  const v = parseFloat(e.target.value);
+  if (!isFinite(v) || !ns.params) return;
+  ns.params.noise = v;
+  const panel = nsEl('ns-noise');
+  if (panel) panel.value = String(v);
+  nsSetVal('ns-noise', String(Math.round(v * 100) / 100));
+}
+
 /** The one-time line's slot: reserved (but blank) until the first move, so the card never jumps under a finger. */
 function nsPushHintHtml() {
   let seen = false;
@@ -284,12 +302,17 @@ function nsWirePanel(body) {
     });
   };
   bindSlider('ns-speed', 'speed', '×');
+  // The card's two sliders ARE these two (same ranges, same values), so each pair moves together.
+  // Their words live in the guide's More folds, so moving them never swaps the card away.
   bindSlider('ns-I_bg', 'I_bg', '', (v) => {
-    const push = nsEl('ns-push');            // the card's "Push on the cells" is the same value
+    const push = nsEl('ns-push');
     if (push) push.value = String(v);
-    nsExplainDrive('I_bg');
   });
-  bindSlider('ns-noise', 'noise', '', () => nsExplainDrive('noise'));
+  bindSlider('ns-noise', 'noise', '', (v) => {
+    const chat = nsEl('nsg-chatter');
+    if (chat) chat.value = String(v);
+  });
+  nsOn(nsEl('nsg-restart-panel'), 'click', nsRestartGuide);
 
   for (const m of NEUROMOD_UI) {
     nsOn(nsEl('ns-' + m.key), 'input', (e) => {
@@ -326,37 +349,211 @@ function nsWirePanel(body) {
 
 /* ---------- explain copy ---------- */
 
-function nsExplainIntro() {
-  ns.lastExplainKey = 'intro';
-  const R = NSIM_RANGES.I_bg;
-  const v = ns.params ? ns.params.I_bg : R.def;
-  explain({
-    title: 'Each dot is a model brain cell',
-    html: `
-      <p>When a dot flashes, that cell just sent a signal.</p>
-      <p class="ns-toy">A toy network of 150 cells, not a real brain.</p>
-      <div class="ns-push">
-        <label class="ns-push-label" for="ns-push">Push on the cells</label>
-        <div class="ns-push-row"><span class="ns-push-end" aria-hidden="true">less</span>
-          <input type="range" id="ns-push" min="${R.min}" max="${R.max}" step="${R.step}" value="${v}">
-          <span class="ns-push-end" aria-hidden="true">more</span></div>
-        ${nsPushHintHtml()}
-      </div>
-      <div class="ns-open-row"><button class="link-btn" type="button" data-open-panel>All controls</button>${uiPanelHintHtml('neurons')}</div>
-      ${nsMore('More: what this is', `
-        <p>Not a specific brain area: 150 simple model cells wired at random. 120 excite the cells they connect
-        to and 30 calm them down. Nothing is scripted, and it never thinks or remembers.</p>
-        <p>The signal a cell sends is called a <span class="term" data-term="Action potential">spike</span>.
-        "Push on the cells" is a steady background current into every cell (Background drive in All controls).</p>
-        <p>All controls also shows the flash record: one dot per spike, rows are cells, columns are time. Click a
-        row to follow that cell in the trace under "More plots", which shows the same events as a continuous
-        voltage <em>v</em> with its recovery variable <em>u</em>.</p>
-        <p>The cells run on the two-equation <strong>Izhikevich (2003)</strong> model. Open
-        <strong>How it works → Neuron equations</strong> for the maths in plain English.</p>`)}`,
+/* ---------- the guide (card text and pure logic: neurons-guide.js) ---------- */
+
+function nsFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** True on a touch screen without hover: step 4 then says "Tap a row" instead of "Point at a row". */
+function nsTouch() {
+  try { return !!(window.matchMedia && window.matchMedia('(hover: none)').matches); } catch (err) { return false; }
+}
+
+/**
+ * Draw the card for where the reader is (a guide step, or 'all'). The card is re-rendered on every
+ * step, so a keyboard reader's focus goes back to the button that was pressed, or to the one that now
+ * does the same job (Next on step 1, Start over on step 4).
+ */
+function nsRenderCard() {
+  const R = NSIM_RANGES;
+  const view = ns.view;
+  const p = ns.params || NSIM_DEFAULTS;
+  const card = nsgCard(view, {
+    pushR: R.I_bg, push: p.I_bg,
+    noiseR: R.noise, noise: p.noise,
+    pushHint: (view === 1 || view === 'all') ? nsPushHintHtml() : '',
+    panelHint: uiPanelHintHtml('neurons'),
+    show: ns.show,
+    lit: nsLitInfo(),
+    touch: nsTouch(),
   });
-  const push = nsEl('ns-push');
-  nsOn(push, 'input', nsPushInput);
-  nsOn(push, 'keydown', (e) => e.stopPropagation());   // arrows belong to the slider here
+  const ex = nsEl('explain-panel');
+  const ae = document.activeElement;
+  const had = ae && ae.id && ex && ex.contains(ae) ? ae.id : '';
+  ns.lastExplainKey = 'guide:' + view;
+  explain({ title: card.title, html: card.html });
+  if (!had) return;
+  const same = { 'nsg-show-all': 'nsg-show-' + (ns.show || 'e'), 'nsg-unlit': 'nsg-again' };
+  nsFocus(nsEl(had) || nsEl(same[had] || '') || nsEl('nsg-next') || nsEl('nsg-again') || nsEl('nsg-back'));
+}
+
+/** Undo whatever a guide step turned on (a dimmed group, a lit cell, the flash record). */
+function nsClearStep() {
+  ns.show = '';
+  nsSetLit(-1, false);
+  const app = nsEl('app');
+  if (app) app.classList.remove('nsg-record');
+  if (!ns.full) showNeuronPlots(false);
+}
+
+/** Turn on what the current step needs: step 4 shows the flash record (and only the record). */
+function nsApplyStep() {
+  nsClearStep();
+  if (ns.view === 4 && !ns.full) {
+    const app = nsEl('app');
+    if (app) app.classList.add('nsg-record');
+    showNeuronPlots(true);
+    nsRelayoutPlots();
+  }
+}
+
+
+/** Move the guide to a step and remember it (cg.neurons.level). */
+function nsGo(view) {
+  if (ns.view === 'all') return;
+  ns.view = view;
+  nsgSaveLevel(view);
+  nsApplyStep();
+  nsRenderCard();
+}
+
+/**
+ * The reader chose All controls (the card link or the ☰): remember it, and show the plots and the
+ * status for the visit. A hand-off (save = false) shows the same without changing the reader's place.
+ */
+function nsChooseAll(save, render) {
+  if (save) nsgSaveLevel('all');
+  ns.view = 'all';
+  nsClearStep();
+  nsRevealFull();
+  if (render !== false) nsRenderCard();
+}
+
+/** "Start the guide again" (on the card and at the top of All controls): fold the panel, back to step 1. */
+function nsRestartGuide() {
+  ns.full = false;
+  setPanelCollapsed(true);           // programmatic: the reader's stored panel choice is left alone
+  showNeuronPlots(false);
+  ns.view = 1;
+  nsgSaveLevel(1);
+  nsApplyStep();
+  nsRenderCard();
+  nsFocus(nsEl('nsg-next'));
+}
+
+/** One delegated listener for everything on the card, which is re-rendered often. */
+function nsCardClick(e) {
+  const t = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!t) return;
+  if (t.hasAttribute('data-open-panel')) { nsChooseAll(true); return; }   // panels.js opens the panel itself
+  switch (t.id) {
+    case 'nsg-next': nsGo(nsgStepBy(ns.view, 1)); break;
+    case 'nsg-back': nsGo(nsgStepBy(ns.view, -1)); break;
+    case 'nsg-again': nsGo(1); break;
+    case 'nsg-restart': nsRestartGuide(); break;
+    case 'nsg-home': nsRenderCard(); nsFocus(nsEl('nsg-restart')); break;
+    case 'nsg-show-e': case 'nsg-show-i': {
+      const k = t.id.slice(-1);
+      ns.show = ns.show === k ? '' : k;
+      nsRenderCard();
+      break;
+    }
+    case 'nsg-show-all': ns.show = ''; nsRenderCard(); break;
+    case 'nsg-unlit': nsSetLit(-1, false); nsFocus(nsEl('nsg-again')); break;
+    default: break;
+  }
+}
+
+function nsCardInput(e) {
+  const id = e.target && e.target.id;
+  if (id === 'ns-push') nsPushInput(e);
+  else if (id === 'nsg-chatter') nsChatterInput(e);
+}
+
+/** The lit cell, as the card describes it. */
+function nsLitInfo() {
+  return ns.lit >= 0 && ns.net ? { i: ns.lit, exc: !!ns.net.isExc[ns.lit], pinned: ns.litPinned } : null;
+}
+
+/**
+ * Light one cell from the flash record: its dot turns white and grows, its row gets a band, and the
+ * card's line names it. -1 clears all three.
+ */
+function nsSetLit(i, pinned) {
+  const N = ns.net ? ns.net.N : 0;
+  const next = i >= 0 && i < N ? i : -1;
+  const pin = next >= 0 && !!pinned;
+  if (next === ns.lit && pin === ns.litPinned) return;
+  const prev = ns.lit;
+  ns.lit = next;
+  ns.litPinned = pin;
+  if (prev >= 0) nsCellMatrix(prev);
+  if (next >= 0) nsCellMatrix(next);
+  if (ns.overlay) ns.overlay.instanceMatrix.needsUpdate = true;
+  nsPaintBand();
+  const line = nsEl('nsg-lit');
+  if (line) {
+    const L = nsLitInfo();
+    line.innerHTML = L ? `Lit: cell ${L.i + 1}, ${L.exc ? 'an excite' : 'a calm'} cell.${L.pinned ? ' <button class="link-btn" type="button" id="nsg-unlit">Clear</button>' : ''}` : '';
+  }
+}
+
+/** The band over the lit row of the flash record (a thin strip, so the record stays readable). */
+function nsPaintBand() {
+  const cv = nsEl('plot-raster');
+  if (ns.lit < 0 || !cv || !cv.parentNode || !ns.net) { if (ns.band) ns.band.hidden = true; return; }
+  if (!ns.band) {
+    ns.band = document.createElement('div');
+    ns.band.className = 'nsg-band';
+    ns.band.setAttribute('aria-hidden', 'true');
+  }
+  if (ns.band.parentNode !== cv.parentNode) cv.parentNode.appendChild(ns.band);
+  const h = cv.clientHeight, row = h / ns.net.N;
+  ns.band.style.left = cv.offsetLeft + 'px';
+  ns.band.style.width = cv.clientWidth + 'px';
+  ns.band.style.top = Math.round(cv.offsetTop + (ns.lit + 0.5) * row - 2) + 'px';
+  ns.band.hidden = false;
+}
+
+/** Hover (mouse), tap, and the up/down keys on the flash record light a row's dot. */
+function nsWireRaster() {
+  const cv = nsEl('plot-raster');
+  if (!cv) return;
+  const row = (e) => { const r = cv.getBoundingClientRect(); return nsgRowAt(e.clientY - r.top, r.height, ns.net ? ns.net.N : 1); };
+  cv.tabIndex = 0;
+  cv.setAttribute('aria-label', 'Flash record: one row per cell. Up and down arrows light a cell on the disc.');
+  nsOn(cv, 'pointermove', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(row(e), false); });
+  nsOn(cv, 'pointerleave', (e) => { if (e.pointerType === 'mouse' && !ns.litPinned) nsSetLit(-1, false); });
+  nsOn(cv, 'click', (e) => {
+    const i = row(e);
+    if (ns.view === 'all') { nsFollow(i); return; }     // All controls: a click follows the cell in the trace
+    if (ns.litPinned && ns.lit === i) nsSetLit(-1, false); else nsSetLit(i, true);
+  });
+  nsOn(cv, 'keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    e.stopPropagation();                                   // up/down belong to the record here
+    const N = ns.net ? ns.net.N : 1;
+    const from = ns.lit >= 0 ? ns.lit : (e.key === 'ArrowDown' ? -1 : N);
+    nsSetLit(Math.max(0, Math.min(N - 1, from + (e.key === 'ArrowDown' ? 1 : -1))), ns.view !== 'all');
+  });
+  nsOn(cv, 'blur', () => { if (ns.view === 'all' && !ns.litPinned) nsSetLit(-1, false); });
+}
+
+/** Follow one cell in the membrane trace (All controls). */
+function nsFollow(i) {
+  ns.highlight = nsClamp(i, 0, ns.net.N - 1);
+  ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
+  const t = ns.plots && ns.plots.trace;
+  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
+  nsSetFollowLabel();
+  toast(`Following neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excitatory' : 'inhibitory'}).`);
+}
+
+/** The quiet way back from a panel control's explanation to the cells (the All controls card). */
+function nsBackRow() {
+  return '<div class="ns-open-row"><button class="link-btn" type="button" id="nsg-home">‹ Back to the cells</button></div>';
 }
 
 function nsExplainMod(m) {
@@ -375,7 +572,8 @@ function nsExplainMod(m) {
         <p><span class="ns-lead">In this simulation:</span> the slider ${nsEsc(m.sim)}</p>
         <p class="muted">Parameters touched: <span class="mono">${nsEsc(m.param)}</span></p>
         <p class="muted">${nsEsc(def.confidence || '')}</p>`)}
-      <div class="note">${nsEsc(m.caution || '')}</div>`,
+      <div class="note">${nsEsc(m.caution || '')}</div>
+      ${nsBackRow()}`,
   });
 }
 
@@ -390,27 +588,8 @@ function nsExplainPreset(which, key) {
       <p>${nsEsc(p.note)}</p>
       <p class="mono">a = ${p.a} · b = ${p.b} · c = ${p.c} mV · d = ${p.d}</p>
       ${nsFold('why this matters', '<p>Same two equations, four different numbers. One recipe reproduces regular spiking, bursting, chattering, fast spiking and low-threshold spiking without changing anything else.</p>')}
-      ${key === 'TC' ? '<div class="note">This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.</div>' : ''}`,
-  });
-}
-
-function nsExplainDrive(key) {
-  if (ns.lastExplainKey === 'drive:' + key) return;
-  ns.lastExplainKey = 'drive:' + key;
-  const isNoise = key === 'noise';
-  explain({
-    title: isNoise ? 'Noise' : 'Background drive',
-    html: isNoise
-      ? `<p>An independent random current drawn fresh for every neuron on every tick.</p>
-         ${nsFold('why it is there', `<p>It stands in for the thousands of synaptic inputs a real cortical
-         neuron receives that this simulation does not model individually — a necessary simplification, not
-         a claim that neurons are noisy by design.</p>
-         <p>With noise at zero and the drive low, the network falls silent: nothing is sustaining it.</p>`)}`
-      : `<p>A steady current injected into every neuron, like an experimenter's electrode.</p>
-         ${nsFold('what to expect', `<p>Excitatory cells get the full value, inhibitory cells 60% of it.
-         Below roughly 1 the network needs noise to fire at all.</p>
-         <p>Pushed high, firing climbs toward the model's ceiling and the raster turns to stripes — that
-         synchrony is the network's dynamics, not a rendering artefact.</p>`)}`,
+      ${key === 'TC' ? '<div class="note">This set only bursts from a hyperpolarised hold, so turn the background drive down to see it. What a preset does depends on the current you inject too.</div>' : ''}
+      ${nsBackRow()}`,
   });
 }
 
@@ -428,7 +607,8 @@ function nsExplainAdvanced(k, v) {
     badgeClass: 'mid',
     html: `<p>${copy[k]}</p>
       <div class="note">None of these four are biophysical quantities — they are curve-fit numbers, so no
-      term here maps onto a measured ion-channel conductance.</div>`,
+      term here maps onto a measured ion-channel conductance.</div>
+      ${nsBackRow()}`,
   });
 }
 
@@ -795,18 +975,23 @@ function nsSizeOverlay(scene, lay) {
   const mesh = ns.overlay, unit = ns.discUnit;
   if (!mesh || !unit || !scene || !scene.THREE) return;
   const halfFov = (nsCameraFovRad(scene) || 0.698) / 2;
-  const R = (lay.d / Math.max(1, lay.H)) * NS_DISC_DIST * Math.tan(halfFov);   // world radius of lay.d px
-  const dummy = ns.dummy || (ns.dummy = new scene.THREE.Object3D());
+  ns.discR = (lay.d / Math.max(1, lay.H)) * NS_DISC_DIST * Math.tan(halfFov);   // world radius of lay.d px
+  if (!ns.dummy) ns.dummy = new scene.THREE.Object3D();
   const N = unit.length / 3;
-  for (let i = 0; i < N; i++) {
-    dummy.position.set(unit[i * 3] * R, unit[i * 3 + 1] * R, 0);
-    dummy.scale.setScalar(unit[i * 3 + 2] * R * NS_DISC_DOT);    // geometry is a 0.05-radius sphere
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  }
+  for (let i = 0; i < N; i++) nsCellMatrix(i);
   mesh.instanceMatrix.needsUpdate = true;
   ns.discD = lay.d;
   nsPlaceControls(lay);
+}
+
+/** One cell's place and size on the disc; the cell lit from the flash record is drawn larger. */
+function nsCellMatrix(i) {
+  const mesh = ns.overlay, unit = ns.discUnit, dummy = ns.dummy, R = ns.discR;
+  if (!mesh || !unit || !dummy || !(R > 0)) return;
+  dummy.position.set(unit[i * 3] * R, unit[i * 3 + 1] * R, 0);
+  dummy.scale.setScalar(unit[i * 3 + 2] * R * NS_DISC_DOT * (i === ns.lit ? 1.9 : 1));   // geometry is a 0.05-radius sphere
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
 }
 
 /** The Pause button sits centred just under the disc. */
@@ -870,9 +1055,11 @@ function nsUpdateOverlay(dt) {
   const net = ns.net;
   const decay = Math.exp(-dt / 0.13);
   const c = ns.tmpCol;
+  const dim = nsgDim(ns.show);                   // guide step 2 can light one group only
   for (let i = 0; i < net.N; i++) {
     const a = (ns.act[i] *= decay);
-    c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar(0.18 + 1.5 * a);
+    if (i === ns.lit) c.setRGB(1, 1, 1).multiplyScalar(0.75 + 0.6 * a);
+    else c.copy(net.isExc[i] ? ns.colE : ns.colI).multiplyScalar((0.18 + 1.5 * a) * (net.isExc[i] ? dim.e : dim.i));
     mesh.setColorAt(i, c);
   }
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -1148,6 +1335,8 @@ export function nsApplyModulators(profile) {
   if (!applied.length) return false;
   const modsFold = nsEl('ns-mods');
   if (modsFold) modsFold.open = true;   // arriving from Scenario: show the sliders that just moved
+  // a hand-off skips the guide and lands in All controls, without changing the reader's own place
+  if (ns.overlay) nsChooseAll(false, false);
 
   const keys = ['gainNE', 'achD', 'da', 'sero', 'gaba', 'cortisol'];
   const pick = (src) => keys.reduce((o, k) => { o[k] = src[k]; return o; }, {});
@@ -1163,7 +1352,8 @@ export function nsApplyModulators(profile) {
       <p>The six sliders now sit where the Scenario result put them.</p>
       ${nsFold('what moved', `<dl class="kv">${rows}</dl>`)}
       <div class="note">Nothing here knows what the scenario was. Moving knobs in a generic population does
-      not make it stressed, focused or rewarded.</div>`,
+      not make it stressed, focused or rewarded.</div>
+      ${nsBackRow()}`,
   });
   ns.lastExplainKey = 'scenario-profile';
   return true;
@@ -1209,6 +1399,8 @@ export const NeuronsMode = {
     }
     ns.running = true;
     ns.full = false;
+    ns.view = nsgLoadLevel();             // the reader's place: a guide step, or 'all'
+    ns.show = ''; ns.lit = -1; ns.litPinned = false;
     // the dots are the subject: the brain stays, still and faint, behind them
     if (app && app.scene && typeof app.scene.setGhost === 'function') app.scene.setGhost(NS_GHOST);
     showNeuronPlots(false);
@@ -1220,25 +1412,27 @@ export const NeuronsMode = {
     nsClearBuffers();
     nsUpdatePlotFade();
     if (typeof askMount === 'function') askMount(app);
-    nsExplainIntro();
     nsSetRunning(true);
     nsBuildOverlay(app);
     nsAnchorOverlay(app);
+    // In the guide the panel stays folded, whatever was stored for it; 'all' keeps the stored choice.
+    if (ns.view === 'all') nsChooseAll(false);
+    else {
+      if (!uiNarrow()) setPanelCollapsed(true);
+      nsApplyStep();
+      nsRenderCard();
+    }
+    const card = nsEl('explain-panel');
+    nsOn(card, 'click', nsCardClick);
+    nsOn(card, 'input', nsCardInput);
+    nsOn(card, 'keydown', (e) => { if (e.target && e.target.type === 'range') e.stopPropagation(); });  // arrows belong to the slider
+    nsOn(nsEl('panel-open'), 'click', () => nsChooseAll(true));   // the ☰ is the reader choosing All controls too
     app.neurons = ns.net;                 // debug/verification handle: NeuroScope.neurons
     if (typeof ns.net.debug !== 'function') {
       Object.defineProperty(ns.net, 'debug', { value: nsDebug, enumerable: false, configurable: true });
     }
 
-    nsOn(nsEl('plot-raster'), 'click', (e) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      const i = Math.floor(((e.clientY - r.top) / Math.max(1, r.height)) * ns.net.N);
-      ns.highlight = nsClamp(i, 0, ns.net.N - 1);
-      ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
-      const t = ns.plots && ns.plots.trace;
-      if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
-      nsSetFollowLabel();
-      toast(`Following neuron #${ns.highlight} (${ns.net.isExc[ns.highlight] ? 'excitatory' : 'inhibitory'}).`);
-    });
+    nsWireRaster();
     nsOn(window, 'resize', nsRelayoutPlots);
     nsOn(nsEl('neuron-plots'), 'scroll', nsUpdatePlotFade);
     const det = nsEl('plot-phase') && nsEl('plot-phase').closest('details');
@@ -1253,7 +1447,11 @@ export const NeuronsMode = {
 
   exit(app) {
     nsHypCancel('you left the mode mid-measurement');   // the network stops advancing while away
+    nsClearStep();                                          // a dimmed group, a lit cell, the record
     nsOffAll();
+    const cv = nsEl('plot-raster');
+    if (cv) { cv.removeAttribute('tabindex'); cv.removeAttribute('aria-label'); }
+    if (ns.band) { ns.band.remove(); ns.band = null; }
     if (ns.ro) { ns.ro.disconnect(); ns.ro = null; }
     const box = nsEl('neuron-plots');
     if (box) box.classList.remove('ns-fade');
@@ -1318,9 +1516,9 @@ export const NeuronsMode = {
 
     nsUpdateOverlay(dt);
     nsHypTick();
-    if (!ns.full) {
+    if (!ns.full) {                         // the panel was opened by something else (a hand-off): All controls
       const side = nsEl('side-panel');
-      if (side && !side.classList.contains('collapsed')) nsRevealFull();
+      if (side && !side.classList.contains('collapsed')) nsChooseAll(false);
     }
     ns.statusAcc += dt;
     const tick = ns.statusAcc > 0.25;
@@ -1345,6 +1543,12 @@ export const NeuronsMode = {
   onKey(e) {
     if (e.key === ' ' || e.key === 'Spacebar') {
       nsSetRunning(!ns.running);
+      return true;
+    }
+    // ← / → are Back / Next while the guide is on the card (sliders and the record keep their own arrows)
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && ns.view !== 'all' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const to = nsgStepBy(ns.view, e.key === 'ArrowRight' ? 1 : -1);
+      if (to !== ns.view) nsGo(to);
       return true;
     }
     return false;

@@ -25,7 +25,7 @@ The deliverable is `dist/index.html` (the whole app in one file) plus one data f
 |---|---|
 | Orchestrator | `build.py`, `src/head.html`, `src/body.html`, `src/styles/00-base.css`, `src/main.js`, `src/ui/panels.js`, `tests/build.test.mjs`, `tests/data-counts.test.mjs`, `CONTRACTS.md`, `tools/` |
 | Worker A — brain & atlas | `src/lib/noise.js`, `src/brain/geometry.js`, `src/brain/parcellation.js`, `src/brain/scene.js`, `src/modes/atlas.js`, `src/styles/10-brain.css`, `src/styles/11-atlas.css`, `tests/noise.test.mjs`, `tests/parcellation.test.mjs`, `tests/scene-contract.test.mjs` |
-| Worker B — content, pathways, neurons, scenario | `src/data/*.js`, `src/ui/glossary.js`, `src/modes/pathways.js`, `src/modes/neurons-core.js`, `src/modes/neurons-ui.js`, `src/modes/scenario.js`, `src/llm/*.js`, `src/data/howitworks.js`, `src/styles/20-pathways.css`, `src/styles/30-neurons.css`, `src/styles/40-scenario.css`, `tests/glossary.test.mjs`, `tests/neurons-core.test.mjs`, `tests/pathways-data.test.mjs`, `tests/classify-local.test.mjs`, `tests/openrouter.test.mjs` |
+| Worker B — content, pathways, neurons, scenario | `src/data/*.js`, `src/ui/glossary.js`, `src/modes/pathways.js`, `src/modes/neurons-core.js`, `src/modes/neurons-guide.js`, `src/modes/neurons-ui.js`, `src/modes/scenario.js`, `src/llm/*.js`, `src/data/howitworks.js`, `src/styles/20-pathways.css`, `src/styles/30-neurons.css`, `src/styles/40-scenario.css`, `tests/glossary.test.mjs`, `tests/neurons-core.test.mjs`, `tests/neurons-guide.test.mjs`, `tests/pathways-data.test.mjs`, `tests/classify-local.test.mjs`, `tests/openrouter.test.mjs` |
 
 Body DOM ids you may use (defined in `src/body.html`, do not add ids to the skeleton — create your own elements inside your containers):
 `#stage` (WebGL canvas) · `#side-panel-body` (mode controls, via `setSidePanel`) · `#explain-*` (via `explain`) · `#timeline`, `#timeline-track`, `#timeline-readout`, `#tl-prev/#tl-play/#tl-next` (Pathways) · `#neuron-plots`, `#plot-raster/#plot-trace/#plot-rate/#plot-phase` (Neurons) · `#glossary-popover`, `#gp-term/#gp-def/#gp-more` (glossary) · `#hover-label` (via `hoverLabel`) · `#cortex-opacity`, `#reset-view`, `#quality-toggle` (wired by panels.js → scene API; since Phase 5 they sit in the eye-button menu `#view-btn` → `#view-menu`, not the top bar) · `#settings-btn`, `#help-btn`, `#mode-menu-btn` (phones), `#welcome` (first-run card, `src/ui/welcome.js`).
@@ -190,6 +190,12 @@ One primary action per screen, science words one click away, nothing important o
 - **Pacing**: selecting a pathway opens it **paused** on step 1 (`pwOpen(id)` is exported for the welcome card). "Next step ›" moves by hand; ▶ plays with each step held `plpHoldSeconds(words)` = max(6 s, words / 2.5). Scenario never auto-plays; "Play it on the brain" opens step 1 and waits for Next (`pwPlayExternal(p, {autoplay:false})`); "Watch it play by itself" on the last step uses the same reading-paced clock.
 - **Keys**: Escape closes only the topmost thing (mode menu → view menu → welcome card → drawer/popover); it no longer re-opens the side panel. The Ask button is hidden until an OpenRouter key is saved.
 - **Disclaimer** `#disclaimer` is always visible (centred in the gap between the panels; full width in Plasticity; hidden on phones in Plasticity only, where the bottom sheet covers it and carries its own "Simplified model" badge).
+- **Neurons guide** (simple-first step 11): four reader-paced cards over the dot disc (Step n of 4, ‹ Back / Next ›, ←/→; nothing advances by itself). The reader's place is `cg.neurons.level` (`1`..`4`, or `all` once they chose All controls, which offers "Start the guide again"); the Scenario hand-off lands in All controls without changing it. Bundled before `neurons-ui.js` (modes sort by name).
+
+| File | Prefix | Role |
+|---|---|---|
+| `src/modes/neurons-guide.js` | `nsg` / `NSG_` | pure guide: card text per step (`nsgCard`), the stored place, step maths, group dim factors, raster row → cell (node-tested); `neurons-ui.js` renders and wires it |
+
 - **Motion**: `#app.reduced-motion` / `prefers-reduced-motion` turn off the micro-animations; a global `:focus-visible` ring is in 00-base.css.
 
 ## Verification rules (both workers)
