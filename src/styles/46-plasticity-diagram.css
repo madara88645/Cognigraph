@@ -55,6 +55,9 @@
   .pld-legend { font-size: 12px; }
   .pld-legend-keys { gap: 2px 12px; }
   .pld-cap { font-size: 12px; }
-  .pld-map { right: 12px; width: 124px; height: 52px; gap: 3px; padding: 4px 2px; font-size: 11.5px; }
-  .pld-map-svg { width: 112px; height: 26px; }
+  /* on a phone the map is a plain text pill in the switch row: the tiny drawing meant nothing there */
+  .pld-map { right: 12px; width: auto; height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
+  .pld-map-svg { display: none; }
+  /* the end card leaves the picture enough height to compare its lines (the card scrolls) */
+  #app.pld-on .plas-card.plas-card-end, #app.pld-on:not(.panel-collapsed) .plas-card.plas-card-end { max-height: 42vh; max-height: 42dvh; }
 }

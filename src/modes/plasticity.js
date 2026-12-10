@@ -32,7 +32,7 @@ const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferre
 const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
 const PLAS_AI_BADGE = 'Written by an AI, not checked';
 const PLAS_VIEW_KEY = 'cg.plas.view';
-const PLAS_DGM_MORE = 'In this picture each circle stands for a whole brain area, not one nerve cell. Line thickness is the model’s link strength before and after this step.';
+const PLAS_DGM_MORE = 'In this picture each circle stands for a whole brain area, not one nerve cell. Line thickness is the model’s link strength; once the step’s change happens, a thin dashed outline shows how thick the line was before.';
 
 const plas = {
   app: null,
@@ -265,7 +265,8 @@ function plasEnsureChrome() {
     const row = document.createElement('div');
     row.id = 'plas-row';
     row.className = 'plas-row';
-    host.appendChild(row);
+    // before the card in the DOM, so Tab reaches the row (shown at the top) before the card's buttons
+    if (plas.card && plas.card.parentNode === host) host.insertBefore(row, plas.card); else host.appendChild(row);
     plas.row = row;
   }
   if (!plas.home) {
@@ -509,7 +510,7 @@ function plasEndHtml() {
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
     lead = dgm
-      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each faint band shows where a connection ended up with the signal, and the line shows where it ends up without it. “Same” means the signal made no difference there.</p>`
+      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each thin dashed outline shows how thick a connection ended up with the signal, and the line shows where it ends up without it. “Same” means the signal made no difference there.</p>`
       : `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
@@ -550,7 +551,7 @@ function plasEndHtml() {
       ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
     : `<p class="plas-kicker">What to remember</p>
       <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">${dgm ? 'The faint band behind each line marks where the connection started; the line shows where it ended, over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
+      <p class="plas-small">${dgm ? 'Where a connection changed, a thin dashed outline shows how thick it was at the start; the line shows where it ended, over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
       <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>

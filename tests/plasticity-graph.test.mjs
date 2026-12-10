@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   plgWidth, plgRadius, plgEase, plgWin, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgLabelSpot, plgWrap,
-  plgStoryIds, plgControl, plgDistToQuad, PLG_PAIR_BEND,
+  plgStoryIds, plgControl, plgDistToQuad, plgQuadAt, plgOutline, PLG_PAIR_BEND,
 } from '../src/learn/plasticity-graph.js';
 import { PLX_ARCHETYPES, PLX_PLAIN_NAMES } from '../src/data/plasticity-examples.js';
 import { plmSimulate } from '../src/learn/plasticity-model.js';
@@ -38,11 +38,11 @@ function check(ids, links, box, narrow, label) {
   return L;
 }
 
-test('plgWidth: 1.5 + 10·w, clamped, and junk is 0', () => {
+test('plgWidth: 1.5 + 18·w, clamped, and junk is 0', () => {
   assert.equal(plgWidth(0), 1.5);
-  assert.equal(plgWidth(1), 11.5);
-  assert.equal(plgWidth(0.4), 5.5);
-  assert.equal(plgWidth(2), 11.5);
+  assert.equal(plgWidth(1), 19.5);
+  assert.ok(Math.abs(plgWidth(0.4) - 8.7) < 1e-9);
+  assert.equal(plgWidth(2), 19.5);
   assert.equal(plgWidth(-1), 1.5);
   assert.equal(plgWidth(NaN), 1.5);
   assert.equal(plgWidth(undefined), 1.5);
@@ -83,7 +83,7 @@ test('a 6-link story with a loop and an opposite pair lays out, deterministicall
     const L1 = check(g.ids, SIX.links, box, narrow, `six @${box.w}`);
     const L2 = plgLayout(g.ids, SIX.links, box, { r: R, pad: narrow ? 63 : R + 70, labelRoom: 44, labelW: 110, narrow });
     assert.deepEqual(L1, L2, 'same input, same picture');
-    if (narrow) assert.equal(L1.orient, 'v', 'many columns on a phone turn top-to-bottom');
+    if (narrow) assert.equal(L1.orient, 'g', 'many columns on a phone fold into a two-wide grid');
     else assert.equal(L1.orient, 'h');
   }
   // one link alone: two circles side by side
@@ -121,7 +121,10 @@ test('opposite pairs bow apart, loops bow above the row', () => {
   const pos = { m1: { x: 100, y: 200 }, cerebellum: { x: 400, y: 200 }, ppc: { x: 250, y: 200 } };
   const links = [SIX.links[4], SIX.links[5]];
   const b = plgBends(pos, links, { r: R, layer: { m1: 0, cerebellum: 1 } });
-  assert.equal(b[0], PLG_PAIR_BEND); assert.equal(b[1], PLG_PAIR_BEND);
+  // the same signed bow (opposite sides), at least PLG_PAIR_BEND, more if a circle sits in the way
+  assert.equal(b[0], b[1]); assert.ok(b[0] >= PLG_PAIR_BEND);
+  const free = plgBends({ m1: pos.m1, cerebellum: pos.cerebellum }, links, { r: R, layer: { m1: 0, cerebellum: 1 } });
+  assert.equal(free[0], PLG_PAIR_BEND); assert.equal(free[1], PLG_PAIR_BEND);
   const a = { ...pos.m1, r: R }, c = { ...pos.cerebellum, r: R };
   const e1 = plgEdge(a, c, b[0]), e2 = plgEdge(c, a, b[1]);
   assert.ok(Math.abs(e1.c.y - e2.c.y) > 10, 'distinct control points on opposite sides');
@@ -180,13 +183,88 @@ test('a short box shrinks the circles instead of stacking them on top of each ot
   const chain = { links: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }] };
   const ids = plgStoryIds(chain);
   const box = { x: 16, y: 140, w: 358, h: 190 };
-  const L = plgLayout(ids, chain.links, box, { r: 22, labelW: 110, narrow: true });
-  assert.equal(L.orient, 'v');
+  const L = plgLayout(ids, chain.links, box, { r: 22, labelW: 110, labelRoom: 44, narrow: true });
+  assert.equal(L.orient, 'g');
   assert.ok(L.r < 22 && L.r >= 10, 'radius ' + L.r);
   for (let i = 1; i < ids.length; i++) {
     const a = L.pos[ids[i - 1]], b = L.pos[ids[i]];
     assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 2 * L.r + 24 - 1e-9, 'circles keep a gap');
   }
-  const roomy = plgLayout(ids, chain.links, { ...box, h: 600 }, { r: 22, labelW: 110, narrow: true });
+  const roomy = plgLayout(ids, chain.links, { ...box, h: 600 }, { r: 22, labelW: 110, labelRoom: 44, narrow: true });
   assert.equal(roomy.r, 22);
+  // the older top-to-bottom column is still there on request
+  const v = plgLayout(ids, chain.links, box, { r: 22, labelW: 110, narrow: true, vertical: true });
+  assert.equal(v.orient, 'v');
+});
+
+// The renderer's name boxes (names under the circles, wrapped at 110 px, 7.4 px per character).
+function nameBoxes(ids, L, plain) {
+  const out = {};
+  for (const id of ids) {
+    const wr = plgWrap(plain(id), 110, (t) => t.length * 7.4);
+    const w = Math.max(...wr.lines.map((t) => t.length * 7.4)) + 4, h = wr.lines.length * 17;
+    const p = L.pos[id];
+    out[id] = L.orient !== 'v' ? { x: p.x - w / 2, y: p.y + L.r + 6, w, h } : { x: p.x + L.r + 8, y: p.y - h / 2, w, h };
+  }
+  return out;
+}
+
+test('phone end card of a 6-link story: long enough lines, no line through a name, words beside their line', () => {
+  const plain = (id) => PLX_PLAIN_NAMES[id] || id;
+  const g = plgLayers(SIX);
+  const box = { x: 16, y: 131, w: 358, h: 300 };
+  const L = plgLayout(g.ids, SIX.links, box, { r: 22, pad: 63, labelRoom: 8 + 2 * 17, labelW: 110, narrow: true });
+  assert.equal(L.orient, 'g');
+  const names = nameBoxes(g.ids, L, plain);
+  const bends = plgBends(L.pos, SIX.links, { r: L.r, orient: L.orient, layer: L.layer, names, bounds: box });
+  const edges = SIX.links.map((l, k) => plgEdge({ ...L.pos[l.from], r: L.r }, { ...L.pos[l.to], r: L.r }, bends[k], { headW: 7 }));
+  const circles = g.ids.map((id) => ({ ...L.pos[id], r: L.r }));
+  for (let i = 0; i < g.ids.length; i++) for (let j = i + 1; j < g.ids.length; j++) {
+    assert.ok(Math.hypot(circles[i].x - circles[j].x, circles[i].y - circles[j].y) >= 2 * L.r + 24, 'circles keep a gap');
+  }
+  edges.forEach((e, k) => {
+    // the drawn line (rim to arrow) is long enough to see its thickness
+    assert.ok(e.len >= 2 * 7 + 10 + 20, `link ${k} is ${e.len.toFixed(1)} px`);
+    for (let i = 0; i <= 40; i++) {
+      const q = plgQuadAt(e.s, e.c, e.e, i / 40);
+      assert.ok(q.x >= box.x && q.x <= box.x + box.w, `link ${k} stays on screen (x ${q.x.toFixed(1)})`);
+      for (const id of g.ids) {
+        const b = names[id];
+        assert.ok(!(q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h), `link ${k} crosses the name of ${id}`);
+      }
+    }
+  });
+  // words: wherever plgLabelSpot puts one, it sits next to its own line
+  const boxes = Object.values(names);
+  const lines = edges.map((e) => ({ ...e, hw: 6 }));
+  let placed = 0;
+  edges.forEach((e) => {
+    const size = { w: 120, h: 16 };
+    const spot = plgLabelSpot(e, size, { circles, boxes, lines, bounds: { x: box.x - 8, y: box.y - 12, w: box.w + 16, h: box.h + 12 } });
+    if (!spot) return;
+    placed++;
+    boxes.push(spot);
+    const c = { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
+    const d = plgDistToQuad(c, e.s, e.c, e.e, 40);
+    assert.ok(d <= 14 + size.w / 2 + 4, `a word sits ${d.toFixed(1)} px from its line`);
+  });
+  assert.ok(placed >= 1);
+});
+
+test('plgOutline draws the two edges of a stroke at the old width', () => {
+  const s = { x: 0, y: 0 }, e = { x: 100, y: 0 }, c = { x: 50, y: 0 };
+  const d = plgOutline(s, c, e, 8, 4);
+  const ys = [...d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((m) => +m[2]);
+  assert.equal(ys.length, 10);
+  assert.ok(ys.slice(0, 5).every((y) => Math.abs(Math.abs(y) - 4) < 1e-9));
+  assert.ok(ys.slice(5).every((y) => Math.abs(Math.abs(y) - 4) < 1e-9));
+  assert.notEqual(Math.sign(ys[0]), Math.sign(ys[5]), 'one edge on each side');
+});
+
+test('a link that skips a column bows clearly away from the straight links at its ends', () => {
+  const pos = { a: { x: 0, y: 0 }, m: { x: 340, y: 0 }, b: { x: 680, y: 0 } };
+  const bends = plgBends(pos, [{ from: 'a', to: 'b' }], { r: 22, layer: { a: 0, m: 1, b: 2 } });
+  // the start tangent leaves at least about 15 degrees off the straight a → m line
+  const ang = Math.atan2(Math.abs(bends[0]), 340) * 180 / Math.PI;
+  assert.ok(ang >= 15, `departs at ${ang.toFixed(1)} degrees`);
 });

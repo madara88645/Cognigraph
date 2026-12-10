@@ -8,11 +8,12 @@
 // plas.reduced) through the context plasticity.js hands to pldOpen(). Widths come from the model
 // weights through plgWidth(), never from an animation target. Nothing here runs at load time.
 import { PLP_PACE, plpDir } from '../learn/plasticity-pace.js';
-import { plgWidth, plgRadius, plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgLabelSpot, plgWrap, plgQuadAt, plgStoryIds } from '../learn/plasticity-graph.js';
+import { plgWidth, plgRadius, plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgLabelSpot, plgWrap, plgQuadAt, plgStoryIds, plgOutline } from '../learn/plasticity-graph.js';
 
 const PLD_ACC = [236, 143, 208];     // the plasticity accent
 const PLD_SLATE = [127, 140, 192];   // the card's "weaker" colour
 const PLD_GREY = [107, 115, 144];    // switched off / blocked
+const PLD_WAS = '#e4e7f2';           // the dashed outline of an earlier strength
 const PLD_WORD_COL = { up: '#ffd9a0', down: '#b8c0dc', none: '#9ba3b8', off: '#9ba3b8' };
 const PLD_T = Object.freeze({ lift: 1.4, drop: 1.2, fade: 0.3, glide: 0.6, leave: 0.25, enterA: 0.2, enterB: 0.55, lineA: 0.6, lineB: 0.9, reduced: 0.2, whatIf: 1.6, whatIfReduced: 0.4 });
 const PLD_NARROW = 760;
@@ -26,7 +27,7 @@ const PLD_CAPTION = {
 const pld = {
   ctx: null,
   svg: null, gLinks: null, gNodes: null, gWords: null, gDots: null, meter: null,
-  legend: null, cap: null, map: null, mapSvg: null, mapLabel: null, mapKey: '',
+  legend: null, cap: null, wasKey: null, wasLabel: null, band: null, map: null, mapSvg: null, mapLabel: null, mapKey: '',
   shown: false,       // on screen (also while lifting out or dropping back)
   tr: null,           // {kind:'lift'|'drop'|'in'|'out', t, dur, pts: {id:{x,y}|null}, done}
   clock: 0, t0: -99,  // retarget time (the diagram's own glide only; page timing comes from plas.pt)
@@ -98,8 +99,9 @@ function pldEnsureDom() {
   lg.className = 'pld-legend';
   lg.setAttribute('aria-hidden', 'true');
   lg.innerHTML = `<div class="pld-legend-keys">
-      <span class="pld-key"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="rgba(236,143,208,.08)" stroke="#ec8fd0" stroke-width="1.4"/></svg>a brain area, millions of nerve cells</span>
-      <span class="pld-key"><svg width="22" height="10" viewBox="0 0 22 10"><line x1="1" y1="5" x2="21" y2="5" stroke="#ec8fd0" stroke-width="5" stroke-linecap="round"/></svg>thicker = stronger link</span>
+      <span class="pld-key"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="rgba(236,143,208,.08)" stroke="#ec8fd0" stroke-width="1.4"/></svg>a brain area, many nerve cells</span>
+      <span class="pld-key"><svg width="22" height="12" viewBox="0 0 22 12"><line x1="1" y1="6" x2="21" y2="6" stroke="#ec8fd0" stroke-width="7"/></svg>thicker = stronger link</span>
+      <span class="pld-key pld-key-was"><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 2.5H21M1 9.5H21" stroke="${PLD_WAS}" stroke-width="1" stroke-dasharray="3 2.5" fill="none"/></svg><span class="pld-was-l">dashed = before this step</span></span>
     </div><div class="pld-cap"></div>`;
   host.appendChild(lg);
   pld.legend = lg;
@@ -111,8 +113,12 @@ function pldEnsureDom() {
   map.setAttribute('aria-pressed', 'false');
   map.setAttribute('aria-label', 'Show the whole story');
   map.innerHTML = '<svg class="pld-map-svg" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"></svg><span class="pld-map-l">Whole story</span>';
-  host.appendChild(map);
+  // in the tab order right after the Brain | Diagram row it sits beside, before the card
+  const row = document.getElementById('plas-row');
+  if (row && row.parentNode === host) host.insertBefore(map, row.nextSibling); else host.appendChild(map);
   pld.map = map;
+  pld.wasKey = lg.querySelector('.pld-key-was');
+  pld.wasLabel = lg.querySelector('.pld-was-l');
   pld.mapSvg = map.querySelector('svg');
   pld.mapLabel = map.querySelector('.pld-map-l');
   pldOn(map, 'click', () => { if (pld.ctx && pld.ctx.toggleWhole) pld.ctx.toggleWhole(); });
@@ -216,7 +222,7 @@ export function pldClose() {
   pld.listeners.length = 0;
   for (const el of [pld.svg, pld.legend, pld.map]) if (el && el.parentNode) el.parentNode.removeChild(el);
   pld.svg = pld.gLinks = pld.gNodes = pld.gWords = pld.gDots = pld.meter = null;
-  pld.legend = pld.cap = pld.map = pld.mapSvg = pld.mapLabel = null;
+  pld.legend = pld.cap = pld.map = pld.mapSvg = pld.mapLabel = pld.wasKey = pld.wasLabel = pld.band = null;
   pld.mapKey = '';
   pld.nodes.clear(); pld.links.clear();
   pld.lay = null; pld.layKey = ''; pld.layBand = ''; pld.layScen = null; pld.layView = '';
@@ -286,13 +292,17 @@ function pldBand() {
     right = Math.min(right, mr.left - 16);
     if (!panel) left = Math.max(left, W - right);   // keep the picture centred over the card
   }
-  return { left, right, top, bottom, narrow, cardTopNow, cr };
+  return { left, right, top, bottom, narrow, cardTopNow, cardTop, cr };
 }
 
 /* ---------- the target picture for the current state ---------- */
 
-function pldWordFor(dir, blocked, off, end, whatIf) {
-  if (blocked) return { text: off ? 'switched off' : 'blocked', cls: 'off' };
+// off: an end region is switched off in Atlas (the line looks switched off). gated: the page's change
+// was held back (no good surprise, no sleep): the link keeps its strength, so the word is the card
+// row's own "no change".
+function pldWordFor(dir, off, gated, end, whatIf) {
+  if (off) return { text: 'switched off', cls: 'off' };
+  if (gated) return { text: 'no change', cls: 'off' };
   if (end && whatIf) return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'same'), cls: dir };
   if (end) return { text: dir === 'up' ? '▲ stronger overall' : (dir === 'down' ? '▼ weaker overall' : 'no change'), cls: dir };
   return { text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: dir };
@@ -328,9 +338,9 @@ function pldBuild(band) {
     const off = ctx.lesioned(id);
     const h = wr.lines.length * lineH + (off ? 16 : 0);
     const p = lay.pos[id];
-    names[id] = lay.orient === 'h' ? { x: p.x - w / 2, y: p.y + r + 6, w, h } : { x: p.x + r + 8, y: p.y - h / 2, w, h };
+    names[id] = lay.orient !== 'v' ? { x: p.x - w / 2, y: p.y + r + 6, w, h } : { x: p.x + r + 8, y: p.y - h / 2, w, h };
   }
-  const bends = plgBends(lay.pos, linkObjs, { r, orient: lay.orient, layer: lay.layer, names });
+  const bends = plgBends(lay.pos, linkObjs, { r, orient: lay.orient, layer: lay.layer, names, bounds: box });
   const bendOf = {};
   ks.forEach((k, i) => { bendOf[k] = bends[i]; });
   // words beside the lines that change on this page (every line on the end card)
@@ -341,7 +351,12 @@ function pldBuild(band) {
     const l = scen.links[k];
     edges[k] = plgEdge({ ...lay.pos[l.from], r }, { ...lay.pos[l.to], r }, bendOf[k]);
   }
-  const lines = ks.map((k) => ({ s: edges[k].s, c: edges[k].c, e: edges[k].e, hw: plgWidth(1) / 2 }));
+  // the widest each line gets on this screen (before or after), plus its outline
+  const widest = (k) => {
+    if (end) return Math.max(plas.sim.final[k], plas.whatIf && plas.ghost ? plas.ghost.final[k] : scen.links[k].w0);
+    return Math.max(pg.before[k] || 0, pg.after[k] || 0);
+  };
+  const lines = ks.map((k) => ({ s: edges[k].s, c: edges[k].c, e: edges[k].e, hw: plgWidth(widest(k)) / 2 + 1 }));
   const boxes = ids.map((id) => names[id]);
   const words = {};
   const bounds = { x: box.x - 8, y: box.y - 12, w: box.w + 16, h: box.h + 12 };
@@ -354,12 +369,11 @@ function pldBuild(band) {
     let wd;
     if (end) {
       const base = plas.whatIf && plas.ghost ? plas.ghost.final[k] : l.w0;
-      const blocked = plas.sim.blocked.indexOf(k) >= 0 || pldLinkOff(l);
-      wd = pldWordFor(plpDir(plas.sim.final[k] - base), blocked, pldLinkOff(l), true, !!(plas.whatIf && plas.ghost));
+      const off = plas.sim.blocked.indexOf(k) >= 0 || pldLinkOff(l);
+      wd = pldWordFor(plpDir(plas.sim.final[k] - base), off, false, true, !!(plas.whatIf && plas.ghost));
     } else {
       const c = pg.changes.find((x) => x.k === k);
-      const blocked = !!(c && c.blocked) || pldLinkOff(l);
-      wd = pldWordFor(c ? c.dir : 'none', blocked, pldLinkOff(l), false, false);
+      wd = pldWordFor(c ? c.dir : 'none', pldLinkOff(l), !!(c && c.blocked), false, false);
     }
     const size = { w: pldMeasure(wd.text, 13) + 2, h: 16 };
     const spot = plgLabelSpot(edges[k], size, { circles, boxes, lines, bounds, centre: { x: cx, y: cy } });
@@ -383,6 +397,7 @@ function pldSync(force) {
   if (!force && key === pld.layKey && bandKey === pld.layBand && sameStory) return;
   const snap = force || (sameStory && key === pld.layKey) || !!pld.tr;
   const viewChanged = pld.layView !== plas.view;
+  pld.band = band;
   pld.lay = pldBuild(band);
   pld.layKey = key; pld.layBand = bandKey; pld.layScen = plas.scen; pld.layView = plas.view;
   pldRetarget(snap, viewChanged || !sameStory);
@@ -399,9 +414,11 @@ function pldNewNode(id) {
 
 function pldNewLink(k) {
   const g = pldMk('g', { class: 'pld-link' }, pld.gLinks);
-  const band = pldMk('path', { fill: 'none', 'stroke-linecap': 'round' }, g);
-  const line = pldMk('path', { fill: 'none', 'stroke-linecap': 'round' }, g);
+  const line = pldMk('path', { fill: 'none', 'stroke-linecap': 'butt' }, g);
   const head = pldMk('path', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': 1.5 }, g);
+  // the earlier strength: a thin dashed outline at the old width, ON TOP of the line, so it shows
+  // whichever way the line changed (inside a line that grew, outside one that shrank)
+  const band = pldMk('path', { fill: 'none', stroke: PLD_WAS, 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
   const word = pldMk('text', { class: 'pld-word' }, pld.gWords);
   const dot = pldMk('circle', { r: 2, class: 'pld-dot' }, pld.gDots);
   return { k, g, band, line, head, word, dot, op: 0, fop: 0, top: 1, entering: true, leaving: false, bend: 0, ew: null, from: '', to: '' };
@@ -466,12 +483,12 @@ function pldNodeText(n) {
   while (n.name.firstChild) n.name.removeChild(n.name.firstChild);
   const r = lay.r, fs = lay.fs, lh = lay.lineH;
   const h = lines.length * lh + (off ? 16 : 0);
-  const x = lay.orient === 'h' ? 0 : r + 8;
-  const y0 = lay.orient === 'h' ? r + 6 + fs * 0.92 : -h / 2 + fs * 0.92;
-  pldSet(n.name, 'text-anchor', lay.orient === 'h' ? 'middle' : 'start');
+  const x = lay.orient !== 'v' ? 0 : r + 8;
+  const y0 = lay.orient !== 'v' ? r + 6 + fs * 0.92 : -h / 2 + fs * 0.92;
+  pldSet(n.name, 'text-anchor', lay.orient !== 'v' ? 'middle' : 'start');
   pldSet(n.name, 'font-size', fs);
   lines.forEach((t, i) => { const ts = pldMk('tspan', { x, y: pldF(y0 + i * lh) }, n.name); ts.textContent = t; });
-  pldSet(n.off, 'text-anchor', lay.orient === 'h' ? 'middle' : 'start');
+  pldSet(n.off, 'text-anchor', lay.orient !== 'v' ? 'middle' : 'start');
   pldSet(n.off, 'x', x);
   pldSet(n.off, 'y', pldF(y0 + lines.length * lh - 2));
   n.off.style.display = off ? '' : 'none';
@@ -585,47 +602,51 @@ function pldDraw() {
     } else op = plgMix(L.fop, L.top, R ? plgLin(el, 0, PLD_T.reduced) : plgWin(el, 0, PLD_T.glide));
     L.op = op;
     const piece = lay.pieceLinks.has(k) || end;
-    const off = pldLinkOff(l);
-    let w, col = PLD_ACC, alpha = 1, bandW = 0, bandA = 0, blocked = off, dir = 'none';
+    let off = pldLinkOff(l);
+    // off: an end is switched off in Atlas (a grey dotted line). gated: this page's change was held back
+    // (no good surprise, no sleep), so the link keeps its strength: a solid muted line at that width.
+    let w, col = PLD_ACC, alpha = 1, bandW = 0, bandA = 0, gated = false, dir = 'none';
     if (end) {
       const base = plas.whatIf && plas.ghost ? plas.ghost.final[k] : l.w0;
+      if (plas.sim.blocked.indexOf(k) >= 0) off = true;
       const target = plgWidth(plas.sim.final[k]);
-      blocked = blocked || plas.sim.blocked.indexOf(k) >= 0;
       if (!L.ew) L.ew = { from: target, to: target, t0: pld.clock };
       if (Math.abs(target - L.ew.to) > 0.01) { const cur = pldEndW(L); L.ew = { from: cur, to: target, t0: pld.clock }; }
       w = pldEndW(L);
       dir = plpDir(plas.sim.final[k] - base);
       if (dir === 'down') col = PLD_SLATE;
-      if (dir !== 'none') { bandW = plgWidth(base); bandA = 0.14; }
+      if (dir !== 'none') { bandW = plgWidth(base); bandA = 1; }
     } else {
       const c = pg.changes.find((x) => x.k === k);
       const bw = plgWidth(pg.before[k]);
-      blocked = blocked || !!(c && c.blocked);
+      gated = !!(c && c.blocked);
       dir = c ? c.dir : 'none';
-      if (piece && c && !blocked) {
+      if (piece && c && !gated) {
         w = plgMix(bw, plgWidth(pg.after[k]), g);
         if (dir === 'down') col = pldMixC(PLD_ACC, PLD_SLATE, g);
         if (dir === 'none') alpha = 0.6;
-        if (plas.learned && dir !== 'none') { bandW = bw; bandA = 0.14 * plgClamp(g * 6, 0, 1); }
+        if (plas.learned && dir !== 'none') { bandW = bw; bandA = plgClamp(g * 4, 0, 1); }
       } else w = bw;
+      if (piece && gated) { col = PLD_GREY; alpha = 1; }
     }
-    if (blocked) { w = 1.5; col = PLD_GREY; bandA = 0; alpha = 1; }
+    if (off) { w = 1.5; col = PLD_GREY; bandA = 0; alpha = 1; }
     // geometry follows the circles as they glide
     const lift = tr && (tr.kind === 'lift' || tr.kind === 'drop');
-    const E = plgEdge({ x: na.x, y: na.y, r: lay.r }, { x: nb.x, y: nb.y, r: lay.r }, L.bend);
+    const E = plgEdge({ x: na.x, y: na.y, r: lay.r }, { x: nb.x, y: nb.y, r: lay.r }, L.bend, { headW: Math.max(4.5, w / 2 + 2) });
     const lineOp = pldF(op * alpha * (lift ? mLine : 1));
     pldSet(L.line, 'd', E.d);
     pldSet(L.line, 'stroke', pldRgb(col));
     pldSet(L.line, 'stroke-width', pldF(w));
-    pldSet(L.line, 'stroke-dasharray', blocked ? '1 5' : 'none');
+    pldSet(L.line, 'stroke-dasharray', off ? '1 5' : 'none');
+    pldSet(L.line, 'stroke-linecap', off ? 'round' : 'butt');
     pldSet(L.line, 'opacity', lineOp);
     pldSet(L.head, 'd', E.arrow);
     pldSet(L.head, 'stroke', pldRgb(col));
     pldSet(L.head, 'opacity', lineOp);
-    pldSet(L.band, 'd', E.d);
-    pldSet(L.band, 'stroke', pldRgb(col));
-    pldSet(L.band, 'stroke-width', pldF(bandW));
-    pldSet(L.band, 'opacity', pldF(bandA * op * (lift ? mLine : 1)));
+    const bandOp = pldF(0.8 * bandA * op * (lift ? mLine : 1));
+    pldSet(L.band, 'd', bandA > 0 && bandW > 0 ? plgOutline(E.s, E.c, E.e, bandW) : 'M0 0');
+    pldSet(L.band, 'opacity', bandOp);
+    const blocked = off || gated;
     // the change word
     const wd = lay.words[k];
     if (wd && piece) {
@@ -663,9 +684,16 @@ function pldDrawChrome(m) {
   // caption
   const cap = end ? PLD_CAPTION.end : (plas.dwhole ? PLD_CAPTION.whole : (narrow ? PLD_CAPTION.piecePhone : PLD_CAPTION.piece));
   if (pld.cap.textContent !== cap) pld.cap.textContent = cap;
+  // the dashed "before" key: its words follow the screen; it shows once a change has happened
+  const was = end ? (plas.whatIf && plas.ghost ? 'dashed = with the signal' : 'dashed = at the start') : 'dashed = before this step';
+  if (pld.wasLabel.textContent !== was) pld.wasLabel.textContent = was;
+  const wasOn = end || !!plas.learned;
+  pld.wasKey.style.visibility = wasOn ? '' : 'hidden';
   const cr = pldRect(plas.card);
   if (cr && cr.height > 0) {
-    pld.legend.style.bottom = Math.round(H - cr.top + 8) + 'px';
+    // anchored to the TALLEST card of the story (pldBand), so it stays put from page to page
+    const top = pld.band && Number.isFinite(pld.band.cardTop) ? Math.min(pld.band.cardTop, cr.top) : cr.top;
+    pld.legend.style.bottom = Math.round(H - top + 8) + 'px';
     if (narrow) { pld.legend.style.left = '12px'; pld.legend.style.right = '12px'; pld.legend.style.transform = 'none'; }
     else {
       pld.legend.style.left = Math.round(cr.left + cr.width / 2) + 'px'; pld.legend.style.right = '';

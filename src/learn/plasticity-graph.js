@@ -15,8 +15,12 @@ export const PLG_WORD_GAP = 14;   // a change word sits this far beside its line
 export function plgClamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
 function plgNum(v, d) { return typeof v === 'number' && Number.isFinite(v) ? v : d; }
 
-/** Line width in px for a model weight (0..1). The ONE width rule of the diagram, thumbnail included. */
-export function plgWidth(w) { return 1.5 + 10 * plgClamp(plgNum(w, 0), 0, 1); }
+/**
+ * Line width in px for a model weight (0..1). The ONE width rule of the diagram. 18 px per unit of
+ * weight, so that a step's change (often 0.05 to 0.3) is a visible difference, not a fraction of a pixel.
+ */
+export const PLG_WIDTH_PER_W = 18;
+export function plgWidth(w) { return 1.5 + PLG_WIDTH_PER_W * plgClamp(plgNum(w, 0), 0, 1); }
 
 /** Circle radius for a free band of height h: clamp(22, 0.06·h, 32). */
 export function plgRadius(h) { return plgClamp(Math.round(0.06 * plgNum(h, 0)), 22, 32); }
@@ -115,13 +119,14 @@ export function plgLayers(scen) {
 }
 
 /**
- * Place ids in columns (left to right) or, on a narrow screen with more than 3 columns, in rows
- * (top to bottom, names to the right of the circles).
+ * Place ids in columns (left to right) or, on a narrow screen with more than 2 columns, in a zigzag
+ * down the screen (one circle per row, alternating left and right), names under the circles, so that
+ * links stay long enough to compare on a phone. opt.vertical keeps the older top-to-bottom column (names on the right).
  * @param {string[]} ids          regions to place
  * @param {Array<{from,to}>} links the links drawn between them
  * @param {{x,y,w,h}} box          where the circle CENTRES and their names must fit
  * @param {object} opt {r, pad, labelRoom, labelW, narrow, rank: id -> number (global order), arcRoom}
- * @returns {{pos: Object<string,{x,y}>, orient:'h'|'v', cols:number, rows:number, layer:Object, back:number[], r:number}}
+ * @returns {{pos: Object<string,{x,y}>, orient:'h'|'v'|'g', cols:number, rows:number, layer:Object, back:number[], r:number}}
  *   r: the circle radius used (smaller than opt.r, down to opt.rMin = 10, when the box is too short)
  */
 export function plgLayout(ids, links, box, opt = {}) {
@@ -157,15 +162,21 @@ export function plgLayout(ids, links, box, opt = {}) {
   }
   const n = cols.length;
   const rows = Math.max(1, ...cols.map((c) => c.length));
-  const orient = opt.narrow && n > 3 ? 'v' : 'h';
+  const orient = opt.narrow && n > (opt.vertical ? 3 : 2) ? (opt.vertical ? 'v' : 'g') : 'h';
   const pos = {};
   const bx = plgNum(box && box.x, 0), by = plgNum(box && box.y, 0);
   const bw = Math.max(0, plgNum(box && box.w, 0)), bh = Math.max(0, plgNum(box && box.h, 0));
-  const arcRoom = orient === 'h' && rk.back.length ? plgNum(opt.arcRoom, 36) : 0;
+  // loops and links that skip a column bow above the row: leave them room
+  const skips = use.some((l) => Math.abs(rk.layer[l.from] - rk.layer[l.to]) > 1);
+  const arcRoom = orient === 'h' && (rk.back.length || skips) ? plgNum(opt.arcRoom, 36) : 0;
+  const seq = [];
+  for (const col of cols) for (const id of col) seq.push(id);
   // a short box (a phone with a tall card) gets smaller circles rather than circles on top of each other
   let rFit = r;
   if (orient === 'h' && rows > 1) rFit = (bh - labelRoom - arcRoom - (rows - 1) * (labelRoom + 8)) / (2 * rows);
   if (orient === 'v' && n > 1) rFit = (bh - 24 * (n - 1)) / (2 * n);
+  // zigzag: two rows down (the same lane) there must be room for a circle, its name and a gap
+  if (orient === 'g' && seq.length > 2) rFit = (2 * bh - 2 * labelRoom - (seq.length - 1) * (labelRoom + 12)) / (4 + 2 * (seq.length - 1));
   r = Math.max(Math.min(r, plgNum(opt.rMin, 10)), Math.min(r, Math.floor(rFit)));
   if (orient === 'h') {
     const x0 = bx + pad, x1 = bx + bw - pad;
@@ -176,6 +187,16 @@ export function plgLayout(ids, links, box, opt = {}) {
     cols.forEach((col, ci) => col.forEach((id, i) => {
       pos[id] = { x: cx + (ci - (n - 1) / 2) * colStep, y: cy + (i - (col.length - 1) / 2) * rowStep };
     }));
+  } else if (orient === 'g') {
+    // a zigzag down the screen: one circle per row, alternating between two lanes, so every link to the
+    // next circle is a long diagonal and no line has to run through a name (names sit under circles)
+    const inset = Math.max(Math.min(bw * 0.28, 150), labelW / 2 + 4, r + 4);
+    const xl = bx + inset, xr = bx + bw - inset;
+    const y0 = by + r, y1 = by + bh - r - labelRoom;
+    const N = seq.length;
+    const step = N > 1 ? Math.max(0, Math.min(PLG_ROW_MAX / 2, (y1 - y0) / (N - 1))) : 0;
+    const cy = (y0 + y1) / 2;
+    seq.forEach((id, i) => { pos[id] = { x: i % 2 ? xr : xl, y: cy + (i - (N - 1) / 2) * step }; });
   } else {
     // names sit to the right of the circles; loops bow to the left
     const x0 = bx + r + 40, x1 = bx + bw - r - 8 - labelW;
@@ -189,7 +210,7 @@ export function plgLayout(ids, links, box, opt = {}) {
   }
   const layer = {};
   for (const id of order) layer[id] = distinct.indexOf(rk.layer[id]);
-  return { pos, orient, cols: n, rows, layer, back: rk.back, r };
+  return { pos, orient, cols: n, rows: orient === 'g' ? seq.length : rows, layer, back: rk.back, r };
 }
 
 /* ---------- curves ---------- */
@@ -236,11 +257,13 @@ function plgRectHitsQuad(b, s, c, e, grow = 0) {
 
 /**
  * Rim-to-rim geometry of one line, a {x, y, r} → b {x, y, r}. The line stops short of the receiving rim
- * so a small open chevron (a fixed 7 px, whatever the line's width) shows in the gap.
+ * so a small open chevron shows in the gap (7 px; opt.headW widens it just enough to clear a thick line).
  * @returns {{s,c,e,tip,arrow:string,d:string,mid,len:number}}
  */
 export function plgEdge(a, b, bend = 0, opt = {}) {
-  const gap = plgNum(opt.gap, 4), head = plgNum(opt.head, 7), headGap = plgNum(opt.headGap, 3);
+  // the chevron is 7 px long and 9 px wide, a little wider for a thick line (opt.headW = half-width)
+  const hw = Math.max(4.5, plgNum(opt.headW, 4.5));
+  const gap = plgNum(opt.gap, 4), head = plgNum(opt.head, Math.max(7, hw * 1.3)), headGap = plgNum(opt.headGap, 3);
   const c0 = plgControl(a, b, bend);
   const u0 = plgUnit(c0.x - a.x, c0.y - a.y), u1 = plgUnit(b.x - c0.x, b.y - c0.y);
   const s = { x: a.x + u0.x * (a.r + gap), y: a.y + u0.y * (a.r + gap) };
@@ -249,11 +272,31 @@ export function plgEdge(a, b, bend = 0, opt = {}) {
   const full = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const c = plgControl(s, e, bend * (Math.hypot(e.x - s.x, e.y - s.y) / full));
   const base = { x: tip.x - u1.x * head, y: tip.y - u1.y * head };
-  const n1 = { x: -u1.y, y: u1.x }, hw = 4.5;
+  const n1 = { x: -u1.y, y: u1.x };
   const f = (v) => (Math.round(v * 100) / 100).toString();
   const arrow = `M${f(base.x + n1.x * hw)} ${f(base.y + n1.y * hw)}L${f(tip.x)} ${f(tip.y)}L${f(base.x - n1.x * hw)} ${f(base.y - n1.y * hw)}`;
   const d = `M${f(s.x)} ${f(s.y)}Q${f(c.x)} ${f(c.y)} ${f(e.x)} ${f(e.y)}`;
   return { s, c, e, tip, arrow, d, mid: plgQuadAt(s, c, e, 0.5), len: Math.hypot(e.x - s.x, e.y - s.y) };
+}
+
+/**
+ * The two edges of a stroke of width `width` along the curve s → c → e, as one SVG path (two
+ * polylines). The diagram draws an earlier strength this way: a thin outline at the old width, on top
+ * of the line, so a line that grew shows the old edges inside it and a line that shrank shows them
+ * outside it.
+ */
+export function plgOutline(s, c, e, width, steps = 16) {
+  const hw = Math.max(0, plgNum(width, 0)) / 2;
+  const f = (v) => (Math.round(v * 100) / 100).toString();
+  const side = (sg) => {
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, p = plgQuadAt(s, c, e, t), tg = plgQuadTan(s, c, e, t);
+      d += (i ? 'L' : 'M') + f(p.x - tg.y * hw * sg) + ' ' + f(p.y + tg.x * hw * sg);
+    }
+    return d;
+  };
+  return side(1) + side(-1);
 }
 
 /**
@@ -265,62 +308,101 @@ export function plgEdge(a, b, bend = 0, opt = {}) {
  *  - a straight line that comes within r+6 of a third circle, or crosses a name box: bows PLG_DODGE to the clear side
  * @param {Object<string,{x,y}>} pos
  * @param {Array<{from,to}>} links
- * @param {object} opt {r, orient, layer: id -> column, names: Object<id,{x,y,w,h}>, dodge, pair, arcMax (px; for small thumbnails)}
+ * @param {object} opt {r, orient, layer: id -> column, names: Object<id,{x,y,w,h}>, bounds: {x,y,w,h} the curves
+ *   should stay inside, dodge, pair, arcMax (px; for small thumbnails)}
  * @returns {number[]}
  */
 export function plgBends(pos, links, opt = {}) {
   const r = plgNum(opt.r, 22);
   const dodge = plgNum(opt.dodge, PLG_DODGE), pair = plgNum(opt.pair, PLG_PAIR_BEND), arcMax = plgNum(opt.arcMax, 90);
-  const orient = opt.orient === 'v' ? 'v' : 'h';
+  const orient = opt.orient === 'v' ? 'v' : (opt.orient === 'g' ? 'g' : 'h');
   const layer = opt.layer || {};
   const names = opt.names || {};
+  const bounds = opt.bounds || null;
   const ids = Object.keys(pos);
   let cx = 0, cy = 0;
   for (const id of ids) { cx += pos[id].x; cy += pos[id].y; }
   if (ids.length) { cx /= ids.length; cy /= ids.length; }
   const nrm = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return { x: -dy / L, y: dx / L }; };
+  // how many circles and names the curve runs into (0 = clear)
   const hits = (l, a, b, bend) => {
     const c = plgControl(a, b, bend);
+    let n = 0;
     for (const id of ids) {
       if (id === l.from || id === l.to) continue;
-      if (plgDistToQuad(pos[id], a, c, b) < r + 6) return true;
+      if (plgDistToQuad(pos[id], a, c, b) < r + 6) n++;
     }
+    // every name, the line's own ends' included: a name sits r+6 below (or beside) its circle, so the
+    // part of the curve inside the circle never reaches it; a line that runs into its own name does
     for (const id of ids) {
       const nb = names[id];
-      if (!nb) continue;
-      // the line's own ends' names sit right under the end circles: shrink the test there
-      if (id === l.from || id === l.to) continue;
-      if (plgRectHitsQuad(nb, a, c, b, 2)) return true;
+      if (nb && plgRectHitsQuad(nb, a, c, b, 5)) n++;
     }
-    return false;
+    // a curve that leaves the free area (off the screen edge, under the top bar)
+    if (bounds) {
+      for (let i = 0; i <= 24; i++) {
+        const q = plgQuadAt(a, c, b, i / 24);
+        if (q.x < bounds.x + 8 || q.x > bounds.x + bounds.w - 8 || q.y < bounds.y || q.y > bounds.y + bounds.h) { n++; break; }
+      }
+    }
+    return n;
   };
   return links.map((l) => {
     const a = pos[l && l.from], b = pos[l && l.to];
     if (!a || !b) return 0;
     const twin = links.some((o) => o && o !== l && o.from === l.to && o.to === l.from && pos[o.from] && pos[o.to]);
-    if (twin) return pair;
+    if (twin) {
+      // a two-way pair: both bow with the same sign, which puts them on opposite sides (their normals
+      // are opposite), together at least 2·pair apart. Either sign works and the two may bow by
+      // different amounts: take the smallest choice that keeps both clear of circles and names.
+      const o = links.find((x) => x && x.from === l.to && x.to === l.from);
+      const first = links.indexOf(l) < links.indexOf(o);
+      const [p, q] = first ? [l, o] : [o, l];
+      const pa = pos[p.from], pb = pos[p.to];
+      const ms = [0.4, 1, 1.6, 2.2, 3];
+      const cands = [];
+      for (const m1 of ms) for (const m2 of ms) if (m1 + m2 >= 2) cands.push([m1, m2]);
+      cands.sort((x, y) => (x[0] + x[1]) - (y[0] + y[1]) || Math.abs(x[0] - x[1]) - Math.abs(y[0] - y[1]));
+      let best = [pair, pair], bestN = Infinity;
+      for (const [m1, m2] of cands) {
+        for (const sg of [1, -1]) {
+          const nh = hits(p, pa, pb, sg * pair * m1) + hits(q, pb, pa, sg * pair * m2);
+          if (nh < bestN) { best = [sg * pair * m1, sg * pair * m2]; bestN = nh; }
+        }
+        if (!bestN) break;
+      }
+      return first ? best[0] : best[1];
+    }
     const n = nrm(a, b);
     const la = layer[l.from], lb = layer[l.to];
     const span = Math.hypot(b.x - a.x, b.y - a.y);
-    if (typeof la === 'number' && typeof lb === 'number' && la > lb) {
+    if (orient !== 'g' && typeof la === 'number' && typeof lb === 'number' && la > lb) {
       const off = Math.min(0.35 * span, arcMax);
       if (orient === 'h') return (n.y > 0 ? -1 : (n.y < 0 ? 1 : (n.x > 0 ? 1 : -1))) * off;  // above
       return (n.x < 0 ? 1 : (n.x > 0 ? -1 : 1)) * off;                                          // left
     }
-    if (typeof la === 'number' && la === lb) {
+    if (orient !== 'g' && typeof la === 'number' && la === lb) {
       const mx = (a.x + b.x) / 2 - cx, my = (a.y + b.y) / 2 - cy;
       let sg = Math.sign(n.x * mx + n.y * my);
       if (!sg) sg = orient === 'h' ? (n.y > 0 ? -1 : 1) : (n.x > 0 ? -1 : 1);
       return sg * 0.35 * span;
     }
     if (!hits(l, a, b, 0)) return 0;
-    for (const m of [1, 2, 3]) {
-      for (const sg of [1, -1]) {
-        const bend = sg * dodge * m;
-        if (!hits(l, a, b, bend)) return bend;
+    // a long line bows in proportion, so it leaves and meets its circles clearly apart from the
+    // straight links there (at least about 18 degrees), but never more than arcMax
+    const base = Math.max(dodge, Math.min(0.32 * span, arcMax * 1.25));
+    let best = 0, bestN = hits(l, a, b, 0);
+    // try the side away from the group's centre first: an arc there crosses fewer other lines
+    const out = Math.sign(n.x * ((a.x + b.x) / 2 - cx) + n.y * ((a.y + b.y) / 2 - cy)) || 1;
+    for (const m of [1, 1.6, 2.2, 3, 3.5, 4, 4.5, 5, 5.5]) {
+      for (const sg of [out, -out]) {
+        const bend = sg * base * m;
+        const nh = hits(l, a, b, bend);
+        if (!nh) return bend;
+        if (nh < bestN) { best = bend; bestN = nh; }
       }
     }
-    return dodge;
+    return best;
   });
 }
 
