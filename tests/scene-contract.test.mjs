@@ -103,7 +103,10 @@ test('scene.js implements the whole Scene API from CONTRACTS.md', () => {
   }
   assert.ok(/webglcontextlost/.test(src), 'no WebGL context-loss handler');
   assert.ok(/webgl-lost/.test(src), 'context loss must reveal #webgl-lost');
-  assert.ok(/UnrealBloomPass/.test(src) && /EffectComposer/.test(src), 'bloom is not wired');
+  // Sharpness round: no post-processing. Every tier renders straight to the multisampled canvas
+  // (the bloom composite made the tier real laptops get ~40% milkier than what reviews saw).
+  assert.ok(!/UnrealBloomPass|EffectComposer/.test(src), 'the brain view must not go through a bloom composer');
+  assert.ok(/antialias: true/.test(src) && /renderer\.render\(scene, camera\)/.test(src), 'direct, multisampled render');
   assert.ok(/onBeforeCompile/.test(src), 'no shader injection for the highlight glow');
   assert.ok(/setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, (maxDpr|high \? maxDpr)/.test(src), 'DPR must be capped');
 });
@@ -122,7 +125,7 @@ test('review fixes stay in: fixed centroid side, sharp DPR, clean patch x-ray, v
   assert.ok(/vXr < 0\.5/.test(scn), 'patch x-ray must be limited to hidden (medial/ventral) patches');
   assert.ok(/polygonOffset: true/.test(scn) && /stencilFunc: THREE\.NotEqualStencilFunc/.test(scn),
     'patch x-ray needs its depth bias and its one-layer stencil');
-  assert.ok(/stencil: true/.test(scn) && /stencilBuffer: true/.test(scn), 'the canvas and the bloom target need a stencil buffer');
+  assert.ok(/stencil: true/.test(scn), 'the canvas needs a stencil buffer (patch x-ray)');
   // The CC BY / Allen citation credit lives over the canvas (every mode, every width) and follows the anatomy.
   assert.ok(/Allen Human Reference Atlas/.test(scn) && /CC BY 4\.0/.test(scn) && /MASSP 2\.0/.test(scn), 'atlas credit text missing');
   assert.ok(/brainMountCredit\(host, anatomy\)/.test(scn), 'the credit must be mounted from createScene with the actual anatomy');
@@ -334,14 +337,13 @@ test('the selected region breathes, and only the selected one', () => {
   assert.ok(/pulsePhase \* brainStep01\(0\.55, 1\.0, w\)/.test(src), 'deep structures do not share the breath');
 });
 
-test('quality Low keeps the vignette, the baked shade and the depth cue — it only drops bloom', () => {
+test('quality Low keeps the vignette, the baked shade and the depth cue — it only lowers pixel density', () => {
   const src = read('src/brain/scene.js');
   const q = src.slice(src.indexOf('function brainApplyQuality'), src.indexOf('/* ------'
     , src.indexOf('function brainApplyQuality')));
   // Stage 1: three tiers (high / reduced / low) instead of a boolean, and no clearcoat any more
   // (the cortex is a matte MeshStandardMaterial lit by an environment map).
-  assert.ok(/bloomOn = tier === 'high'/.test(q) && /setPixelRatio/.test(q),
-    'brainApplyQuality should still gate bloom and pixel density');
+  assert.ok(/setPixelRatio/.test(q) && !/bloom/i.test(q), 'brainApplyQuality gates pixel density only (no bloom since the sharpness round)');
   for (const forbidden of ['background', 'groundGlow', 'uSulcusAO', 'BRAIN_DEPTH_CUE', 'idleRotate']) {
     assert.ok(!q.includes(forbidden), `quality Low must not turn off ${forbidden}`);
   }
@@ -367,14 +369,11 @@ test('the baked sulcal shade makes the folds readable, solid or glass', () => {
     'glass grooves must be MORE opaque than crowns, otherwise the fold pattern reads as haze');
 });
 
-test('a lost WebGL context rebuilds the post-processing chain instead of reusing it', () => {
+test('a lost WebGL context is handled: the tier and the environment map are rebuilt', () => {
   const src = read('src/brain/scene.js');
-  assert.ok(/function brainDisposeComposer/.test(src), 'no composer teardown');
-  const lost = src.slice(src.indexOf("addEventListener('webglcontextlost'"), src.indexOf("addEventListener('webglcontextrestored'"));
-  assert.ok(/brainDisposeComposer\(\)/.test(lost), 'the composer is not thrown away when the context dies');
   const restored = src.slice(src.indexOf("addEventListener('webglcontextrestored'"));
-  assert.ok(/api\.setQuality\(quality\)/.test(restored.slice(0, 500)), 'the chain is not rebuilt after restore');
-  assert.ok(/renderTarget1 = null/.test(src) && /renderTarget2 = null/.test(src), 'render targets are not nulled');
+  assert.ok(/api\.setQuality\(quality\)/.test(restored.slice(0, 500)), 'the tier is not re-applied after restore');
+  assert.ok(/brainMakeEnvironment\(\)/.test(restored.slice(0, 500)), 'the environment map is not rebuilt after restore');
 });
 
 test('the brain code adds no new CDN hosts', () => {

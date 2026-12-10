@@ -4,10 +4,6 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE } from './geometry.js';
 import { brainLoadAnatomy } from './anatomy.js';
@@ -55,12 +51,10 @@ const BRAIN_EXPOSURE = 1.0;
 // surface soft shading in every direction; without it a fold that faces away from the key is
 // flat black.
 const BRAIN_ENV_INTENSITY = 0.42;
-// Bloom only for things that are actually bright: pulses, additive overlays, a selection's
-// self-light. Lit tissue tops out under the threshold.
-const BRAIN_BLOOM_STRENGTH = 0.35;
-const BRAIN_BLOOM_RADIUS = 0.40;
-const BRAIN_BLOOM_THRESHOLD = 0.85;
-const BRAIN_MSAA_SAMPLES = 4;
+// No post-processing. Every tier draws straight to the multisampled canvas: the bloom chain's
+// half-float composite made the high tier (the one real laptops get) about 40% milkier than the
+// direct path that headless reviews saw, added nothing visible in the glass views, and cost frame
+// time. Tone mapping happens in the materials (renderer.toneMapping), the same on every tier.
 
 /* ------------------------------------------------------------------ the backdrop */
 // A very soft radial vignette — deep navy where the brain is, near-black at the corners —
@@ -187,9 +181,8 @@ function brainMakeBackdrop(size = 512, tone = false) {
 }
 
 /**
- * An sRGB hex colour as three's NeutralToneMapping (at BRAIN_EXPOSURE) would show it. With bloom the
- * whole frame, backdrop included, goes through the OutputPass tone map; without bloom three draws an
- * sRGB background texture untouched. The no-bloom tiers paint their backdrop from these colours, so
+ * An sRGB hex colour as three's NeutralToneMapping (at BRAIN_EXPOSURE) would show it. Three draws an
+ * sRGB background texture untouched (no tone map), so the backdrop is painted from these colours, so
  * the navy is the same on every tier (and the Diagram film does not turn grey on the reduced tier).
  */
 function brainToneHex(hex) {
@@ -434,9 +427,7 @@ function brainGridRaycast(mesh, grid, raycaster, intersects) {
 
 export async function createScene(canvas, opts = {}) {
   /* ------------------------------------------------------------------ renderer */
-  // antialias covers the direct (no bloom) path; the bloom path gets its own multisampled
-  // target in brainEnsureComposer, because EffectComposer's default target has samples: 0
-  // and that is where the edges used to lose their antialiasing.
+  // antialias: the canvas is multisampled, and every tier renders straight into it.
   // stencil: the patch x-ray (below) marks each pixel it draws so hidden folds cannot stack
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
   // Up to 2 on the high tier: a Retina laptop at 1.5 was upscaled 1.33x by the browser, which
@@ -450,8 +441,8 @@ export async function createScene(canvas, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  const backdrop = brainMakeBackdrop();
-  const backdropFlat = brainMakeBackdrop(512, true);   // the same navy for the tiers without bloom
+  // Painted pre-tone-mapped: three draws an sRGB background texture untouched on the direct path.
+  const backdrop = brainMakeBackdrop(512, true);
   scene.background = backdrop;                              // soft navy vignette, not a flat black
   scene.environmentIntensity = BRAIN_ENV_INTENSITY;
   // No fog: an opaque specimen has nothing behind it to fade into, and fog only greys it.
@@ -1343,67 +1334,14 @@ export async function createScene(canvas, opts = {}) {
   }
 
   /* -------------------------------------------------------------- quality */
-  // Tiers: 'high' = MSAA'd bloom chain at DPR <= 2; 'reduced' (what Auto falls back to on
-  // a slow device) = no bloom, DPR <= 1.5, still multisampled by the canvas; 'low' = no
-  // bloom, DPR 1. Auto used to drop straight to DPR 1 after 60 frames, and the first frames
-  // include shader compiles, so on many machines the brain was simply rendered at low
-  // resolution — a large part of the "blurry" report.
-  let composer = null, bloomPass = null;
+  // Tiers differ only in pixel density: 'high' = DPR <= 2; 'reduced' (what Auto falls back to on
+  // a slow device) = DPR <= 1.5; 'low' = DPR 1. All draw straight to the multisampled canvas.
   let quality = opts.quality || 'auto';
-  let bloomOn = false;
   let tier = 'high';
   let measure = null;
 
-  function brainEnsureComposer() {
-    if (composer) return composer;
-    const size = renderer.getSize(new THREE.Vector2());
-    const pr = renderer.getPixelRatio();
-    const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.round(size.x * pr)), Math.max(1, Math.round(size.y * pr)), {
-      // at DPR 2 the pixels are already small: 2 samples keep the edges clean at half the memory
-      type: THREE.HalfFloatType, samples: pr >= 1.75 ? 2 : BRAIN_MSAA_SAMPLES, stencilBuffer: true,
-    });
-    composer = new EffectComposer(renderer, rt);
-    composer.addPass(new RenderPass(scene, camera));
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), BRAIN_BLOOM_STRENGTH, BRAIN_BLOOM_RADIUS, BRAIN_BLOOM_THRESHOLD);
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
-    composer.setPixelRatio(pr);
-    composer.setSize(size.x, size.y);
-    return composer;
-  }
-
-  /**
-   * Throw away the whole post-processing chain, including every render target the bloom
-   * pass owns. Called on context LOSS, on purpose: while the context is lost every GL
-   * delete is a no-op, so the framebuffers/textures go away quietly. Disposing them after
-   * the context comes back instead produced "delete: object does not belong to this context".
-   */
-  function brainDisposeComposer() {
-    if (!composer) { bloomPass = null; return; }
-    for (const pass of composer.passes) {
-      if (pass && typeof pass.dispose === 'function') { try { pass.dispose(); } catch (e) { /* dead context */ } }
-    }
-    for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
-      if (rt && typeof rt.dispose === 'function') { try { rt.dispose(); } catch (e) { /* dead context */ } }
-    }
-    composer.renderTarget1 = null;
-    composer.renderTarget2 = null;
-    composer = null;
-    bloomPass = null;
-  }
-
-  /** The vignette for this tier: tone-mapped by the bloom chain, or painted pre-mapped without it. */
-  function brainSyncBackdrop() {
-    scene.background = bloomOn ? backdrop : backdropFlat;
-    // the ghost veil is the backdrop laid over the brain, so it has to be the same picture on every tier
-    if (ghostVeil.material.map !== scene.background) { ghostVeil.material.map = scene.background; ghostVeil.material.needsUpdate = true; }
-  }
-
   function brainApplyQuality(nextTier) {
     tier = nextTier;
-    bloomOn = tier === 'high';
-    if (bloomOn) brainEnsureComposer();
-    brainSyncBackdrop();
     const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     brainResize();
@@ -1420,7 +1358,6 @@ export async function createScene(canvas, opts = {}) {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
     renderer.setSize(w, h, false);
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     hatchPx.value = BRAIN_HATCH_PX * renderer.getPixelRatio();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -1440,22 +1377,21 @@ export async function createScene(canvas, opts = {}) {
   let contextLost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); contextLost = true;
-    brainDisposeComposer();      // every GL object the chain owns died with the context
     if (envTarget) { try { envTarget.dispose(); } catch (err) { /* dead context */ } envTarget = null; }
     const el = document.getElementById('webgl-lost'); if (el) el.hidden = false;
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
     const el = document.getElementById('webgl-lost'); if (el) el.hidden = true;
-    brainDisposeComposer();      // belt and braces: never render into a target from the dead context
     brainResize();
-    api.setQuality(quality);     // rebuilds the composer, the bloom pass and their targets
+    api.setQuality(quality);     // re-applies the tier's pixel ratio
     brainMakeEnvironment();      // the PMREM environment map died with the context too
   });
 
   /* ---------------------------------------------------------------- pulses */
   const pulses = [];
-  const pulseGeo = new THREE.SphereGeometry(0.055, 14, 10);
+  // a touch larger than with bloom, which used to spread it: a pulse must still read as a signal
+  const pulseGeo = new THREE.SphereGeometry(0.064, 16, 12);
 
   /**
    * Centroid of one side of a paired region. With no side it is deterministic: the LEFT one,
@@ -1728,7 +1664,8 @@ export async function createScene(canvas, opts = {}) {
     },
     get quality() { return quality; },
     get qualityTier() { return tier; },
-    get bloomEnabled() { return bloomOn; },
+    /** Always false since the sharpness round (no post-processing); kept for modes that ask. */
+    get bloomEnabled() { return false; },
 
     onPick(cb) { pickCb = cb; },
     onHover(cb) { hoverCb = cb; },
@@ -1863,7 +1800,7 @@ export async function createScene(canvas, opts = {}) {
         p.dot.position.copy(p.curve.getPoint(u));
         const s = 0.6 + 0.9 * Math.sin(Math.PI * u);
         p.dot.scale.setScalar(s);
-        p.mat.opacity = 0.35 + 0.6 * Math.sin(Math.PI * u);
+        p.mat.opacity = 0.45 + 0.55 * Math.sin(Math.PI * u);
         if (u >= 1) {
           overlays.remove(p.dot); p.mat.dispose(); pulses.splice(i, 1);
           p.resolve();
@@ -1884,8 +1821,7 @@ export async function createScene(canvas, opts = {}) {
 
     render() {
       if (contextLost) return;
-      if (bloomOn && composer) composer.render();
-      else renderer.render(scene, camera);
+      renderer.render(scene, camera);
     },
 
     // --- extras used by the Atlas / verification -------------------------------
@@ -1893,11 +1829,7 @@ export async function createScene(canvas, opts = {}) {
     cortexShader() { return cortexShader; },
     /** Share (0..1) of a cortical region's better-seen side that is in view from `pos` (default: the camera). */
     visibleFraction(id, pos) { return brainVisibleFrac(id, pos || camera.position); },
-    /**
-     * Real per-frame triangle count. Reading renderer.info directly is misleading when
-     * bloom is on, because EffectComposer's last pass is a full-screen quad — so this does
-     * one plain scene render and reports that instead.
-     */
+    /** Real per-frame triangle count: one plain scene render, reported. */
     triangleCount() { renderer.render(scene, camera); return renderer.info.render.triangles; },
   };
 
