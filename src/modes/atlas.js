@@ -293,6 +293,7 @@ export function atlasSections(r, ctx = {}) {
     r.famous_case_or_evidence ? `<p>${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     `<p class="muted">${i18nT('Simplified: real jobs are shared across many parts, and the coloured borders are approximate.')}</p>`,
     atlasDrawingNote(r, ctx.anatomy),
+    ctx.lesioned ? `<p class="muted">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</p>` : '',
     `<p class="atlas-tab-act"><button class="link-btn atlas-about" type="button">${i18nT('About this model')}</button>`
       + (ctx.keyed ? `<button class="text-btn atlas-ask" type="button">${i18nT('Ask AI about this')}</button>` : '') + '</p>',
   ].join('') });
@@ -381,6 +382,8 @@ function atlasFocusCard(sel) {
 /** "Tell me more" / "Show less": the open state is remembered across parts until the ✕ resets it. */
 function atlasToggleMore(app) {
   atlasOpen = !atlasOpen;
+  // from a switched-off part, "Tell me more" opens on what breaks
+  if (atlasOpen && app.selection && app.lesions.has(app.selection)) atlasTab = 'stops';
   atlasRefreshCard(app);
   // opening puts focus on the chosen tab; closing back on the button
   atlasFocusCard(atlasOpen ? '[role="tab"][aria-selected="true"]' : '.atlas-more-btn');
@@ -413,30 +416,37 @@ function atlasRegionCard(r, app) {
     ...atlasCardShell(r, app),
     card: open ? 'region-open' : 'region',
     html,
-    badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
-    badgeClass: app.lesions.has(r.id) ? 'low' : '',
   });
   if (open) atlasMountTabs(r, app, refocus);
   else if (refocus) atlasFocusCard('.atlas-more-btn');
 }
 
+/**
+ * A switched-off part has the same shape: its name with a "Switched off" badge by the ✕, what tends to
+ * break in plain words, one honest muted line, "Switch back on" and the quiet "Tell me more".
+ */
 function atlasLesionCard(r, app) {
+  const refocus = atlasCardHasFocus();
+  const open = atlasOpen;
+  const html = [
+    open ? `<p class="atlas-sub" aria-hidden="true">${atlasEsc(i18nRegionName(r))}</p>` : '',
+    `<p class="atlas-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
+    `<p class="atlas-quiet">${i18nT('Real injuries are never this clean.')}</p>`,
+    '<div class="explain-actions atlas-actions">'
+      + `<button class="text-btn primary atlas-lesion-toggle" type="button" data-region="${atlasEsc(r.id)}">${i18nT('Switch back on')}</button>`
+      + atlasMoreBtn(open, true) + '</div>',
+    open ? '<div id="atlas-more" class="atlas-tabs"></div>' : '',
+    atlasStateHtml(app),
+  ].join('');
   explain({
     ...atlasCardShell(r, app),
-    title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
-    html: [
-      `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
-      `<div class="note">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</div>`,
-      `<p class="muted">${i18nT('Click it again to switch it back on.')}</p>`,
-      atlasLesionLine(app),
-      (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>${i18nT('More: the science words, how we know')}</summary>`
-        + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
-        + (r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
-        + '</details>' : '',
-    ].join(''),
-    badge: i18nT('switched off'),
-    badgeClass: 'danger',
+    card: open ? 'region-open' : 'region',
+    html,
+    badge: i18nT('Switched off'),
+    badgeClass: 'danger atlas-off-badge',
   });
+  if (open) atlasMountTabs(r, app, refocus);
+  else if (refocus) atlasFocusCard('.atlas-lesion-toggle');
 }
 
 /** True when the brain on screen is the atlas-derived mesh, not the procedural fallback. */
@@ -544,7 +554,7 @@ function atlasSelect(id, app, { fly = true } = {}) {
   atlasHovered = null;
   app.scene.highlight(id, 1, AtlasMode.accent);
   if (fly) { app.scene.flyTo(id, { distance: 3.5, duration: 0.85 }); hoverLabel(null); }   // the name under the pointer goes stale as the view moves
-  atlasRegionCard(r, app);
+  if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
   atlasQueueView(app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);

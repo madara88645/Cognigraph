@@ -22,13 +22,9 @@ export const I18N_TR_ATLAS = {
 
   // ---- the region card
   'Location': 'Konum',
-  'switched off': 'kapalı',
-  'Switched off: {name}': 'Kapalı: {name}',
   'No lesion description available.': 'Hasar için bir açıklama yok.',
   'A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".':
     'Gerçek bir yaralanma (lezyon) hiçbir zaman bu kadar temiz olmaz. Hasar bölge sınırlarını aşar, oradan geçen lifleri keser, ağın geri kalanı da aylar içinde yeniden düzenlenir. Bunu “ne olacağı” olarak değil, “genellikle neyin bozulduğu” olarak oku.',
-  'Click it again to switch it back on.': 'Yeniden açmak için bir daha tıkla.',
-  'More: the science words, how we know': 'Ayrıntılar: bilimsel terimler, bunu nereden biliyoruz',
   'Drawing note: {note}': 'Çizim notu: {note}',
   'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).':
     'Atlasta V4’ün kendine ait bir sınırı yok; bu yüzden yaklaşık bir alan olarak gösteriliyor (beynin arkasındaki fusiform girusun tamamı).',
@@ -115,6 +111,7 @@ export const I18N_TR_ATLAS = {
   'If damaged': 'Hasar görürse',
   'Switch it off and see': 'Kapat ve gör',
   'Switch back on': 'Yeniden aç',
+  'Switched off': 'Kapalı',
   'Real injuries are never this clean.': 'Gerçek yaralanmalar hiçbir zaman bu kadar temiz olmaz.',
   'Simplified: real jobs are shared across many parts, and the coloured borders are approximate.':
     'Basitleştirildi: gerçekte işler birçok bölge arasında paylaşılır, renkli sınırlar da yaklaşıktır.',

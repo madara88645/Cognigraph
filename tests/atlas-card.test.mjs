@@ -173,3 +173,19 @@ test('the open card shows the textbook name under the title and a tab row in pla
   assert.match(c.body, /<div id="atlas-more" class="atlas-tabs"><\/div>/);
   s.run('atlasOpen = false');
 });
+
+test('a switched-off part has the same shape: name, what breaks, one honest line, Switch back on, Tell me more', () => {
+  const s = scope();
+  s.run('__app.lesions.add("broca")');
+  const c = s.card('broca');
+  const r = s.run('REGIONS.find((x) => x.id === "broca")');
+  assert.equal(c.title, 'Speech area', 'no "Switched off:" prefix');
+  assert.equal(s.document.getElementById('explain-badge').textContent, 'Switched off');
+  assert.equal(text(c.body), `${text(r.lesion_plain)} Real injuries are never this clean. Switch back on Tell me more 1 switched off · Switch all back on`);
+  assert.doesNotMatch(c.body, /Click it again|details class="more"/);
+  // "Tell me more" from here opens on If it stops, and How we know carries the long injury note
+  const know = s.run('atlasSections(REGIONS.find((x) => x.id === "broca"), { lesioned: true })').find((x) => x.id === 'know');
+  assert.match(text(know.html), /A real injury \(a lesion\) is never this clean\./);
+  s.run('atlasOpen = false; atlasTab = null; atlasToggleMore(__app)');
+  assert.equal(s.run('atlasTab'), 'stops');
+});

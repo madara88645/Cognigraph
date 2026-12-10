@@ -94,3 +94,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-tab-act .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
 .atlas-kv { grid-template-columns: auto 1fr; gap: 6px 14px; }
 
+/* switched-off card: the badge by the ✕, one honest muted line, "Switch back on" then the quiet "Tell me more" */
+#explain-badge.atlas-off-badge { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: 600; padding: 2px 8px; }
+#explain-body .atlas-quiet { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+
