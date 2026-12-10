@@ -79,12 +79,19 @@ function glBuildIndex(entries) {
 /**
  * Turkish adds suffixes to the word itself (nöronların, sinapsta, Broca’nın), so a term matches at a
  * left word boundary plus up to eight lower-case letters, an apostrophe allowed before them. The four
- * i's are one letter, because case-insensitive matching keeps İ/i and I/ı apart.
+ * i's are one letter, because case-insensitive matching keeps İ/i and I/ı apart. An abbreviation
+ * written in capitals (MEG, GABA, EEG) takes a suffix only after an apostrophe (EEG’si), as Turkish
+ * writes it, so ordinary words that begin with those letters ("Megafonla", "gabardin") stay plain.
  */
 function glTurkishRe(aliases) {
   if (!aliases.length) return null;
-  const body = aliases.map((a) => glEscapeRe(a).replace(/[iİıI]/g, '[iİıI]')).join('|');
-  return new RegExp('(^|[^\\p{L}\\p{N}_])((?:' + body + ')(?:[\'’]?\\p{Ll}{0,8}))(?![\\p{L}\\p{N}_])', 'giu');
+  const esc = (a) => glEscapeRe(a).replace(/[iİıI]/g, '[iİıI]');
+  const caps = aliases.filter((a) => /^[A-Z0-9]+$/.test(a));
+  const words = aliases.filter((a) => !/^[A-Z0-9]+$/.test(a));
+  const alts = [];
+  if (words.length) alts.push('(?:' + words.map(esc).join('|') + ')(?:[\'’]?\\p{Ll}{0,8})');
+  if (caps.length) alts.push('(?:' + caps.map(esc).join('|') + ')(?:[\'’]\\p{Ll}{1,8})?');
+  return new RegExp('(^|[^\\p{L}\\p{N}_])(' + alts.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
 }
 
 function glGetIndex() {

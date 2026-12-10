@@ -123,15 +123,21 @@ test('Turkish: the entry is used, a missing or empty one falls back to the Engli
   assert.equal(s.i18nT('Settings'), 'Settings', 'an unknown language is English');
 });
 
-test('the first-visit rule: a stored choice wins, automated browsers get English, then the browser language', () => {
+test('the first-visit rule: a stored choice wins, then the browser language (automated browsers too)', () => {
   const cases = [
-    ['tr', 'en-US', false, 'tr'], ['en', 'tr-TR', false, 'en'], ['tr', 'en', true, 'tr'],
-    [null, 'tr', false, 'tr'], [null, 'tr-TR', false, 'tr'], [null, 'TR', false, 'tr'], [null, 'tr-tr', false, 'tr'],
-    [null, 'en-US', false, 'en'], [null, '', false, 'en'], [null, undefined, false, 'en'], [null, 'de-DE', false, 'en'],
-    [null, 'trk', false, 'en'], [null, 'tr-TR', true, 'en'],
-    ['fr', 'tr-TR', false, 'tr'], ['', 'en-GB', false, 'en'], ['TR', 'en', false, 'en'],
+    ['tr', 'en-US', 'tr'], ['en', 'tr-TR', 'en'], ['tr', 'en', 'tr'],
+    [null, 'tr', 'tr'], [null, 'tr-TR', 'tr'], [null, 'TR', 'tr'], [null, 'tr-tr', 'tr'],
+    [null, 'en-US', 'en'], [null, '', 'en'], [null, undefined, 'en'], [null, 'de-DE', 'en'],
+    [null, 'trk', 'en'],
+    ['fr', 'tr-TR', 'tr'], ['', 'en-GB', 'en'], ['TR', 'en', 'en'],
   ];
-  for (const [stored, nav, auto, want] of cases) assert.equal(i18nPickLang(stored, nav, auto), want, JSON.stringify([stored, nav, auto]));
+  for (const [stored, nav, want] of cases) assert.equal(i18nPickLang(stored, nav), want, JSON.stringify([stored, nav]));
+});
+
+test('the browser smoke test pins its page to English, whatever the machine language', () => {
+  const smoke = readFileSync(new URL('./smoke/smoke.mjs', import.meta.url), 'utf8');
+  assert.match(smoke, /'--lang=en-US'/);
+  assert.match(smoke, /addScriptToEvaluateOnNewDocument[\s\S]{0,200}cg\.lang/);
 });
 
 test('nothing chooses Turkish at load time: the bundle is English until i18nInit runs (tests never call it)', () => {

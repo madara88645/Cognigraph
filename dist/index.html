@@ -4529,7 +4529,7 @@ const I18N_TR_SHELL = {
   'Rendering': 'Görselleştirme',
 
   // ---- Settings (i18n.js picker, scenario.js)
-  'The page reloads in the language you choose.': 'Sayfa, seçtiğin dilde yeniden yüklenir.',
+  'The page reloads in the language you choose. An open step or story starts again.': 'Sayfa, seçtiğin dilde yeniden yüklenir. Açık bir adım ya da hikâye baştan başlar.',
   'Your browser blocked saving the choice.': 'Tarayıcın seçimi kaydetmeye izin vermedi.',
   'Language: English': 'Dil: Türkçe',
   'AI connection <span class="muted">(optional)</span>': 'Yapay zekâ bağlantısı <span class="muted">(isteğe bağlı)</span>',
@@ -4676,13 +4676,12 @@ function i18nList(items) {
 }
 
 /**
- * The first-visit rule, pure. A stored choice wins. An automated browser (navigator.webdriver) with
- * no stored choice gets English, so browser tests read the same on any machine. Otherwise a browser
- * language starting with "tr" gets Turkish and everyone else English.
+ * The first-visit rule, pure. A stored choice wins. Otherwise a browser language starting with "tr"
+ * gets Turkish and everyone else English. Browser tests pin their own language (the smoke test
+ * starts Chrome with --lang=en-US and stores cg.lang = 'en' before the page loads).
  */
-function i18nPickLang(stored, navLang, automated) {
+function i18nPickLang(stored, navLang) {
   if (stored === 'en' || stored === 'tr') return stored;
-  if (automated) return 'en';
   return /^tr\b/i.test(String(navLang || '')) ? 'tr' : 'en';
 }
 
@@ -4739,15 +4738,13 @@ function i18nApplyStatic(root) {
 function i18nInit() {
   let stored = null;
   let nav = '';
-  let automated = false;
   try { stored = localStorage.getItem(I18N_KEY); } catch (err) { stored = null; }
   try {
     if (typeof navigator !== 'undefined' && navigator) {
       nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-      automated = navigator.webdriver === true;
     }
   } catch (err) { /* no navigator: English */ }
-  i18nUse(i18nPickLang(stored, nav, automated));
+  i18nUse(i18nPickLang(stored, nav));
   // the host page may wrap this body-only file, so the language goes on the root element and on #app
   try { document.documentElement.lang = i18nCur; } catch (err) { /* sandboxed host */ }
   const app = document.getElementById('app');
@@ -4806,7 +4803,7 @@ function i18nSettingsHtml() {
   return `
     <h3 id="i18n-head">${head}</h3>
     <div class="i18n-langs" role="radiogroup" aria-labelledby="i18n-head">${opt('en', 'English')}${opt('tr', 'Türkçe')}</div>
-    <p class="muted">${i18nT('The page reloads in the language you choose.')}</p>
+    <p class="muted">${i18nT('The page reloads in the language you choose. An open step or story starts again.')}</p>
 `;
 }
 
@@ -7114,7 +7111,9 @@ function askValidateAnswer(raw, context) {
   const answer = askSentenceCap(text, ASK_MAX_SENTENCES);
   const { citations, unknown } = askParseCitations(answer, ids);
   const low = answer.toLowerCase();
-  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0 || low.indexOf(ASK_CANT_TELL_TR.toLowerCase()) >= 0;
+  // the Turkish line is compared folded (ı→i, İ→i, ş→s…), so a reply in capitals still matches
+  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0
+    || llmFold(answer).toLowerCase().indexOf(llmFold(ASK_CANT_TELL_TR).toLowerCase()) >= 0;
   return {
     ok: true,
     answer,
@@ -7378,11 +7377,13 @@ const LLM_MOD_CUES = [
  * 4+ letters is a stem with a left word edge only ('hatırla' hits "hatırlayamadım"); a cue of 3 letters
  * or fewer must be a whole word, as in English. A stem stops before a last letter that changes when an
  * ending is added (pratik → pratiği, kitap → kitabı), or lists both forms. Bare "yüz" is left out on purpose: it is also "hundred"
- * and the start of "yüzmek" (to swim) and "yüzünden" (because of).
+ * and the start of "yüzmek" (to swim) and "yüzünden" (because of). A cue ending in "$" must be a whole
+ * word: short stems such as "para" (money) or "spor" would otherwise fire inside "paragraf",
+ * "paralel", "parti" or "sports", so those words are listed in their inflected forms instead.
  */
 const LLM_PATH_CUES_TR = {
   recognize_face: ['yüzünü', 'yüzüne', 'yüzleri', 'yüz ifade', 'surat', 'tanı', 'arkadaş', 'kalabal',
-    'birini', 'birisi', 'insanlar', 'parti', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
+    'birini', 'birisi', 'insanlar', 'parti$', 'partide', 'partiye', 'partiyi', 'partiden', 'partisi', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
     'buluş', 'karşılaş'],
   recall_word: ['hatırla', 'unut', 'isim', 'ismini', 'adını', 'ezber', 'sınav', 'cevap', 'cevab', 'yanıt',
     'bomboş', 'aklım', 'aklıma', 'kafam boş', 'fikir', 'fikr', 'kavram', 'beyin fırtınası', 'yaratıcı',
@@ -7396,7 +7397,7 @@ const LLM_PATH_CUES_TR = {
     'yazd', 'yazma', 'yazark', 'şiir', 'altyazı', 'odaklan', 'konsantre', 'algoritma', 'kodla', 'kodu',
     'yazılım', 'ders çalış', 'akışta'],
   motor_skill_learning: ['prati', 'antrenman', 'tenis', 'servis', 'beceri', 'gitar', 'piyano',
-    'tekrar tekrar', 'tekrarla', 'idman', 'spor', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
+    'tekrar tekrar', 'tekrarla', 'idman', 'spor$', 'spora$', 'sporda$', 'spordan$', 'sporu$', 'spor salonu', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
     'dans', 'fırlat', 'kaldır', 'prova', 'klavye'],
   attention_shift: ['dikkat', 'aniden', 'birden', 'bir anda', 'araba sür', 'araba kullan', 'fark et',
     'uyanık', 'tepki', 'beklenmedik', 'rakip', 'maçt', 'maçı', 'oyun', 'refleks', 'acil', 'fren',
@@ -7412,7 +7413,7 @@ const LLM_MOD_CUES_TR = {
     'ceza', 'yargıla', 'sahne', 'mülakat', 'iş görüşmesi'],
   'prolonged load': ['kroni', 'tüken', 'bitkin', 'haftalar', 'haftadır', 'aylar', 'aydır', 'her gün',
     'sürekli', 'uykusuz', 'bütün gece', 'sabaha kadar', 'durmadan', 'bitmeyen'],
-  'reward and novelty': ['ödül', 'kazan', 'para', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
+  'reward and novelty': ['ödül', 'kazan', 'para$', 'parayı', 'parayla', 'param$', 'paramı', 'paran$', 'parası', 'paralar', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
     'oyun', 'kahve', 'kafein', 'canım çek', 'hedef', 'başardı', 'yeni', 'merak', 'merağ', 'sürpriz', 'fikir',
     'fikr', 'beyin fırtınası', 'yaratıcı', 'çikolata', 'tatlı'],
   'social warmth': ['arkadaş', 'aile', 'birlikte', 'kamp ateşi', 'sıca', 'samimi', 'gülü', 'kahkaha',
@@ -7427,7 +7428,7 @@ const LLM_MOD_CUES_TR = {
   'calm and rest': ['sakin', 'rahatla', 'dinlen', 'uyku', 'uyud', 'uyuy', 'şekerleme', 'nefes',
     'meditasyon', 'sessiz', 'yavaş', 'huzur', 'gevşe', 'uykulu', 'yatak', 'yatağ', 'gece', 'yumuşa'],
   'movement and effort': ['koşu', 'koşt', 'koşar', 'kaldır', 'tenis', 'servis', 'gitar', 'piyano',
-    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor',
+    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor$', 'spora$', 'sporda$', 'spordan$', 'sporu$',
     'klavye', 'hareket', 'kas', 'yürü', 'tırman', 'tekme'],
 };
 
@@ -7448,9 +7449,11 @@ function llmTrCues() {
   const fold = (list) => {
     const out = [];
     const seen = new Set();
-    for (const w of list) {
+    for (const cue of list) {
+      const whole = cue.endsWith('$');
+      const w = whole ? cue.slice(0, -1) : cue;
       const f = llmNorm(llmFold(w)).trim();
-      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w }); }
+      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w, whole }); }
     }
     return out;
   };
@@ -7464,7 +7467,18 @@ function llmTrCues() {
 
 /** The written forms of the Turkish cues that hit a folded, normalised text. */
 function llmTrHits(fnorm, list) {
-  return (list || []).filter((c) => llmHas(fnorm, c.f)).map((c) => c.w);
+  return (list || []).filter((c) => (c.whole ? fnorm.indexOf(' ' + c.f + ' ') >= 0 : llmHas(fnorm, c.f))).map((c) => c.w);
+}
+
+/**
+ * Turkish words that start like an English cue ("restoran" holds the English "rest"). On the Turkish
+ * page they are taken out of the text the English cues read, so a restaurant is not "calm and rest".
+ */
+const LLM_EN_SKIP_TR = ['restoran'];
+
+/** The normalised text the English cues read on the Turkish page: the words above removed. */
+function llmSkipTrWords(norm) {
+  return ' ' + norm.trim().split(' ').filter((w) => !LLM_EN_SKIP_TR.some((p) => w.startsWith(p))).join(' ') + ' ';
 }
 
 /* ---------- pathway scoring ---------- */
@@ -7761,9 +7775,10 @@ function classifyLocal(text, opts = {}) {
   const fnorm = opts.lang === 'tr' ? llmNorm(llmFold(raw)) : undefined;
   const empty = (fnorm === undefined ? norm : fnorm).trim().length === 0;
 
-  const { profile, matched } = llmProfile(norm, fnorm);
+  const enNorm = fnorm === undefined ? norm : llmSkipTrWords(norm);
+  const { profile, matched } = llmProfile(enNorm, fnorm);
   const dominant = llmDominantModulator(profile);
-  const ranked = empty ? [] : llmScorePathways(norm, fnorm);
+  const ranked = empty ? [] : llmScorePathways(enNorm, fnorm);
   const best = ranked[0];
   const usePathway = !!best && best.score >= LLM_MIN_SCORE;
 
@@ -8079,13 +8094,29 @@ const LLM_SCREEN_PHRASES = [
 ];
 
 /**
- * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) and only at
- * the start of a word, so endings still match: "teşhisin", "reçeteni", "hastalığın var".
+ * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) at the
+ * start of a word. Like the English list it aims at wording addressed to the reader ("teşhisin",
+ * "ilacını al", "hastasın", "tedavi olmalısın"), not at general sentences about illness or doctors.
+ * A phrase written with a trailing space must end the word there ("hastasın", not "hastasını").
  */
 const LLM_SCREEN_PHRASES_TR = [
-  'teshis', 'tani kon', 'tanisi kon', 'tani koy', 'ilac al', 'ilacini', 'ilaclarini', 'recete',
-  'hastaligin', 'rahatsizligin', 'hastasin', 'tedavi ol', 'tedavi gor',
+  'teshisin', 'teshis koy', 'teshis kon', 'teshisi kon', 'tani kon', 'tanisi kon', 'tani koy',
+  'ilac almalisin', 'ilaci almalisin', 'ilacini al ', 'ilaclarini al ', 'ilacini almalisin', 'ilaclarini almalisin', 'ilac kullanmalisin', 'ilaci kullanmalisin',
+  'recete yaz', 'receteni', 'hastaligin var', 'hastaligin olabilir', 'hastaligin bu yuzden',
+  'rahatsizligin var', 'hastasin ', 'hastasiniz ', 'tedavi olmalisin', 'tedavi olman gerek',
+  'tedavi gormelisin', 'tedavi gormen gerek',
 ];
+
+/**
+ * A Turkish match is not advice when the sentence denies it: the matched verb itself is negative
+ * ("teşhis koymuyorum", "tanı koyamam") or "değil" follows within a few words ("tanı koymak bu
+ * uygulamanın işi değil"). Folded text, so "değil" is "degil".
+ */
+function llmScreenNegatedTr(f, at) {
+  const words = f.slice(at).trim().split(' ').slice(0, 6);
+  if (words.includes('degil') || words.includes('degildir')) return true;
+  return words.slice(0, 3).some((w) => /(muyor|miyor|mayacak|meyecek|mam|mem|amam|emem|madim|medim|maz|mez)(um|im|sun|sin|uz|iz|lar|ler)?$/.test(w) && w.length > 4);
+}
 
 function llmScreenText(str) {
   if (typeof str !== 'string' || !str) return { flagged: false, reason: '' };
@@ -8095,7 +8126,9 @@ function llmScreenText(str) {
   }
   const f = ' ' + llmFold(str).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
   for (const p of LLM_SCREEN_PHRASES_TR) {
-    if (f.indexOf(' ' + p) >= 0) return { flagged: true, reason: p };
+    for (let i = f.indexOf(' ' + p); i >= 0; i = f.indexOf(' ' + p, i + 1)) {
+      if (!llmScreenNegatedTr(f, i)) return { flagged: true, reason: p.trim() };
+    }
   }
   return { flagged: false, reason: '' };
 }
@@ -14014,12 +14047,19 @@ function glBuildIndex(entries) {
 /**
  * Turkish adds suffixes to the word itself (nöronların, sinapsta, Broca’nın), so a term matches at a
  * left word boundary plus up to eight lower-case letters, an apostrophe allowed before them. The four
- * i's are one letter, because case-insensitive matching keeps İ/i and I/ı apart.
+ * i's are one letter, because case-insensitive matching keeps İ/i and I/ı apart. An abbreviation
+ * written in capitals (MEG, GABA, EEG) takes a suffix only after an apostrophe (EEG’si), as Turkish
+ * writes it, so ordinary words that begin with those letters ("Megafonla", "gabardin") stay plain.
  */
 function glTurkishRe(aliases) {
   if (!aliases.length) return null;
-  const body = aliases.map((a) => glEscapeRe(a).replace(/[iİıI]/g, '[iİıI]')).join('|');
-  return new RegExp('(^|[^\\p{L}\\p{N}_])((?:' + body + ')(?:[\'’]?\\p{Ll}{0,8}))(?![\\p{L}\\p{N}_])', 'giu');
+  const esc = (a) => glEscapeRe(a).replace(/[iİıI]/g, '[iİıI]');
+  const caps = aliases.filter((a) => /^[A-Z0-9]+$/.test(a));
+  const words = aliases.filter((a) => !/^[A-Z0-9]+$/.test(a));
+  const alts = [];
+  if (words.length) alts.push('(?:' + words.map(esc).join('|') + ')(?:[\'’]?\\p{Ll}{0,8})');
+  if (caps.length) alts.push('(?:' + caps.map(esc).join('|') + ')(?:[\'’]\\p{Ll}{1,8})?');
+  return new RegExp('(^|[^\\p{L}\\p{N}_])(' + alts.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
 }
 
 function glGetIndex() {

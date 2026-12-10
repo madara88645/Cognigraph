@@ -114,7 +114,7 @@ export const I18N_TR_SHELL = {
   'Rendering': 'Görselleştirme',
 
   // ---- Settings (i18n.js picker, scenario.js)
-  'The page reloads in the language you choose.': 'Sayfa, seçtiğin dilde yeniden yüklenir.',
+  'The page reloads in the language you choose. An open step or story starts again.': 'Sayfa, seçtiğin dilde yeniden yüklenir. Açık bir adım ya da hikâye baştan başlar.',
   'Your browser blocked saving the choice.': 'Tarayıcın seçimi kaydetmeye izin vermedi.',
   'Language: English': 'Dil: Türkçe',
   'AI connection <span class="muted">(optional)</span>': 'Yapay zekâ bağlantısı <span class="muted">(isteğe bağlı)</span>',

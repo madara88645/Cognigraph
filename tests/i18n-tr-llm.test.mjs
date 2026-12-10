@@ -114,6 +114,8 @@ test('Ask: a stubbed Turkish answer is kept and cited; the Turkish "can\'t tell"
   assert.equal(tr.cantTell, true);
   assert.equal(tr.cantTell, en.cantTell);
   assert.equal(tr.ungrounded, en.ungrounded);
+  // a reply in capitals (İ and I) is still the Turkish "can't tell" line
+  assert.equal(askValidateAnswer('BUNU BU UYGULAMANIN VERİLERİNDEN ÇIKARAMIYORUM.', CTX).cantTell, true);
 });
 
 test('Plasticity: a stubbed Turkish stream is read like an English one, and the request asks for Turkish', async () => {
@@ -137,6 +139,11 @@ test('the screen flags Turkish diagnosis and treatment wording, and leaves ordin
     assert.equal(llmScreenText(s).flagged, true, s);
   for (const s of ['Hipokampus yeni anıların kaydedilmesine yardım eder.', 'Amigdala tehdidi fark eder ve kalp hızlanır.', 'Bilinci yerinde, dikkati dağınık.'])
     assert.equal(llmScreenText(s).flagged, false, s);
+  // general sentences about illness, and wording that denies giving advice, are not advice to the reader
+  for (const s of ['Bu ilaç alanında bir örnek değil.', 'Reçeteli bir tarif değil.', 'Hastalığın seyri hakkında genel bilgi.', 'Doktor hastasını dinledi.',
+    'Teşhis edilmiş hastalarda yapılan çalışmalar.', 'Tanı koymak bu uygulamanın işi değil.', 'Sana teşhis koymuyorum.'])
+    assert.equal(llmScreenText(s).flagged, false, s);
+  for (const s of ['Sen hastasın.', 'İlacını al ve dinlen.', 'Tedavi olmalısın.']) assert.equal(llmScreenText(s).flagged, true, s);
 });
 
 /* ---------------- the local keyword rules ---------------- */
@@ -175,6 +182,19 @@ test('everyday Turkish moments find the closest built-in moment', () => {
     ['YILANI GÖRÜNCE KORKTUM', 'fear_response'],
   ];
   for (const [text, want] of cases) assert.equal(classifyLocal(text, { lang: 'tr' }).pathway_id, want, text);
+});
+
+test('short Turkish stems fire only on whole words, and English cues skip Turkish words that start like them', () => {
+  const cuesOf = (t) => classifyLocal(t, { lang: 'tr' }).cues;
+  for (const t of ['I read a paragraph about parallel parking at a party', 'Paragrafı tekrar okudum', 'Sınav için paragraf sorularını çözdüm'])
+    assert.ok(!cuesOf(t).includes('para'), t);
+  assert.ok(!cuesOf('Particular sports make me tired').includes('spor'));
+  assert.equal(classifyLocal('Particular sports make me tired', { lang: 'tr' }).pathway_id, classifyLocal('Particular sports make me tired').pathway_id);
+  assert.ok(!cuesOf('Restoranda arkadaşlarla yemek yedik').includes('rest'));
+  // the whole words still count
+  assert.ok(cuesOf('Bu ay çok para kazandım').includes('para'));
+  assert.ok(cuesOf('Partide çok kişiyle tanıştım').includes('partide'));
+  assert.ok(cuesOf('Akşam spora gittim').includes('spora'));
 });
 
 test('English classification is unchanged: no lang, "en" and the English page give the same result', () => {

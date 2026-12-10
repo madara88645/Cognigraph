@@ -112,13 +112,12 @@ export function i18nList(items) {
 }
 
 /**
- * The first-visit rule, pure. A stored choice wins. An automated browser (navigator.webdriver) with
- * no stored choice gets English, so browser tests read the same on any machine. Otherwise a browser
- * language starting with "tr" gets Turkish and everyone else English.
+ * The first-visit rule, pure. A stored choice wins. Otherwise a browser language starting with "tr"
+ * gets Turkish and everyone else English. Browser tests pin their own language (the smoke test
+ * starts Chrome with --lang=en-US and stores cg.lang = 'en' before the page loads).
  */
-export function i18nPickLang(stored, navLang, automated) {
+export function i18nPickLang(stored, navLang) {
   if (stored === 'en' || stored === 'tr') return stored;
-  if (automated) return 'en';
   return /^tr\b/i.test(String(navLang || '')) ? 'tr' : 'en';
 }
 
@@ -175,15 +174,13 @@ export function i18nApplyStatic(root) {
 export function i18nInit() {
   let stored = null;
   let nav = '';
-  let automated = false;
   try { stored = localStorage.getItem(I18N_KEY); } catch (err) { stored = null; }
   try {
     if (typeof navigator !== 'undefined' && navigator) {
       nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-      automated = navigator.webdriver === true;
     }
   } catch (err) { /* no navigator: English */ }
-  i18nUse(i18nPickLang(stored, nav, automated));
+  i18nUse(i18nPickLang(stored, nav));
   // the host page may wrap this body-only file, so the language goes on the root element and on #app
   try { document.documentElement.lang = i18nCur; } catch (err) { /* sandboxed host */ }
   const app = document.getElementById('app');
@@ -242,6 +239,6 @@ export function i18nSettingsHtml() {
   return `
     <h3 id="i18n-head">${head}</h3>
     <div class="i18n-langs" role="radiogroup" aria-labelledby="i18n-head">${opt('en', 'English')}${opt('tr', 'Türkçe')}</div>
-    <p class="muted">${i18nT('The page reloads in the language you choose.')}</p>
+    <p class="muted">${i18nT('The page reloads in the language you choose. An open step or story starts again.')}</p>
 `;
 }

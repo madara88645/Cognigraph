@@ -169,6 +169,11 @@ test('Turkish overlay in the bundle: display text changes, every field code read
   const html = s.linkTerms('<p>Nöronların çoğu sinapslarla konuşur; İnsula değil.</p>');
   assert.match(html, /<span class="term" data-term="Neuron">Nöronların<\/span>/);
   assert.match(html, /<span class="term" data-term="Synapse">sinapslarla<\/span>/);
+  // an abbreviation in capitals takes a suffix only after an apostrophe; plain words that start like it stay plain
+  const caps = s.linkTerms('<p>Megafonla bağırdı. Remzi gabardin giydi. EEG’si düzdü.</p>');
+  assert.ok(!/data-term="[^"]*">Megafonla/.test(caps), caps);
+  assert.ok(!/data-term="[^"]*">gabardin/.test(caps), caps);
+  assert.match(caps, />EEG’si<\/span>/);
 });
 
 test('Turkish overlay leaves English untouched when English is chosen', () => {

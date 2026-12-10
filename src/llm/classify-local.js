@@ -164,11 +164,13 @@ const LLM_MOD_CUES = [
  * 4+ letters is a stem with a left word edge only ('hatırla' hits "hatırlayamadım"); a cue of 3 letters
  * or fewer must be a whole word, as in English. A stem stops before a last letter that changes when an
  * ending is added (pratik → pratiği, kitap → kitabı), or lists both forms. Bare "yüz" is left out on purpose: it is also "hundred"
- * and the start of "yüzmek" (to swim) and "yüzünden" (because of).
+ * and the start of "yüzmek" (to swim) and "yüzünden" (because of). A cue ending in "$" must be a whole
+ * word: short stems such as "para" (money) or "spor" would otherwise fire inside "paragraf",
+ * "paralel", "parti" or "sports", so those words are listed in their inflected forms instead.
  */
 export const LLM_PATH_CUES_TR = {
   recognize_face: ['yüzünü', 'yüzüne', 'yüzleri', 'yüz ifade', 'surat', 'tanı', 'arkadaş', 'kalabal',
-    'birini', 'birisi', 'insanlar', 'parti', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
+    'birini', 'birisi', 'insanlar', 'parti$', 'partide', 'partiye', 'partiyi', 'partiden', 'partisi', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
     'buluş', 'karşılaş'],
   recall_word: ['hatırla', 'unut', 'isim', 'ismini', 'adını', 'ezber', 'sınav', 'cevap', 'cevab', 'yanıt',
     'bomboş', 'aklım', 'aklıma', 'kafam boş', 'fikir', 'fikr', 'kavram', 'beyin fırtınası', 'yaratıcı',
@@ -182,7 +184,7 @@ export const LLM_PATH_CUES_TR = {
     'yazd', 'yazma', 'yazark', 'şiir', 'altyazı', 'odaklan', 'konsantre', 'algoritma', 'kodla', 'kodu',
     'yazılım', 'ders çalış', 'akışta'],
   motor_skill_learning: ['prati', 'antrenman', 'tenis', 'servis', 'beceri', 'gitar', 'piyano',
-    'tekrar tekrar', 'tekrarla', 'idman', 'spor', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
+    'tekrar tekrar', 'tekrarla', 'idman', 'spor$', 'spora$', 'sporda$', 'spordan$', 'sporu$', 'spor salonu', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
     'dans', 'fırlat', 'kaldır', 'prova', 'klavye'],
   attention_shift: ['dikkat', 'aniden', 'birden', 'bir anda', 'araba sür', 'araba kullan', 'fark et',
     'uyanık', 'tepki', 'beklenmedik', 'rakip', 'maçt', 'maçı', 'oyun', 'refleks', 'acil', 'fren',
@@ -198,7 +200,7 @@ export const LLM_MOD_CUES_TR = {
     'ceza', 'yargıla', 'sahne', 'mülakat', 'iş görüşmesi'],
   'prolonged load': ['kroni', 'tüken', 'bitkin', 'haftalar', 'haftadır', 'aylar', 'aydır', 'her gün',
     'sürekli', 'uykusuz', 'bütün gece', 'sabaha kadar', 'durmadan', 'bitmeyen'],
-  'reward and novelty': ['ödül', 'kazan', 'para', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
+  'reward and novelty': ['ödül', 'kazan', 'para$', 'parayı', 'parayla', 'param$', 'paramı', 'paran$', 'parası', 'paralar', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
     'oyun', 'kahve', 'kafein', 'canım çek', 'hedef', 'başardı', 'yeni', 'merak', 'merağ', 'sürpriz', 'fikir',
     'fikr', 'beyin fırtınası', 'yaratıcı', 'çikolata', 'tatlı'],
   'social warmth': ['arkadaş', 'aile', 'birlikte', 'kamp ateşi', 'sıca', 'samimi', 'gülü', 'kahkaha',
@@ -213,7 +215,7 @@ export const LLM_MOD_CUES_TR = {
   'calm and rest': ['sakin', 'rahatla', 'dinlen', 'uyku', 'uyud', 'uyuy', 'şekerleme', 'nefes',
     'meditasyon', 'sessiz', 'yavaş', 'huzur', 'gevşe', 'uykulu', 'yatak', 'yatağ', 'gece', 'yumuşa'],
   'movement and effort': ['koşu', 'koşt', 'koşar', 'kaldır', 'tenis', 'servis', 'gitar', 'piyano',
-    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor',
+    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor$', 'spora$', 'sporda$', 'spordan$', 'sporu$',
     'klavye', 'hareket', 'kas', 'yürü', 'tırman', 'tekme'],
 };
 
@@ -234,9 +236,11 @@ function llmTrCues() {
   const fold = (list) => {
     const out = [];
     const seen = new Set();
-    for (const w of list) {
+    for (const cue of list) {
+      const whole = cue.endsWith('$');
+      const w = whole ? cue.slice(0, -1) : cue;
       const f = llmNorm(llmFold(w)).trim();
-      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w }); }
+      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w, whole }); }
     }
     return out;
   };
@@ -250,7 +254,18 @@ function llmTrCues() {
 
 /** The written forms of the Turkish cues that hit a folded, normalised text. */
 function llmTrHits(fnorm, list) {
-  return (list || []).filter((c) => llmHas(fnorm, c.f)).map((c) => c.w);
+  return (list || []).filter((c) => (c.whole ? fnorm.indexOf(' ' + c.f + ' ') >= 0 : llmHas(fnorm, c.f))).map((c) => c.w);
+}
+
+/**
+ * Turkish words that start like an English cue ("restoran" holds the English "rest"). On the Turkish
+ * page they are taken out of the text the English cues read, so a restaurant is not "calm and rest".
+ */
+const LLM_EN_SKIP_TR = ['restoran'];
+
+/** The normalised text the English cues read on the Turkish page: the words above removed. */
+function llmSkipTrWords(norm) {
+  return ' ' + norm.trim().split(' ').filter((w) => !LLM_EN_SKIP_TR.some((p) => w.startsWith(p))).join(' ') + ' ';
 }
 
 /* ---------- pathway scoring ---------- */
@@ -547,9 +562,10 @@ export function classifyLocal(text, opts = {}) {
   const fnorm = opts.lang === 'tr' ? llmNorm(llmFold(raw)) : undefined;
   const empty = (fnorm === undefined ? norm : fnorm).trim().length === 0;
 
-  const { profile, matched } = llmProfile(norm, fnorm);
+  const enNorm = fnorm === undefined ? norm : llmSkipTrWords(norm);
+  const { profile, matched } = llmProfile(enNorm, fnorm);
   const dominant = llmDominantModulator(profile);
-  const ranked = empty ? [] : llmScorePathways(norm, fnorm);
+  const ranked = empty ? [] : llmScorePathways(enNorm, fnorm);
   const best = ranked[0];
   const usePathway = !!best && best.score >= LLM_MIN_SCORE;
 

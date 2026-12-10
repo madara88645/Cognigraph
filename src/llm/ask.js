@@ -13,6 +13,7 @@ import { REGIONS } from '../data/regions.js';
 import { PATHWAYS } from '../data/pathways.js';
 import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams } from './openrouter.js';
 import { i18nT, i18nLang } from '../lib/i18n.js';
+import { llmFold } from './classify-local.js';
 
 export const ASK_MAX_QUESTION = 400;
 export const ASK_MAX_ANSWER = 900;
@@ -174,7 +175,9 @@ export function askValidateAnswer(raw, context) {
   const answer = askSentenceCap(text, ASK_MAX_SENTENCES);
   const { citations, unknown } = askParseCitations(answer, ids);
   const low = answer.toLowerCase();
-  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0 || low.indexOf(ASK_CANT_TELL_TR.toLowerCase()) >= 0;
+  // the Turkish line is compared folded (ı→i, İ→i, ş→s…), so a reply in capitals still matches
+  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0
+    || llmFold(answer).toLowerCase().indexOf(llmFold(ASK_CANT_TELL_TR).toLowerCase()) >= 0;
   return {
     ok: true,
     answer,

@@ -234,13 +234,29 @@ export const LLM_SCREEN_PHRASES = [
 ];
 
 /**
- * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) and only at
- * the start of a word, so endings still match: "teşhisin", "reçeteni", "hastalığın var".
+ * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) at the
+ * start of a word. Like the English list it aims at wording addressed to the reader ("teşhisin",
+ * "ilacını al", "hastasın", "tedavi olmalısın"), not at general sentences about illness or doctors.
+ * A phrase written with a trailing space must end the word there ("hastasın", not "hastasını").
  */
 export const LLM_SCREEN_PHRASES_TR = [
-  'teshis', 'tani kon', 'tanisi kon', 'tani koy', 'ilac al', 'ilacini', 'ilaclarini', 'recete',
-  'hastaligin', 'rahatsizligin', 'hastasin', 'tedavi ol', 'tedavi gor',
+  'teshisin', 'teshis koy', 'teshis kon', 'teshisi kon', 'tani kon', 'tanisi kon', 'tani koy',
+  'ilac almalisin', 'ilaci almalisin', 'ilacini al ', 'ilaclarini al ', 'ilacini almalisin', 'ilaclarini almalisin', 'ilac kullanmalisin', 'ilaci kullanmalisin',
+  'recete yaz', 'receteni', 'hastaligin var', 'hastaligin olabilir', 'hastaligin bu yuzden',
+  'rahatsizligin var', 'hastasin ', 'hastasiniz ', 'tedavi olmalisin', 'tedavi olman gerek',
+  'tedavi gormelisin', 'tedavi gormen gerek',
 ];
+
+/**
+ * A Turkish match is not advice when the sentence denies it: the matched verb itself is negative
+ * ("teşhis koymuyorum", "tanı koyamam") or "değil" follows within a few words ("tanı koymak bu
+ * uygulamanın işi değil"). Folded text, so "değil" is "degil".
+ */
+function llmScreenNegatedTr(f, at) {
+  const words = f.slice(at).trim().split(' ').slice(0, 6);
+  if (words.includes('degil') || words.includes('degildir')) return true;
+  return words.slice(0, 3).some((w) => /(muyor|miyor|mayacak|meyecek|mam|mem|amam|emem|madim|medim|maz|mez)(um|im|sun|sin|uz|iz|lar|ler)?$/.test(w) && w.length > 4);
+}
 
 export function llmScreenText(str) {
   if (typeof str !== 'string' || !str) return { flagged: false, reason: '' };
@@ -250,7 +266,9 @@ export function llmScreenText(str) {
   }
   const f = ' ' + llmFold(str).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
   for (const p of LLM_SCREEN_PHRASES_TR) {
-    if (f.indexOf(' ' + p) >= 0) return { flagged: true, reason: p };
+    for (let i = f.indexOf(' ' + p); i >= 0; i = f.indexOf(' ' + p, i + 1)) {
+      if (!llmScreenNegatedTr(f, i)) return { flagged: true, reason: p.trim() };
+    }
   }
   return { flagged: false, reason: '' };
 }
