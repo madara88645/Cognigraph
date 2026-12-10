@@ -21,6 +21,7 @@ import { plmSimulate } from '../learn/plasticity-model.js';
 import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageSeconds } from '../learn/plasticity-pace.js';
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
 import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
+import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
 
 const PLAS_ACCENT = 0xec8fd0;
@@ -30,6 +31,8 @@ const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
 const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
 const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
 const PLAS_AI_BADGE = 'Written by an AI, not checked';
+const PLAS_VIEW_KEY = 'cg.plas.view';
+const PLAS_DGM_MORE = 'In this picture each circle stands for a whole brain area, not one nerve cell. Line thickness is the model’s link strength before and after this step.';
 
 const plas = {
   app: null,
@@ -49,6 +52,9 @@ const plas = {
   streaming: false, zoomUsed: false, zoom: null, ownOpen: false, notice: null, whatIf: null,
   mq: null, mqFn: null, reduced: false,
   card: null, home: null, frameBottom: null,
+  dview: 'brain',        // 'brain' | 'diagram': how the story is shown (saved as cg.plas.view)
+  dwhole: false,         // diagram only: show the whole story's wiring instead of this step's piece
+  row: null, sw: null,
 };
 
 /* ---------- helpers ---------- */
@@ -131,7 +137,8 @@ function plasBlockedWhy(scen, c, lesioned) {
  * One "what changed" row: plain link name, plain mechanism words, a before→after bar (no numbers).
  * @param {object} scen validated scenario
  * @param {object} c one entry of a plpPages() page's `changes`, or {k, before, after, dir} for the end card
- * @param {object} [opt] {pill: text to show instead of the mechanism words}
+ * @param {object} [opt] {pill: text to show instead of the mechanism words, words: the three direction words,
+ *   compact: no bar (the diagram view, where the lines carry the strengths)}
  */
 export function plasChangeRowHtml(scen, c, opt = {}) {
   const l = scen && scen.links ? scen.links[c.k] : null;
@@ -141,9 +148,10 @@ export function plasChangeRowHtml(scen, c, opt = {}) {
   const words = opt.words || ['▲ stronger', '▼ weaker', 'no change'];
   const word = dir === 'up' ? words[0] : (dir === 'down' ? words[1] : words[2]);
   const b = plpFill(c.before), a = plpFill(c.after);
-  return `<div class="plas-chg plas-chg-${dir}${pill ? '' : ' plas-chg-compact'}">
+  const meter = opt.compact ? '' : `<span class="plas-meter" role="img" aria-label="${word}"><span class="plas-meter-was" style="width:${b}%"></span><span class="plas-meter-now" style="width:${b}%" data-to="${a}"></span></span>`;
+  return `<div class="plas-chg plas-chg-${dir}${pill ? '' : ' plas-chg-compact'}${opt.compact ? ' plas-chg-nobar' : ''}">
     <div class="plas-chg-top"><span class="plas-chg-name">${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}</span>${pill ? `<span class="plas-pill plas-pill-${dir}">${plasEsc(pill)}</span>` : ''}</div>
-    <div class="plas-chg-row"><span class="plas-meter" role="img" aria-label="${word}"><span class="plas-meter-was" style="width:${b}%"></span><span class="plas-meter-now" style="width:${b}%" data-to="${a}"></span></span><span class="plas-chg-dir">${word}</span></div>
+    <div class="plas-chg-row">${meter}<span class="plas-chg-dir">${word}</span></div>
   </div>`;
 }
 
@@ -175,7 +183,8 @@ function plasEvidenceLine() {
 
 /**
  * The story card for one page. opts: {index, total, streaming, zoomHere, zoomInMore, auto, notice, hook,
- * lesioned(id), name, badge}. Pure apart from reading opts; every story string is escaped.
+ * lesioned(id), name, badge, diagram}. Pure apart from reading opts; every story string is escaped. diagram: the
+ * Diagram view (rows without bars, one more sentence under "More", no zoom).
  */
 export function plasPageHtml(scen, pg, opts = {}) {
   const st = scen && scen.stages ? scen.stages[pg.stage] : null;
@@ -185,7 +194,7 @@ export function plasPageHtml(scen, pg, opts = {}) {
   const last = i >= total - 1;
   const c0 = st.changes && st.changes[0];
   const plain = st.plain || pllPlainLine('', st.text, c0 ? pllMechSentence(c0.mech, c0.dir) : '');
-  const rows = pg.changes.map((c) => plasChangeRowHtml(scen, c)).join('');
+  const rows = pg.changes.map((c) => plasChangeRowHtml(scen, c, opts.diagram ? { pill: '', compact: true } : {})).join('');
   const why = [];
   for (const c of pg.changes) { const w = plasBlockedWhy(scen, c, lesioned); if (w && why.indexOf(w) < 0) why.push(w); }
   const badge = opts.badge || { text: 'Simplified model', cls: 'mid' };
@@ -209,6 +218,7 @@ export function plasPageHtml(scen, pg, opts = {}) {
         ${opts.zoomInMore ? `<div class="plas-zoomrow">${zoomBtn}</div>` : ''}
         <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> Play the next steps by themselves</label>
         <p>${plasBtn('details', 'Details for the curious', 'plas-quiet')}</p>
+        ${opts.diagram ? `<p class="plas-dgm-more">${PLAS_DGM_MORE}</p>` : ''}
       </details>
     </div>
     <div class="plas-foot">
@@ -250,6 +260,14 @@ function plasEnsureChrome() {
     plasOn(el, 'mouseenter', hoverOn); plasOn(el, 'mouseleave', hoverOff);
     plasOn(el, 'focusin', hoverOn); plasOn(el, 'focusout', hoverOff);
   }
+  if (!plas.row) {
+    // one row under the top bar: "← Stories", then the Brain | Diagram switch
+    const row = document.createElement('div');
+    row.id = 'plas-row';
+    row.className = 'plas-row';
+    host.appendChild(row);
+    plas.row = row;
+  }
   if (!plas.home) {
     const b = document.createElement('button');
     b.id = 'plas-home';
@@ -257,10 +275,103 @@ function plasEnsureChrome() {
     b.className = 'text-btn plas-home';
     b.textContent = '← Stories';
     b.hidden = true;
-    host.appendChild(b);
+    plas.row.appendChild(b);
     plas.home = b;
     plasOn(b, 'click', () => plasGoHome());
   }
+  if (!plas.sw) {
+    const sw = document.createElement('div');
+    sw.id = 'plas-viewswitch';
+    sw.className = 'pld-switch';
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', 'How to show the story');
+    sw.hidden = true;
+    sw.innerHTML = '<button type="button" data-dview="brain" aria-pressed="true">Brain</button>'
+      + '<button type="button" data-dview="diagram" aria-pressed="false" title="A plain picture of just this step">Diagram</button>'
+      + '<span class="pld-sr" aria-live="polite"></span>';
+    plas.row.appendChild(sw);
+    plas.sw = sw;
+    plasOn(sw, 'click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-dview]') : null;
+      if (b) plasSetView(b.dataset.dview, true);
+    });
+  }
+}
+
+/* ---------- Brain | Diagram ---------- */
+
+function plasLoadView() {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(PLAS_VIEW_KEY) === 'diagram' ? 'diagram' : 'brain'; } catch (err) { return 'brain'; }
+}
+function plasSaveView(v) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(PLAS_VIEW_KEY, v); } catch (err) { /* private mode */ }
+}
+
+/** The diagram is shown on story pages and the end card, never on the start, writing or refusal views. */
+function plasDiagramWanted() {
+  return plas.dview === 'diagram' && (plas.view === 'page' || plas.view === 'end') && !!plas.scen && !!plas.sim && !plvCloseupActive();
+}
+
+function plasSyncSwitch() {
+  const sw = plas.sw;
+  if (!sw) return;
+  const show = (plas.view === 'page' || plas.view === 'end') && !plvCloseupActive();
+  if (sw.hidden === show) sw.hidden = !show;
+  if (!sw.querySelectorAll) return;
+  sw.querySelectorAll('[data-dview]').forEach((b) => {
+    const v = b.dataset.dview === plas.dview ? 'true' : 'false';
+    if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
+  });
+}
+
+/** After the diagram has gone: the brain's own state comes back (tags via CSS, idle drift on the end card). */
+function plasBrainBack() {
+  plvShowTags(true);
+  const sc = plas.app && plas.app.scene;
+  if (sc && plas.view === 'end' && !plas.reduced) sc.setIdleRotate(true);
+}
+
+/**
+ * The reader pressed Brain or Diagram (animate), or the mode restores the saved choice. Only a press
+ * lifts the regions out of the brain; a page that had not changed yet replays in the diagram.
+ */
+function plasSetView(v, animate) {
+  const next = v === 'diagram' ? 'diagram' : 'brain';
+  if (next === plas.dview) return;
+  plas.dview = next;
+  plasSaveView(next);
+  const live = plas.sw && plas.sw.querySelector ? plas.sw.querySelector('.pld-sr') : null;
+  if (live) live.textContent = next === 'diagram' ? 'Diagram: showing only the part of the story this step is about.' : 'Brain view.';
+  if (next === 'diagram') {
+    if (plvCloseupActive()) { plvCloseupAbort(); plas.zoom = null; }
+    plasRenderCard();
+    if (plasDiagramWanted()) {
+      const replay = plas.view === 'page' && !plas.learned;
+      const page = plas.page;
+      pldShow(animate, () => { if (replay && plas.dview === 'diagram' && plas.view === 'page' && plas.page === page) plasGoPage(page); });
+    }
+  } else {
+    plasRenderCard();
+    pldHide(animate, plasBrainBack);
+  }
+  plasSyncSwitch();
+}
+
+/** Every frame: keep the diagram in step with the view (it draws from plas, it has no clock). */
+function plasDiagramFrame(dt) {
+  const want = plasDiagramWanted();
+  if (want && !pldIsOn()) pldShow(false);
+  else if (!want && pldIsOn() && !pldDropping()) { pldClose(); plasBrainBack(); }
+  plasSyncSwitch();
+  if (pldIsOn()) pldFrame(dt);
+}
+
+function plasDiagramCtx() {
+  return {
+    plas, app: plas.app, plain: plasPlain, lesioned: plasLesioned,
+    toggleWhole: () => { plas.dwhole = !plas.dwhole; },
+    cardHtmls: () => plas.pages.map((pg, i) => plasPageHtml(plas.scen, pg, plasPageOpts(i))),
+  };
 }
 
 function plasSetChromeClass() {
@@ -269,6 +380,7 @@ function plasSetChromeClass() {
   appEl.classList.add('plas-on');
   appEl.classList.toggle('plas-story', plas.view !== 'start');
   if (plas.home) plas.home.hidden = plas.view === 'start';
+  plasSyncSwitch();
   // A story's links run inside the brain, so the outer layer stays see-through for the whole story
   // instead of switching when the first page begins.
   const sc = plas.app && plas.app.scene;
@@ -314,22 +426,28 @@ function plasRenderCard() {
   else {
     const pg = plas.pages[plas.page];
     if (!pg) html = plasWritingHtml();
-    else {
-      const eligible = plasZoomEligible(pg);
-      const firstEligible = plas.pages.findIndex((p) => plasZoomEligible(p));
-      const zoomHere = eligible && !plas.zoomUsed && firstEligible === plas.page;
-      html = plasPageHtml(plas.scen, pg, {
-        index: plas.page, total: plas.pages.length, streaming: plas.streaming, name: plasStoryName(), badge: plasCardBadge(),
-        hook: plas.scen.hook || '', notice: plas.page === 0 && plas.notice ? plas.notice.text : '',
-        zoomHere, zoomInMore: eligible && !zoomHere, auto: plas.auto, evidence: plasEvidenceLine(),
-        lesioned: plasLesioned,
-      });
-    }
+    else html = plasPageHtml(plas.scen, pg, plasPageOpts(plas.page));
   }
   el.innerHTML = html;
   el.classList.toggle('plas-card-end', plas.view === 'end');
   if (plas.view === 'page' && plas.learned) plasCardLearned();
   if (plas.view === 'page' && plas.nudged) { const n = el.querySelector && el.querySelector('.plas-next'); if (n && n.classList) n.classList.add('plas-nudge'); }
+}
+
+/** The card options for page i (also used to measure the tallest page for the diagram's layout). */
+function plasPageOpts(i) {
+  const pg = plas.pages[i];
+  const dgm = plas.dview === 'diagram';
+  // the close-up is a brain-view feature: in the diagram it is not offered (and zoomUsed is untouched)
+  const eligible = !dgm && plasZoomEligible(pg);
+  const firstEligible = plas.pages.findIndex((p) => plasZoomEligible(p));
+  const zoomHere = eligible && !plas.zoomUsed && firstEligible === i;
+  return {
+    index: i, total: plas.pages.length, streaming: plas.streaming, name: plasStoryName(), badge: plasCardBadge(),
+    hook: plas.scen.hook || '', notice: i === 0 && plas.notice ? plas.notice.text : '',
+    zoomHere, zoomInMore: eligible && !zoomHere, auto: plas.auto, evidence: plasEvidenceLine(),
+    lesioned: plasLesioned, diagram: dgm,
+  };
 }
 
 /** Show the change on the card: bars move to their new length while the 3D link grows. */
@@ -387,22 +505,25 @@ function plasEndHtml() {
   const m = plas.meta || {};
   const badge = plasCardBadge();
   const hasDa = scen.stages.some((s) => s.changes.some((c) => c.mech === 'dopamine_gated'));
+  const dgm = plas.dview === 'diagram';
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
-    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
+    lead = dgm
+      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each faint band shows where a connection ended up with the signal, and the line shows where it ends up without it. “Same” means the signal made no difference there.</p>`
+      : `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
       return { k, before, after, dir: plpDir(after - before) };
     }).sort((x, y) => (x.dir === 'none') - (y.dir === 'none') || x.k - y.k)
-      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'] })).join('');
+      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'], compact: dgm })).join('');
   } else {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
       const blocked = plas.sim.blocked.indexOf(k) >= 0;
       // "overall": a link can weaken on one page and still end the story stronger than it started
       return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' },
-        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'] });
+        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'], compact: dgm });
     }).join('');
   }
   const ev = m.source === 'llm'
@@ -429,7 +550,7 @@ function plasEndHtml() {
       ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
     : `<p class="plas-kicker">What to remember</p>
       <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended, over the whole story.</p>`}
+      <p class="plas-small">${dgm ? 'The faint band behind each line marks where the connection started; the line shows where it ended, over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
       <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
@@ -495,7 +616,7 @@ function plasZoomHtml() {
 }
 
 function plasZoom() {
-  if (plvCloseupActive() || plas.view !== 'page') return;
+  if (plvCloseupActive() || plas.view !== 'page' || plas.dview === 'diagram') return;
   const pg = plas.pages[plas.page];
   if (!pg || !pg.changes.length) return;
   const c = pg.changes.find((x) => !x.blocked && x.dir === 'up') || pg.changes.find((x) => !x.blocked && x.dir !== 'none') || pg.changes[0];
@@ -879,6 +1000,7 @@ function plasGoPage(i, frame) {
   plas.pt = frame && !plas.reduced ? -PLP_PACE.frame : 0;
   plas.begun = false; plas.learned = false; plas.ringed = false; plas.animDone = false;
   plas.idle = 0; plas.hold = 0; plas.nudged = false;
+  plas.dwhole = false;
   const pg = plas.pages[target];
   pg.before.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
   plvSetAllActivity(0);
@@ -974,7 +1096,8 @@ function plasFinish() {
   plas.sim.final.forEach((x, k) => { const pk = plas.linkK.get(plas.scen.links[k].id); if (pk !== undefined) plvSetWeight(pk, x, 'instant'); });
   plvSetAllActivity(0.35);
   plasTags(null, true);
-  if (plas.app && plas.app.scene) { plasHighlightStory(); if (!plas.reduced) plas.app.scene.setIdleRotate(true); }
+  // (no idle drift behind the diagram: the brain is hidden there)
+  if (plas.app && plas.app.scene) { plasHighlightStory(); if (!plas.reduced && !pldIsOn()) plas.app.scene.setIdleRotate(true); }
   plasRenderCard();
   if (plasFrameStale()) plasFrame(false);   // the end card is taller: keep the regions above it
   plasRefreshDetails();
@@ -1083,6 +1206,7 @@ function plasAbort() {
 }
 
 function plasGoHome() {
+  if (pldIsOn()) { pldClose(); plvShowTags(true); }
   plasAbort();
   plas.streaming = false;
   plasWhatIfUndo(true);
@@ -1256,6 +1380,9 @@ export const PlasticityMode = {
   enter(app) {
     plas.app = app;
     plas.reduced = plasReducedMotion();
+    plas.dview = plasLoadView();
+    plas.dwhole = false;
+    pldOpen(plasDiagramCtx());
     plvInit(app.scene, { reduced: plas.reduced });
     plasRegisterHowTab();
     if (typeof scRegisterSettings === 'function') scRegisterSettings();
@@ -1301,10 +1428,11 @@ export const PlasticityMode = {
     plas.mq = plas.mqFn = null;
     plasOffDoc();
     plasOffAll();
+    pldClose();
     plvDispose();
     plas.linkK.clear();
     plas.zoom = null;
-    for (const k of ['card', 'home']) { const el = plas[k]; if (el && el.parentNode) el.parentNode.removeChild(el); plas[k] = null; }
+    for (const k of ['card', 'home', 'sw', 'row']) { const el = plas[k]; if (el && el.parentNode) el.parentNode.removeChild(el); plas[k] = null; }
     const appEl = plasEl('app');
     if (appEl && appEl.classList) { appEl.classList.remove('plas-on'); appEl.classList.remove('plas-story'); }
     hoverLabel(null);
@@ -1319,7 +1447,10 @@ export const PlasticityMode = {
     }
   },
 
-  update(dt) { plasUpdate(dt); },
+  update(dt) { plasUpdate(dt); plasDiagramFrame(dt); },
+
+  /** main.js skips the 3D render while the diagram fully covers the brain (the scene still updates). */
+  sceneHidden() { return pldSceneHidden(); },
 
   onPick(id) {
     if (!id) return;

@@ -8,8 +8,8 @@
 // checks the built single file the way a reader meets it: served over http, and opened from file://.
 // The bar is ZERO console errors and ZERO uncaught exceptions across every mode, every mode
 // transition, every pathway, every region, the Stroop lab, a Learn answer, a Scenario preset, the
-// cortex slider, both quality settings, a WebGL context loss/restore round-trip, and a 375x700
-// viewport with no horizontal overflow.
+// cortex slider, both quality settings, a WebGL context loss/restore round-trip, the Plasticity diagram
+// view (lift, pages, whole story, back to Brain, clean exit), and a 375x700 viewport with no horizontal overflow.
 //
 // Everything it asserts is behaviour the unit tests cannot see: real WebGL, real layout, real events.
 
@@ -393,6 +393,47 @@ async function runSuite(page, label) {
     return stages;
   })()`);
 
+  await step('Plasticity diagram view: name p1 (only the step\'s piece), the lift at mid-point, name p4, whole story, back to Brain, nothing left behind', `(async () => {
+    window.switchMode('plasticity'); await window.__smoke.frames(3);
+    const home = document.getElementById('plas-home');
+    if (home && !home.hidden) { home.click(); await window.__smoke.frames(2); }
+    document.querySelector('.plas-choice').click();
+    await window.__smoke.sleep(2000);
+    const sw = document.getElementById('plas-viewswitch');
+    if (!sw || sw.hidden) throw new Error('no Brain | Diagram switch on a story page');
+    sw.querySelector('[data-dview="diagram"]').click();
+    // the lift: about half of its 1.4 s
+    await window.__smoke.sleep(700);
+    const st = document.getElementById('stage');
+    const mid = parseFloat(st.style.opacity || '1');
+    if (!document.querySelector('.pld-svg')) throw new Error('no diagram during the lift');
+    if (!(mid > 0 && mid < 1)) throw new Error('the brain is not fading during the lift: ' + st.style.opacity);
+    await window.__smoke.sleep(2500);
+    if (getComputedStyle(st).visibility !== 'hidden') throw new Error('the brain is still visible behind the diagram');
+    const p1 = document.querySelectorAll('.pld-svg .pld-node').length;
+    if (p1 < 2 || p1 > 4) throw new Error('name p1 should show only its piece (2-4 circles), got ' + p1);
+    const card = document.getElementById('plas-card');
+    if (card.querySelector('.plas-meter')) throw new Error('the card keeps its bars in diagram view');
+    for (let i = 0; i < 3; i++) { card.querySelector('.plas-next').click(); await window.__smoke.sleep(400); }
+    await window.__smoke.sleep(1500);
+    if (!/4 of 4/.test(card.textContent)) throw new Error('did not reach name p4');
+    document.querySelector('.pld-map').click(); await window.__smoke.sleep(1200);
+    const whole = document.querySelectorAll('.pld-svg .pld-node').length;
+    if (whole < 3) throw new Error('whole story shows ' + whole + ' circles');
+    if (document.querySelector('.pld-map').getAttribute('aria-pressed') !== 'true') throw new Error('map aria-pressed');
+    sw.querySelector('[data-dview="brain"]').click();
+    await window.__smoke.sleep(3000);
+    if (document.querySelector('.pld-svg')) throw new Error('diagram left behind after Brain');
+    if (st.style.opacity || st.style.visibility) throw new Error('canvas style left behind: ' + st.getAttribute('style'));
+    sw.querySelector('[data-dview="diagram"]').click(); await window.__smoke.sleep(300);
+    window.switchMode('atlas'); await window.__smoke.frames(3);
+    for (const sel of ['.pld-svg', '.pld-map', '.pld-legend', '#plas-viewswitch', '#plas-row'])
+      if (document.querySelector(sel)) throw new Error('diagram DOM left behind: ' + sel);
+    if (document.getElementById('app').classList.contains('pld-on')) throw new Error('pld-on left on #app');
+    try { localStorage.removeItem('cg.plas.view'); } catch (e) { /* private mode */ }
+    return p1 + ' circles on p1, ' + whole + ' in the whole story';
+  })()`);
+
   await step('cortex slider and both quality settings', `(async () => {
     window.switchMode('atlas');
     await window.__smoke.frames(2);
@@ -444,10 +485,21 @@ async function runMobile(page, url) {
       window.switchMode('atlas'); await window.__smoke.frames(3);
       window.switchMode('neurons'); await window.__smoke.frames(3);
       window.switchMode('scenario'); await window.__smoke.frames(3);
-      window.switchMode('plasticity'); await window.__smoke.frames(3);
-      window.switchMode('learn'); await window.__smoke.frames(3);
       const de = document.documentElement;
       const spill = [];
+      // the Plasticity diagram at phone size: the switch, the map and the legend share the narrow screen
+      window.switchMode('plasticity'); await window.__smoke.frames(3);
+      document.querySelector('.plas-choice').click(); await window.__smoke.sleep(1500);
+      document.querySelector('#plas-viewswitch [data-dview="diagram"]').click(); await window.__smoke.sleep(3500);
+      for (const el of document.querySelectorAll('#app > *')) {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.right > de.clientWidth + 1) spill.push('diagram: ' + (el.id || el.className) + ' [' + Math.round(r.right) + ']');
+      }
+      const row = document.getElementById('plas-row').getBoundingClientRect(), map = document.querySelector('.pld-map').getBoundingClientRect();
+      if (row.right > map.left) spill.push('switch row runs under the map');
+      document.querySelector('#plas-viewswitch [data-dview="brain"]').click(); await window.__smoke.sleep(2500);
+      try { localStorage.removeItem('cg.plas.view'); } catch (e) { /* private mode */ }
+      window.switchMode('learn'); await window.__smoke.frames(3);
       if (de.scrollWidth > de.clientWidth + 1) spill.push('documentElement ' + de.scrollWidth + ' > ' + de.clientWidth);
       if (document.body.scrollWidth > de.clientWidth + 1) spill.push('body ' + document.body.scrollWidth);
       // Only the right edge can create a horizontal scrollbar; the side panel is deliberately parked

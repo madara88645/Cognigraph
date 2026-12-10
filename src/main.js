@@ -51,7 +51,8 @@ async function boot() {
     app.scene.update(dt);
     // after the camera has moved this frame: for overlays pinned to the screen (the Neurons disc)
     if (app.mode && app.mode.lateUpdate) app.mode.lateUpdate(dt, app);
-    app.scene.render();
+    // a mode that covers the whole brain (Plasticity's diagram view) lets the 3D render rest; the scene still updates
+    if (!(app.mode && app.mode.sceneHidden && app.mode.sceneHidden(app))) app.scene.render();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
