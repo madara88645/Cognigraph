@@ -14435,7 +14435,8 @@ const PathwaysMode = {
 
   onHover(id, app, pos) {
     const r = id ? pwRegion(id) : null;
-    hoverLabel(r ? (PLX_PLAIN_NAMES[id] ? PLX_PLAIN_NAMES[id] + ' · ' + r.name : r.name) : null, pos);
+    // Plain name only (the science names sit under the card's "More"); a part with no plain name keeps its own.
+    hoverLabel(r ? (PLX_PLAIN_NAMES[id] || r.name) : null, pos);
   },
 
   onKey(e) {
