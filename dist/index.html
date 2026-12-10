@@ -8516,6 +8516,8 @@ const BRAIN_PULSE_AMP = 0.10;                        // +/- 10 %
 const BRAIN_GLASS_HOLD = 1.2;
 const BRAIN_GLASS_RATE = 5.5;                        // 1/s, the ease of the cross-fade
 const BRAIN_GLASS_COLOR = 0xbcd0ff;
+// Highlight weight above which a hidden region turns the glass on (a step's own regions, not an after-glow).
+const BRAIN_GLASS_FOCUS = 0.3;
 // The cortical selection's look (see the cortex shader): coloured fill, crisp edge, and
 // the rest of the cortex greyed while a region is in focus.
 const BRAIN_FOCUS_GREY = 0.70;
@@ -8533,6 +8535,24 @@ const BRAIN_MEDIAL_PATCH = 0.5;
 const BRAIN_VENTRAL_PATCH = 0.45;
 // Mean backward-facing normal above which a patch counts as hidden too (see the loop below).
 const BRAIN_POSTERIOR_PATCH = 0.35;
+// View-dependent patches (atlas): how many vertices per side are ray-tested, how far short of the
+// vertex a ray stops (so its own triangle never blocks it), and the visible share below which the
+// patch counts as hidden (and the glass comes on).
+const BRAIN_VIS_SAMPLES = 48;
+const BRAIN_VIS_EPS = 0.02;
+const BRAIN_VIS_MIN = 0.10;
+// Camera directions (from the target, world frame; +x is the left hemisphere's lateral side)
+// scene.viewFor() may choose for a region that is hidden from the home view. The first is home.
+// A solid cortex turned towards the region reads crisply; the glass shell is the last resort.
+const BRAIN_VIEW_DIRS = [
+  ['back', [0.55, 0.32, -0.77]],          // V1 at the pole and on the cuneus
+  ['back-low', [0.47, -0.30, -0.83]],     // V4 on the lingual and fusiform gyri, V1 too
+  ['back-level', [0.50, 0.0, -0.87]],     // the face area, round the occipitotemporal corner
+  ['back-side-low', [0.66, -0.34, -0.66]], // the face area on the fusiform gyrus
+  ['under-back', [0.60, -0.57, -0.55]],    // V4 from below, past the cerebellum
+  ['side-back', [0.81, -0.10, -0.50]],
+  ['back-high', [0.30, 0.62, -0.72]],
+];
 
 // Folia drawn on the atlas cerebellum: grooves per full turn round the folia axis.
 const BRAIN_FOLIA_COUNT = 130;
@@ -8965,7 +8985,12 @@ async function createScene(canvas, opts = {}) {
       const c = h.patchCentroid.get(id);
       if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
         const w = h.mesh.localToWorld(c.clone());
-        if (w.z < cerebBox.max.z + 0.25) deepIds.add(id);
+        // On the atlas brain an underside patch is view-dependent like a back patch: hidden from
+        // the side, in plain view from below (brainBackFacing tests what the camera can see).
+        if (w.z < cerebBox.max.z + 0.25) {
+          if (anatomy === 'atlas') { if (!backPatches.has(id)) backPatches.set(id, []); }
+          else deepIds.add(id);
+        }
       }
     }
   }
@@ -8974,16 +8999,88 @@ async function createScene(canvas, opts = {}) {
   // only stacked its own hidden folds on top of it.
   const deepPatchIdx = new Set();
   CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id) || backPatches.has(id)) deepPatchIdx.add(i); });
-  const backTmp = new THREE.Vector3();
-  /** A back-of-the-head patch is hidden only while every side of it faces away from the camera. */
-  function brainBackFacing(id) {
-    const sides = backPatches.get(id);
-    if (!sides) return false;
-    for (const s of sides) {
-      backTmp.copy(camera.position).sub(s.c).normalize();
-      if (backTmp.dot(s.n) > 0.15) return false;
+  // What the camera can actually see of a cortical patch: rays from the camera to a sample of the
+  // patch's vertices, blocked by either hemisphere, the cerebellum or the brainstem. A back patch
+  // (V1) or an underside patch (FFA, V4) is hidden while too little of it is in view, and
+  // scene.viewFor() turns the camera to where most of it is. Only atlas patches that CAN hide are
+  // ever tested, and the answer is cached per camera position.
+  const visOccluders = hemiMeshes.slice();
+  const visRay = new THREE.Raycaster();
+  {
+    const extra = [];
+    const cb = brain.structures.get('cerebellum');
+    if (cb) for (const m of cb.meshes) extra.push(m);
+    if (brain.brainstemMesh) extra.push(brain.brainstemMesh);
+    for (const m of extra) {
+      const g = m.geometry;
+      if (g && g.index && g.attributes.position) {
+        const grid = brainBuildTriGrid(g);
+        visOccluders.push({ mesh: m, grid });
+      }
     }
-    return true;
+  }
+  const visSamples = new Map();   // id -> [{ p: [world points], n: [world normals] } per side]
+  function brainPatchSamples(id) {
+    if (visSamples.has(id)) return visSamples.get(id);
+    const out = [];
+    for (const h of brain.hemispheres) {
+      const list = h.patchVerts.get(id);
+      const pos = h.geometry.attributes.position, nrm = h.geometry.attributes.normal;
+      if (!list || !list.length || !nrm) continue;
+      const step = Math.max(1, Math.floor(list.length / BRAIN_VIS_SAMPLES));
+      const side = { p: [], n: [] };
+      for (let k = 0; k < list.length; k += step) {
+        side.p.push(h.mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, list[k])));
+        side.n.push(new THREE.Vector3().fromBufferAttribute(nrm, list[k]).transformDirection(h.mesh.matrixWorld));
+      }
+      out.push(side);
+    }
+    visSamples.set(id, out);
+    return out;
+  }
+  const visHits = [];
+  const visDir = new THREE.Vector3();
+  /**
+   * How much of a cortical patch is in view from camPos, 0..1: the share of its sample vertices that
+   * no surface blocks, each weighted by how squarely it faces the camera (a sliver seen edge-on
+   * scores low), for the better-seen side.
+   */
+  function brainVisibleFrac(id, camPos) {
+    let best = 0;
+    for (const side of brainPatchSamples(id)) {
+      let seen = 0;
+      for (let k = 0; k < side.p.length; k++) {
+        const p = side.p[k];
+        visDir.copy(camPos).sub(p);
+        const d = visDir.length();
+        visDir.multiplyScalar(1 / d);
+        const facing = visDir.dot(side.n[k]);
+        if (facing <= 0.05) continue;
+        visRay.set(camPos, visDir.negate());
+        visRay.near = 0; visRay.far = d - BRAIN_VIS_EPS;
+        visHits.length = 0;
+        let blocked = false;
+        for (const o of visOccluders) {
+          if (o.isMesh) { if (o.visible) o.raycast(visRay, visHits); }
+          else if (o.mesh.visible) brainGridRaycast(o.mesh, o.grid, visRay, visHits);
+          if (visHits.length) { blocked = true; break; }
+        }
+        if (!blocked) seen += facing;
+      }
+      if (side.p.length) best = Math.max(best, seen / side.p.length);
+    }
+    return best;
+  }
+  /** Where the camera is, or where it is about to be: a flight's destination decides glass up front. */
+  function brainEvalCam() { return fly ? fly.toPos : camera.position; }
+  const visCache = new Map();   // id -> { p: camera position, v: visible fraction }
+  /** A view-dependent (back or underside) patch is hidden while too little of it is in view. */
+  function brainBackFacing(id) {
+    if (!backPatches.has(id)) return false;
+    const cam = brainEvalCam();
+    let c = visCache.get(id);
+    if (!c || c.p.distanceToSquared(cam) > 0.0025) { c = { p: cam.clone(), v: brainVisibleFrac(id, cam) }; visCache.set(id, c); }
+    return c.v < BRAIN_VIS_MIN;
   }
   /** Needs the glass to be seen right now: a deep structure, a hidden patch, or a back patch seen from the front. */
   function brainIsHidden(id) { return deepIds.has(id) || brainBackFacing(id); }
@@ -9433,13 +9530,15 @@ async function createScene(canvas, opts = {}) {
   function brainWantsGlass() {
     if (cortexStyle === 'glass') return true;
     if (cortexStyle === 'surface') return false;
+    // Only what is in focus calls the glass: a faint after-glow (Pathways keeps earlier steps lit at
+    // 0.1) must not turn the whole brain to haze for a step that is on the surface.
     for (const id of deepIds) {
-      const h = hlState.get(id); if (h && h.target > 0.05) return true;
+      const h = hlState.get(id); if (h && h.target > BRAIN_GLASS_FOCUS) return true;
       const l = lesState.get(id); if (l && l.target > 0.5) return true;
     }
     for (const id of backPatches.keys()) {
       const h = hlState.get(id), l = lesState.get(id);
-      if (((h && h.target > 0.05) || (l && l.target > 0.5)) && brainBackFacing(id)) return true;
+      if (((h && h.target > BRAIN_GLASS_FOCUS) || (l && l.target > 0.5)) && brainBackFacing(id)) return true;
     }
     for (const p of pulses) if (p.deep) return true;
     return false;
@@ -9576,6 +9675,44 @@ async function createScene(canvas, opts = {}) {
     if (!(a < 1.15)) return 1;
     const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(0.2, a);
     return Math.min(2.2, Math.max(1, (1.42 / tanH) / 4.5));
+  }
+
+  /** A pose looking along -dir at the brain, pulled towards the regions' centre by `focus`. */
+  function brainViewPose(dir, ids, opts) {
+    const home = brainHomePose(camera.aspect);
+    const target = home.target.clone();
+    const focus = opts.focus != null ? opts.focus : 0.3;
+    if (focus > 0) {
+      const c = new THREE.Vector3();
+      for (const id of ids) c.add(brainCentroid(id));
+      c.multiplyScalar(1 / ids.length);
+      target.lerp(c, focus);
+    }
+    const d = (opts.distance != null ? opts.distance : home.pos.distanceTo(home.target)) * (opts.distance != null ? brainFitScale() : 1);
+    const v = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize();
+    return { pos: target.clone().addScaledVector(v, d), target };
+  }
+
+  function brainViewFor(ids, opts) {
+    if (anatomy !== 'atlas' || !ids.length) return null;
+    const cort = ids.filter((id) => CORTICAL_IDS.indexOf(id) >= 0);
+    // a deep structure or a medial patch is not shown by turning the camera: the glass does that
+    if (cort.length !== ids.length || cort.some((id) => deepIds.has(id))) return null;
+    if (!cort.some((id) => backPatches.has(id))) return null;          // all lateral: home shows them
+    const score = (pos) => {
+      let s = 1;
+      for (const id of cort) s = Math.min(s, brainVisibleFrac(id, pos));
+      return s;
+    };
+    const home = brainHomePose(camera.aspect);
+    if (score(home.pos) >= BRAIN_VIS_MIN * 2) return null;
+    let best = null;
+    for (const [key, dir] of BRAIN_VIEW_DIRS) {
+      const pose = brainViewPose(dir, cort, opts);
+      const s = score(pose.pos);
+      if (!best || s > best.s + 0.02) best = { key, s, pos: pose.pos, target: pose.target };
+    }
+    return best && best.s >= BRAIN_VIS_MIN ? { key: best.key, pos: best.pos, target: best.target, visible: +best.s.toFixed(2) } : null;
   }
 
   /* -------------------------------------------------------------- quality */
@@ -9855,6 +9992,17 @@ async function createScene(canvas, opts = {}) {
      * Fly to an exact camera position and orbit target (both Vector3). For modes that choreograph the
      * camera and need to return to a stored pose; flyTo() re-aims toward the surface and cannot do that.
      */
+    /**
+     * The view that shows these regions best, or null when the home view already does (or when
+     * nothing would: a deep structure or a medial patch, which the glass shows instead). Returns
+     * { key, pos, target } for flyToPose; `key` names the view so a mode can skip a re-flight.
+     * opts.distance (default: the home distance) and opts.focus (0 = brain centre, 1 = the
+     * regions' centre; default 0.3) shape the pose. Atlas brain only.
+     */
+    viewFor(ids, opts = {}) {
+      return brainViewFor(Array.isArray(ids) ? ids : [ids], opts);
+    },
+
     flyToPose(pos, target, options = {}) {
       const duration = options.duration != null ? options.duration : 0.85;
       brainNoteInteraction();
@@ -10106,6 +10254,8 @@ async function createScene(canvas, opts = {}) {
     // --- extras used by the Atlas / verification -------------------------------
     regionColor,
     cortexShader() { return cortexShader; },
+    /** Share (0..1) of a cortical region's better-seen side that is in view from `pos` (default: the camera). */
+    visibleFraction(id, pos) { return brainVisibleFrac(id, pos || camera.position); },
     /**
      * Real per-frame triangle count. Reading renderer.info directly is misleading when
      * bloom is on, because EffectComposer's last pass is a full-screen quad — so this does
@@ -11555,7 +11705,13 @@ function atlasSelect(id, app, { fly = true } = {}) {
   app.scene.clearHighlights();   // also wipes the hover glow, so forget it
   atlasHovered = null;
   app.scene.highlight(id, 1, AtlasMode.accent);
-  if (fly) { app.scene.flyTo(id, { distance: 3.5, duration: 0.85 }); hoverLabel(null); }   // the name under the pointer goes stale as the view moves
+  if (fly) {
+    // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
+    const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
+    if (view) app.scene.flyToPose(view.pos, view.target, { duration: 0.85 });
+    else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
+    hoverLabel(null);
+  }   // the name under the pointer goes stale as the view moves
   atlasRegionCard(r, app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
@@ -14393,9 +14549,6 @@ const NeuronsMode = {
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
-// Areas on the underside of the brain (fusiform and lingual gyri): from the side view they are a thin
-// sliver behind the temporal lobe, so a step that lights only these turns the view to look from below.
-const PW_UNDERSIDE = ['ffa', 'v4'];
 const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
@@ -14411,7 +14564,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
-  under: null,        // the underside region the view is tilted to, or null (see pwFrameStep)
+  under: null,        // the key of the view a hidden step turned to (scene.viewFor), or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
   playing: false,
@@ -15173,10 +15326,12 @@ function pwFrameStep(step) {
   const sc = pw.app && pw.app.scene;
   if (!sc || !step || !step.region_ids || !step.region_ids.length) return;
   try {
-    const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
-    if (under.length === step.region_ids.length) {
-      if (pw.under !== under[0] && sc.flyTo) { sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
-      pw.under = under[0];
+    // A step whose areas are hidden from the side (V1 at the back, FFA and V4 underneath) turns the
+    // solid brain towards them, so they are seen filled and outlined rather than through the glass.
+    const view = sc.viewFor ? sc.viewFor(step.region_ids) : null;
+    if (view) {
+      if (pw.under !== view.key && sc.flyToPose) { sc.flyToPose(view.pos, view.target, { duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
+      pw.under = view.key;
     } else if (pw.under) {
       pw.under = null;
       if (sc.resetView) sc.resetView();

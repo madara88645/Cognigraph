@@ -178,6 +178,8 @@ Mode API addition: an optional `sceneHidden(app) -> bool`; while it returns true
 
 Scene API additions: `flyTo(id, {…, ease:'inOutCubic'})` (default stays outCubic) and `flyToPose(pos, target, {duration, ease})` for the close-up camera.
 
+Scene API addition (sharpness round): `viewFor(ids, {distance, focus}) -> {key, pos, target} | null`. On the atlas brain a back, underside or orbital-adjacent cortical patch (V1, V4, FFA) is *view-dependent*: it counts as hidden (and calls the glass) only while too little of it is in view from where the camera is or is flying to (ray-tested against both hemispheres, the cerebellum and the brainstem, weighted by how squarely it faces the camera). `viewFor` returns the pose from which the given cortical regions are best in view on the SOLID brain, or null when home already shows them or when a deep structure / medial patch is involved (those still use the glass). Pathways (`pwFrameStep`) and Atlas (`atlasSelect`) fly there with `flyToPose`. Only a hidden region lit at a weight above 0.3 calls the glass, so Pathways' faint after-glow of earlier steps never turns a surface step into haze. `visibleFraction(id, pos?)` is exposed for checks.
+
 Gotcha: `tests/helpers/full-bundle.mjs` collapses only the FIRST multi-line `import {…}` per file, so keep imports single-line in new files.
 
 ## Phase 5 — a calmer shell (2026-12)

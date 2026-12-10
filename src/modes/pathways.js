@@ -12,9 +12,6 @@ import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, ui
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
-// Areas on the underside of the brain (fusiform and lingual gyri): from the side view they are a thin
-// sliver behind the temporal lobe, so a step that lights only these turns the view to look from below.
-const PW_UNDERSIDE = ['ffa', 'v4'];
 const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
@@ -30,7 +27,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
-  under: null,        // the underside region the view is tilted to, or null (see pwFrameStep)
+  under: null,        // the key of the view a hidden step turned to (scene.viewFor), or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
   playing: false,
@@ -792,10 +789,12 @@ function pwFrameStep(step) {
   const sc = pw.app && pw.app.scene;
   if (!sc || !step || !step.region_ids || !step.region_ids.length) return;
   try {
-    const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
-    if (under.length === step.region_ids.length) {
-      if (pw.under !== under[0] && sc.flyTo) { sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
-      pw.under = under[0];
+    // A step whose areas are hidden from the side (V1 at the back, FFA and V4 underneath) turns the
+    // solid brain towards them, so they are seen filled and outlined rather than through the glass.
+    const view = sc.viewFor ? sc.viewFor(step.region_ids) : null;
+    if (view) {
+      if (pw.under !== view.key && sc.flyToPose) { sc.flyToPose(view.pos, view.target, { duration: 1.1, ease: 'inOutCubic' }); hoverLabel(null); }
+      pw.under = view.key;
     } else if (pw.under) {
       pw.under = null;
       if (sc.resetView) sc.resetView();

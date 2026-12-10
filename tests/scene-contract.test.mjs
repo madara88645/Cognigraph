@@ -428,13 +428,20 @@ test('Plasticity frames whole regions (not only their centres) and keeps tags ou
   assert.ok(/regionPoints\(id\)/.test(read('src/brain/scene.js')), 'scene.regionPoints is missing');
 });
 
-test('Pathways: the current step is the brightest, and an underside step turns the view to it', () => {
+test('Pathways: the current step is the brightest, and a hidden step turns the solid brain to it', () => {
   const pwSrc = read('src/modes/pathways.js');
   const w = Number((pwSrc.match(/const PW_PAST_W = ([0-9.]+);/) || [])[1]);
   assert.ok(w > 0 && w <= 0.15, `earlier steps are lit at ${w}: they outshine an underside step`);
-  assert.ok(/const PW_UNDERSIDE = \[[^\]]*'ffa'[^\]]*\]/.test(pwSrc), 'the face area must count as an underside region');
   const go = pwSrc.slice(pwSrc.indexOf('function pwGoTo'), pwSrc.indexOf('function pwStepBy'));
-  assert.ok(/pwFrameStep\(p\.steps\[next\]\)/.test(go), 'pwGoTo must frame underside steps');
+  assert.ok(/pwFrameStep\(p\.steps\[next\]\)/.test(go), 'pwGoTo must frame hidden steps');
+  // Since the sharpness round: no hand list of underside areas. The scene picks the view in which the
+  // step's areas are actually in view (ray-tested), so V1, V4, FFA and the orbital area are seen solid.
+  const frame = pwSrc.slice(pwSrc.indexOf('function pwFrameStep'), pwSrc.indexOf('function pwStepBy'));
+  assert.ok(/sc\.viewFor\(step\.region_ids\)/.test(frame) && /flyToPose\(view\.pos, view\.target/.test(frame), 'pwFrameStep must fly to scene.viewFor');
+  const scn = read('src/brain/scene.js');
+  assert.ok(/viewFor\(ids, opts = \{\}\)/.test(scn), 'scene.viewFor is missing');
+  assert.ok(/function brainVisibleFrac/.test(scn) && /return c\.v < BRAIN_VIS_MIN;/.test(scn), 'a view-dependent patch must be hidden only while too little of it is in view');
+  assert.ok(/fly \? fly\.toPos : camera\.position/.test(scn), 'glass must be decided against where the camera is going');
 });
 
 test('tablet framing follows the side panel: folded, the brain is centred on the whole width', () => {
