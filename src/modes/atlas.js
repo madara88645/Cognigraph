@@ -2,7 +2,7 @@
 // No top-level side effects; all state lives on `app` or in module-level `let` slots that
 // are only written from enter()/exit().
 
-import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone } from '../ui/panels.js';
+import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
 import { regionColor } from '../brain/geometry.js';
@@ -229,6 +229,7 @@ function atlasRegionCard(r, app) {
     r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     atlasDrawingNote(r, app),
     '</details>',
+    atlasLesionLine(app),
   ].join('');
   explain({
     title: atlasPlain(r),
@@ -245,7 +246,8 @@ function atlasLesionCard(r, app) {
       `<p class="sci">${atlasEsc(r.name)}</p>`,
       `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || 'No lesion description available.')}</p>`,
       '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
-      `<p class="muted">${app.lesions.size} region${app.lesions.size === 1 ? '' : 's'} switched off. Click again to switch it back on.</p>`,
+      '<p class="muted">Click it again to switch it back on.</p>',
+      atlasLesionLine(app),
       (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>More: the science words, how we know</summary>`
         + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
         + (r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
@@ -282,7 +284,9 @@ function atlasIntroCard(app) {
     title: 'Explore the brain',
     html: [
       '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
-      '<button class="text-btn only-narrow" type="button" data-open-panel>Pick from the list</button>',
+      '<button class="link-btn atlas-all-parts" type="button" data-open-panel>See all ' + REGIONS.length + ' parts</button>',
+      uiPanelHintHtml('atlas'),
+      atlasLesionLine(app),
       '<div class="note only-wide">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
       '<details class="more"><summary>More about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
@@ -292,6 +296,27 @@ function atlasIntroCard(app) {
       '</details>',
     ].join(''),
   });
+}
+
+/**
+ * State the reader created stays on the card with its undo, whatever is folded: while any part is
+ * switched off, every Atlas card says how many and offers to switch them all back on.
+ */
+function atlasLesionLine(app) {
+  const n = app && app.lesions ? app.lesions.size : 0;
+  if (!n) return '';
+  return `<p class="atlas-lesion-line">${n} switched off · <button class="link-btn atlas-lesion-all" type="button">Switch all back on</button></p>`;
+}
+
+/** Switch every part back on (the card line and the panel bar share this), then redraw the card. */
+function atlasResetLesions(app) {
+  app.lesions.clear();
+  app.scene.clearLesions();
+  atlasSyncActive(app);
+  atlasUpdateLesionChrome(app);
+  const r = app.selection && REGIONS.find((x) => x.id === app.selection);
+  if (r) atlasRegionCard(r, app); else atlasIntroCard(app);
+  toast('All regions switched back on');
 }
 
 /* ------------------------------------------------------------------ selection */
@@ -358,7 +383,6 @@ export const AtlasMode = {
     atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
-      `<div class="panel-sub">${REGIONS.length} parts of the brain. Click one to see what it does.</div>`,
       '<input class="search atlas-search" type="search" placeholder="Search, e.g. memory, faces, movement" aria-label="Search regions" autocomplete="off" spellcheck="false">',
       '<div class="toggle-row atlas-toggle">',
       '  <span><span class="atlas-toggle-label">Switch off regions</span><span class="muted atlas-toggle-sub">Click a region to see what breaks (L)</span></span>',
@@ -376,13 +400,7 @@ export const AtlasMode = {
 
     atlasSearchEl.addEventListener('input', () => { atlasCursor = -1; atlasRenderList(app, atlasSearchEl.value); });
     atlasLesionBtn.addEventListener('click', () => atlasSetLesionMode(!atlasLesionMode, app));
-    atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => {
-      app.lesions.clear();
-      app.scene.clearLesions();
-      atlasSyncActive(app);
-      atlasUpdateLesionChrome(app);
-      toast('All regions switched back on');
-    });
+    atlasBody.querySelector('.atlas-lesion-reset').addEventListener('click', () => atlasResetLesions(app));
     atlasListEl.addEventListener('click', (e) => {
       const el = e.target.closest('.list-item');
       if (!el) return;
@@ -392,6 +410,7 @@ export const AtlasMode = {
 
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
+      if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
       if (!b) return;
       e.preventDefault();
