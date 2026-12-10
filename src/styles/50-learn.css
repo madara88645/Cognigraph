@@ -33,6 +33,8 @@
   background: rgba(255,255,255,0.08); color: var(--ink-3); font-size: 10px;
 }
 .lr-opt-text { flex: 1; }
+.lr-opt-sub { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
+.lr-prompt-sub { font-size: 11.5px; margin: -6px 0 10px; }
 .lr-opt.lr-right { border-color: var(--accent-learn); background: rgba(126,214,154,0.12); color: var(--ink); }
 .lr-opt.lr-right .lr-key { background: var(--accent-learn); color: #0b0c10; }
 .lr-opt.lr-wrong { border-color: rgba(255,107,122,.5); background: rgba(255,107,122,0.1); color: var(--ink); }
@@ -49,6 +51,7 @@
 }
 .lr-source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .lr-source-title { font-weight: 600; color: var(--ink); font-size: 13px; }
+.lr-source-sub { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
 .lr-source p { font-size: 12.5px; color: var(--ink-2); margin: 0 0 5px; }
 
 .lr-next-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }

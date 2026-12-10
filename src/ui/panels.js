@@ -65,7 +65,7 @@ export function initUI(app, switchMode) {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
   } catch (err) { /* old browser */ }
   registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own AI key (OpenRouter) in Settings.</p>
+    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing leaves your device, unless you add your own AI key (OpenRouter) in Settings. The optional reaction test in Pathways is saved only in this browser.</p>
     <p><strong>Pathways</strong> walks through everyday moments step by step. <strong>Atlas</strong> lets you explore regions and switch them off. <strong>Neurons</strong> is a small network of model cells. <strong>Scenario</strong> turns your own sentence into a sequence. <strong>Plasticity</strong> shows how practice makes connections stronger or weaker. <strong>Quiz</strong> checks what stuck.</p>
     <p class="muted">Every region is a simplified hub and every time is an average. The other tabs say what is real physiology and what is a metaphor.</p>
     <p><button class="text-btn" type="button" data-welcome-open>Show the start screen again</button></p>`);
@@ -139,6 +139,8 @@ export function setSidePanel(content) {
 export function setPanelCollapsed(on) {
   $('side-panel').classList.toggle('collapsed', on);
   $('app').classList.toggle('panel-collapsed', on);
+  // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
+  if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();
 }
 
 /** After a choice made in the side panel: on phones close the overlay so the result is visible. */

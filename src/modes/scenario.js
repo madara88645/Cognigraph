@@ -279,7 +279,8 @@ function scPlainName(id) { return (typeof PLX_PLAIN_NAMES !== 'undefined' && PLX
 function scStepsHtml(result) {
   return `<ol class="sc-steps" id="sc-steps">` + result.steps.map((s, i) => {
     const names = s.region_ids.map(scPlainName).join(' + ');
-    const ms = (typeof s.approx_ms === 'number') ? '~' + s.approx_ms + ' ms' : 'order only';
+    // seconds, the unit Pathways uses on its cards; the exact milliseconds stay in Pathways' "More"
+    const ms = (typeof s.approx_ms === 'number') ? '~' + parseFloat((s.approx_ms / 1000).toFixed(s.approx_ms < 1000 ? 2 : 1)) + ' s' : 'order only';
     const what = s.plain || scFirstSentence(s.what_happens);
     const full = [s.region_ids.map(scShortName).join(' + '), s.what_happens, s.why_it_matters].filter(Boolean).join('\n\n');
     return `<li data-i="${i}"${i === 0 ? ' class="active"' : ''}${s.broken ? ' data-broken="1"' : ''} title="${scEsc(full)}" role="button" tabindex="0">
@@ -352,7 +353,7 @@ function scShowResult(result, note) {
     : '';
   // Without AI the rules reuse one of the eight built-in pathways. Say so in the title, so the result
   // never passes for something written for this sentence.
-  const title = (!llm && result.pathway_id && result.title) ? 'Closest built-in sequence: ' + result.title
+  const title = (!llm && result.pathway_id && result.title) ? 'The closest moment we know: ' + result.title
     : (result.title || 'Your scenario');
 
   explain({

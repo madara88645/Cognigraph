@@ -11,7 +11,11 @@ import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
 import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone } from '../ui/panels.js';
 
 const PW_ACCENT = 0x5ee1d6;
-const PW_PULSE_S = 1.4;        // one signal travelling into the new step: slow enough to follow with the eye
+const PW_PULSE_S = 1.4;
+// Areas on the underside of the brain (fusiform and lingual gyri): from the side view they are a thin
+// sliver behind the temporal lobe, so a step that lights only these turns the view to look from below.
+const PW_UNDERSIDE = ['ffa', 'v4'];
+const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
 
@@ -26,6 +30,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
+  under: null,        // the underside region the view is tilted to, or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
   playing: false,
@@ -529,6 +534,7 @@ function pwSelect(id) {
   pw.pathway = p;
   pw.index = 0;
   pw.elapsed = 0;
+  pw.under = null;
   pw.playing = false;          // reader-paced: step 1 opens and waits for Next
   if (!pw.external) showTimeline(true);
   pwRenderPanel();
@@ -561,7 +567,7 @@ function pwHighlight() {
   const color = pwColor();
   scene.clearHighlights();
   for (let k = 0; k <= pw.index; k++) {
-    const w = k === pw.index ? 1 : 0.25;      // earlier steps stay dimly lit, they have not switched off
+    const w = k === pw.index ? 1 : PW_PAST_W;  // earlier steps stay faintly lit, they have not switched off
     for (const id of pw.pathway.steps[k].region_ids) scene.highlight(id, w, color);
   }
 }
@@ -713,7 +719,9 @@ function pwGoTo(i, opts = {}) {
 
   pwHighlight();
   if (opts.pulse !== false && moved) pwPulseInto(next);
-  // No camera flight per step: the view stays put and the lit region does the pointing.
+  // No camera flight per step: the view stays put and the lit region does the pointing, except for a
+  // step on the underside, which cannot be seen from the side: the view tilts to it, and back after.
+  pwFrameStep(p.steps[next]);
   if (pw.external) { if (typeof pw.external.onStep === 'function') pw.external.onStep(next, p.steps[next], p); }
   else pwExplainStep();
   pwMarkPanelStep();
@@ -721,6 +729,21 @@ function pwGoTo(i, opts = {}) {
   pwSyncTrackAria();
   const scaled = !pwIsSchematic(p) && pwEffMs(p, next) !== p.steps[next].approx_ms;
   pwReadout(pwIsSchematic(p) ? 'schematic' : pwMsText(p, p.steps[next], next) + (scaled ? ' · scaled' : ''));
+}
+
+function pwFrameStep(step) {
+  const sc = pw.app && pw.app.scene;
+  if (!sc || !step || !step.region_ids || !step.region_ids.length) return;
+  try {
+    const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
+    if (under.length === step.region_ids.length) {
+      if (pw.under !== under[0] && sc.flyTo) sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' });
+      pw.under = under[0];
+    } else if (pw.under) {
+      pw.under = null;
+      if (sc.resetView) sc.resetView();
+    }
+  } catch (err) { /* framing is a nicety; a missing region must never break a step */ }
 }
 
 function pwStepBy(delta) {
@@ -896,6 +919,7 @@ export const PathwaysMode = {
 
   exit(app) {
     pw.playing = false;
+    pw.under = null;
     pw.external = null;
     if (pw.transient) { pw.transient = false; pw.pathway = null; pw.index = 0; }
     pw.stashed = null;

@@ -698,6 +698,7 @@ function nsAnchorOverlay(app) {
   if (!mesh || !scene || !scene.camera || !scene.THREE) return;
   const cam = scene.camera;
   if (!ns.discNdc) ns.discNdc = nsDiscAnchor();
+  cam.updateMatrixWorld();                        // the camera moved this frame and has not been rendered yet
   const v = new scene.THREE.Vector3(ns.discNdc.x, ns.discNdc.y, 0.5);
   v.unproject(cam);
   v.sub(cam.position).normalize().multiplyScalar(NS_DISC_DIST).add(cam.position);
@@ -1134,6 +1135,9 @@ export const NeuronsMode = {
     ns.statusEl = null;
   },
 
+  /** Pin the disc to its screen spot AFTER the camera moved this frame (main.js calls this after scene.update). */
+  lateUpdate(dt, app) { nsAnchorOverlay(app); },
+
   update(dt, app) {
     nsPublishModulators(app);
     const net = ns.net;
@@ -1176,7 +1180,6 @@ export const NeuronsMode = {
     }
 
     nsUpdateOverlay(dt);
-    nsAnchorOverlay(app);
     nsHypTick();
     if (document.hidden || (nsEl('neuron-plots') && nsEl('neuron-plots').hidden)) return;
     nsDrawStrips();

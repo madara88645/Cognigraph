@@ -690,9 +690,9 @@ export function plvSetTags(list) {
       // hidden until plvUpdateTags has placed it: unplaced, it would flash in the top-left corner
       el.style.visibility = 'hidden';
       box.appendChild(el);
-      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
+      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, h: 0, x: 0, y: 0, vis: true };
     }
-    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; }
+    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; t.h = 0; }
     t.el.className = 'plas-tag ' + (d.cls || '');
     t.region = d.region || null;
     t.link = typeof d.link === 'number' ? d.link : -1;
@@ -728,17 +728,35 @@ function plvUpdateTags() {
     t.y = (-d.y * 0.5 + 0.5) * H;
     shown.push(t);
   }
-  // keep tags from sitting on top of each other: push later ones down a row
-  shown.sort((a, b) => a.y - b.y);
-  for (let i = 0; i < shown.length; i++) {
-    for (let j = 0; j < i; j++) {
-      const a = shown[i], b = shown[j];
-      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 24) a.y = b.y + 24;
+  // keep tags out of the top bar and the credit line under it
+  let topY = 0;
+  if (typeof document !== 'undefined') {
+    for (const el of [document.getElementById('topbar'), plv.scene.creditElement]) {
+      const b = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (b && b.height > 0 && b.height < H * 0.3) topY = Math.max(topY, b.bottom);
     }
+  }
+  for (const t of shown) {
+    if (!t.h) t.h = t.el.offsetHeight || 24;
+    t.y = Math.max(t.y, topY + t.h / 2 + 4);
+  }
+  // keep tags from sitting on top of each other: push later ones down a row (until nothing overlaps)
+  shown.sort((a, b) => a.y - b.y);
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let i = 0; i < shown.length; i++) {
+      for (let j = 0; j < i; j++) {
+        const a = shown[i], b = shown[j];
+        const row = (a.h + b.h) / 2 + 4;
+        if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < row) { a.y = b.y + row; moved = true; }
+      }
+    }
+    if (!moved) break;
+    shown.sort((a, b) => a.y - b.y);
   }
   for (const t of plv.tags) {
     t.el.style.visibility = t.vis ? '' : 'hidden';
-    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - 12) + 'px)';
+    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - (t.h || 24) / 2) + 'px)';
   }
 }
 

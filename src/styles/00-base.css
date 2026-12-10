@@ -109,7 +109,8 @@ select { background: rgba(255,255,255,0.06); color: var(--ink); border: 1px soli
   display: flex; flex-direction: column; z-index: 15; overflow: hidden; transition: transform .3s ease, opacity .3s;
 }
 #side-panel.collapsed { transform: translateX(calc(-100% - 12px)); opacity: 0; pointer-events: none; }
-#side-panel-toggle { position: absolute; top: 14px; right: 14px; z-index: 2; width: 28px; height: 28px; }
+#side-panel-toggle { position: absolute; top: 14px; right: 14px; z-index: 2; width: 28px; height: 28px;
+  background: #171a25; }  /* opaque: the list scrolls under it, and text must not show through the button */
 #side-panel-body { padding: var(--sp-5); overflow-y: auto; flex: 1; }
 #side-panel-body h3 { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: var(--sp-5) 0 var(--sp-2); font-weight: 600; }
 #side-panel-body h3:first-child { margin-top: 0; }
@@ -275,6 +276,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 .only-narrow { display: none; }
 @media (max-width: 760px) {
   button.only-narrow { display: inline-flex; margin: 2px 0 8px; }
+  .only-wide { display: none; }   /* tips that point at desktop-only controls or keys */
   :root { --topbar-h: 50px; --panel-w: min(340px, calc(100vw - 24px)); --explain-w: calc(100vw - 24px); }
   #topbar { top: 8px; left: 8px; right: 8px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 8px; }
   .brand { gap: 6px; }

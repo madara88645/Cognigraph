@@ -126,7 +126,8 @@ select { background: rgba(255,255,255,0.06); color: var(--ink); border: 1px soli
   display: flex; flex-direction: column; z-index: 15; overflow: hidden; transition: transform .3s ease, opacity .3s;
 }
 #side-panel.collapsed { transform: translateX(calc(-100% - 12px)); opacity: 0; pointer-events: none; }
-#side-panel-toggle { position: absolute; top: 14px; right: 14px; z-index: 2; width: 28px; height: 28px; }
+#side-panel-toggle { position: absolute; top: 14px; right: 14px; z-index: 2; width: 28px; height: 28px;
+  background: #171a25; }  /* opaque: the list scrolls under it, and text must not show through the button */
 #side-panel-body { padding: var(--sp-5); overflow-y: auto; flex: 1; }
 #side-panel-body h3 { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: var(--sp-5) 0 var(--sp-2); font-weight: 600; }
 #side-panel-body h3:first-child { margin-top: 0; }
@@ -292,6 +293,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 .only-narrow { display: none; }
 @media (max-width: 760px) {
   button.only-narrow { display: inline-flex; margin: 2px 0 8px; }
+  .only-wide { display: none; }   /* tips that point at desktop-only controls or keys */
   :root { --topbar-h: 50px; --panel-w: min(340px, calc(100vw - 24px)); --explain-w: calc(100vw - 24px); }
   #topbar { top: 8px; left: 8px; right: 8px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 8px; }
   .brand { gap: 6px; }
@@ -439,6 +441,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 
 /* plain name in the row, the textbook abbreviation beside it in grey */
 .atlas-sci { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink-3); }
+/* the textbook name only on the chosen row (and under the pointer): twenty-eight of them was clutter */
+.list-item:not(.active):not(:hover) .atlas-sci { visibility: hidden; }
 .list-item.atlas-lesioned .atlas-sci { opacity: .6; }
 #explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }
 
@@ -845,11 +849,8 @@ textarea.sc-input {
    open step spells itself out, the rest are one row each, and the full step plus its reasoning ride
    along in the title attribute either way. */
 .sc-step-what { display: none; }
-.sc-steps li.active .sc-step-what {
-  font-size: 12.5px; line-height: 1.35;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  overflow: hidden;
-}
+.sc-steps li.active .sc-step-what { display: block; font-size: 12.5px; line-height: 1.35; }  /* the open step reads in full */
+@media (hover: none) { .sc-hint { display: none; } }   /* no keyboard shortcut hint on touch screens */
 
 /* closed disclosures: the rationale and the engine explainer */
 .sc-fold { margin: 10px 0 0; }
@@ -1128,6 +1129,10 @@ textarea.sc-input {
   .plas-label { font-size: 11.5px; }
 }
 
+/* end card: "▲ stronger overall" on one line (after the compact and phone widths, which it overrides) */
+.plas-card-end .plas-chg .plas-chg-dir { width: auto; min-width: 74px; white-space: nowrap; }
+.plas-card-end .plas-chg-compact { grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr) auto; }
+
 
 /* ==== 50-learn.css ==== */
 /* Learn mode (Worker Q): queue + boxes in the side panel, the question card inside #explain-body.
@@ -1165,6 +1170,8 @@ textarea.sc-input {
   background: rgba(255,255,255,0.08); color: var(--ink-3); font-size: 10px;
 }
 .lr-opt-text { flex: 1; }
+.lr-opt-sub { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
+.lr-prompt-sub { font-size: 11.5px; margin: -6px 0 10px; }
 .lr-opt.lr-right { border-color: var(--accent-learn); background: rgba(126,214,154,0.12); color: var(--ink); }
 .lr-opt.lr-right .lr-key { background: var(--accent-learn); color: #0b0c10; }
 .lr-opt.lr-wrong { border-color: rgba(255,107,122,.5); background: rgba(255,107,122,0.1); color: var(--ink); }
@@ -1181,6 +1188,7 @@ textarea.sc-input {
 }
 .lr-source-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .lr-source-title { font-weight: 600; color: var(--ink); font-size: 13px; }
+.lr-source-sub { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
 .lr-source p { font-size: 12.5px; color: var(--ink-2); margin: 0 0 5px; }
 
 .lr-next-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -6060,9 +6068,10 @@ function plpPages(scen, sim) {
 // Quiz generation (Worker Q): every question is built from the data files, never written by hand.
 //
 // Four question types, all four-choice:
-//   region_role  "Which region does this?"          one_liner       -> 4 region names
-//   next_step    "What comes next?"                 a pathway step  -> 4 region names
-//   lesion       "What breaks if X is damaged?"     lesion_effects  -> 4 first sentences
+//   region_role  "Which region does this?"          plain           -> 4 plain region names (science name in `subs`)
+//   next_step    "What comes next?"                 a pathway step  -> 4 plain region names
+//   lesion       "What breaks if X is damaged?"     lesion_plain    -> 4 first sentences
+// The science wording (one_liner, lesion_effects, connections) moves to `source.more`.
 //   term         "Which term is this?"              a definition    -> 4 glossary terms
 //
 // Nothing here is random at runtime: `lqQuestion(itemId, seed)` is a pure function of its arguments,
@@ -6132,6 +6141,27 @@ function lqShortName(name) {
   const paren = n.match(/\(([^()]{1,14})\)\s*$/);
   if (paren) return paren[1];
   return n.replace(/\s*\([^()]*\)\s*$/, '');
+}
+
+/**
+ * The everyday name the rest of the app uses ("Main vision area"), falling back to the science name.
+ * Options lead with it; the science name travels along in `subs`, shown small underneath.
+ */
+function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id]) || (r ? r.name : ''); }
+/** Hide a plain name inside a prompt ("The planning area: keeps..." would give the answer away). */
+function lqMaskName(text, name, by) {
+  const n = String(name || '').trim();
+  if (!n) return String(text || '');
+  const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const out = String(text || '').replace(new RegExp('\\b(?:the\\s+)?' + esc + '\\b', 'gi'), by);
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+/** Region options in plain words, with the science short name of each as its small line. */
+function lqRegionOptions(q) {
+  if (!q) return q;
+  const byPlain = new Map(REGIONS.map((r) => [lqPlainName(r), r]));
+  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(r.name) : ''; });
+  return q;
 }
 
 function lqRegion(id) { return REGIONS.find((r) => r.id === id) || null; }
@@ -6222,44 +6252,48 @@ function lqFinish(base, correct, distractors, rnd) {
 function lqRegionRoleQ(item, rnd) {
   const r = lqRegion(item.regionId);
   if (!r || !r.one_liner) return null;
-  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group).map((x) => x.name);
-  const rest = REGIONS.filter((x) => x.id !== r.id && x.group !== r.group).map((x) => x.name);
-  const d = lqPickDistractors(r.name, same, rest, rnd);
+  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group).map(lqPlainName);
+  const rest = REGIONS.filter((x) => x.id !== r.id && x.group !== r.group).map(lqPlainName);
+  const d = lqPickDistractors(lqPlainName(r), same, rest, rnd);
   if (!d) return null;
-  return lqFinish({
+  return lqRegionOptions(lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.region_role,
-    prompt: r.one_liner,
+    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), 'this part'),
     regionId: r.id,
     source: {
-      title: r.name,
+      title: lqPlainName(r),
+      sub: r.name,
       badge: 'from the region card',
-      lines: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
+      lines: [r.plain || r.one_liner],
+      more: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
     },
-  }, r.name, d, rnd);
+  }, lqPlainName(r), d, rnd));
 }
 
 function lqLesionQ(item, rnd) {
   const r = lqRegion(item.regionId);
   if (!r || !r.lesion_effects) return null;
-  const correct = lqFirstSentence(r.lesion_effects);
+  const said = (x) => lqFirstSentence(x.lesion_plain || x.lesion_effects);
+  const correct = said(r);
   const short = lqShortName(r.name).toLowerCase();
+  const plain = lqPlainName(r).toLowerCase();
   // A distractor that names the region in the question would give the answer away by elimination.
-  const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects)
-    .map((x) => lqFirstSentence(x.lesion_effects))
-    .filter((s) => s.toLowerCase().indexOf(short) < 0);
-  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects)
-    .map((x) => lqFirstSentence(x.lesion_effects))
-    .filter((s) => s.toLowerCase().indexOf(short) < 0);
+  const clean = (s) => s.toLowerCase().indexOf(short) < 0 && s.toLowerCase().indexOf(plain) < 0;
+  const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects).map(said).filter(clean);
+  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects).map(said).filter(clean);
   const d = lqPickDistractors(correct, same, others, rnd);
   if (!d) return null;
   return lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.lesion,
-    prompt: 'What breaks if ' + r.name + ' is damaged?',
+    prompt: 'What breaks if the ' + lqPlainName(r).toLowerCase() + ' is damaged?',
+    promptSub: r.name,
     regionId: r.id,
     source: {
-      title: r.name,
+      title: lqPlainName(r),
+      sub: r.name,
       badge: 'from the region card',
-      lines: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
+      lines: [r.lesion_plain || r.lesion_effects],
+      more: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
     },
   }, correct, d, rnd);
 }
@@ -6276,26 +6310,29 @@ function lqNextStepQ(item, rnd) {
   const inPathway = p.steps
     .flatMap((s) => s.region_ids)
     .filter((id) => next.region_ids.indexOf(id) < 0)
-    .map((id) => (lqRegion(id) || {}).name)
-    .filter(Boolean);
-  const rest = REGIONS.filter((x) => next.region_ids.indexOf(x.id) < 0).map((x) => x.name);
-  const d = lqPickDistractors(target.name, inPathway, rest, rnd);
+    .map((id) => lqRegion(id))
+    .filter(Boolean)
+    .map(lqPlainName);
+  const rest = REGIONS.filter((x) => next.region_ids.indexOf(x.id) < 0).map(lqPlainName);
+  const d = lqPickDistractors(lqPlainName(target), inPathway, rest, rnd);
   if (!d) return null;
-  return lqFinish({
+  return lqRegionOptions(lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.next_step,
-    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is ' + hereRegion.name + ': '
-      + lqFirstSentence(here.what_happens) + ' Which region does the next step use?',
+    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is the ' + lqPlainName(hereRegion).toLowerCase() + ': '
+      + (target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
+        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), 'the next part')) + ' Which part does the next step use?',
     regionId: target.id,
     source: {
       title: p.title + ' — step ' + (item.step + 2),
       badge: 'from the pathway',
-      lines: [
-        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · ~' + next.approx_ms + ' ms' : ''),
+      lines: [lqPlainName(target), next.plain || next.what_happens].filter(Boolean),
+      more: [
+        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · about ' + next.approx_ms + ' ms in' : ''),
         next.what_happens,
         next.why_it_matters,
       ].filter(Boolean),
     },
-  }, target.name, d, rnd);
+  }, lqPlainName(target), d, rnd));
 }
 
 function lqTermQ(item, rnd) {
@@ -7654,7 +7691,12 @@ const BRAIN_HOVER_HZ = 30;
 // panel is an overlay sheet; above that it is a column of --panel-w (290 px up to 1000 px wide,
 // 340 px above) starting 12 px from the left edge, plus a 12 px gap before the free canvas.
 const BRAIN_SHEET_MAX_W = 760;
-function brainPanelClearPx(cssW) { return (cssW > 1000 ? 340 : 290) + 24; }
+function brainPanelClearPx(cssW) {
+  // a folded panel (first-run card, Plasticity, the fold button) leaves the whole width free
+  const el = typeof document !== 'undefined' && document.getElementById ? document.getElementById('side-panel') : null;
+  if (el && el.classList && el.classList.contains('collapsed')) return 0;
+  return (cssW > 1000 ? 340 : 290) + 24;
+}
 
 // Deep structures are lit, not self-lit, until you touch them. Selection adds a modest
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
@@ -7877,13 +7919,13 @@ const BRAIN_CREDIT_ATLAS = {
   lines: [
     'Cortex, cerebellum, brainstem and most deep structures are meshed from the Allen Human Reference Atlas – 3D, 2020. © 2019 Allen Institute for Brain Science. Ding S-L et al. (2020), RRID:SCR_017764. Source: download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/',
     'VTA and raphe nuclei are meshed from MASSP 2.0 (Bazin, Forstmann, Alkemade, Miletić 2024). Source: doi.org/10.21942/uva.27291579.v2',
-    'Both used under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Modified: meshed, smoothed, decimated, relabelled, rescaled. MNI ICBM 2009b template space © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.',
-    'Approximate, not atlas labels: V4, MT/V5 and FFA are coordinate patches; the locus coeruleus is an enlarged, hand-placed marker.',
+    'Both used under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Modified: meshed, smoothed, decimated, mirrored, relabelled, rescaled. MNI ICBM 2009b template space © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.',
+    'Approximate: V4, MT/V5 and the face area are drawn at their usual spot by a simple rule, not traced from the atlas; the locus coeruleus is a thickened marker placed by hand.',
   ],
 };
 const BRAIN_CREDIT_PROCEDURAL = {
   summary: 'Schematic brain, drawn by code',
-  lines: ['This is the fallback brain: shapes and region positions are proportionally plausible, not scanned and not in MNI coordinates.'],
+  lines: ['This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain.'],
 };
 
 function brainMountCredit(host, anatomy) {
@@ -8105,6 +8147,7 @@ async function createScene(canvas, opts = {}) {
   // is covered by the cerebellum from below and by the temporal lobe from the side, so it is
   // treated the same way.
   brain.group.updateMatrixWorld(true);
+  const backPatches = new Map();   // id -> [{ n: mean world normal, c: world centre }] per side, atlas only
   const cerebBox = brain.cerebellum ? new THREE.Box3().setFromObject(brain.cerebellum) : null;
   for (const h of brain.hemispheres) {
     const med = h.geometry.attributes.medial;
@@ -8118,8 +8161,18 @@ async function createScene(canvas, opts = {}) {
       }
       if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
       // A patch that faces the back of the head (V1 on the atlas brain: the occipital pole and
-      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps.
-      if (nrm && back / list.length > BRAIN_POSTERIOR_PATCH) deepIds.add(id);
+      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps,
+      // but it is in plain view once the camera goes round the back (Atlas flies there). So it is
+      // only hidden while it faces away from the camera: see brainBackFacing(). The fallback brain
+      // shows its back patches on the lateral surface and never needed this.
+      if (anatomy === 'atlas' && nrm && back / list.length > BRAIN_POSTERIOR_PATCH) {
+        const n = new THREE.Vector3();
+        for (let k = 0; k < list.length; k++) { n.x += nrm.getX(list[k]); n.y += nrm.getY(list[k]); n.z += nrm.getZ(list[k]); }
+        n.transformDirection(h.mesh.matrixWorld);
+        const c = h.mesh.localToWorld(h.patchCentroid.get(id).clone());
+        if (!backPatches.has(id)) backPatches.set(id, []);
+        backPatches.get(id).push({ n, c });
+      }
       const c = h.patchCentroid.get(id);
       if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
         const w = h.mesh.localToWorld(c.clone());
@@ -8131,7 +8184,20 @@ async function createScene(canvas, opts = {}) {
   // only. A lateral patch is already drawn on the nearest glass layer; x-raying it as well
   // only stacked its own hidden folds on top of it.
   const deepPatchIdx = new Set();
-  CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id)) deepPatchIdx.add(i); });
+  CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id) || backPatches.has(id)) deepPatchIdx.add(i); });
+  const backTmp = new THREE.Vector3();
+  /** A back-of-the-head patch is hidden only while every side of it faces away from the camera. */
+  function brainBackFacing(id) {
+    const sides = backPatches.get(id);
+    if (!sides) return false;
+    for (const s of sides) {
+      backTmp.copy(camera.position).sub(s.c).normalize();
+      if (backTmp.dot(s.n) > 0.15) return false;
+    }
+    return true;
+  }
+  /** Needs the glass to be seen right now: a deep structure, a hidden patch, or a back patch seen from the front. */
+  function brainIsHidden(id) { return deepIds.has(id) || brainBackFacing(id); }
   for (const h of brain.hemispheres) {
     const rid = h.geometry.attributes.regionId;
     const n = h.geometry.attributes.position.count;
@@ -8582,6 +8648,10 @@ async function createScene(canvas, opts = {}) {
       const h = hlState.get(id); if (h && h.target > 0.05) return true;
       const l = lesState.get(id); if (l && l.target > 0.5) return true;
     }
+    for (const id of backPatches.keys()) {
+      const h = hlState.get(id), l = lesState.get(id);
+      if (((h && h.target > 0.05) || (l && l.target > 0.5)) && brainBackFacing(id)) return true;
+    }
     for (const p of pulses) if (p.deep) return true;
     return false;
   }
@@ -8609,7 +8679,7 @@ async function createScene(canvas, opts = {}) {
     brainPatchXrayMat.uniforms.uAlpha.value = g * fade;
     // only while a hidden patch is actually lit: otherwise it is a third full-cortex draw for nothing
     let hiddenLit = false;
-    for (const [id, h] of hlState) if (h.cur > 0.02 && deepIds.has(id) && !brain.structures.has(id)) { hiddenLit = true; break; }
+    for (const [id, h] of hlState) if (h.cur > 0.02 && !brain.structures.has(id) && brainIsHidden(id)) { hiddenLit = true; break; }
     for (const x of patchXrays) x.visible = hiddenLit && g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
@@ -8780,6 +8850,11 @@ async function createScene(canvas, opts = {}) {
 
   /* --------------------------------------------------------------- resize */
   let lastAspectWide = null;
+  /** Which home framing applies: the window shape, plus whether a tablet's side panel takes the left strip. */
+  function brainFrameKey(w) {
+    return (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
+      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W && brainPanelClearPx(w) > 0 ? '+panel' : '');
+  }
   function brainResize() {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
@@ -8789,8 +8864,7 @@ async function createScene(canvas, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
-    const wide = (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
-      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W ? '+panel' : '');
+    const wide = brainFrameKey(w);
     if (atHome && !fly && wide !== lastAspectWide) {
       const home = brainHomePose(camera.aspect);
       camera.position.copy(home.pos); controls.target.copy(home.target);
@@ -8842,6 +8916,47 @@ async function createScene(canvas, opts = {}) {
     return c ? c.clone() : new THREE.Vector3();
   }
 
+  /**
+   * A few world-space points on a region's outer edge (its extremes along x, y and z, plus the
+   * centre), for modes that frame the camera on whole regions, not just their centres. Same side
+   * rule as brainCentroid with no side: the LEFT one of a pair. Cached; the brain never moves.
+   */
+  const regionPointCache = new Map();
+  function brainRegionPoints(id) {
+    if (regionPointCache.has(id)) return regionPointCache.get(id).map((p) => p.clone());
+    const c = brainCentroid(id);
+    const lo = [null, null, null], hi = [null, null, null];
+    const v = new THREE.Vector3();
+    const take = (p) => {
+      for (let k = 0; k < 3; k++) {
+        if (!lo[k] || p.getComponent(k) < lo[k].getComponent(k)) lo[k] = p.clone();
+        if (!hi[k] || p.getComponent(k) > hi[k].getComponent(k)) hi[k] = p.clone();
+      }
+    };
+    if (CORTICAL_IDS.indexOf(id) >= 0) {
+      const h = brain.hemispheres.find((x) => x.side === 'left') || brain.hemispheres[0];
+      const list = h && h.patchVerts.get(id);
+      const pos = h && h.geometry.getAttribute('position');
+      if (list && pos) {
+        const step = Math.max(1, Math.floor(list.length / 400));
+        for (let k = 0; k < list.length; k += step) { v.fromBufferAttribute(pos, list[k]); h.mesh.localToWorld(v); take(v); }
+      }
+    } else if (brain.structures.has(id)) {
+      const box = new THREE.Box3();
+      for (const m of brain.structures.get(id).meshes) {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        const mid = box.getCenter(v);
+        if (mid.x < -0.02 && sideCentroids.has(id)) continue;   // the right copy of a pair
+        take(box.min); take(box.max);
+        take(new THREE.Vector3(box.min.x, box.max.y, box.min.z)); take(new THREE.Vector3(box.max.x, box.min.y, box.max.z));
+      }
+    }
+    const out = [c].concat(lo.filter(Boolean), hi.filter(Boolean));
+    regionPointCache.set(id, out);
+    return out.map((p) => p.clone());
+  }
+
   /* ------------------------------------------------------------------- API */
   const api = {
     THREE, renderer, camera, scene, controls,
@@ -8860,6 +8975,24 @@ async function createScene(canvas, opts = {}) {
     centroid(id, side) {
       return brainCentroid(id, side);
     },
+
+    /** World points on the region's outer edge (see brainRegionPoints): fit these, not the centroid, to keep a whole region on screen. */
+    regionPoints(id) {
+      return brainRegionPoints(id);
+    },
+
+    /** Re-fit the home framing after the side panel folds or opens (only while the camera is home). */
+    refit() {
+      const key = brainFrameKey(Math.max(1, canvas.clientWidth || window.innerWidth));
+      if (atHome && key !== lastAspectWide) {
+        const home = brainHomePose(camera.aspect);
+        brainStartFly(home.pos, home.target, 0.6);
+      }
+      lastAspectWide = key;
+    },
+
+    /** World-space bounding box of the whole brain (a copy). */
+    brainBox() { return brainBounds.clone(); },
 
     highlight(id, weight = 1, colorHex = 0xa98ef2) {
       if (!centroids.has(id)) return;
@@ -8932,7 +9065,9 @@ async function createScene(canvas, opts = {}) {
       brainStartFly(pos.clone(), target.clone(), duration, options.ease);
     },
 
-    resetView() {
+    /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
+    resetView(options = {}) {
+      if (options.ifMoved && atHome && !fly) return;
       brainNoteInteraction();
       const home = brainHomePose(camera.aspect);
       brainStartFly(home.pos, home.target, 0.85);
@@ -9023,7 +9158,7 @@ async function createScene(canvas, opts = {}) {
       const dot = new THREE.Mesh(pulseGeo, mat);
       dot.renderOrder = 6;
       overlays.add(dot);
-      const deep = deepIds.has(fromId) || deepIds.has(toId);
+      const deep = brainIsHidden(fromId) || brainIsHidden(toId);
       return new Promise((resolve) => { pulses.push({ curve, dot, mat, t: 0, duration, resolve, deep }); });
     },
 
@@ -9890,7 +10025,7 @@ function initUI(app, switchMode) {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
   } catch (err) { /* old browser */ }
   registerDrawerTab('about', 'About', `
-    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing is measured or sent anywhere, unless you add your own AI key (OpenRouter) in Settings.</p>
+    <p><strong>CogniGraph</strong> is a learning tool that runs entirely in your browser. Nothing leaves your device, unless you add your own AI key (OpenRouter) in Settings. The optional reaction test in Pathways is saved only in this browser.</p>
     <p><strong>Pathways</strong> walks through everyday moments step by step. <strong>Atlas</strong> lets you explore regions and switch them off. <strong>Neurons</strong> is a small network of model cells. <strong>Scenario</strong> turns your own sentence into a sequence. <strong>Plasticity</strong> shows how practice makes connections stronger or weaker. <strong>Quiz</strong> checks what stuck.</p>
     <p class="muted">Every region is a simplified hub and every time is an average. The other tabs say what is real physiology and what is a metaphor.</p>
     <p><button class="text-btn" type="button" data-welcome-open>Show the start screen again</button></p>`);
@@ -9964,6 +10099,8 @@ function setSidePanel(content) {
 function setPanelCollapsed(on) {
   $('side-panel').classList.toggle('collapsed', on);
   $('app').classList.toggle('panel-collapsed', on);
+  // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
+  if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();
 }
 
 /** After a choice made in the side panel: on phones close the overlay so the result is visible. */
@@ -10399,7 +10536,7 @@ const ATLAS_APPROX_NOTES = {
   v4: 'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).',
   mt_v5: 'MT/V5 has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
   ffa: 'The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
-  locus_coeruleus: 'The locus coeruleus is a few millimetres long and neither atlas labels it, so it is an enlarged marker placed by hand in the brainstem.',
+  locus_coeruleus: 'The locus coeruleus is a thin strip, about as long as a fingernail but only a couple of millimetres wide, and neither atlas labels it, so it is a thickened marker placed by hand in the brainstem.',
 };
 function atlasDrawingNote(r, app) {
   if (atlasIsRealShape(app)) {
@@ -10417,12 +10554,12 @@ function atlasIntroCard(app) {
     html: [
       '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
       '<button class="text-btn only-narrow" type="button" data-open-panel>Pick from the list</button>',
-      '<div class="note">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
+      '<div class="note only-wide">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
       '<details class="more"><summary>More about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
       atlasIsRealShape(app)
-        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is an enlarged marker placed by hand, because it is too small to see. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
-        : '<p class="muted">This is the simple fallback brain, drawn by code: positions are proportionally plausible, not MNI coordinates. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
+        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
+        : '<p class="muted">This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
       '</details>',
     ].join(''),
   });
@@ -10605,10 +10742,10 @@ function atlasRegisterRenderingTab(anatomy) {
     '<ul>',
     '<li><strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.</li>',
     '<li><strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.</li>',
-    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is an enlarged marker placed by hand.</li>',
+    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.</li>',
     '<li><strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.</li>',
     '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
+    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
     '<li><strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.</li>',
     '</ul>',
     '<p class="muted">If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.</p>',
@@ -10619,7 +10756,7 @@ function atlasRegisterRenderingTab(anatomy) {
     '<li><strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.</li>',
     '<li><strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.</li>',
     '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
+    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
     '<li><strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.</li>',
     '</ul>',
   ].join(''));
@@ -10726,16 +10863,14 @@ function lrRenderPanel() {
     <div class="panel-title">Quiz</div>
     <div class="panel-sub">A quick check on what stuck.</div>
 
-    <div class="lr-queue" id="lr-queue">
-      <span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>
-    </div>
+    <div class="lr-queue" id="lr-queue">${lrQueueHtml(due)}</div>
     <div class="lr-actions">
       <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? 'Skip to next' : 'Start'}</button>
     </div>
 
     <details class="more">
       <summary>How this works</summary>
+      <p class="muted">${due} ${due === 1 ? 'question is' : 'questions are'} due.</p>
       <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
       <p class="muted">Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.</p>
       <label class="toggle-row lr-toggle">
@@ -10767,6 +10902,13 @@ function lrRenderPanel() {
   return body;
 }
 
+/** One question at a time: a big "139 questions ready" only made the quiz look like homework. */
+function lrQueueHtml(due) {
+  return due > 0
+    ? '<span class="lr-queue-label">Questions are ready, one at a time.</span>'
+    : '<span class="lr-queue-label">Nothing due right now.</span>';
+}
+
 function lrRefreshPanelNumbers() {
   const counts = ltCounts(lrn.state, lrPool());
   const prog = lrEl('lr-progress');
@@ -10774,8 +10916,7 @@ function lrRefreshPanelNumbers() {
   const q = lrEl('lr-queue');
   if (q) {
     const due = lrDueIds().length;
-    q.innerHTML = `<span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>`;
+    q.innerHTML = lrQueueHtml(due);
   }
 }
 
@@ -10801,6 +10942,11 @@ function lrIntro() {
   });
 }
 
+/** Keyboard hints only where there is likely a keyboard (a fine pointer that can hover). */
+function lrHasKeyboard() {
+  try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (err) { return false; }
+}
+
 /** Options are a list of buttons; the number in front of each is also its keyboard shortcut. */
 function lrOptionsHtml(q) {
   return q.options.map((opt, i) => {
@@ -10808,7 +10954,7 @@ function lrOptionsHtml(q) {
       ? (i === q.answer ? ' lr-right' : (i === lrn.answered.picked ? ' lr-wrong' : ' lr-dim'))
       : '';
     return `<button class="lr-opt${state}" type="button" data-i="${i}"${lrn.answered ? ' disabled' : ''}>
-      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}</span>
+      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}${q.subs && q.subs[i] ? `<span class="lr-opt-sub">${lrEsc(q.subs[i])}</span>` : ''}</span>
     </button>`;
   }).join('');
 }
@@ -10816,13 +10962,15 @@ function lrOptionsHtml(q) {
 function lrSourceHtml(q) {
   const src = q.source || {};
   const lines = (src.lines || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
+  const more = (src.more || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
   return `
     <div class="lr-source">
       <div class="lr-source-head">
-        <span class="lr-source-title">${lrEsc(src.title || '')}</span>
+        <span class="lr-source-title">${lrEsc(src.title || '')}${src.sub ? `<span class="lr-source-sub">${lrEsc(src.sub)}</span>` : ''}</span>
         <span class="badge mid">${lrEsc(src.badge || 'from this app’s data')}</span>
       </div>
       ${lines}
+      ${more ? `<details class="more"><summary>More</summary>${more}</details>` : ''}
     </div>`;
 }
 
@@ -10845,11 +10993,12 @@ function lrPaintCard() {
     html: `
       <div class="lr-card" data-nolink>
         <p class="lr-prompt">${lrEsc(q.prompt)}</p>
+        ${q.promptSub ? `<p class="muted lr-prompt-sub">${lrEsc(q.promptSub)}</p>` : ''}
         <div class="lr-options" id="lr-options">${lrOptionsHtml(q)}</div>
         ${verdict}
         ${a ? lrSourceHtml(q) : ''}
         ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">Next</button>
-               <span class="muted lr-hint">or press ↵</span></div>` : `<p class="muted lr-hint">Press 1–4, or click.</p>`}
+               ${lrHasKeyboard() ? '<span class="muted lr-hint">or press ↵</span>' : ''}</div>` : (lrHasKeyboard() ? `<p class="muted lr-hint">Press 1–4, or click.</p>` : '')}
       </div>`,
   });
 
@@ -12061,6 +12210,7 @@ function nsAnchorOverlay(app) {
   if (!mesh || !scene || !scene.camera || !scene.THREE) return;
   const cam = scene.camera;
   if (!ns.discNdc) ns.discNdc = nsDiscAnchor();
+  cam.updateMatrixWorld();                        // the camera moved this frame and has not been rendered yet
   const v = new scene.THREE.Vector3(ns.discNdc.x, ns.discNdc.y, 0.5);
   v.unproject(cam);
   v.sub(cam.position).normalize().multiplyScalar(NS_DISC_DIST).add(cam.position);
@@ -12497,6 +12647,9 @@ const NeuronsMode = {
     ns.statusEl = null;
   },
 
+  /** Pin the disc to its screen spot AFTER the camera moved this frame (main.js calls this after scene.update). */
+  lateUpdate(dt, app) { nsAnchorOverlay(app); },
+
   update(dt, app) {
     nsPublishModulators(app);
     const net = ns.net;
@@ -12539,7 +12692,6 @@ const NeuronsMode = {
     }
 
     nsUpdateOverlay(dt);
-    nsAnchorOverlay(app);
     nsHypTick();
     if (document.hidden || (nsEl('neuron-plots') && nsEl('neuron-plots').hidden)) return;
     nsDrawStrips();
@@ -12574,7 +12726,11 @@ const NeuronsMode = {
 // holds each step long enough to read it (plpHoldSeconds). Plain words first; the science under "More".
 
 const PW_ACCENT = 0x5ee1d6;
-const PW_PULSE_S = 1.4;        // one signal travelling into the new step: slow enough to follow with the eye
+const PW_PULSE_S = 1.4;
+// Areas on the underside of the brain (fusiform and lingual gyri): from the side view they are a thin
+// sliver behind the temporal lobe, so a step that lights only these turns the view to look from below.
+const PW_UNDERSIDE = ['ffa', 'v4'];
+const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
 
@@ -12589,6 +12745,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
+  under: null,        // the underside region the view is tilted to, or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
   playing: false,
@@ -13092,6 +13249,7 @@ function pwSelect(id) {
   pw.pathway = p;
   pw.index = 0;
   pw.elapsed = 0;
+  pw.under = null;
   pw.playing = false;          // reader-paced: step 1 opens and waits for Next
   if (!pw.external) showTimeline(true);
   pwRenderPanel();
@@ -13124,7 +13282,7 @@ function pwHighlight() {
   const color = pwColor();
   scene.clearHighlights();
   for (let k = 0; k <= pw.index; k++) {
-    const w = k === pw.index ? 1 : 0.25;      // earlier steps stay dimly lit, they have not switched off
+    const w = k === pw.index ? 1 : PW_PAST_W;  // earlier steps stay faintly lit, they have not switched off
     for (const id of pw.pathway.steps[k].region_ids) scene.highlight(id, w, color);
   }
 }
@@ -13276,7 +13434,9 @@ function pwGoTo(i, opts = {}) {
 
   pwHighlight();
   if (opts.pulse !== false && moved) pwPulseInto(next);
-  // No camera flight per step: the view stays put and the lit region does the pointing.
+  // No camera flight per step: the view stays put and the lit region does the pointing, except for a
+  // step on the underside, which cannot be seen from the side: the view tilts to it, and back after.
+  pwFrameStep(p.steps[next]);
   if (pw.external) { if (typeof pw.external.onStep === 'function') pw.external.onStep(next, p.steps[next], p); }
   else pwExplainStep();
   pwMarkPanelStep();
@@ -13284,6 +13444,21 @@ function pwGoTo(i, opts = {}) {
   pwSyncTrackAria();
   const scaled = !pwIsSchematic(p) && pwEffMs(p, next) !== p.steps[next].approx_ms;
   pwReadout(pwIsSchematic(p) ? 'schematic' : pwMsText(p, p.steps[next], next) + (scaled ? ' · scaled' : ''));
+}
+
+function pwFrameStep(step) {
+  const sc = pw.app && pw.app.scene;
+  if (!sc || !step || !step.region_ids || !step.region_ids.length) return;
+  try {
+    const under = step.region_ids.filter((id) => PW_UNDERSIDE.indexOf(id) >= 0);
+    if (under.length === step.region_ids.length) {
+      if (pw.under !== under[0] && sc.flyTo) sc.flyTo(under[0], { distance: 4.4, duration: 1.1, ease: 'inOutCubic' });
+      pw.under = under[0];
+    } else if (pw.under) {
+      pw.under = null;
+      if (sc.resetView) sc.resetView();
+    }
+  } catch (err) { /* framing is a nicety; a missing region must never break a step */ }
 }
 
 function pwStepBy(delta) {
@@ -13459,6 +13634,7 @@ const PathwaysMode = {
 
   exit(app) {
     pw.playing = false;
+    pw.under = null;
     pw.external = null;
     if (pw.transient) { pw.transient = false; pw.pathway = null; pw.index = 0; }
     pw.stashed = null;
@@ -14211,9 +14387,9 @@ function plvSetTags(list) {
       // hidden until plvUpdateTags has placed it: unplaced, it would flash in the top-left corner
       el.style.visibility = 'hidden';
       box.appendChild(el);
-      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, x: 0, y: 0, vis: true };
+      t = { key: d.key, el, pos: new plv.T.Vector3(), w: 0, h: 0, x: 0, y: 0, vis: true };
     }
-    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; }
+    if (t.el.textContent !== d.text) { t.el.textContent = d.text; t.w = 0; t.h = 0; }
     t.el.className = 'plas-tag ' + (d.cls || '');
     t.region = d.region || null;
     t.link = typeof d.link === 'number' ? d.link : -1;
@@ -14249,17 +14425,35 @@ function plvUpdateTags() {
     t.y = (-d.y * 0.5 + 0.5) * H;
     shown.push(t);
   }
-  // keep tags from sitting on top of each other: push later ones down a row
-  shown.sort((a, b) => a.y - b.y);
-  for (let i = 0; i < shown.length; i++) {
-    for (let j = 0; j < i; j++) {
-      const a = shown[i], b = shown[j];
-      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 24) a.y = b.y + 24;
+  // keep tags out of the top bar and the credit line under it
+  let topY = 0;
+  if (typeof document !== 'undefined') {
+    for (const el of [document.getElementById('topbar'), plv.scene.creditElement]) {
+      const b = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (b && b.height > 0 && b.height < H * 0.3) topY = Math.max(topY, b.bottom);
     }
+  }
+  for (const t of shown) {
+    if (!t.h) t.h = t.el.offsetHeight || 24;
+    t.y = Math.max(t.y, topY + t.h / 2 + 4);
+  }
+  // keep tags from sitting on top of each other: push later ones down a row (until nothing overlaps)
+  shown.sort((a, b) => a.y - b.y);
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let i = 0; i < shown.length; i++) {
+      for (let j = 0; j < i; j++) {
+        const a = shown[i], b = shown[j];
+        const row = (a.h + b.h) / 2 + 4;
+        if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < row) { a.y = b.y + row; moved = true; }
+      }
+    }
+    if (!moved) break;
+    shown.sort((a, b) => a.y - b.y);
   }
   for (const t of plv.tags) {
     t.el.style.visibility = t.vis ? '' : 'hidden';
-    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - 12) + 'px)';
+    if (t.vis) t.el.style.transform = 'translate(' + Math.round(t.x - t.w / 2) + 'px,' + Math.round(t.y - (t.h || 24) / 2) + 'px)';
   }
 }
 
@@ -15258,7 +15452,7 @@ function plasEndHtml() {
   const hasDa = scen.stages.some((s) => s.changes.some((c) => c.mech === 'dopamine_gated'));
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
-    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. The small line: with it. The bar: without it. “Same” means the signal did not matter there.</p>`;
+    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
@@ -15269,7 +15463,9 @@ function plasEndHtml() {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
       const blocked = plas.sim.blocked.indexOf(k) >= 0;
-      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' }, { pill: blocked ? 'switched off' : '' });
+      // "overall": a link can weaken on one page and still end the story stronger than it started
+      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' },
+        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'] });
     }).join('');
   }
   const ev = m.source === 'llm'
@@ -15296,7 +15492,7 @@ function plasEndHtml() {
       ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
     : `<p class="plas-kicker">What to remember</p>
       <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended.</p>`}
+      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended, over the whole story.</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
       <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
@@ -15625,11 +15821,18 @@ function plasHighlightStory() {
 function plasFreeBand() {
   const H = (typeof window !== 'undefined' && window.innerHeight) || 900;
   const r = (el) => (el && el.getBoundingClientRect ? el.getBoundingClientRect() : null);
+  const W = (typeof window !== 'undefined' && window.innerWidth) || 1440;
   const tb = r(plasEl('topbar'));
   const cr = r(plas.card);
-  const top = tb && tb.height > 0 ? tb.bottom : 56;
+  let top = tb && tb.height > 0 ? tb.bottom : 56;
+  // the data credit and the "← Stories" button sit just under the top bar: keep labels clear of them too
+  const sc = plas.app && plas.app.scene;
+  for (const el of [sc && sc.creditElement, plas.home]) {
+    const b = r(el);
+    if (b && b.height > 0 && b.height < H * 0.3) top = Math.max(top, b.bottom);
+  }
   const bottom = cr && cr.height > 0 ? cr.top : H * 0.62;
-  return { top, bottom, h: H };
+  return { top, bottom, h: H, w: W };
 }
 
 /**
@@ -15672,10 +15875,22 @@ function plasFrame(initial) {
   let dist = Math.min(4.4, Math.max(3.1, 2.2 + 1.6 * spread)) * (narrow ? 1.5 : 1);
   const target = mid.clone();
   // the "▲ stronger" tags sit on the middle of each arc, which can bulge above the regions
-  const fit = pts.slice();
+  // whole regions, not just their centres (a long strip like the movement area reaches far above its centre)
+  const fit = [];
+  for (let i = 0; i < ids.length; i++) {
+    const more = sc.regionPoints ? sc.regionPoints(ids[i]) : null;
+    if (more && more.length) for (const p of more) fit.push(p); else fit.push(pts[i]);
+  }
   if (plas.scen) for (const l of plas.scen.links) {
     const L = plv.links && plv.links[plas.linkK.get(l.id)];
     if (L && L.curve && L.curve.getPointAt) fit.push(L.curve.getPointAt(0.5, new T.Vector3()));
+  }
+  // across the screen, the whole brain should fit too (on a phone it used to run off both edges);
+  // its six box-face centres stand in for the poles and the two sides
+  const across = [];
+  if (sc.brainBox) {
+    const bb = sc.brainBox(), c = bb.getCenter(new T.Vector3()), hs = bb.getSize(new T.Vector3()).multiplyScalar(0.5);
+    for (const k of ['x', 'y', 'z']) for (const sg of [-1, 1]) { const q = c.clone(); q[k] += sg * hs[k] * 0.92; across.push(q); }
   }
   const probe = cam.clone();
   const v = new T.Vector3();
@@ -15684,19 +15899,33 @@ function plasFrame(initial) {
     probe.up.copy(cam.up);
     probe.lookAt(target);
     probe.updateMatrixWorld(true);
-    let top = Infinity, bot = -Infinity;
+    let top = Infinity, bot = -Infinity, left = Infinity, right = -Infinity;
     for (const p of fit) {
-      const y = (1 - v.copy(p).project(probe).y) / 2 * band.h;
+      v.copy(p).project(probe);
+      const y = (1 - v.y) / 2 * band.h, x = (v.x + 1) / 2 * band.w;
       top = Math.min(top, y); bot = Math.max(bot, y);
+      left = Math.min(left, x); right = Math.max(right, x);
+    }
+    for (const p of across) {
+      v.copy(p).project(probe);
+      const x = (v.x + 1) / 2 * band.w;
+      left = Math.min(left, x); right = Math.max(right, x);
+      // on a wide screen keep the crown of the brain out from under the top bar as well
+      if (!narrow) top = Math.min(top, (1 - v.y) / 2 * band.h);
     }
     const span = bot - top, room = hi - lo;
+    const spanX = right - left, roomX = Math.max(120, band.w - 2 * pad - (narrow ? 0 : 160));
     const err = (top + bot) / 2 - (lo + hi) / 2;     // px the regions sit below the middle of the strip
-    const tooBig = span > room && dist < 8;
-    if (!tooBig && Math.abs(err) < 2) break;
+    const errX = (left + right) / 2 - band.w / 2;    // px right of the middle of the screen
+    const over = Math.max(span / room, spanX / roomX);
+    const tooBig = over > 1 && dist < 8;
+    if (!tooBig && Math.abs(err) < 2 && Math.abs(errX) < 4) break;
     const tanH = Math.tan(((probe.fov) || 40) * Math.PI / 360);
     const upW = new T.Vector3().setFromMatrixColumn(probe.matrixWorld, 1).normalize();
+    const rightW = new T.Vector3().setFromMatrixColumn(probe.matrixWorld, 0).normalize();
     target.addScaledVector(upW, -(err / band.h) * 2 * dist * tanH);   // aim lower to lift them
-    if (tooBig) dist = Math.min(8, dist * Math.min(1.5, span / room));  // step back so they fit
+    target.addScaledVector(rightW, (errX / band.h) * 2 * dist * tanH); // and centre them across
+    if (tooBig) dist = Math.min(8, dist * Math.min(1.5, over));        // step back so they fit
   }
   plas.frameBottom = band.bottom;
   sc.flyToPose(target.clone().addScaledVector(dir, dist), target, { duration: plas.reduced ? 0.05 : PLP_PACE.frame, ease: 'inOutCubic' });
@@ -16454,7 +16683,8 @@ function scPlainName(id) { return (typeof PLX_PLAIN_NAMES !== 'undefined' && PLX
 function scStepsHtml(result) {
   return `<ol class="sc-steps" id="sc-steps">` + result.steps.map((s, i) => {
     const names = s.region_ids.map(scPlainName).join(' + ');
-    const ms = (typeof s.approx_ms === 'number') ? '~' + s.approx_ms + ' ms' : 'order only';
+    // seconds, the unit Pathways uses on its cards; the exact milliseconds stay in Pathways' "More"
+    const ms = (typeof s.approx_ms === 'number') ? '~' + parseFloat((s.approx_ms / 1000).toFixed(s.approx_ms < 1000 ? 2 : 1)) + ' s' : 'order only';
     const what = s.plain || scFirstSentence(s.what_happens);
     const full = [s.region_ids.map(scShortName).join(' + '), s.what_happens, s.why_it_matters].filter(Boolean).join('\n\n');
     return `<li data-i="${i}"${i === 0 ? ' class="active"' : ''}${s.broken ? ' data-broken="1"' : ''} title="${scEsc(full)}" role="button" tabindex="0">
@@ -16527,7 +16757,7 @@ function scShowResult(result, note) {
     : '';
   // Without AI the rules reuse one of the eight built-in pathways. Say so in the title, so the result
   // never passes for something written for this sentence.
-  const title = (!llm && result.pathway_id && result.title) ? 'Closest built-in sequence: ' + result.title
+  const title = (!llm && result.pathway_id && result.title) ? 'The closest moment we know: ' + result.title
     : (result.title || 'Your scenario');
 
   explain({
@@ -16955,6 +17185,8 @@ async function boot() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; app.time += dt;
     if (app.mode && app.mode.update) app.mode.update(dt, app);
     app.scene.update(dt);
+    // after the camera has moved this frame: for overlays pinned to the screen (the Neurons disc)
+    if (app.mode && app.mode.lateUpdate) app.mode.lateUpdate(dt, app);
     app.scene.render();
     requestAnimationFrame(frame);
   }
@@ -16967,6 +17199,9 @@ function switchMode(id) {
   app.scene.clearHighlights();
   app.mode = app.modes[id];
   if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would
+  // otherwise crop the brain in the next mode. Modes that frame their own view fly from here in enter().
+  app.scene.resetView({ ifMoved: true });
   if (app.scene.setRegionTint) app.scene.setRegionTint(id === 'atlas' ? 'atlas' : 'quiet'); // Atlas shows its regions in colour
   setModeChrome(id, app.mode);
   app.mode.enter(app);

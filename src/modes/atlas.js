@@ -265,7 +265,7 @@ const ATLAS_APPROX_NOTES = {
   v4: 'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).',
   mt_v5: 'MT/V5 has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
   ffa: 'The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
-  locus_coeruleus: 'The locus coeruleus is a few millimetres long and neither atlas labels it, so it is an enlarged marker placed by hand in the brainstem.',
+  locus_coeruleus: 'The locus coeruleus is a thin strip, about as long as a fingernail but only a couple of millimetres wide, and neither atlas labels it, so it is a thickened marker placed by hand in the brainstem.',
 };
 function atlasDrawingNote(r, app) {
   if (atlasIsRealShape(app)) {
@@ -283,12 +283,12 @@ function atlasIntroCard(app) {
     html: [
       '<p class="pw-lede">Click any part of the brain, or pick one from the list, to see what it does in plain words.</p>',
       '<button class="text-btn only-narrow" type="button" data-open-panel>Pick from the list</button>',
-      '<div class="note">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
+      '<div class="note only-wide">Turn on <strong>Switch off regions</strong> (or press <code>L</code>) to knock parts out one at a time and read what tends to break.</div>',
       '<details class="more"><summary>More about this model</summary>',
       '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
       atlasIsRealShape(app)
-        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is an enlarged marker placed by hand, because it is too small to see. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
-        : '<p class="muted">This is the simple fallback brain, drawn by code: positions are proportionally plausible, not MNI coordinates. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
+        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
+        : '<p class="muted">This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
       '</details>',
     ].join(''),
   });
@@ -471,10 +471,10 @@ export function atlasRegisterRenderingTab(anatomy) {
     '<ul>',
     '<li><strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.</li>',
     '<li><strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.</li>',
-    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is an enlarged marker placed by hand.</li>',
+    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.</li>',
     '<li><strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.</li>',
     '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
+    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
     '<li><strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.</li>',
     '</ul>',
     '<p class="muted">If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.</p>',
@@ -485,7 +485,7 @@ export function atlasRegisterRenderingTab(anatomy) {
     '<li><strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.</li>',
     '<li><strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.</li>',
     '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is one pinkish grey throughout; these twenty-eight colours exist only so you can tell the parts apart.</li>',
+    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
     '<li><strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.</li>',
     '</ul>',
   ].join(''));

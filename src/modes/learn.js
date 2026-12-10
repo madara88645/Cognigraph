@@ -105,16 +105,14 @@ function lrRenderPanel() {
     <div class="panel-title">Quiz</div>
     <div class="panel-sub">A quick check on what stuck.</div>
 
-    <div class="lr-queue" id="lr-queue">
-      <span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>
-    </div>
+    <div class="lr-queue" id="lr-queue">${lrQueueHtml(due)}</div>
     <div class="lr-actions">
       <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? 'Skip to next' : 'Start'}</button>
     </div>
 
     <details class="more">
       <summary>How this works</summary>
+      <p class="muted">${due} ${due === 1 ? 'question is' : 'questions are'} due.</p>
       <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
       <p class="muted">Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.</p>
       <label class="toggle-row lr-toggle">
@@ -146,6 +144,13 @@ function lrRenderPanel() {
   return body;
 }
 
+/** One question at a time: a big "139 questions ready" only made the quiz look like homework. */
+function lrQueueHtml(due) {
+  return due > 0
+    ? '<span class="lr-queue-label">Questions are ready, one at a time.</span>'
+    : '<span class="lr-queue-label">Nothing due right now.</span>';
+}
+
 function lrRefreshPanelNumbers() {
   const counts = ltCounts(lrn.state, lrPool());
   const prog = lrEl('lr-progress');
@@ -153,8 +158,7 @@ function lrRefreshPanelNumbers() {
   const q = lrEl('lr-queue');
   if (q) {
     const due = lrDueIds().length;
-    q.innerHTML = `<span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>`;
+    q.innerHTML = lrQueueHtml(due);
   }
 }
 
@@ -180,6 +184,11 @@ function lrIntro() {
   });
 }
 
+/** Keyboard hints only where there is likely a keyboard (a fine pointer that can hover). */
+function lrHasKeyboard() {
+  try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (err) { return false; }
+}
+
 /** Options are a list of buttons; the number in front of each is also its keyboard shortcut. */
 function lrOptionsHtml(q) {
   return q.options.map((opt, i) => {
@@ -187,7 +196,7 @@ function lrOptionsHtml(q) {
       ? (i === q.answer ? ' lr-right' : (i === lrn.answered.picked ? ' lr-wrong' : ' lr-dim'))
       : '';
     return `<button class="lr-opt${state}" type="button" data-i="${i}"${lrn.answered ? ' disabled' : ''}>
-      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}</span>
+      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}${q.subs && q.subs[i] ? `<span class="lr-opt-sub">${lrEsc(q.subs[i])}</span>` : ''}</span>
     </button>`;
   }).join('');
 }
@@ -195,13 +204,15 @@ function lrOptionsHtml(q) {
 function lrSourceHtml(q) {
   const src = q.source || {};
   const lines = (src.lines || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
+  const more = (src.more || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
   return `
     <div class="lr-source">
       <div class="lr-source-head">
-        <span class="lr-source-title">${lrEsc(src.title || '')}</span>
+        <span class="lr-source-title">${lrEsc(src.title || '')}${src.sub ? `<span class="lr-source-sub">${lrEsc(src.sub)}</span>` : ''}</span>
         <span class="badge mid">${lrEsc(src.badge || 'from this app’s data')}</span>
       </div>
       ${lines}
+      ${more ? `<details class="more"><summary>More</summary>${more}</details>` : ''}
     </div>`;
 }
 
@@ -224,11 +235,12 @@ function lrPaintCard() {
     html: `
       <div class="lr-card" data-nolink>
         <p class="lr-prompt">${lrEsc(q.prompt)}</p>
+        ${q.promptSub ? `<p class="muted lr-prompt-sub">${lrEsc(q.promptSub)}</p>` : ''}
         <div class="lr-options" id="lr-options">${lrOptionsHtml(q)}</div>
         ${verdict}
         ${a ? lrSourceHtml(q) : ''}
         ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">Next</button>
-               <span class="muted lr-hint">or press ↵</span></div>` : `<p class="muted lr-hint">Press 1–4, or click.</p>`}
+               ${lrHasKeyboard() ? '<span class="muted lr-hint">or press ↵</span>' : ''}</div>` : (lrHasKeyboard() ? `<p class="muted lr-hint">Press 1–4, or click.</p>` : '')}
       </div>`,
   });
 

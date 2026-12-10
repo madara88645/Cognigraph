@@ -1,9 +1,10 @@
 // Quiz generation (Worker Q): every question is built from the data files, never written by hand.
 //
 // Four question types, all four-choice:
-//   region_role  "Which region does this?"          one_liner       -> 4 region names
-//   next_step    "What comes next?"                 a pathway step  -> 4 region names
-//   lesion       "What breaks if X is damaged?"     lesion_effects  -> 4 first sentences
+//   region_role  "Which region does this?"          plain           -> 4 plain region names (science name in `subs`)
+//   next_step    "What comes next?"                 a pathway step  -> 4 plain region names
+//   lesion       "What breaks if X is damaged?"     lesion_plain    -> 4 first sentences
+// The science wording (one_liner, lesion_effects, connections) moves to `source.more`.
 //   term         "Which term is this?"              a definition    -> 4 glossary terms
 //
 // Nothing here is random at runtime: `lqQuestion(itemId, seed)` is a pure function of its arguments,
@@ -16,6 +17,7 @@
 import { REGIONS } from '../data/regions.js';
 import { PATHWAYS } from '../data/pathways.js';
 import { GLOSSARY } from '../data/glossary.js';
+import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 
 export const LQ_OPTIONS = 4;
 export const LQ_SEEN_STORAGE = 'cg.glossary.seen';
@@ -76,6 +78,27 @@ export function lqShortName(name) {
   const paren = n.match(/\(([^()]{1,14})\)\s*$/);
   if (paren) return paren[1];
   return n.replace(/\s*\([^()]*\)\s*$/, '');
+}
+
+/**
+ * The everyday name the rest of the app uses ("Main vision area"), falling back to the science name.
+ * Options lead with it; the science name travels along in `subs`, shown small underneath.
+ */
+export function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id]) || (r ? r.name : ''); }
+/** Hide a plain name inside a prompt ("The planning area: keeps..." would give the answer away). */
+export function lqMaskName(text, name, by) {
+  const n = String(name || '').trim();
+  if (!n) return String(text || '');
+  const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const out = String(text || '').replace(new RegExp('\\b(?:the\\s+)?' + esc + '\\b', 'gi'), by);
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+/** Region options in plain words, with the science short name of each as its small line. */
+function lqRegionOptions(q) {
+  if (!q) return q;
+  const byPlain = new Map(REGIONS.map((r) => [lqPlainName(r), r]));
+  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(r.name) : ''; });
+  return q;
 }
 
 function lqRegion(id) { return REGIONS.find((r) => r.id === id) || null; }
@@ -166,44 +189,48 @@ function lqFinish(base, correct, distractors, rnd) {
 function lqRegionRoleQ(item, rnd) {
   const r = lqRegion(item.regionId);
   if (!r || !r.one_liner) return null;
-  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group).map((x) => x.name);
-  const rest = REGIONS.filter((x) => x.id !== r.id && x.group !== r.group).map((x) => x.name);
-  const d = lqPickDistractors(r.name, same, rest, rnd);
+  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group).map(lqPlainName);
+  const rest = REGIONS.filter((x) => x.id !== r.id && x.group !== r.group).map(lqPlainName);
+  const d = lqPickDistractors(lqPlainName(r), same, rest, rnd);
   if (!d) return null;
-  return lqFinish({
+  return lqRegionOptions(lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.region_role,
-    prompt: r.one_liner,
+    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), 'this part'),
     regionId: r.id,
     source: {
-      title: r.name,
+      title: lqPlainName(r),
+      sub: r.name,
       badge: 'from the region card',
-      lines: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
+      lines: [r.plain || r.one_liner],
+      more: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
     },
-  }, r.name, d, rnd);
+  }, lqPlainName(r), d, rnd));
 }
 
 function lqLesionQ(item, rnd) {
   const r = lqRegion(item.regionId);
   if (!r || !r.lesion_effects) return null;
-  const correct = lqFirstSentence(r.lesion_effects);
+  const said = (x) => lqFirstSentence(x.lesion_plain || x.lesion_effects);
+  const correct = said(r);
   const short = lqShortName(r.name).toLowerCase();
+  const plain = lqPlainName(r).toLowerCase();
   // A distractor that names the region in the question would give the answer away by elimination.
-  const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects)
-    .map((x) => lqFirstSentence(x.lesion_effects))
-    .filter((s) => s.toLowerCase().indexOf(short) < 0);
-  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects)
-    .map((x) => lqFirstSentence(x.lesion_effects))
-    .filter((s) => s.toLowerCase().indexOf(short) < 0);
+  const clean = (s) => s.toLowerCase().indexOf(short) < 0 && s.toLowerCase().indexOf(plain) < 0;
+  const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects).map(said).filter(clean);
+  const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects).map(said).filter(clean);
   const d = lqPickDistractors(correct, same, others, rnd);
   if (!d) return null;
   return lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.lesion,
-    prompt: 'What breaks if ' + r.name + ' is damaged?',
+    prompt: 'What breaks if the ' + lqPlainName(r).toLowerCase() + ' is damaged?',
+    promptSub: r.name,
     regionId: r.id,
     source: {
-      title: r.name,
+      title: lqPlainName(r),
+      sub: r.name,
       badge: 'from the region card',
-      lines: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
+      lines: [r.lesion_plain || r.lesion_effects],
+      more: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
     },
   }, correct, d, rnd);
 }
@@ -220,26 +247,29 @@ function lqNextStepQ(item, rnd) {
   const inPathway = p.steps
     .flatMap((s) => s.region_ids)
     .filter((id) => next.region_ids.indexOf(id) < 0)
-    .map((id) => (lqRegion(id) || {}).name)
-    .filter(Boolean);
-  const rest = REGIONS.filter((x) => next.region_ids.indexOf(x.id) < 0).map((x) => x.name);
-  const d = lqPickDistractors(target.name, inPathway, rest, rnd);
+    .map((id) => lqRegion(id))
+    .filter(Boolean)
+    .map(lqPlainName);
+  const rest = REGIONS.filter((x) => next.region_ids.indexOf(x.id) < 0).map(lqPlainName);
+  const d = lqPickDistractors(lqPlainName(target), inPathway, rest, rnd);
   if (!d) return null;
-  return lqFinish({
+  return lqRegionOptions(lqFinish({
     id: item.id, type: item.type, kicker: LQ_KICKERS.next_step,
-    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is ' + hereRegion.name + ': '
-      + lqFirstSentence(here.what_happens) + ' Which region does the next step use?',
+    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is the ' + lqPlainName(hereRegion).toLowerCase() + ': '
+      + (target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
+        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), 'the next part')) + ' Which part does the next step use?',
     regionId: target.id,
     source: {
       title: p.title + ' — step ' + (item.step + 2),
       badge: 'from the pathway',
-      lines: [
-        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · ~' + next.approx_ms + ' ms' : ''),
+      lines: [lqPlainName(target), next.plain || next.what_happens].filter(Boolean),
+      more: [
+        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · about ' + next.approx_ms + ' ms in' : ''),
         next.what_happens,
         next.why_it_matters,
       ].filter(Boolean),
     },
-  }, target.name, d, rnd);
+  }, lqPlainName(target), d, rnd));
 }
 
 function lqTermQ(item, rnd) {

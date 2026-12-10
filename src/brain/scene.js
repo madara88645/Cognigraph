@@ -33,7 +33,12 @@ const BRAIN_HOVER_HZ = 30;
 // panel is an overlay sheet; above that it is a column of --panel-w (290 px up to 1000 px wide,
 // 340 px above) starting 12 px from the left edge, plus a 12 px gap before the free canvas.
 const BRAIN_SHEET_MAX_W = 760;
-function brainPanelClearPx(cssW) { return (cssW > 1000 ? 340 : 290) + 24; }
+function brainPanelClearPx(cssW) {
+  // a folded panel (first-run card, Plasticity, the fold button) leaves the whole width free
+  const el = typeof document !== 'undefined' && document.getElementById ? document.getElementById('side-panel') : null;
+  if (el && el.classList && el.classList.contains('collapsed')) return 0;
+  return (cssW > 1000 ? 340 : 290) + 24;
+}
 
 // Deep structures are lit, not self-lit, until you touch them. Selection adds a modest
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
@@ -256,13 +261,13 @@ const BRAIN_CREDIT_ATLAS = {
   lines: [
     'Cortex, cerebellum, brainstem and most deep structures are meshed from the Allen Human Reference Atlas – 3D, 2020. © 2019 Allen Institute for Brain Science. Ding S-L et al. (2020), RRID:SCR_017764. Source: download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/',
     'VTA and raphe nuclei are meshed from MASSP 2.0 (Bazin, Forstmann, Alkemade, Miletić 2024). Source: doi.org/10.21942/uva.27291579.v2',
-    'Both used under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Modified: meshed, smoothed, decimated, relabelled, rescaled. MNI ICBM 2009b template space © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.',
-    'Approximate, not atlas labels: V4, MT/V5 and FFA are coordinate patches; the locus coeruleus is an enlarged, hand-placed marker.',
+    'Both used under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Modified: meshed, smoothed, decimated, mirrored, relabelled, rescaled. MNI ICBM 2009b template space © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.',
+    'Approximate: V4, MT/V5 and the face area are drawn at their usual spot by a simple rule, not traced from the atlas; the locus coeruleus is a thickened marker placed by hand.',
   ],
 };
 const BRAIN_CREDIT_PROCEDURAL = {
   summary: 'Schematic brain, drawn by code',
-  lines: ['This is the fallback brain: shapes and region positions are proportionally plausible, not scanned and not in MNI coordinates.'],
+  lines: ['This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain.'],
 };
 
 function brainMountCredit(host, anatomy) {
@@ -484,6 +489,7 @@ export async function createScene(canvas, opts = {}) {
   // is covered by the cerebellum from below and by the temporal lobe from the side, so it is
   // treated the same way.
   brain.group.updateMatrixWorld(true);
+  const backPatches = new Map();   // id -> [{ n: mean world normal, c: world centre }] per side, atlas only
   const cerebBox = brain.cerebellum ? new THREE.Box3().setFromObject(brain.cerebellum) : null;
   for (const h of brain.hemispheres) {
     const med = h.geometry.attributes.medial;
@@ -497,8 +503,18 @@ export async function createScene(canvas, opts = {}) {
       }
       if (med && sum / list.length > BRAIN_MEDIAL_PATCH) deepIds.add(id);
       // A patch that faces the back of the head (V1 on the atlas brain: the occipital pole and
-      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps.
-      if (nrm && back / list.length > BRAIN_POSTERIOR_PATCH) deepIds.add(id);
+      // the calcarine banks) cannot be seen from the front-lateral home view that Pathways keeps,
+      // but it is in plain view once the camera goes round the back (Atlas flies there). So it is
+      // only hidden while it faces away from the camera: see brainBackFacing(). The fallback brain
+      // shows its back patches on the lateral surface and never needed this.
+      if (anatomy === 'atlas' && nrm && back / list.length > BRAIN_POSTERIOR_PATCH) {
+        const n = new THREE.Vector3();
+        for (let k = 0; k < list.length; k++) { n.x += nrm.getX(list[k]); n.y += nrm.getY(list[k]); n.z += nrm.getZ(list[k]); }
+        n.transformDirection(h.mesh.matrixWorld);
+        const c = h.mesh.localToWorld(h.patchCentroid.get(id).clone());
+        if (!backPatches.has(id)) backPatches.set(id, []);
+        backPatches.get(id).push({ n, c });
+      }
       const c = h.patchCentroid.get(id);
       if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
         const w = h.mesh.localToWorld(c.clone());
@@ -510,7 +526,20 @@ export async function createScene(canvas, opts = {}) {
   // only. A lateral patch is already drawn on the nearest glass layer; x-raying it as well
   // only stacked its own hidden folds on top of it.
   const deepPatchIdx = new Set();
-  CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id)) deepPatchIdx.add(i); });
+  CORTICAL_IDS.forEach((id, i) => { if (deepIds.has(id) || backPatches.has(id)) deepPatchIdx.add(i); });
+  const backTmp = new THREE.Vector3();
+  /** A back-of-the-head patch is hidden only while every side of it faces away from the camera. */
+  function brainBackFacing(id) {
+    const sides = backPatches.get(id);
+    if (!sides) return false;
+    for (const s of sides) {
+      backTmp.copy(camera.position).sub(s.c).normalize();
+      if (backTmp.dot(s.n) > 0.15) return false;
+    }
+    return true;
+  }
+  /** Needs the glass to be seen right now: a deep structure, a hidden patch, or a back patch seen from the front. */
+  function brainIsHidden(id) { return deepIds.has(id) || brainBackFacing(id); }
   for (const h of brain.hemispheres) {
     const rid = h.geometry.attributes.regionId;
     const n = h.geometry.attributes.position.count;
@@ -961,6 +990,10 @@ export async function createScene(canvas, opts = {}) {
       const h = hlState.get(id); if (h && h.target > 0.05) return true;
       const l = lesState.get(id); if (l && l.target > 0.5) return true;
     }
+    for (const id of backPatches.keys()) {
+      const h = hlState.get(id), l = lesState.get(id);
+      if (((h && h.target > 0.05) || (l && l.target > 0.5)) && brainBackFacing(id)) return true;
+    }
     for (const p of pulses) if (p.deep) return true;
     return false;
   }
@@ -988,7 +1021,7 @@ export async function createScene(canvas, opts = {}) {
     brainPatchXrayMat.uniforms.uAlpha.value = g * fade;
     // only while a hidden patch is actually lit: otherwise it is a third full-cortex draw for nothing
     let hiddenLit = false;
-    for (const [id, h] of hlState) if (h.cur > 0.02 && deepIds.has(id) && !brain.structures.has(id)) { hiddenLit = true; break; }
+    for (const [id, h] of hlState) if (h.cur > 0.02 && !brain.structures.has(id) && brainIsHidden(id)) { hiddenLit = true; break; }
     for (const x of patchXrays) x.visible = hiddenLit && g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
@@ -1159,6 +1192,11 @@ export async function createScene(canvas, opts = {}) {
 
   /* --------------------------------------------------------------- resize */
   let lastAspectWide = null;
+  /** Which home framing applies: the window shape, plus whether a tablet's side panel takes the left strip. */
+  function brainFrameKey(w) {
+    return (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
+      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W && brainPanelClearPx(w) > 0 ? '+panel' : '');
+  }
   function brainResize() {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
@@ -1168,8 +1206,7 @@ export async function createScene(canvas, opts = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
-    const wide = (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
-      + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W ? '+panel' : '');
+    const wide = brainFrameKey(w);
     if (atHome && !fly && wide !== lastAspectWide) {
       const home = brainHomePose(camera.aspect);
       camera.position.copy(home.pos); controls.target.copy(home.target);
@@ -1221,6 +1258,47 @@ export async function createScene(canvas, opts = {}) {
     return c ? c.clone() : new THREE.Vector3();
   }
 
+  /**
+   * A few world-space points on a region's outer edge (its extremes along x, y and z, plus the
+   * centre), for modes that frame the camera on whole regions, not just their centres. Same side
+   * rule as brainCentroid with no side: the LEFT one of a pair. Cached; the brain never moves.
+   */
+  const regionPointCache = new Map();
+  function brainRegionPoints(id) {
+    if (regionPointCache.has(id)) return regionPointCache.get(id).map((p) => p.clone());
+    const c = brainCentroid(id);
+    const lo = [null, null, null], hi = [null, null, null];
+    const v = new THREE.Vector3();
+    const take = (p) => {
+      for (let k = 0; k < 3; k++) {
+        if (!lo[k] || p.getComponent(k) < lo[k].getComponent(k)) lo[k] = p.clone();
+        if (!hi[k] || p.getComponent(k) > hi[k].getComponent(k)) hi[k] = p.clone();
+      }
+    };
+    if (CORTICAL_IDS.indexOf(id) >= 0) {
+      const h = brain.hemispheres.find((x) => x.side === 'left') || brain.hemispheres[0];
+      const list = h && h.patchVerts.get(id);
+      const pos = h && h.geometry.getAttribute('position');
+      if (list && pos) {
+        const step = Math.max(1, Math.floor(list.length / 400));
+        for (let k = 0; k < list.length; k += step) { v.fromBufferAttribute(pos, list[k]); h.mesh.localToWorld(v); take(v); }
+      }
+    } else if (brain.structures.has(id)) {
+      const box = new THREE.Box3();
+      for (const m of brain.structures.get(id).meshes) {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        const mid = box.getCenter(v);
+        if (mid.x < -0.02 && sideCentroids.has(id)) continue;   // the right copy of a pair
+        take(box.min); take(box.max);
+        take(new THREE.Vector3(box.min.x, box.max.y, box.min.z)); take(new THREE.Vector3(box.max.x, box.min.y, box.max.z));
+      }
+    }
+    const out = [c].concat(lo.filter(Boolean), hi.filter(Boolean));
+    regionPointCache.set(id, out);
+    return out.map((p) => p.clone());
+  }
+
   /* ------------------------------------------------------------------- API */
   const api = {
     THREE, renderer, camera, scene, controls,
@@ -1239,6 +1317,24 @@ export async function createScene(canvas, opts = {}) {
     centroid(id, side) {
       return brainCentroid(id, side);
     },
+
+    /** World points on the region's outer edge (see brainRegionPoints): fit these, not the centroid, to keep a whole region on screen. */
+    regionPoints(id) {
+      return brainRegionPoints(id);
+    },
+
+    /** Re-fit the home framing after the side panel folds or opens (only while the camera is home). */
+    refit() {
+      const key = brainFrameKey(Math.max(1, canvas.clientWidth || window.innerWidth));
+      if (atHome && key !== lastAspectWide) {
+        const home = brainHomePose(camera.aspect);
+        brainStartFly(home.pos, home.target, 0.6);
+      }
+      lastAspectWide = key;
+    },
+
+    /** World-space bounding box of the whole brain (a copy). */
+    brainBox() { return brainBounds.clone(); },
 
     highlight(id, weight = 1, colorHex = 0xa98ef2) {
       if (!centroids.has(id)) return;
@@ -1311,7 +1407,9 @@ export async function createScene(canvas, opts = {}) {
       brainStartFly(pos.clone(), target.clone(), duration, options.ease);
     },
 
-    resetView() {
+    /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
+    resetView(options = {}) {
+      if (options.ifMoved && atHome && !fly) return;
       brainNoteInteraction();
       const home = brainHomePose(camera.aspect);
       brainStartFly(home.pos, home.target, 0.85);
@@ -1402,7 +1500,7 @@ export async function createScene(canvas, opts = {}) {
       const dot = new THREE.Mesh(pulseGeo, mat);
       dot.renderOrder = 6;
       overlays.add(dot);
-      const deep = deepIds.has(fromId) || deepIds.has(toId);
+      const deep = brainIsHidden(fromId) || brainIsHidden(toId);
       return new Promise((resolve) => { pulses.push({ curve, dot, mat, t: 0, duration, resolve, deep }); });
     },
 

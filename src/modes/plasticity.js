@@ -389,7 +389,7 @@ function plasEndHtml() {
   const hasDa = scen.stages.some((s) => s.changes.some((c) => c.mech === 'dopamine_gated'));
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
-    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. The small line: with it. The bar: without it. “Same” means the signal did not matter there.</p>`;
+    lead = `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
@@ -400,7 +400,9 @@ function plasEndHtml() {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
       const blocked = plas.sim.blocked.indexOf(k) >= 0;
-      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' }, { pill: blocked ? 'switched off' : '' });
+      // "overall": a link can weaken on one page and still end the story stronger than it started
+      return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' },
+        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'] });
     }).join('');
   }
   const ev = m.source === 'llm'
@@ -427,7 +429,7 @@ function plasEndHtml() {
       ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
     : `<p class="plas-kicker">What to remember</p>
       <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended.</p>`}
+      <p class="plas-small">The small line marks where each connection started; the bar shows where it ended, over the whole story.</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
       <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
@@ -756,11 +758,18 @@ function plasHighlightStory() {
 function plasFreeBand() {
   const H = (typeof window !== 'undefined' && window.innerHeight) || 900;
   const r = (el) => (el && el.getBoundingClientRect ? el.getBoundingClientRect() : null);
+  const W = (typeof window !== 'undefined' && window.innerWidth) || 1440;
   const tb = r(plasEl('topbar'));
   const cr = r(plas.card);
-  const top = tb && tb.height > 0 ? tb.bottom : 56;
+  let top = tb && tb.height > 0 ? tb.bottom : 56;
+  // the data credit and the "← Stories" button sit just under the top bar: keep labels clear of them too
+  const sc = plas.app && plas.app.scene;
+  for (const el of [sc && sc.creditElement, plas.home]) {
+    const b = r(el);
+    if (b && b.height > 0 && b.height < H * 0.3) top = Math.max(top, b.bottom);
+  }
   const bottom = cr && cr.height > 0 ? cr.top : H * 0.62;
-  return { top, bottom, h: H };
+  return { top, bottom, h: H, w: W };
 }
 
 /**
@@ -803,10 +812,22 @@ function plasFrame(initial) {
   let dist = Math.min(4.4, Math.max(3.1, 2.2 + 1.6 * spread)) * (narrow ? 1.5 : 1);
   const target = mid.clone();
   // the "▲ stronger" tags sit on the middle of each arc, which can bulge above the regions
-  const fit = pts.slice();
+  // whole regions, not just their centres (a long strip like the movement area reaches far above its centre)
+  const fit = [];
+  for (let i = 0; i < ids.length; i++) {
+    const more = sc.regionPoints ? sc.regionPoints(ids[i]) : null;
+    if (more && more.length) for (const p of more) fit.push(p); else fit.push(pts[i]);
+  }
   if (plas.scen) for (const l of plas.scen.links) {
     const L = plv.links && plv.links[plas.linkK.get(l.id)];
     if (L && L.curve && L.curve.getPointAt) fit.push(L.curve.getPointAt(0.5, new T.Vector3()));
+  }
+  // across the screen, the whole brain should fit too (on a phone it used to run off both edges);
+  // its six box-face centres stand in for the poles and the two sides
+  const across = [];
+  if (sc.brainBox) {
+    const bb = sc.brainBox(), c = bb.getCenter(new T.Vector3()), hs = bb.getSize(new T.Vector3()).multiplyScalar(0.5);
+    for (const k of ['x', 'y', 'z']) for (const sg of [-1, 1]) { const q = c.clone(); q[k] += sg * hs[k] * 0.92; across.push(q); }
   }
   const probe = cam.clone();
   const v = new T.Vector3();
@@ -815,19 +836,33 @@ function plasFrame(initial) {
     probe.up.copy(cam.up);
     probe.lookAt(target);
     probe.updateMatrixWorld(true);
-    let top = Infinity, bot = -Infinity;
+    let top = Infinity, bot = -Infinity, left = Infinity, right = -Infinity;
     for (const p of fit) {
-      const y = (1 - v.copy(p).project(probe).y) / 2 * band.h;
+      v.copy(p).project(probe);
+      const y = (1 - v.y) / 2 * band.h, x = (v.x + 1) / 2 * band.w;
       top = Math.min(top, y); bot = Math.max(bot, y);
+      left = Math.min(left, x); right = Math.max(right, x);
+    }
+    for (const p of across) {
+      v.copy(p).project(probe);
+      const x = (v.x + 1) / 2 * band.w;
+      left = Math.min(left, x); right = Math.max(right, x);
+      // on a wide screen keep the crown of the brain out from under the top bar as well
+      if (!narrow) top = Math.min(top, (1 - v.y) / 2 * band.h);
     }
     const span = bot - top, room = hi - lo;
+    const spanX = right - left, roomX = Math.max(120, band.w - 2 * pad - (narrow ? 0 : 160));
     const err = (top + bot) / 2 - (lo + hi) / 2;     // px the regions sit below the middle of the strip
-    const tooBig = span > room && dist < 8;
-    if (!tooBig && Math.abs(err) < 2) break;
+    const errX = (left + right) / 2 - band.w / 2;    // px right of the middle of the screen
+    const over = Math.max(span / room, spanX / roomX);
+    const tooBig = over > 1 && dist < 8;
+    if (!tooBig && Math.abs(err) < 2 && Math.abs(errX) < 4) break;
     const tanH = Math.tan(((probe.fov) || 40) * Math.PI / 360);
     const upW = new T.Vector3().setFromMatrixColumn(probe.matrixWorld, 1).normalize();
+    const rightW = new T.Vector3().setFromMatrixColumn(probe.matrixWorld, 0).normalize();
     target.addScaledVector(upW, -(err / band.h) * 2 * dist * tanH);   // aim lower to lift them
-    if (tooBig) dist = Math.min(8, dist * Math.min(1.5, span / room));  // step back so they fit
+    target.addScaledVector(rightW, (errX / band.h) * 2 * dist * tanH); // and centre them across
+    if (tooBig) dist = Math.min(8, dist * Math.min(1.5, over));        // step back so they fit
   }
   plas.frameBottom = band.bottom;
   sc.flyToPose(target.clone().addScaledVector(dir, dist), target, { duration: plas.reduced ? 0.05 : PLP_PACE.frame, ease: 'inOutCubic' });

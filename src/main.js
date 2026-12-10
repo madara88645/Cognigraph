@@ -49,6 +49,8 @@ async function boot() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; app.time += dt;
     if (app.mode && app.mode.update) app.mode.update(dt, app);
     app.scene.update(dt);
+    // after the camera has moved this frame: for overlays pinned to the screen (the Neurons disc)
+    if (app.mode && app.mode.lateUpdate) app.mode.lateUpdate(dt, app);
     app.scene.render();
     requestAnimationFrame(frame);
   }
@@ -61,6 +63,9 @@ function switchMode(id) {
   app.scene.clearHighlights();
   app.mode = app.modes[id];
   if (app.scene.setIdleRotate) app.scene.setIdleRotate(true); // modes that animate (Pathways play) switch it off themselves
+  // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would
+  // otherwise crop the brain in the next mode. Modes that frame their own view fly from here in enter().
+  app.scene.resetView({ ifMoved: true });
   if (app.scene.setRegionTint) app.scene.setRegionTint(id === 'atlas' ? 'atlas' : 'quiet'); // Atlas shows its regions in colour
   setModeChrome(id, app.mode);
   app.mode.enter(app);

@@ -81,11 +81,8 @@ textarea.sc-input {
    open step spells itself out, the rest are one row each, and the full step plus its reasoning ride
    along in the title attribute either way. */
 .sc-step-what { display: none; }
-.sc-steps li.active .sc-step-what {
-  font-size: 12.5px; line-height: 1.35;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  overflow: hidden;
-}
+.sc-steps li.active .sc-step-what { display: block; font-size: 12.5px; line-height: 1.35; }  /* the open step reads in full */
+@media (hover: none) { .sc-hint { display: none; } }   /* no keyboard shortcut hint on touch screens */
 
 /* closed disclosures: the rationale and the engine explainer */
 .sc-fold { margin: 10px 0 0; }

@@ -21,7 +21,8 @@ const GLOSSARY_TERMS = new Set(GLOSSARY.map((g) => g.term));
 
 /** The question claims to be drawn from a real record: a region, a pathway step, or a glossary term. */
 function sourceRecordExists(q) {
-  if (q.type === 'region_role' || q.type === 'lesion') return REGION_IDS.has(q.regionId) && q.source && REGIONS.some((r) => r.name === q.source.title);
+  // the card leads with the plain name; the science name it was drawn from travels in source.sub
+  if (q.type === 'region_role' || q.type === 'lesion') return REGION_IDS.has(q.regionId) && q.source && REGIONS.some((r) => r.id === q.regionId && r.name === q.source.sub);
   if (q.type === 'next_step') return q.source && PATHWAY_IDS.has(q.source.pathwayId || extractPathwayId(q));
   if (q.type === 'term') return q.source && GLOSSARY_TERMS.has(q.source.title);
   return !!q.source;

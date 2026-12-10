@@ -3,7 +3,7 @@
  * Ding S-L et al. (2020) RRID:SCR_017764, https://download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/
  * and MASSP 2.0 (Bazin, Forstmann, Alkemade, Miletic 2024, https://doi.org/10.21942/uva.27291579.v2),
  * both licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), provided as-is without warranties.
- * Modified: meshed, smoothed, decimated, relabelled, rescaled. Template space MNI ICBM 2009b:
+ * Modified: meshed, smoothed, decimated, mirrored, relabelled, rescaled. Template space MNI ICBM 2009b:
  * Copyright (C) 1993-2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute,
  * McGill University. The full notices (ASSETS-LICENSE.md in the source repository) follow.
  *

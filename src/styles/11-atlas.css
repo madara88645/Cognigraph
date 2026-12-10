@@ -47,5 +47,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 
 /* plain name in the row, the textbook abbreviation beside it in grey */
 .atlas-sci { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--ink-3); }
+/* the textbook name only on the chosen row (and under the pointer): twenty-eight of them was clutter */
+.list-item:not(.active):not(:hover) .atlas-sci { visibility: hidden; }
 .list-item.atlas-lesioned .atlas-sci { opacity: .6; }
 #explain-body p.sci { color: var(--ink-3); font-size: var(--fs-sm); margin: -4px 0 8px; }

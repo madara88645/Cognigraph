@@ -221,7 +221,8 @@ test('the default camera is a left-lateral three-quarter, and resetView returns 
   // resetView must fly to the SAME constants, not to a second hard-coded pose. Since Stage 1 it
   // goes through brainHomePose(aspect), which returns those constants unchanged on a desktop
   // aspect and only widens / re-centres the framing on narrow (portrait) screens.
-  const reset = src.slice(src.indexOf('resetView()'), src.indexOf('resetView()') + 400);
+  const reset = src.slice(src.indexOf('resetView(options'), src.indexOf('resetView(options') + 400);
+  assert.ok(src.indexOf('resetView(options') > 0, 'resetView(options) is missing');
   assert.ok(/brainHomePose\(camera\.aspect\)/.test(reset), 'resetView does not use the home pose');
   const home = src.slice(src.indexOf('function brainHomePose'), src.indexOf('function brainFitScale'));
   assert.ok(/BRAIN_HOME_POS\[0\]/.test(home) && /BRAIN_HOME_TARGET\[0\]/.test(home), 'brainHomePose does not start from the home constants');
@@ -391,4 +392,68 @@ test('flyTo accepts an ease option (Plasticity), defaulting to the original ease
   assert.ok(/p, duration, options\.ease\)/.test(src), 'flyTo must pass options.ease through');
   assert.ok(/ease === 'inOutCubic' \? 'inOutCubic' : 'outCubic'/.test(src), 'default ease must stay outCubic');
   assert.ok(/flyToPose\(pos, target, options = \{\}\)/.test(src), 'flyToPose(pos, target, options) missing');
+});
+
+test('switching mode returns the camera to the home framing (a close-up must not leak into the next mode)', () => {
+  const scn = read('src/brain/scene.js');
+  const reset = scn.slice(scn.indexOf('resetView(options'), scn.indexOf('resetView(options') + 300);
+  assert.ok(/if \(options\.ifMoved && atHome && !fly\) return;/.test(reset), 'resetView({ifMoved}) must skip a camera already at home');
+  const main = read('src/main.js');
+  const fn = main.slice(main.indexOf('function switchMode'), main.indexOf('boot().catch'));
+  const iReset = fn.indexOf('resetView({ ifMoved: true })'), iExit = fn.indexOf('.exit(app)'), iEnter = fn.indexOf('.enter(app)');
+  assert.ok(iReset > 0, 'switchMode does not reset the camera');
+  assert.ok(iExit < iReset && iReset < iEnter, 'the reset must come after the old mode exits and before the new one frames its own view');
+});
+
+test('a back-of-the-head patch is hidden only while it faces away (atlas brain only)', () => {
+  const scn = read('src/brain/scene.js');
+  assert.ok(/if \(anatomy === 'atlas' && nrm && back \/ list\.length > BRAIN_POSTERIOR_PATCH\)/.test(scn),
+    'the posterior rule must be limited to the atlas brain');
+  assert.ok(!/BRAIN_POSTERIOR_PATCH\) deepIds\.add/.test(scn), 'a back patch must not be a fixed deep id (Atlas flies round to V1)');
+  const want = scn.slice(scn.indexOf('function brainWantsGlass'), scn.indexOf('function brainGlassLevel'));
+  assert.ok(/brainBackFacing\(id\)/.test(want), 'the glass trigger must ask whether the back patch faces away now');
+  assert.ok(/const deep = brainIsHidden\(fromId\) \|\| brainIsHidden\(toId\);/.test(scn), 'pulses must use the same rule');
+});
+
+test('Plasticity frames whole regions (not only their centres) and keeps tags out of the top bar', () => {
+  const plas = read('src/modes/plasticity.js');
+  const frame = plas.slice(plas.indexOf('function plasFrame('), plas.indexOf('function plasGoPage'));
+  assert.ok(/sc\.regionPoints/.test(frame), 'plasFrame must fit the region outlines');
+  assert.ok(/spanX/.test(frame) && /errX/.test(frame), 'plasFrame must fit and centre across the screen too');
+  const band = plas.slice(plas.indexOf('function plasFreeBand'), plas.indexOf('function plasFrameStale'));
+  assert.ok(/creditElement/.test(band) && /plas\.home/.test(band), 'the free band must start below the credit and the Stories button');
+  const tags = read('src/modes/plasticity-3d.js');
+  const up = tags.slice(tags.indexOf('function plvUpdateTags'), tags.indexOf('synapse kit'));
+  assert.ok(/topY/.test(up) && /offsetHeight/.test(up), 'tags must be kept below the top bar and spaced by their real height');
+  assert.ok(/regionPoints\(id\)/.test(read('src/brain/scene.js')), 'scene.regionPoints is missing');
+});
+
+test('Pathways: the current step is the brightest, and an underside step turns the view to it', () => {
+  const pwSrc = read('src/modes/pathways.js');
+  const w = Number((pwSrc.match(/const PW_PAST_W = ([0-9.]+);/) || [])[1]);
+  assert.ok(w > 0 && w <= 0.15, `earlier steps are lit at ${w}: they outshine an underside step`);
+  assert.ok(/const PW_UNDERSIDE = \[[^\]]*'ffa'[^\]]*\]/.test(pwSrc), 'the face area must count as an underside region');
+  const go = pwSrc.slice(pwSrc.indexOf('function pwGoTo'), pwSrc.indexOf('function pwStepBy'));
+  assert.ok(/pwFrameStep\(p\.steps\[next\]\)/.test(go), 'pwGoTo must frame underside steps');
+});
+
+test('tablet framing follows the side panel: folded, the brain is centred on the whole width', () => {
+  const scn = read('src/brain/scene.js');
+  const clear = scn.slice(scn.indexOf('function brainPanelClearPx'), scn.indexOf('function brainPanelClearPx') + 400);
+  assert.ok(/classList\.contains\('collapsed'\)\) return 0;/.test(clear), 'a folded panel must not push the brain right');
+  assert.ok(/brainPanelClearPx\(w\) > 0 \? '\+panel'/.test(scn), 'the re-frame key must change when the panel folds');
+  assert.ok(/refit\(\) \{/.test(scn), 'scene.refit is missing');
+  const panels = read('src/ui/panels.js');
+  const fn = panels.slice(panels.indexOf('export function setPanelCollapsed'), panels.indexOf('export function uiPanelDone'));
+  assert.ok(/appRef\.scene\.refit\(\)/.test(fn), 'folding the panel must ask the scene to re-frame');
+});
+
+test('the Neurons disc is pinned after the camera moves, so it never lags off the screen edge', () => {
+  const main = read('src/main.js');
+  const iScene = main.indexOf('app.scene.update(dt)'), iLate = main.indexOf('app.mode.lateUpdate(dt, app)');
+  assert.ok(iScene > 0 && iLate > iScene, 'main.js must call mode.lateUpdate after scene.update');
+  const nu = read('src/modes/neurons-ui.js');
+  assert.ok(/lateUpdate\(dt, app\) \{ nsAnchorOverlay\(app\); \}/.test(nu), 'Neurons must anchor its disc in lateUpdate');
+  const anchor = nu.slice(nu.indexOf('function nsAnchorOverlay'), nu.indexOf('function nsCameraFovRad'));
+  assert.ok(/cam\.updateMatrixWorld\(\)/.test(anchor), 'unproject needs the camera matrix of this frame');
 });

@@ -43,14 +43,15 @@ scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed int
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
 scene.flyTo(id | Vector3, {distance, duration}) // eased camera move; never snaps
-scene.resetView()
+scene.resetView({ifMoved}?)                     // eased return to the home pose; {ifMoved:true} skips it when already home
+                                                // (main.js calls that on every mode switch, before enter())
 scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass
                                                 // shell (fully glass at 0.4), below 0.4 the glass itself fades out
 scene.setCortexStyle('auto'|'surface'|'glass')  // 'auto' (default): glass while a deep structure is highlighted,
                                                 // lesioned or pulsed (held 1.2 s after), surface otherwise
 scene.glass -> 0..1 ; scene.cortexStyle         // read-only: current glass amount / requested style
-scene.setQuality('auto'|'high'|'low')           // high: bloom + DPR ≤ 1.5; auto falls back to 'reduced' (no bloom,
-                                                // DPR ≤ 1.25) on slow frames; low: DPR 1. scene.qualityTier reads it
+scene.setQuality('auto'|'high'|'low')           // high: bloom + DPR ≤ 2; auto falls back to 'reduced' (no bloom,
+                                                // DPR ≤ 1.5) on slow frames; low: DPR 1. scene.qualityTier reads it
 scene.onPick(cb(id|null, {x,y}))                // click (not drag). id is a REGIONS id or null
 scene.onHover(cb(id|null, {x,y}))               // pointermove; cheap (throttled raycast ok)
 scene.pulse(fromId, toId, {color, duration}) -> Promise   // one traveling particle along a curve between centroids
@@ -58,6 +59,9 @@ scene.addOverlay(obj3d) / scene.removeOverlay(obj3d)      // modes may add custo
 scene.setIdleRotate(on)                          // slow camera drift when idle (default on); Pathways turns it off while playing
 scene.update(dt) ; scene.render()               // called every frame by main.js
 scene.anatomy -> 'atlas'|'procedural'           // read-only: which brain geometry is on screen
+scene.regionPoints(id) -> Vector3[]             // a few points on the region's outer edge (fit these to keep a whole region on screen)
+scene.brainBox() -> Box3                        // world bounds of the whole brain (a copy)
+scene.refit()                                   // re-frame the home pose after the side panel folds/opens (panels.js calls it)
 ```
 Cortical regions are patches on the hemisphere mesh (per-vertex regionId), not separate meshes; picking must still resolve to a REGIONS id. Regions that are not in the parcellation resolve to `null` (hover shows nothing).
 
@@ -89,7 +93,7 @@ The fallback is silent from our code: at most one `console.warn`, never a `conso
 
 **Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, under the top bar on the right, in every mode and at every width; it opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
 
-**Words about the brain follow `scene.anatomy` too.** Any text that describes how the brain itself was made (the Atlas intro card's "More about this model", the insula and approximated-region notes in Atlas region cards, the Rendering drawer tab, which `main.js` registers with `atlasRegisterRenderingTab(app.scene.anatomy)`) has an `'atlas'` wording (shape from open atlases of real brains, colours are simplified teaching regions, V4 / MT/V5 / FFA approximate, locus coeruleus an enlarged hand-placed marker) and a `'procedural'` wording (drawn by code, proportional, not MNI). Do not write "not scanned" or "drawn by code" anywhere that shows with the atlas brain.
+**Words about the brain follow `scene.anatomy` too.** Any text that describes how the brain itself was made (the Atlas intro card's "More about this model", the insula and approximated-region notes in Atlas region cards, the Rendering drawer tab, which `main.js` registers with `atlasRegisterRenderingTab(app.scene.anatomy)`) has an `'atlas'` wording (shape from open atlases of real brains, colours are simplified teaching regions, V4 / MT/V5 / FFA approximate, locus coeruleus a thickened hand-placed marker) and a `'procedural'` wording (drawn by code, proportional, not MNI). Do not write "not scanned" or "drawn by code" anywhere that shows with the atlas brain.
 
 **Other scene additions.** `scene.setRegionTint(0..1 | 'atlas' | 'quiet')` sets how strongly the 13 cortical patches are coloured at rest (`main.js` asks for 'atlas' in the Atlas and 'quiet' elsewhere). `scene.creditElement` is the credit node. Cortex picking uses a uniform triangle grid (`brainBuildTriGrid`), not three's per-triangle `Mesh.raycast`.
 
@@ -100,6 +104,7 @@ The fallback is silent from our code: at most one `console.warn`, never a `conso
 { id, label, accent /*hex number*/,
   enter(app), exit(app),               // exit must remove overlays, stop timers, hide its chrome
   update(dt, app),                     // per frame
+  lateUpdate?(dt, app),                // optional, per frame AFTER scene.update moved the camera (screen-pinned overlays)
   onPick(id, app, pos), onHover(id, app, pos),
   onKey(e, app) -> bool }              // return true if handled (main calls preventDefault)
 ```
