@@ -31,6 +31,14 @@ These are the SHA-256 checksums of the files the committed asset was baked from.
 3881cda78503f31b4ec2e7d900b71a1e8160fdff0dd6925b1d578b92a407e21f  ahead-massp2_avg-bestlabel_decade-18to80.nii.gz
 ```
 
+Since the T1 cortex (see below) the bake also reads the MNI ICBM 152 2009b **symmetric** T1 template:
+
+| File | Source | Licence |
+|---|---|---|
+| `mni_icbm152_t1_tal_nlin_sym_09b_hires.nii` (inside `mni_icbm152_nlin_sym_09b_nifti.zip`, 364 MB) | https://www.bic.mni.mcgill.ca/~vfonov/icbm/2009/ | MNI/McGill permission notice (copy, modify, distribute with the copyright notice); quoted in `ASSETS-LICENSE.md` |
+
+It is on exactly the Allen grid (394 x 466 x 378, 0.5 mm, same affine); the bake checks that and stops otherwise.
+
 ### 2. Install the Python packages
 
 Use a virtualenv. These packages are for baking only; the app and the tests never need them.
@@ -47,12 +55,15 @@ python3 tools/bake_brain.py \
   --allen   /path/to/annotation_full.nii.gz \
   --ontology /path/to/16.json \
   --massp   /path/to/ahead-massp2_avg-bestlabel_decade-18to80.nii.gz \
+  --t1      /path/to/mni_icbm152_t1_tal_nlin_sym_09b_hires.nii \
+  --t1-level 50 --tophat-r 3 --tophat-t 3 --field-sigma 0.9 \
   --out     src/assets/brain-mesh.bin \
   --stats   /tmp/brain-stats.json
 python3 build.py && node --test 'tests/*.test.mjs'
 ```
 
-- **Determinism.** The defaults reproduce the committed asset byte for byte, given the same inputs and package versions. They are a 60 000-vertex hemisphere and 14-bit positions.
+- **T1 cortex.** With `--t1` the cortex is the zero set of a field: T1 minus `--t1-level` (grey matter is about 59, white matter 76, sulcal CSF lower), cut where the T1 black top-hat (radius `--tophat-r` mm) exceeds `--tophat-t` (narrow dark valleys = sulci, whatever the local brightness), kept within `--t1-dilate` mm of the Allen cerebrum and away from cerebellum / brainstem, with the deep labels (white matter, nuclei, ventricles) forced solid, then blurred by `--field-sigma` voxels to melt slivers. Labels, border, depth and curvature are computed exactly as before, the label shell taken from the T1 solid. Run time about 3 minutes. Without `--t1` the old label-mask cortex is baked.
+- **Determinism.** The defaults (no `--t1`) reproduce the committed asset byte for byte, given the same inputs and package versions. They are a 60 000-vertex hemisphere and 14-bit positions.
 - **Run time.** About 70 s.
 - **Tuning knobs.** `--cortex-verts`, `--cortex-sigma`, `--cortex-taubin`, `--fissure` and `--qbits`; see `--help`.
 - **Size trade-off.** `tests/brain-asset.test.mjs` caps `dist/brain-mesh.js` at 2.0 MB raw and 1.25 MB gzipped. Measured at the time of writing (base64 script):
@@ -60,7 +71,10 @@ python3 build.py && node --test 'tests/*.test.mjs'
   | Cortex | Raw | gzip -9 | brotli 11 |
   |---|---|---|---|
   | 40k vertices | 1.40 MB | 0.81 MB | 0.75 MB |
-  | 60k vertices (shipped) | 1.80 MB | 1.03 MB | 0.95 MB |
+  | 60k vertices (label-mask cortex, before the T1) | 1.80 MB | 1.03 MB | 0.95 MB |
+  | 60k vertices, T1 cortex (shipped) | 1.84 MB | 1.06 MB | - |
+  | 100k vertices, T1 cortex | 2.65 MB | 1.49 MB | - |
+  | 150k vertices, T1+T2 cortex | 3.63 MB | 2.01 MB | - |
   | 80k vertices | 2.19 MB | 1.24 MB | 1.14 MB |
 
   The 80k level is over the raw cap.

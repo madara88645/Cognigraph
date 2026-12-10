@@ -5,6 +5,10 @@ Inputs (not committed; see tools/README.md for where to download them):
   --allen      annotation_full.nii.gz   Allen Human Reference Atlas - 3D, 2020 (CC BY 4.0)
   --ontology   16.json                  Allen structure graph 16 (names / hierarchy)
   --massp      ahead-massp2_avg-bestlabel_decade-18to80.nii.gz   MASSP 2.0 (CC BY 4.0), for VTA + raphe
+  --t1         mni_icbm152_t1_tal_nlin_sym_09b_hires.nii   MNI ICBM 152 2009b symmetric T1 (optional; same 0.5 mm
+               grid as the Allen volume). With it the CORTEX surface comes from the T1 instead of the label mask:
+               the label mask closes most sulci (the two grey-matter banks touch), the T1 shows the CSF between them.
+               Shipped recipe: --t1 ... --t1-level 50 --tophat-r 3 --tophat-t 3 --field-sigma 0.9
 Output:
   --out        src/assets/brain-mesh.bin   (build.py wraps it as dist/brain-mesh.js)
 
@@ -251,6 +255,75 @@ def surface_from_mask(vol, mask, sigma, level, smooth_it, target, keep_largest=T
     return v, f, pieces
 
 
+def surface_from_t1(vol, t1, hemi, core, other, args, t2=None):
+    """Cortex from the template T1 (sub-voxel grey-matter / CSF boundary, so sulci stay open).
+
+    Field (positive inside, in T1 intensity units) =
+        max( min( T1_blurred - level,                    # grey matter brighter than sulcal CSF
+                  K * (sd(hemi) + dilate),               # not more than `dilate` mm outside the Allen hemisphere
+                  K * (d(other) - d(hemi)) / 2 ),        # nearer the cerebrum than to cerebellum / brainstem
+             K * (sd(core) - erode) )                     # deep labels (white matter, nuclei, ventricles) stay solid
+    where sd() is a signed distance in mm (positive inside). Marching cubes at 0."""
+    K = args.t1_k
+    idx = np.argwhere(hemi)
+    pad = int(np.ceil(args.t1_dilate / 0.5)) + 6
+    lo = np.maximum(idx.min(0) - pad, 0)
+    hi = np.minimum(idx.max(0) + pad + 1, hemi.shape)
+    sl = tuple(slice(a, b) for a, b in zip(lo, hi))
+    vs = float(abs(vol.aff[0, 0]))
+    I = t1[sl].astype(np.float32)
+    if t2 is not None and args.t2_weight > 0:
+        # sulcal CSF is bright on the T2: subtract its excess over grey matter so the banks part
+        I = I - np.minimum(args.t2_weight * np.maximum(t2[sl].astype(np.float32) - args.t2_gm, 0), args.t2_cap)
+    if args.t1_sigma > 0:
+        I = ndimage.gaussian_filter(I, args.t1_sigma)
+    h, c, o = hemi[sl], core[sl], other[sl]
+    tophat = None
+    if args.tophat_r > 0:
+        # black top-hat: how much darker a voxel is than its grey-scale closing with a ball of
+        # radius tophat_r mm. Narrow dark valleys (sulcal CSF) score high whatever the local
+        # brightness of the template, so the sulci open without the dim regions falling apart.
+        r = int(round(args.tophat_r / vs))
+        g = np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1]
+        ball = (g ** 2).sum(0) <= r * r + 0.5
+        tophat = ndimage.grey_closing(I, footprint=ball) - I
+
+    def sd(m):
+        return (ndimage.distance_transform_edt(m) - ndimage.distance_transform_edt(~m)) * vs
+    dh = ndimage.distance_transform_edt(~h) * vs
+    do = ndimage.distance_transform_edt(~o) * vs if o.any() else np.full(h.shape, 1e3)
+    F = np.minimum(I - args.t1_level, K * (sd(h) + args.t1_dilate))
+    if tophat is not None:
+        F = np.minimum(F, args.tophat_gain * (args.tophat_t - tophat))
+        del tophat
+    F = np.minimum(F, K * (do - dh) / 2)
+    xi = np.arange(lo[0], hi[0], dtype=float)
+    xmm = vol.aff[0, 0] * xi + vol.aff[0, 3]
+    F = np.minimum(F, K * (-args.fissure - xmm)[:, None, None])   # the midline gap stays where it was
+    F = np.maximum(F, K * (sd(c) - args.t1_erode)).astype(np.float32)
+    if args.field_sigma > 0:
+        F = ndimage.gaussian_filter(F, args.field_sigma)   # melts slivers and rounds the cut lips
+    F = np.pad(F, 2, constant_values=-100)
+    vv, ff, _, _ = measure.marching_cubes(F, 0.0)
+    vv = vv - 2 + lo
+    v = vol.vox2mm(vv)
+    f = ff.astype(np.int64)
+    v, f, pieces = largest_component(v, f)
+    log(f'  t1 marching cubes: {len(v)} verts, {pieces} pieces')
+    if args.cortex_taubin:
+        v = taubin(v, f, args.cortex_taubin)
+    v, f = decimate(v, f, args.cortex_verts)
+    v, f = drop_unused(v, f)
+    v, f, _ = largest_component(v, f)
+    if args.t1_post:
+        v = taubin(v, f, args.t1_post)
+    f = outward(v, f)
+    inside = np.zeros(hemi.shape, bool)
+    inside[sl] = F[2:-2, 2:-2, 2:-2] > 0
+    inside = ndimage.binary_fill_holes(inside)
+    return v, f, pieces, inside
+
+
 def ellipsoid(centre, axes, subdiv=2):
     """Icosphere scaled to an ellipsoid (MNI mm)."""
     t = (1 + 5 ** 0.5) / 2
@@ -414,6 +487,21 @@ def main():
     ap.add_argument('--cortex-level', type=float, default=0.5)
     ap.add_argument('--cortex-taubin', type=int, default=6)
     ap.add_argument('--fissure', type=float, default=0.75, help='half-width (mm) of the midline gap cut out of the cortex')
+    ap.add_argument('--t1', default=None, help='MNI ICBM 152 2009b sym T1 (0.5 mm); if given, the cortex is meshed from it')
+    ap.add_argument('--t1-level', type=float, default=52.0, help='T1 iso level (GM ~59, WM ~76, sulcal CSF lower)')
+    ap.add_argument('--t1-sigma', type=float, default=0.0, help='Gaussian pre-blur of the T1 (voxels)')
+    ap.add_argument('--t1-dilate', type=float, default=1.0, help='mm the surface may lie outside the Allen hemisphere')
+    ap.add_argument('--t1-erode', type=float, default=1.0, help='mm the deep-label core is eroded before it forces solid')
+    ap.add_argument('--t2', default=None, help='MNI ICBM 152 2009b sym T2 (0.5 mm), optional: opens the sulci further')
+    ap.add_argument('--t2-weight', type=float, default=0.5, help='T1 units removed per T2 unit above --t2-gm')
+    ap.add_argument('--t2-gm', type=float, default=65.0, help='T2 intensity of grey matter (CSF is brighter)')
+    ap.add_argument('--t2-cap', type=float, default=1e9, help='largest T1 drop the T2 term may cause')
+    ap.add_argument('--tophat-r', type=float, default=0.0, help='mm; >0 carves sulci where the T1 black top-hat exceeds --tophat-t')
+    ap.add_argument('--tophat-t', type=float, default=6.0)
+    ap.add_argument('--tophat-gain', type=float, default=2.0)
+    ap.add_argument('--field-sigma', type=float, default=0.0, help='Gaussian blur (voxels) of the final field')
+    ap.add_argument('--t1-k', type=float, default=10.0, help='intensity units per mm for the distance terms')
+    ap.add_argument('--t1-post', type=int, default=2, help='Taubin passes after decimation')
     ap.add_argument('--qbits', type=int, default=14, help='position quantisation bits')
     ap.add_argument('--struct-scale', type=float, default=1.0, help='multiplies every structure vertex target')
     args = ap.parse_args()
@@ -445,14 +533,33 @@ def main():
     # ---------------- cortex (left hemisphere)
     hemi = np.isin(A, forebrain) & CTXL        # ventricles included so the solid has no cavities
     hemi = ndimage.binary_fill_holes(hemi)
-    v, f, pieces = surface_from_mask(allen, hemi, args.cortex_sigma, args.cortex_level, args.cortex_taubin, args.cortex_verts)
+    if args.t1:
+        t1 = np.asarray(nib.load(args.t1).dataobj)
+        if t1.shape != A.shape or not np.allclose(nib.load(args.t1).affine, allen.aff):
+            raise SystemExit('the T1 is not on the Allen grid')
+        fss = descendants_in(present, by_acr['FSS'], parent)
+        core = hemi & np.isin(A, forebrain) & ~np.isin(A, fss)
+        other = (A > 0) & ~np.isin(A, forebrain)
+        t2 = None
+        if args.t2:
+            t2 = np.asarray(nib.load(args.t2).dataobj)
+            if t2.shape != A.shape or not np.allclose(nib.load(args.t2).affine, allen.aff):
+                raise SystemExit('the T2 is not on the Allen grid')
+        v, f, pieces, inside = surface_from_t1(allen, t1, hemi, core, other, args, t2)
+        del t1, t2
+    else:
+        v, f, pieces = surface_from_mask(allen, hemi, args.cortex_sigma, args.cortex_level, args.cortex_taubin, args.cortex_verts)
+        inside = None
     nm, opn = nonmanifold_edges(f)
     log(f'cortex: {len(v)} verts {len(f)} tris (mc pieces {pieces}, non-manifold {nm}, open {opn})  {time.time()-t0:.0f}s')
 
     # nearest gyral voxel near the surface
     gyral = descendants_in(present, by_acr['CeG'], parent) if 'CeG' in by_acr else []
     gmask = np.isin(A, gyral) & LEFT
-    shell = gmask & ~ndimage.binary_erosion(hemi, iterations=6)
+    if inside is None:
+        shell = gmask & ~ndimage.binary_erosion(hemi, iterations=6)
+    else:   # same shell rule on the T1 solid; voxels in the opened sulci are outside it, so a bank takes its own gyrus
+        shell = gmask & inside & ~ndimage.binary_erosion(inside, iterations=6)
     gv = np.argwhere(shell)
     tree = cKDTree(allen.vox2mm(gv.astype(float)))
     dist, ix = tree.query(v)

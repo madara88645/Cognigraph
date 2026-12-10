@@ -27,7 +27,11 @@ Used for the ventral tegmental area and the raphe nuclei.
 
 ## 3. MNI ICBM 2009b template space
 
-Both atlases are drawn in the MNI ICBM 2009b Nonlinear Symmetric template space. **No template image is used or shipped**; only meshes derived from the two atlases' label volumes are.
+Both atlases are drawn in the MNI ICBM 2009b Nonlinear Symmetric template space. **The outer shape of the cortex is derived from that template's T1-weighted image** (`mni_icbm152_t1_tal_nlin_sym_09b_hires.nii`, from `mni_icbm152_nlin_sym_09b_nifti.zip`, https://www.bic.mni.mcgill.ca/~vfonov/icbm/2009/): the grey-matter / CSF boundary of the T1 gives the open sulci that the binary label volumes cannot. The image itself is not shipped; only the derived surface (vertex positions) is. The Allen labels still decide which part is cerebrum and which region each vertex belongs to.
+
+The archive's own `COPYING` file reads:
+
+> Copyright (C) 1993-2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Permission to use, copy, modify, and distribute this software and its documentation for any purpose and without fee is hereby granted, provided that the above copyright notice appear in all copies. The authors and McGill University make no representations about the suitability of this software for any purpose. It is provided "as is" without express or implied warranty. The authors are not responsible for any data loss, equipment damage, property loss, or injury to subjects or patients resulting from the use or misuse of this software package.
 
 The Allen atlas README carries only the template's copyright line, with a pointer to the BIC website (http://www.bic.mni.mcgill.ca/ServicesAtlases/ICBM152NLin2009):
 
@@ -41,7 +45,7 @@ The permission text for the MNI ICBM 2009 templates, as TemplateFlow publishes i
 
 The meshes are **modified** from the original label volumes:
 
-- **Surface extraction.** Label sets were turned into surfaces (Gaussian blur, then marching cubes), smoothed (Taubin), decimated and re-scaled into the app's frame.
+- **Surface extraction.** Label sets were turned into surfaces (Gaussian blur, then marching cubes), smoothed (Taubin), decimated and re-scaled into the app's frame. The cortex is instead the iso-surface of a field built from the MNI ICBM 2009b T1 template (grey matter brighter than a threshold, sulci carved where the T1 black top-hat marks sulcal CSF), restricted to the Allen cerebrum labels.
 - **One hemisphere, mirrored.** Only the left hemisphere is meshed. The right side is drawn as its mirror image; the Allen volume is mirror-symmetric.
 - **Region labels.** Allen cortical labels were grouped into the app's 13 teaching regions.
 - **Approximations.** Some regions are not in the Allen ontology and are approximated with coordinate rules: V4 (whole occipital fusiform gyrus), MT/V5 (a 16 mm disc around MNI (−45, −70, 2)), FFA (a 15 mm disc on the temporal fusiform gyrus around (−40, −54, −18)), A1 (Heschl's gyrus plus its superior temporal lip) and Wernicke's area (planum temporale plus the posterior superior temporal gyrus), V1 (occipital pole plus the calcarine banks of the cuneus and lingual gyrus). See `tools/bake_brain.py`.
