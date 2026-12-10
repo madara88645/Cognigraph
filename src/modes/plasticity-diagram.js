@@ -1,41 +1,58 @@
 // Plasticity's "Diagram" view: the same story, card and numbers as the 3D brain, with just the step's
 // piece lifted out of the brain onto a 3D stage (plasticity-stage.js draws it; this file conducts it
-// and writes the words). One shape = one brain area; one fibre bundle = one link; fuller = stronger. By
-// default only the PIECE the current step is about is drawn (two or three circles, one or two lines);
-// the whole story's wiring is opt-in (the map button) or the end card.
+// and writes the words). One shape = one brain area; one fibre bundle = one link; more threads =
+// stronger. By default only the PIECE the current step is about is drawn (two or three areas, one or
+// two links); the whole story's wiring is opt-in (the map button) or the end card.
 //
-// This file only draws. It owns no clock of its own: every frame it reads the mode's state (plas.page,
-// plas.pt, plas.learned, plas.view, plas.pages, plas.sim, plas.ghost, plas.whatIf, plas.dwhole,
-// plas.reduced) through the context plasticity.js hands to pldOpen(). Widths come from the model
-// weights through plgWidth(), never from an animation target. Nothing here runs at load time.
+// This file owns no clock of its own: every frame it reads the mode's state (plas.page, plas.pt,
+// plas.learned, plas.view, plas.pages, plas.sim, plas.ghost, plas.whatIf, plas.dwhole, plas.reduced)
+// through the context plasticity.js hands to pldOpen(). Thread counts come from the model weights
+// (plgStrands in the stage), never from an animation target.
+//
+// The words are one system: each area's name under or beside its shape (a hairline leader when it has
+// to sit further out), and each changing link's readout as a small pill beside the bundle's middle.
+// Their spots are chosen by plgPlace() against the shapes, the bundles, each other and the chrome,
+// only when the picture comes to rest (after the film, a page glide or a drag), never every frame;
+// in between they ride along with their shapes. Nothing here runs at load time.
 import { PLP_PACE, plpDir } from '../learn/plasticity-pace.js';
-import { plsOpen, plsClose, plsIsOpen, plsFrameBand, plsNode, plsLink, plsSweep, plsTransition, plsRender, plsAnchor, plsLinkLabel } from './plasticity-stage.js';
-import { plgWidth, plgRadius, plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgLabelSpot, plgWrap, plgQuadAt, plgStoryIds, plgOutline } from '../learn/plasticity-graph.js';
+import { plsOpen, plsClose, plsIsOpen, plsFrameBand, plsNode, plsLink, plsSweep, plsTransition, plsRender, plsSpecAt, plsLinkAt, plsLinkHalfPx, plsCamStamp, plsTurned, plsResetView } from './plasticity-stage.js';
+import { plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgPlace } from '../learn/plasticity-graph.js';
 
-const PLD_ACC = [236, 143, 208];     // the plasticity accent
-const PLD_SLATE = [127, 140, 192];   // the card's "weaker" colour
-const PLD_GREY = [107, 115, 144];    // switched off / blocked
-const PLD_WAS = '#e4e7f2';           // the dashed outline of an earlier strength
 const PLD_HEX = { acc: 0xec8fd0, slate: 0x9aa9e6, muted: 0x8a8ea6, off: 0x6a6e78, warm: 0xffc37a, cool: 0x7aa7ff };
-const PLD_WORD_COL = { up: '#ffd9a0', down: '#b8c0dc', none: '#9ba3b8', off: '#9ba3b8' };
+const PLD_WORD_COL = { up: '#ffd9a0', down: '#b9c6f0', none: '#a9b0c4', off: '#a9b0c4' };
 // Seconds. out / back: the extraction film one way and the other (the same film, backwards at twice
 // the speed; plasticity-stage.js has the beats). fade: its reduced-motion cross-fade. Between pages, an
 // area that stays glides (glide); one that leaves sinks back toward its place in the brain (leave), one
 // that joins comes out of it (enter, a small echo of the extraction); a new link draws itself once both
-// ends have landed (lineA..lineB). sigFrom: when a page's signal starts travelling.
-const PLD_T = Object.freeze({ out: 3.6, back: 1.8, fade: 0.3, glide: 0.9, leave: 0.75, enter: 1.05, enterDelay: 0.12, lineA: 0.75, lineB: 1.2, sigFrom: 0.6, reduced: 0.2, whatIf: 1.6, whatIfReduced: 0.4 });
+// ends have landed (lineA..lineB). sigFrom: when a page's signal starts travelling. rest: when the
+// words may be placed after a page change. swap: how long a word takes to fade out or in.
+const PLD_T = Object.freeze({ out: 3.6, back: 1.8, fade: 0.3, glide: 0.9, leave: 0.75, enter: 1.05, enterDelay: 0.12, lineA: 0.75, lineB: 1.6, sigFrom: 0.6, reduced: 0.2, whatIf: 1.6, whatIfReduced: 0.4, rest: 1.2, swap: 0.22 });
 const PLD_NARROW = 760;
+const PLD_FS = { name: 14, nameNarrow: 13, pill: 12.5, num: 12 };
+const PLD_PILL_H = 22;
+// the legend: one quiet line; each key shows only while that kind of mark is on screen
+const PLD_KEYS = [
+  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', 'one shape = one whole brain area'],
+  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', 'more threads = stronger link'],
+  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 3 16 3 23 6M1 6C8 9 16 9 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 6 16 6 23 6" stroke="#ffc37a" stroke-width="1.2" fill="none"/></svg>', 'warm = added this step'],
+  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', 'dotted = lost this step'],
+  ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', 'grey dotted = switched off'],
+];
 const PLD_CAPTION = {
-  piece: 'Simplified model: only the part this step is about. Shapes are not to scale; the real brain involves many more areas.',
-  piecePhone: 'Only the part this step is about. Real brains use many more areas.',
-  whole: 'The whole story. This step’s links are the bright ones. The real brain uses many more areas.',
-  end: 'The whole story, start to end. The real brain uses many more areas.',
+  piece: 'Not to scale; the real brain uses many more areas.',
+  whole: 'The whole story; this step’s links are the bright ones. Not to scale.',
+  end: 'The whole story, start to end. Not to scale; the real brain uses many more areas.',
+};
+const PLD_KEY_WORDS = {
+  page: { added: 'warm = added this step', lost: 'dotted = lost this step' },
+  end: { added: 'warm = added along the way', lost: 'dotted = lost along the way' },
+  whatIf: { added: 'warm = more than with the signal', lost: 'dotted = lost without the signal' },
 };
 
 const pld = {
   ctx: null,
-  svg: null, gLinks: null, gNodes: null, gWords: null, gDots: null, meter: null,
-  legend: null, cap: null, wasKey: null, wasLabel: null, band: null, map: null, mapSvg: null, mapLabel: null, mapKey: '',
+  svg: null, gLinks: null, gNodes: null, gWords: null, meter: null,
+  legend: null, cap: null, keys: null, map: null, mapSvg: null, mapLabel: null, mapKey: '', reset: null,
   shown: false,       // on screen (also while lifting out or dropping back)
   film: null,         // {kind:'film'|'fade', p (0 brain .. 1 stage), dir (+1 out, -1 back), done, doneBack}
   clock: 0, t0: -99,  // retarget time (the diagram's own glide only; page timing comes from plas.pt)
@@ -44,6 +61,10 @@ const pld = {
   reserve: { key: '', h: 0 },
   widths: new Map(),
   listeners: [],
+  lo: null,           // the one object handed to plsLink every frame (reused)
+  pt: null,           // scratch {x, y, z, r} for projections
+  place: { dirty: true, cam: 0, camT: 0, at: -1 },
+  legendState: '',
 };
 
 /* ---------- small DOM helpers ---------- */
@@ -62,10 +83,38 @@ function pldMk(tag, attrs, parent) {
   return e;
 }
 function pldSet(el, k, v) { const s = String(v); if (el.getAttribute(k) !== s) el.setAttribute(k, s); }
-function pldRgb(c, a) { return a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
-function pldMixC(a, b, t) { return [0, 1, 2].map((i) => Math.round(plgMix(a[i], b[i], t))); }
 function pldRect(el) { return el && el.getBoundingClientRect ? el.getBoundingClientRect() : null; }
 function pldF(v) { return Math.round(v * 100) / 100; }
+/** A translate the SVG keeps as a number pair: moving it each frame builds no strings. */
+function pldTf(el) {
+  const t = pld.svg.createSVGTransform();
+  el.transform.baseVal.initialize(t);
+  return t;
+}
+/** Opacity of an SVG element, written only when it changes by a visible step (holder keeps the last). */
+function pldOp(el, holder, v) {
+  const q = Math.round(plgClamp(v, 0, 1) * 100) / 100;
+  if (holder.o === q) return;
+  holder.o = q;
+  el.setAttribute('opacity', q);
+}
+/** The same for an HTML element (style.opacity; 1 clears it). */
+function pldOpH(el, v) {
+  const q = Math.round(plgClamp(v, 0, 1) * 100) / 100;
+  const c = el.__pld || (el.__pld = {});
+  if (c.o === q) return;
+  c.o = q;
+  el.style.opacity = q >= 1 ? '' : q;
+}
+/** A style length in whole px, written only when the number changes. */
+function pldPx(el, k, v) {
+  const c = el.__pld || (el.__pld = {});
+  const q = Math.round(v);
+  if (c[k] === q) return;
+  c[k] = q;
+  el.style[k] = q + 'px';
+}
+function pldStyle(el, k, v) { if (el.style[k] !== v) el.style[k] = v; }
 
 /** Text width in px at a font size (the real font, measured once per string). */
 function pldMeasure(str, fs) {
@@ -99,20 +148,18 @@ function pldEnsureDom() {
   pld.gLinks = pldMk('g', {}, svg);
   pld.gNodes = pldMk('g', {}, svg);
   pld.gWords = pldMk('g', {}, svg);
-  pld.gDots = pldMk('g', {}, svg);
   pld.meter = pldMk('text', { class: 'pld-meter', x: -999, y: -999 }, svg);
 
   const lg = document.createElement('div');
   lg.className = 'pld-legend';
   lg.setAttribute('aria-hidden', 'true');
-  lg.innerHTML = `<div class="pld-legend-keys">
-      <span class="pld-key"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M3 8.5C2 5 5 1.8 8.6 2.2 12.6 2.6 14.6 6 13.4 9.2 12.2 12.4 7.6 12.8 5 11.6 3.9 11.1 3.3 10 3 8.5Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>one shape = one whole brain area</span>
-      <span class="pld-key"><svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 3.2 16 3.2 23 6M1 6C8 8.8 16 8.8 23 6M1 6H23" stroke="#ec8fd0" stroke-width="1.1" fill="none"/></svg>more strands = stronger link</span>
-      <span class="pld-key pld-key-was"><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 2.5H21M1 9.5H21" stroke="${PLD_WAS}" stroke-width="1" stroke-dasharray="3 2.5" fill="none"/></svg><span class="pld-was-l">dashed = before this step</span></span>
-    </div><div class="pld-cap"></div>`;
+  lg.innerHTML = PLD_KEYS.map(([k, icon, text]) => `<span class="pld-key" data-k="${k}">${icon}<span class="pld-key-l">${text}</span></span>`).join('') + '<span class="pld-cap"></span>';
   host.appendChild(lg);
   pld.legend = lg;
   pld.cap = lg.querySelector('.pld-cap');
+  pld.keys = {};
+  for (const [k] of PLD_KEYS) { const el = lg.querySelector(`[data-k="${k}"]`); pld.keys[k] = { el, l: el.querySelector('.pld-key-l'), on: true }; }
+  pld.legendState = '';
 
   const map = document.createElement('button');
   map.type = 'button';
@@ -124,11 +171,18 @@ function pldEnsureDom() {
   const row = document.getElementById('plas-row');
   if (row && row.parentNode === host) host.insertBefore(map, row.nextSibling); else host.appendChild(map);
   pld.map = map;
-  pld.wasKey = lg.querySelector('.pld-key-was');
-  pld.wasLabel = lg.querySelector('.pld-was-l');
   pld.mapSvg = map.querySelector('svg');
   pld.mapLabel = map.querySelector('.pld-map-l');
   pldOn(map, 'click', () => { if (pld.ctx && pld.ctx.toggleWhole) pld.ctx.toggleWhole(); });
+
+  // "Reset view": the stage also eases home by itself after a drag, and a double-click resets it
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'pld-reset';
+  reset.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.6 7.6A4.6 4.6 0 1 0 4 3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M1.6 1.6 4.4 3.2 2.6 5.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reset view</span>';
+  if (map.parentNode) map.parentNode.insertBefore(reset, map.nextSibling); else host.appendChild(reset);
+  pld.reset = reset;
+  pldOn(reset, 'click', () => plsResetView());
 }
 
 /** True while the diagram is on screen (including the lift and the drop). */
@@ -165,6 +219,7 @@ export function pldShow(animate, done) {
   pld.legend.style.display = '';
   pldSync(true);
   pldSettle();
+  pld.place.dirty = true;
   const reduced = !!ctx.plas.reduced;
   if (animate) pld.film = { kind: reduced ? 'fade' : 'film', p: 0, dir: 1, done, doneBack: null };
   else {
@@ -202,14 +257,15 @@ export function pldClose() {
   pld.shown = false;
   for (const l of pld.listeners) l.el.removeEventListener(l.type, l.fn);
   pld.listeners.length = 0;
-  for (const el of [pld.svg, pld.legend, pld.map]) if (el && el.parentNode) el.parentNode.removeChild(el);
-  pld.svg = pld.gLinks = pld.gNodes = pld.gWords = pld.gDots = pld.meter = null;
-  pld.legend = pld.cap = pld.map = pld.mapSvg = pld.mapLabel = pld.wasKey = pld.wasLabel = pld.band = null;
-  pld.mapKey = '';
+  for (const el of [pld.svg, pld.legend, pld.map, pld.reset]) if (el && el.parentNode) el.parentNode.removeChild(el);
+  pld.svg = pld.gLinks = pld.gNodes = pld.gWords = pld.meter = null;
+  pld.legend = pld.cap = pld.keys = pld.map = pld.mapSvg = pld.mapLabel = pld.reset = pld.band = null;
+  pld.mapKey = ''; pld.legendState = '';
   pld.nodes.clear(); pld.links.clear();
   plsClose();
   pld.lay = null; pld.layKey = ''; pld.layBand = ''; pld.layScen = null; pld.layView = '';
   pld.reserve = { key: '', h: 0 };
+  pld.place = { dirty: true, cam: 0, camT: 0, at: -1 };
   const appEl = pldAppEl();
   if (appEl && appEl.classList) appEl.classList.remove('pld-on');
 }
@@ -261,7 +317,9 @@ function pldBand() {
   const cardTopNow = cr && cr.height > 0 ? cr.top : H * 0.62;
   const resH = Math.max(pldReserve(cr), cr ? cr.height : 0);
   const cardTop = Math.min(cardTopNow, cardBottom - resH);
-  const lgH = pld.legend ? (pld.legend.offsetHeight || 36) : 36;
+  // the legend line's room is fixed (its keys come and go with the marks on screen; the picture must not
+  // jump when they do): two lines on a desktop, three on a phone
+  const lgH = narrow ? 56 : 38;
   const bottom = Math.max(top + 80, cardTop - (lgH + 8) - 16);
   let left = 16, right = W - 16;
   const appEl = pldAppEl();
@@ -277,7 +335,7 @@ function pldBand() {
 
 /* ---------- the target picture for the current state ---------- */
 
-// off: an end region is switched off in Atlas (the line looks switched off). gated: the page's change
+// off: an end region is switched off in Atlas (the link looks switched off). gated: the page's change
 // was held back (no good surprise, no sleep): the link keeps its strength, so the word is the card
 // row's own "no change".
 function pldWordFor(dir, off, gated, end, whatIf) {
@@ -289,6 +347,7 @@ function pldWordFor(dir, off, gated, end, whatIf) {
 }
 
 function pldLinkOff(l) { const les = pld.ctx.lesioned; return les(l.from) || les(l.to); }
+function pldNum(w) { return (Math.round(w * 100) / 100).toFixed(2); }
 
 function pldBuild(band) {
   const ctx = pld.ctx, plas = ctx.plas, scen = plas.scen;
@@ -304,66 +363,55 @@ function pldBuild(band) {
   const rank = (id) => (g.layer[id] || 0) * 100 + g.ids.indexOf(id);
   const narrow = band.narrow;
   const box = { x: band.left, y: band.top, w: Math.max(80, band.right - band.left), h: Math.max(80, band.bottom - band.top) };
-  // the specimens are bigger than the old circles: they are the picture
   // the specimens are the picture: on a desktop they and their spacing take about a quarter more room
   // than the old circles did (colMax / rowMax), so the stage uses the free band instead of a strip of it
   const r0 = narrow ? Math.round(plgClamp(0.12 * box.h, 28, 50)) : Math.round(plgClamp(0.235 * box.h, 48, 112));
-  const fs = narrow ? 13 : 14, lineH = fs + 4, nameW = narrow ? 110 : 150;
+  const fs = narrow ? PLD_FS.nameNarrow : PLD_FS.name, lineH = fs + 4, nameW = narrow ? 110 : 150;
   const anyOff = ids.some((id) => ctx.lesioned(id));
   const labelRoom = 8 + 2 * lineH + (anyOff ? 16 : 0);
   const lay = plgLayout(ids, linkObjs, box, { r: r0, pad: narrow ? Math.max(r0, nameW / 2) + 8 : r0 + 90, labelRoom, labelW: nameW, narrow, rank, arcRoom: 12, colMax: narrow ? undefined : 440, rowMax: narrow ? undefined : 215 });
   const r = lay.r;
-  const names = {}, wraps = {};
+  const names = {}, wraps = {}, nameBox = {};
   for (const id of ids) {
     const wr = plgWrap(ctx.plain(id), nameW, (t) => pldMeasure(t, fs));
     wraps[id] = wr.lines;
-    const w = Math.max(...wr.lines.map((t) => pldMeasure(t, fs))) + 4;
+    const w = Math.ceil(Math.max(...wr.lines.map((t) => pldMeasure(t, fs))) + 6);
     const off = ctx.lesioned(id);
-    const h = wr.lines.length * lineH + (off ? 16 : 0);
+    const h = wr.lines.length * lineH + 4 + (off ? 16 : 0);
+    nameBox[id] = { w, h, off };
     const p = lay.pos[id];
     names[id] = lay.orient !== 'v' ? { x: p.x - w / 2, y: p.y + r + 6, w, h } : { x: p.x + r + 8, y: p.y - h / 2, w, h };
   }
-  const bends = plgBends(lay.pos, linkObjs, { r, orient: lay.orient, layer: lay.layer, names, bounds: box });
+  const bends = plgBends(lay.pos, linkObjs, { r: r * 1.25, orient: lay.orient, layer: lay.layer, names, bounds: box });
   const bendOf = {};
   ks.forEach((k, i) => { bendOf[k] = bends[i]; });
-  // words beside the lines that change on this page (every line on the end card)
+  // the readout of each link that changes on this page (every link on the end card): its words and
+  // numbers are fixed for the page, so its pill keeps one size and one spot from start to end
   const wordKs = end ? ks : pc.links;
-  const circles = ids.map((id) => ({ x: lay.pos[id].x, y: lay.pos[id].y, r }));
-  const edges = {};
-  for (const k of ks) {
-    const l = scen.links[k];
-    edges[k] = plgEdge({ ...lay.pos[l.from], r }, { ...lay.pos[l.to], r }, bendOf[k]);
-  }
-  // the widest each line gets on this screen (before or after), plus its outline
-  const widest = (k) => {
-    if (end) return Math.max(plas.sim.final[k], plas.whatIf && plas.ghost ? plas.ghost.final[k] : scen.links[k].w0);
-    return Math.max(pg.before[k] || 0, pg.after[k] || 0);
-  };
-  const lines = ks.map((k) => ({ s: edges[k].s, c: edges[k].c, e: edges[k].e, hw: plgWidth(widest(k)) / 2 + 1 }));
-  const boxes = ids.map((id) => names[id]);
   const words = {};
-  const bounds = { x: box.x - 8, y: box.y - 12, w: box.w + 16, h: box.h + 12 };
-  let cx = 0, cy = 0;
-  for (const c of circles) { cx += c.x; cy += c.y; }
-  if (circles.length) { cx /= circles.length; cy /= circles.length; }
+  const whatIf = !!(plas.whatIf && plas.ghost);
   for (const k of wordKs) {
-    if (!edges[k]) continue;
     const l = scen.links[k];
-    let wd;
+    let wd, nums = '';
     if (end) {
-      const base = plas.whatIf && plas.ghost ? plas.ghost.final[k] : l.w0;
+      const base = whatIf ? plas.ghost.final[k] : l.w0;
       const off = plas.sim.blocked.indexOf(k) >= 0 || pldLinkOff(l);
-      wd = pldWordFor(plpDir(plas.sim.final[k] - base), off, false, true, !!(plas.whatIf && plas.ghost));
+      const dir = plpDir(plas.sim.final[k] - base);
+      wd = pldWordFor(dir, off, false, true, whatIf);
+      // a phone's end picture is small: the card rows already say "overall", the pills need not
+      if (narrow && / overall$/.test(wd.text)) wd = { text: wd.text.replace(/ overall$/, ''), cls: wd.cls };
+      nums = off ? '' : (dir === 'none' ? pldNum(base) : pldNum(base) + ' → ' + pldNum(plas.sim.final[k]));
     } else {
       const c = pg.changes.find((x) => x.k === k);
-      wd = pldWordFor(c ? c.dir : 'none', pldLinkOff(l), !!(c && c.blocked), false, false);
+      const off = pldLinkOff(l), gated = !!(c && c.blocked);
+      wd = pldWordFor(c ? c.dir : 'none', off, gated, false, false);
+      nums = off ? '' : (c && !gated && c.dir !== 'none' ? pldNum(pg.before[k]) + ' → ' + pldNum(pg.after[k]) : pldNum(pg.before[k]));
     }
-    const size = { w: pldMeasure(wd.text, 13) + 2, h: 16 };
-    const spot = plgLabelSpot(edges[k], size, { circles, boxes, lines, bounds, centre: { x: cx, y: cy } });
-    if (spot) { boxes.push(spot); words[k] = { box: spot, text: wd.text, cls: wd.cls }; }
+    const w = Math.ceil(20 + pldMeasure(wd.text, PLD_FS.pill) + (nums ? 8 + pldMeasure(nums, PLD_FS.num) : 0));
+    words[k] = { text: wd.text, nums, cls: wd.cls, w, h: PLD_PILL_H };
   }
   return {
-    ids, ks, pos: lay.pos, r, fs, lineH, orient: lay.orient, wraps, names, bendOf, words,
+    ids, ks, pos: lay.pos, r, fs, lineH, orient: lay.orient, wraps, nameBox, bendOf, words,
     pieceLinks: new Set(pc.links), pieceNodes: new Set(pc.nodes), whole, end,
   };
 }
@@ -388,34 +436,45 @@ function pldSync(force) {
   pld.lay = pldBuild(band);
   pld.layKey = key; pld.layBand = bandKey; pld.layScen = plas.scen; pld.layView = plas.view;
   pldRetarget(snap, viewChanged || !sameStory);
+  pld.place.dirty = true;
 }
 
 function pldNewNode(id) {
   const g = pldMk('g', { class: 'pld-node' }, pld.gNodes);
-  const circle = null;   // the area itself is a 3D specimen now (plasticity-stage.js)
+  const lead = pldMk('line', { class: 'pld-lead', x1: 0, y1: 0, x2: 0, y2: 0 }, pld.gNodes);
   const name = pldMk('text', { class: 'pld-name' }, g);
   const off = pldMk('text', { class: 'pld-offword' }, g);
   off.textContent = 'switched off';
-  return { id, g, circle, name, off, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false, nameKey: '', away: 1, fAway: 1, nameIn: 0 };
+  const tf = pldTf(g);
+  const n = {
+    id, g, lead, name, off, tf, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, op: 0, fop: 0, top: 1, entering: true, leaving: false,
+    nameKey: '', away: 1, fAway: 1, nameIn: 0,
+    // the label: pl = its spot now (offsets from the shape's projected centre), next = a new spot
+    // waiting for the label to fade out; vis = the label's own fade; wait = hidden until placed
+    pl: { dx: 0, dy: 0, lead: 0, lx: 0, ly: 0, mx: 0, my: 0, ok: 0 }, next: null, vis: 0, wait: true, o1: {}, o2: {}, o3: {},
+  };
+  return n;
 }
 
 function pldNewLink(k) {
-  const g = pldMk('g', { class: 'pld-link' }, pld.gLinks);
-  const line = pldMk('path', { fill: 'none', 'stroke-linecap': 'butt' }, g);
-  const head = pldMk('path', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': 1.5 }, g);
-  // the earlier strength: a thin dashed outline at the old width, ON TOP of the line, so it shows
-  // whichever way the line changed (inside a line that grew, outside one that shrank)
-  const band = pldMk('path', { fill: 'none', stroke: PLD_WAS, 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
-  const word = pldMk('text', { class: 'pld-word' }, pld.gWords);
-  const dot = pldMk('circle', { r: 2, class: 'pld-dot' }, pld.gDots);
-  return { k, g, band, line, head, word, dot, op: 0, fop: 0, top: 1, entering: true, leaving: false, bend: 0, ew: null, from: '', to: '' };
+  const g = pldMk('g', { class: 'pld-pill' }, pld.gWords);
+  const bg = pldMk('rect', { class: 'pld-pill-bg', x: 0, y: 0, rx: PLD_PILL_H / 2, height: PLD_PILL_H }, g);
+  const text = pldMk('text', { class: 'pld-pill-t', x: 10, y: 15 }, g);
+  const main = pldMk('tspan', { class: 'pld-pill-w' }, text);
+  const num = pldMk('tspan', { class: 'pld-pill-n', dx: 8 }, text);
+  const tf = pldTf(g);
+  return {
+    k, g, bg, text, main, num, tf, op: 0, fop: 0, top: 1, entering: true, leaving: false, bend: 0, ew: null, from: '', to: '',
+    wordKey: '', piece: false,
+    pl: { t: 0.5, dx: 0, dy: 0, ok: 0 }, next: null, vis: 0, wait: true, o1: {},
+  };
 }
 
 function pldRetarget(snap, resetWidths) {
   const lay = pld.lay, plas = pld.ctx.plas;
   pld.t0 = snap ? pld.clock - 10 : pld.clock;
   const want = new Set(lay.ids);
-  for (const [id, n] of pld.nodes) if (!want.has(id)) { n.leaving = true; n.entering = false; n.fop = n.op; n.fAway = n.away || 0; if (snap) { n.g.remove(); pld.nodes.delete(id); } }
+  for (const [id, n] of pld.nodes) if (!want.has(id)) { n.leaving = true; n.entering = false; n.fop = n.op; n.fAway = n.away || 0; if (snap) pldDropNode(id); }
   for (const id of lay.ids) {
     let n = pld.nodes.get(id);
     const p = lay.pos[id];
@@ -428,11 +487,13 @@ function pldRetarget(snap, resetWidths) {
       n.leaving = false;
     }
     n.fop = n.op; n.tx = p.x; n.ty = p.y; n.top = top;
+    // a name that would have to travel far steps aside and comes back once its new spot is chosen
+    if (n.entering || Math.hypot(n.tx - n.fx, n.ty - n.fy) > 40) n.wait = true;
     if (snap) { n.x = n.tx; n.y = n.ty; n.op = top; n.entering = false; n.away = n.fAway = 0; n.nameIn = 1; }
     pldNodeText(n);
   }
   const wantL = new Set(lay.ks);
-  for (const [k, L] of pld.links) if (!wantL.has(k)) { L.leaving = true; L.fop = L.op; if (snap) { pldDropLink(k); } }
+  for (const [k, L] of pld.links) if (!wantL.has(k)) { L.leaving = true; L.fop = L.op; if (snap) pldDropLink(k); }
   for (const k of lay.ks) {
     let L = pld.links.get(k);
     const l = plas.scen.links[k];
@@ -442,20 +503,28 @@ function pldRetarget(snap, resetWidths) {
     L.fop = L.op; L.top = top; L.bend = lay.bendOf[k] || 0; L.from = l.from; L.to = l.to;
     if (resetWidths) L.ew = null;
     if (snap) { L.op = top; L.entering = false; }
+    pldLinkText(L);
   }
+}
+
+function pldDropNode(id) {
+  const n = pld.nodes.get(id);
+  if (!n) return;
+  n.g.remove(); n.lead.remove();
+  pld.nodes.delete(id);
 }
 
 function pldDropLink(k) {
   const L = pld.links.get(k);
   if (!L) return;
-  L.g.remove(); L.word.remove(); L.dot.remove();
+  L.g.remove();
   pld.links.delete(k);
 }
 
 /** Put every element at its target (the lift starts from a settled picture). */
 function pldSettle() {
   for (const [id, n] of pld.nodes) {
-    if (n.leaving) { n.g.remove(); pld.nodes.delete(id); continue; }
+    if (n.leaving) { pldDropNode(id); continue; }
     n.x = n.tx; n.y = n.ty; n.op = n.top; n.entering = false; n.away = n.fAway = 0; n.nameIn = 1;
   }
   for (const [k, L] of pld.links) {
@@ -468,23 +537,37 @@ function pldSettle() {
 function pldNodeText(n) {
   const lay = pld.lay;
   const lines = lay.wraps[n.id] || [''];
-  const off = pld.ctx.lesioned(n.id);
-  const key = lines.join('\n') + '|' + lay.orient + '|' + lay.r + '|' + lay.fs + '|' + (off ? 1 : 0);
+  const nb = lay.nameBox[n.id];
+  const off = nb.off;
+  const key = lines.join('\n') + '|' + lay.fs + '|' + nb.w + '|' + (off ? 1 : 0);
   if (key === n.nameKey) return;
   n.nameKey = key;
   while (n.name.firstChild) n.name.removeChild(n.name.firstChild);
-  const r = lay.r, fs = lay.fs, lh = lay.lineH;
-  const h = lines.length * lh + (off ? 16 : 0);
-  // the group sits at the specimen's projected foot (plsAnchor), so the name starts just below it
-  const x = lay.orient !== 'v' ? 0 : r + 8;
-  const y0 = lay.orient !== 'v' ? 8 + fs * 0.92 : -h / 2 + fs * 0.92;
-  pldSet(n.name, 'text-anchor', lay.orient !== 'v' ? 'middle' : 'start');
+  const fs = lay.fs, lh = lay.lineH;
+  // the group's origin is the top-left of the name's box (plgPlace works in boxes)
+  const x = Math.round(nb.w / 2);
+  const y0 = 2 + fs * 0.92;
+  pldSet(n.name, 'text-anchor', 'middle');
   pldSet(n.name, 'font-size', fs);
   lines.forEach((t, i) => { const ts = pldMk('tspan', { x, y: pldF(y0 + i * lh) }, n.name); ts.textContent = t; });
-  pldSet(n.off, 'text-anchor', lay.orient !== 'v' ? 'middle' : 'start');
+  pldSet(n.off, 'text-anchor', 'middle');
   pldSet(n.off, 'x', x);
-  pldSet(n.off, 'y', pldF(y0 + lines.length * lh - 2));
+  pldSet(n.off, 'y', pldF(y0 + lines.length * lh - 1));
   n.off.style.display = off ? '' : 'none';
+}
+
+function pldLinkText(L) {
+  const wd = pld.lay.words[L.k];
+  const key = wd ? wd.text + '|' + wd.nums + '|' + wd.w : '';
+  if (key === L.wordKey) return;
+  L.wordKey = key;
+  if (!wd) return;
+  L.main.textContent = wd.text;
+  L.num.textContent = wd.nums;
+  pldSet(L.num, 'dx', wd.nums ? 8 : 0);
+  pldSet(L.bg, 'width', wd.w);
+  pldSet(L.text, 'fill', PLD_WORD_COL[wd.cls] || PLD_WORD_COL.none);
+  pldSet(L.g, 'class', 'pld-pill pld-pill-' + wd.cls);
 }
 
 /* ---------- per frame ---------- */
@@ -500,13 +583,15 @@ export function pldFrame(dt) {
   pldDraw();
 }
 
-
 function pldDraw() {
   const ctx = pld.ctx, plas = ctx.plas, lay = pld.lay;
   if (!lay || !pld.svg) return;
   const W = window.innerWidth, H = window.innerHeight;
-  pldSet(pld.svg, 'viewBox', `0 0 ${W} ${H}`);
-  pldSet(pld.svg, 'width', W); pldSet(pld.svg, 'height', H);
+  if (pld.vw !== W || pld.vh !== H) {
+    pld.vw = W; pld.vh = H;
+    pld.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    pld.svg.setAttribute('width', W); pld.svg.setAttribute('height', H);
+  }
   if (pld.band) plsFrameBand(pld.band, W, H);
   const R = !!plas.reduced;
   const fm = pld.film, P = fm ? fm.p : 1;
@@ -514,10 +599,10 @@ function pldDraw() {
   // the film's last beat: the words come once the bundles have drawn (the stage moves the 3D itself
   // from the same P, so the two cannot drift apart). Backwards, they are the first thing to go.
   let mName = 1, mWord = 1, mChrome = 1, svgOp = 1;
-  if (fm && fm.kind === 'film') { mName = plgWin(P, 0.86, 1); mWord = plgWin(P, 0.9, 1); mChrome = plgWin(P, 0.84, 1); }
+  if (fm && fm.kind === 'film') { mName = plgWin(P, 0.88, 1); mWord = plgWin(P, 0.92, 1); mChrome = plgWin(P, 0.84, 1); }
   else if (fm) svgOp = P;
   plsTransition(fm ? fm.kind : null, P);
-  pld.svg.style.opacity = svgOp >= 0.999 ? '' : String(pldF(svgOp));
+  pldOpH(pld.svg, svgOp);
   pld.mName = mName; pld.mWord = mWord;
 
   // ---- nodes: where each specimen floats (the layout's px), how present it is
@@ -528,12 +613,12 @@ function pldDraw() {
     if (n.leaving) {
       if (R) {
         op = n.fop * (1 - plgLin(el, 0, PLD_T.reduced));
-        if (op <= 0.001) { n.g.remove(); pld.nodes.delete(id); continue; }
+        if (op <= 0.001) { pldDropNode(id); continue; }
       } else {
         // it sinks back toward its place in the brain, gathering speed, and goes out there
         const x0 = plgLin(el, 0, PLD_T.leave);
         away = plgMix(n.fAway, 1, x0 * x0 * (3 - 2 * x0) * (0.4 + 0.6 * x0));
-        if (x0 >= 1) { n.g.remove(); pld.nodes.delete(id); continue; }
+        if (x0 >= 1) { pldDropNode(id); continue; }
         op = n.fop;
       }
       nameIn = 1 - plgLin(el, 0, 0.18);
@@ -548,7 +633,6 @@ function pldDraw() {
         const x0 = plgLin(el, PLD_T.enterDelay, PLD_T.enterDelay + PLD_T.enter);
         away = n.fAway * Math.pow(1 - x0, 3);
         op = n.top;
-        nameIn = plgWin(x0, 0.7, 1);
         if (x0 >= 1) n.entering = false;
       }
     } else if (R) {
@@ -561,8 +645,6 @@ function pldDraw() {
       const p = plgWin(el, 0, PLD_T.glide);
       x = plgMix(n.fx, n.tx, p); y = plgMix(n.fy, n.ty, p);
       op = plgMix(n.fop, n.top, p);
-      // a name rides along only on a short glide; on a long one it steps aside and comes back on arrival
-      if (Math.hypot(n.tx - n.fx, n.ty - n.fy) > 40) { const q = plgLin(el, 0, PLD_T.glide); nameIn = q < 0.5 ? 1 - plgLin(q, 0, 0.15) : plgLin(q, 0.8, 1); }
     }
     n.x = x; n.y = y; n.op = op; n.away = away; n.nameIn = nameIn;
     // a shallow arc in depth: the outer specimens float nearer than the middle one, so turning the
@@ -578,9 +660,9 @@ function pldDraw() {
   const sig = R ? PLP_PACE.reducedSignal : PLP_PACE.signal;
   const grow = R ? PLP_PACE.reducedGrow : PLP_PACE.grow;
   const g = pg && plas.learned ? plgEase((plas.pt - sig) / grow) : 0;
-  const wordAt = R ? sig + grow : sig + 0.7 * grow;
-  pld.wordP = pg ? (plas.learned ? plgLin(plas.pt, wordAt, wordAt + (R ? 0.15 : 0.3)) : 0) : plgLin(el, 0.6, 0.9);
-  pld.settle = R ? plgLin(el, 0, PLD_T.reduced) : plgLin(el, 0.5, 0.8);
+  const wordAt = R ? sig + grow : sig + 0.75 * grow;
+  pld.wordP = pg ? (plas.learned ? plgLin(plas.pt, wordAt, wordAt + (R ? 0.15 : 0.4)) : 0) : plgLin(el, 0.6, 0.9);
+  const o = pld.lo || (pld.lo = { from: '', to: '', bend: 0, w: 0, wb: 0, newMix: 0, col: 0, tint: 0, tintCol: 0, dotted: false, op: 0, head: -1, still: 0, reveal: 1 });
   for (const [k, L] of pld.links) {
     const l = plas.scen.links[k];
     const na = pld.nodes.get(L.from), nb = pld.nodes.get(L.to);
@@ -591,99 +673,61 @@ function pldDraw() {
       if (op <= 0.001) { pldDropLink(k); continue; }
     } else if (L.entering) {
       op = L.top * (R ? plgLin(el, 0, PLD_T.reduced) : plgLin(el, PLD_T.lineA, PLD_T.lineA + 0.15));
-      L.rev = R ? 1 : plgWin(el, PLD_T.lineA, PLD_T.lineB);
+      L.rev = R ? 1 : plgLin(el, PLD_T.lineA, PLD_T.lineB);
       if (op >= L.top - 0.001 && L.rev >= 1) L.entering = false;
     } else op = plgMix(L.fop, L.top, R ? plgLin(el, 0, PLD_T.reduced) : plgWin(el, 0, PLD_T.glide));
     L.op = op;
     const piece = lay.pieceLinks.has(k) || end;
     let off = pldLinkOff(l);
-    let w, wb = null, sleeve = 0, col = PLD_HEX.acc, tint = 0, tintCol = PLD_HEX.warm, gated = false, dir = 'none';
+    let w, wb, newMix = 0, col = PLD_HEX.acc, tint = 0, tintCol = PLD_HEX.warm, gated = false;
     if (end) {
       const base = plas.whatIf && plas.ghost ? plas.ghost.final[k] : l.w0;
       if (plas.sim.blocked.indexOf(k) >= 0) off = true;
       const target = plas.sim.final[k];
       if (!L.ew) L.ew = { from: target, to: target, t0: pld.clock };
-      if (Math.abs(target - L.ew.to) > 0.0005) { const cur = pldEndW(L); L.ew = { from: cur, to: target, t0: pld.clock }; }
+      if (Math.abs(target - L.ew.to) > 0.0005) { L.ew.from = pldEndW(L); L.ew.to = target; L.ew.t0 = pld.clock; }
       w = pldEndW(L);
-      dir = plpDir(plas.sim.final[k] - base);
-      if (dir === 'down') col = PLD_HEX.slate;
-      if (dir !== 'none') { wb = base; sleeve = 1; }
-      L.nums = [base, plas.sim.final[k]];
+      wb = base; newMix = 1;
+      if (plpDir(target - base) === 'down') col = PLD_HEX.slate;
     } else {
       const c = pg.changes.find((x) => x.k === k);
       const b0 = pg.before[k];
       gated = !!(c && c.blocked);
-      dir = c ? c.dir : 'none';
-      if (piece && c && !gated) {
+      const dir = c ? c.dir : 'none';
+      w = b0; wb = b0;
+      if (piece && c && !gated && !off) {
         w = plgMix(b0, pg.after[k], g);
         if (dir === 'down') { col = pldMixHex(PLD_HEX.acc, PLD_HEX.slate, g); tintCol = PLD_HEX.cool; }
-        // a short warm (stronger) or cool (weaker) flush while the bundle changes: equal weight both ways
+        // a warm (stronger) or cool (weaker) flush while the bundle changes: equal weight both ways
         if (dir !== 'none') tint = Math.sin(Math.PI * plgClamp(g, 0, 1)) * 0.9;
-        if (plas.learned && dir !== 'none') { wb = b0; sleeve = plgClamp(g * 4, 0, 1); }
-      } else w = b0;
+        if (plas.learned) newMix = 1;
+      }
       if (piece && gated) col = PLD_HEX.muted;
-      L.nums = plas.learned && c && !gated && !off ? [b0, pg.after[k]] : [b0];
     }
-    if (off) { col = PLD_HEX.off; sleeve = 0; tint = 0; w = Math.min(w, 0.25); }
-    // one signal per link, once, while the page's signals run (none with reduced motion)
-    let head = -1;
+    if (off) { col = PLD_HEX.off; tint = 0; newMix = 0; wb = w; }
+    // one signal per link, once, while the page's signals run; with reduced motion a still highlight
+    // at the head instead (none on a link that cannot carry it)
+    let head = -1, still = 0;
     const blocked = off || gated;
-    if (pg && piece && !blocked && !R && !pld.film && el >= PLD_T.sigFrom && plas.begun && plas.pt >= PLD_T.sigFrom && plas.pt < sig + 0.25) {
-      head = plgEase((plas.pt - PLD_T.sigFrom) / (sig - PLD_T.sigFrom)) * 1.12;
+    if (pg && piece && !blocked && plas.begun) {
+      if (R) still = plgLin(plas.pt, 0, 0.3);
+      else if (!pld.film && el >= PLD_T.sigFrom && plas.pt >= PLD_T.sigFrom && plas.pt < sig + 0.25) {
+        head = plgEase((plas.pt - PLD_T.sigFrom) / (sig - PLD_T.sigFrom)) * 1.12;
+      }
     }
     // a link that just joined the step draws itself from source to target; the others stay drawn
-    const reveal = L.entering ? (L.rev == null ? 0 : L.rev) : 1;
-    plsLink(k, { from: L.from, to: L.to, bend: L.bend, w, wb, sleeve, col, tint, tintCol, off, op: op * (piece ? 1 : 0.6), head, reveal });
+    o.from = L.from; o.to = L.to; o.bend = L.bend; o.w = w; o.wb = wb; o.newMix = newMix; o.col = col; o.tint = tint; o.tintCol = tintCol;
+    o.dotted = off; o.op = op * (piece ? 1 : 0.55); o.head = head; o.still = still; o.reveal = L.entering ? (L.rev == null ? 0 : L.rev) : 1;
+    plsLink(k, o);
     L.off = off; L.gated = gated; L.piece = piece;
+    L.dirNow = off ? 'off' : (end ? plpDir(w - wb) : (plas.learned && piece && !gated ? plpDir(w - wb) : 'none'));
   }
   plsSweep();
 
-  // ---- legend, caption and the whole-story map
+  // ---- legend, caption, the whole-story map and the reset control
   pldDrawChrome(mChrome);
 }
 
-/**
- * After the camera has moved (lateUpdate): pose and render the stage, then pin the words to it.
- * Names sit under each specimen; a link's word and numbers sit over the crest of its bundle.
- */
-export function pldLate(dt) {
-  if (!pld.shown || !pld.lay || !pld.svg) return;
-  plsRender(dt);
-  const plas = pld.ctx.plas, lay = pld.lay;
-  const P = pld.pt || (pld.pt = { x: 0, y: 0, z: 0 });
-  for (const [id, n] of pld.nodes) {
-    const a = plsAnchor(id, P);
-    if (!a) continue;
-    // never into the legend or the card, whichever way the reader turned the stage
-    const nh = (lay.wraps[id] || ['']).length * lay.lineH + 12;
-    const yMax = pld.band ? Math.round(pld.band.bottom + 14 - nh) : a.y;
-    pldSet(n.g, 'transform', `translate(${a.x} ${Math.min(a.y, yMax)})`);
-    const no = pldF(plgClamp(n.op / Math.max(n.top, 0.01), 0, 1) * (n.top >= 1 ? 1 : 0.55) * (pld.mName == null ? 1 : pld.mName) * (n.nameIn == null ? 1 : n.nameIn));
-    pldSet(n.name, 'opacity', no);
-    pldSet(n.off, 'opacity', no);
-  }
-  for (const [k, L] of pld.links) {
-    pldSet(L.dot, 'opacity', 0);
-    const wd = lay.words[k];
-    const a = wd && L.piece ? plsLinkLabel(k, P) : null;
-    if (!a) { pldSet(L.word, 'opacity', 0); continue; }
-    const nums = L.nums || [];
-    const numTxt = nums.length > 1 ? pldNum(nums[0]) + ' → ' + pldNum(nums[1]) : '';
-    const key = wd.text + '|' + numTxt;
-    if (L.wordKey !== key) {
-      L.wordKey = key;
-      while (L.word.firstChild) L.word.removeChild(L.word.firstChild);
-      const t1 = pldMk('tspan', { x: 0, dy: 0, class: 'pld-word-main' }, L.word); t1.textContent = wd.text;
-      if (numTxt) { const t2 = pldMk('tspan', { x: 0, dy: 16, class: 'pld-word-num' }, L.word); t2.textContent = numTxt; }
-    }
-    // the words sit just above the bundle's crest, in whole pixels
-    pldSet(L.word, 'transform', `translate(${a.x} ${a.below ? a.y + 16 : a.y - (numTxt ? 24 : 8)})`);
-    pldSet(L.word, 'fill', PLD_WORD_COL[wd.cls] || PLD_WORD_COL.none);
-    pldSet(L.word, 'opacity', pldF((pld.wordP || 0) * (pld.settle == null ? 1 : pld.settle) * (pld.mWord == null ? 1 : pld.mWord) * (L.leaving ? 0 : 1)));
-  }
-}
-
-function pldNum(w) { return (Math.round(w * 100) / 100).toFixed(2); }
 function pldMixHex(a, b, t) {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
   return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
@@ -695,48 +739,265 @@ function pldEndW(L) {
   return plgMix(L.ew.from, L.ew.to, p);
 }
 
+/* ---------- the words ---------- */
+
+/**
+ * After the camera has moved (lateUpdate): pose and render the stage, then keep the words with their
+ * shapes, and once the picture is at rest choose their spots again (plgPlace).
+ */
+export function pldLate(dt) {
+  if (!pld.shown || !pld.lay || !pld.svg) return;
+  plsRender(dt);
+  const plas = pld.ctx.plas;
+  const P = pld.pt || (pld.pt = { x: 0, y: 0, z: 0, r: 0 });
+  // at rest? (no film or only its last beat, the page's glides done, the camera still for a moment)
+  const pc = pld.place;
+  const cs = plsCamStamp();
+  if (cs !== pc.cam) { pc.cam = cs; pc.camT = pld.clock; if (pc.at >= 0) pc.dirty = true; }
+  const el = pld.clock - pld.t0;
+  const fm = pld.film;
+  const filmOk = !fm || (fm.dir > 0 && fm.kind === 'film' && fm.p >= 0.9);
+  const rest = filmOk && (fm || el >= (plas.reduced ? PLD_T.reduced : PLD_T.rest)) && pld.clock - pc.camT > 0.18;
+  if (pc.dirty && rest) pldPlace();
+  const k = dt / PLD_T.swap;
+  for (const [, n] of pld.nodes) {
+    const a = plsSpecAt(n.id, P);
+    // the label's own fade: out while it waits for a spot or moves to a new one, then in
+    const want = !n.wait && !n.next && !n.leaving ? 1 : 0;
+    n.vis = plgClamp(n.vis + (want ? k : -k), 0, 1);
+    if (n.next && n.vis <= 0) { n.pl = n.next; n.next = null; }
+    if (!a) { pldOp(n.g, n.o1, 0); pldOp(n.lead, n.o2, 0); continue; }
+    const pl = n.pl;
+    const nb = pld.lay.nameBox[n.id];
+    const dx = pl.ok ? pl.dx : -(nb ? nb.w : 0) / 2, dy = pl.ok ? pl.dy : a.r * 0.9 + 6;
+    n.tf.setTranslate(Math.round(a.x + dx), Math.round(a.y + dy));
+    const no = plgClamp(n.op / Math.max(n.top, 0.01), 0, 1) * (n.top >= 1 ? 1 : 0.55) * (pld.mName == null ? 1 : pld.mName) * (n.nameIn == null ? 1 : n.nameIn) * n.vis;
+    pldOp(n.g, n.o1, no);
+    if (pl.ok && pl.lead) {
+      n.lead.x1.baseVal.value = Math.round(a.x + pl.lx) + 0.5; n.lead.y1.baseVal.value = Math.round(a.y + pl.ly) + 0.5;
+      n.lead.x2.baseVal.value = Math.round(a.x + pl.mx) + 0.5; n.lead.y2.baseVal.value = Math.round(a.y + pl.my) + 0.5;
+      pldOp(n.lead, n.o2, no * 0.7);
+    } else pldOp(n.lead, n.o2, 0);
+  }
+  for (const [, L] of pld.links) {
+    const wd = pld.lay.words[L.k];
+    const want = wd && L.piece && !L.wait && !L.next && !L.leaving ? 1 : 0;
+    L.vis = plgClamp(L.vis + (want ? k : -k), 0, 1);
+    if (L.next && L.vis <= 0) { L.pl = L.next; L.next = null; }
+    const pl = L.pl;
+    const a = wd && pl.ok ? plsLinkAt(L.k, pl.t, P) : null;
+    if (!a) { pldOp(L.g, L.o1, 0); continue; }
+    L.tf.setTranslate(Math.round(a.x + pl.dx), Math.round(a.y + pl.dy));
+    pldOp(L.g, L.o1, (pld.wordP || 0) * (pld.mWord == null ? 1 : pld.mWord) * L.vis);
+  }
+}
+
+/**
+ * Choose every word's spot for the picture as it is now: names first (piece areas before the dimmer
+ * whole-story ones), then the readout pills. Obstacles: every shape, every bundle, the chrome. Runs
+ * only at rest (a handful of boxes and a few dozen candidates: well under a millisecond).
+ */
+function pldPlace() {
+  const pc = pld.place;
+  pc.dirty = false; pc.at = pld.clock;
+  const lay = pld.lay, W = window.innerWidth, H = window.innerHeight;
+  const P = { x: 0, y: 0, z: 0, r: 0 }, Q = { x: 0, y: 0, z: 0, r: 0 };
+  const circles = [], segs = [], rects = [];
+  const shapes = {};
+  for (const [id, n] of pld.nodes) {
+    if (n.leaving) continue;
+    const a = plsSpecAt(id, P);
+    if (!a) continue;
+    shapes[id] = { x: a.x, y: a.y, r: a.r };
+    circles.push({ x: a.x, y: a.y, r: a.r * 0.86, k: 1.5 });
+  }
+  const linkGeo = {};
+  for (const [k, L] of pld.links) {
+    if (L.leaving) continue;
+    const pts = [];
+    for (let i = 0; i <= 14; i++) { const a = plsLinkAt(k, i / 14, P); if (a) pts.push({ x: a.x, y: a.y }); }
+    if (pts.length < 2) continue;
+    const hw = plsLinkHalfPx(k) + 2;
+    linkGeo[k] = { pts, hw };
+    for (let i = 1; i < pts.length; i++) {
+      const t = i / (pts.length - 1);
+      // the bundle is pinched at its ends: there it is thin
+      const pin = Math.max(0.25, Math.pow(Math.sin(Math.PI * t), 0.7));
+      segs.push({ ax: pts[i - 1].x, ay: pts[i - 1].y, bx: pts[i].x, by: pts[i].y, hw: Math.max(3, hw * pin) });
+    }
+  }
+  // the chrome: top bar, the row with the switch, the credit line, the map, the reset control, the legend and the card
+  const sc = pld.ctx.app && pld.ctx.app.scene;
+  for (const el of [document.getElementById('topbar'), document.getElementById('plas-row'), pld.map, pld.reset, pld.legend, pld.ctx.plas.card, sc && sc.creditElement]) {
+    const r = pldRect(el);
+    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    // an opened credit is tall: count only its closed line
+    const h = el === (sc && sc.creditElement) ? Math.min(r.height, 22) : r.height;
+    rects.push({ x: r.left, y: r.top, w: r.width, h, k: 4 });
+  }
+  // the card may be taller on another page of the story: keep its tallest top clear too
+  if (pld.band && Number.isFinite(pld.band.cardTop)) rects.push({ x: 0, y: pld.band.cardTop, w: W, h: H - pld.band.cardTop, k: 4 });
+  const bounds = { x: 6, y: 6, w: W - 12, h: H - 12 };
+  const labels = [];
+  const ids = lay.ids.slice().sort((a, b) => (lay.pieceNodes.has(a) || lay.end ? 0 : 1) - (lay.pieceNodes.has(b) || lay.end ? 0 : 1));
+  for (const id of ids) {
+    const s = shapes[id], nb = lay.nameBox[id];
+    if (!s || !nb) continue;
+    const { w, h } = nb, r = s.r;
+    const c = [];
+    const add = (x, y, cost, lead) => c.push({ x, y, cost, lead });
+    add(s.x - w / 2, s.y + r * 0.9 + 6, 0, 0);                    // under it
+    add(s.x + r * 0.9 + 10, s.y - h / 2, 900, 0);                 // beside it
+    add(s.x - r * 0.9 - 10 - w, s.y - h / 2, 900, 0);
+    add(s.x - w / 2 + r * 0.45, s.y + r * 0.82 + 6, 500, 0);      // under, a little to one side
+    add(s.x - w / 2 - r * 0.45, s.y + r * 0.82 + 6, 500, 0);
+    add(s.x + r * 0.7 + 8, s.y + r * 0.55, 1100, 0);              // below beside
+    add(s.x - r * 0.7 - 8 - w, s.y + r * 0.55, 1100, 0);
+    add(s.x - w / 2, s.y - r * 0.9 - 6 - h, 1600, 0);             // above it
+    for (const [ux, uy] of [[0, 1], [1, 0], [-1, 0], [0.75, 0.75], [-0.75, 0.75], [0, -1]]) {
+      const d = r + 34;                                             // further out, with a hairline leader
+      const cx = s.x + ux * d, cy = s.y + uy * d;
+      add(cx - (ux < -0.1 ? w : (ux > 0.1 ? 0 : w / 2)), cy - (uy < -0.1 ? h : (uy > 0.1 ? 0 : h / 2)), 3200, 1);
+    }
+    labels.push({ key: 'n:' + id, w, h, cands: c });
+  }
+  for (const [k, L] of pld.links) {
+    const wd = lay.words[k], gm = linkGeo[k];
+    if (!wd || !gm || !L.piece) continue;
+    const c = [];
+    for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74]) {
+      const a = plsLinkAt(k, t, P);
+      const tx0 = a.x, ty0 = a.y;
+      const b0 = plsLinkAt(k, Math.max(0, t - 0.04), Q);
+      const x0 = b0.x, y0 = b0.y;
+      const b1 = plsLinkAt(k, Math.min(1, t + 0.04), Q);
+      let tx = b1.x - x0, ty = b1.y - y0;
+      const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      const pin = Math.max(0.25, Math.pow(Math.sin(Math.PI * t), 0.7));
+      for (const sg of [-1, 1]) {
+        let nx = -ty * sg, ny = tx * sg;
+        const reach = gm.hw * pin + 7 + Math.abs(nx) * wd.w / 2 + Math.abs(ny) * wd.h / 2;
+        // prefer above a link (or its outer side): the first try costs nothing
+        const up = ny < 0 ? 0 : 120;
+        const bx = tx0 + nx * reach - wd.w / 2, by = ty0 + ny * reach - wd.h / 2;
+        // a readout that sits closer to another bundle than to its own reads as that one's
+        let near = 0;
+        for (const ok in linkGeo) {
+          if (ok === k) continue;
+          const og = linkGeo[ok];
+          for (const q of og.pts) {
+            const dx = Math.max(bx - q.x, 0, q.x - bx - wd.w), dy = Math.max(by - q.y, 0, q.y - by - wd.h);
+            if (Math.hypot(dx, dy) - og.hw < 22) { near = 6000; break; }
+          }
+          if (near) break;
+        }
+        c.push({ x: bx, y: by, cost: Math.abs(t - 0.5) * 2400 + up + near, t, ax: tx0, ay: ty0 });
+      }
+    }
+    labels.push({ key: 'l:' + k, w: wd.w, h: wd.h, cands: c });
+  }
+  const res = plgPlace(labels, { circles, segs, rects, bounds, pad: 4 });
+  // hand each label its new spot as offsets from what it follows; one already showing elsewhere fades
+  // out, moves, and fades back in (no jump)
+  for (const L of labels) {
+    const r = res[L.key];
+    if (!r) continue;
+    const cand = L.cands[r.i];
+    if (L.key[0] === 'n') {
+      const id = L.key.slice(2), n = pld.nodes.get(id), s = shapes[id];
+      if (!n) continue;
+      const pl = { dx: r.x - s.x, dy: r.y - s.y, lead: cand.lead, lx: 0, ly: 0, mx: 0, my: 0, ok: 1 };
+      if (cand.lead) {
+        // from the shape's edge toward the box, to the nearest point of the box
+        const bx = plgClamp(s.x, r.x, r.x + r.w), by = plgClamp(s.y, r.y, r.y + r.h);
+        const dx = bx - s.x, dy = by - s.y, d = Math.hypot(dx, dy) || 1;
+        pl.lx = dx / d * s.r * 0.78; pl.ly = dy / d * s.r * 0.78;
+        pl.mx = bx - s.x - dx / d * 3; pl.my = by - s.y - dy / d * 3;
+      }
+      pldSetSpot(n, pl);
+    } else {
+      const k = +L.key.slice(2), Lk = pld.links.get(k);
+      if (!Lk) continue;
+      pldSetSpot(Lk, { t: cand.t, dx: r.x - cand.ax, dy: r.y - cand.ay, ok: 1 });
+    }
+  }
+}
+
+function pldSetSpot(o, pl) {
+  const same = o.pl.ok && (o.pl.t === pl.t) && Math.abs(o.pl.dx - pl.dx) < 3 && Math.abs(o.pl.dy - pl.dy) < 3;
+  o.wait = false;
+  if (same) { o.pl = pl; o.next = null; return; }
+  if (o.vis <= 0.001 || !o.pl.ok) { o.pl = pl; o.next = null; }
+  else o.next = pl;
+}
+
 function pldDrawChrome(m) {
   const ctx = pld.ctx, plas = ctx.plas;
   const W = window.innerWidth, H = window.innerHeight;
   const narrow = W < PLD_NARROW;
   const end = plas.view === 'end';
-  // caption
-  const cap = end ? PLD_CAPTION.end : (plas.dwhole ? PLD_CAPTION.whole : (narrow ? PLD_CAPTION.piecePhone : PLD_CAPTION.piece));
-  if (pld.cap.textContent !== cap) pld.cap.textContent = cap;
-  // the dashed "before" key: its words follow the screen; it shows once a change has happened
-  const was = end ? (plas.whatIf && plas.ghost ? 'dashed = with the signal' : 'dashed = at the start') : 'dashed = before this step';
-  if (pld.wasLabel.textContent !== was) pld.wasLabel.textContent = was;
-  const wasOn = end || !!plas.learned;
-  pld.wasKey.style.visibility = wasOn ? '' : 'hidden';
+  // the one quiet line: a key only while that kind of mark is on screen, then the caption
+  let anyLink = false, added = false, lost = false, off = false;
+  for (const [, L] of pld.links) {
+    if (L.leaving) continue;
+    anyLink = true;
+    if (L.off) off = true;
+    else if (L.piece && L.dirNow === 'up') added = true;
+    else if (L.piece && L.dirNow === 'down') lost = true;
+  }
+  for (const [id] of pld.nodes) if (ctx.lesioned(id)) off = true;
+  const words = end ? (plas.whatIf && plas.ghost ? PLD_KEY_WORDS.whatIf : PLD_KEY_WORDS.end) : PLD_KEY_WORDS.page;
+  const cap = end ? PLD_CAPTION.end : (plas.dwhole ? PLD_CAPTION.whole : PLD_CAPTION.piece);
+  const state = (anyLink ? 1 : 0) + (added ? 2 : 0) + (lost ? 4 : 0) + (off ? 8 : 0) + '|' + cap + '|' + words.added;
+  if (state !== pld.legendState) {
+    pld.legendState = state;
+    const on = { area: true, threads: anyLink, added, lost, off };
+    for (const [k] of PLD_KEYS) { const key = pld.keys[k]; key.el.style.display = on[k] ? '' : 'none'; }
+    pld.keys.added.l.textContent = words.added;
+    pld.keys.lost.l.textContent = words.lost;
+    pld.cap.textContent = cap;
+  }
   const cr = pldRect(plas.card);
   // (held still while the film runs back: the card behind it is already the Brain view's)
   if (cr && cr.height > 0 && !(pld.film && pld.film.dir < 0)) {
     // anchored to the TALLEST card of the story (pldBand), so it stays put from page to page
     const top = pld.band && Number.isFinite(pld.band.cardTop) ? Math.min(pld.band.cardTop, cr.top) : cr.top;
-    pld.legend.style.bottom = Math.round(H - top + 8) + 'px';
-    if (narrow) { pld.legend.style.left = '12px'; pld.legend.style.right = '12px'; pld.legend.style.transform = 'none'; }
+    pldPx(pld.legend, 'bottom', H - top + 8);
+    if (narrow) { pldPx(pld.legend, 'left', 12); pldStyle(pld.legend, 'right', '12px'); pldStyle(pld.legend, 'transform', 'none'); pldStyle(pld.legend, 'maxWidth', 'none'); }
     else {
-      pld.legend.style.left = Math.round(cr.left + cr.width / 2) + 'px'; pld.legend.style.right = '';
-      pld.legend.style.transform = 'translateX(-50%)';
-      pld.legend.style.maxWidth = Math.round(Math.min(W - 32, cr.width + 200)) + 'px';
+      pldPx(pld.legend, 'left', cr.left + cr.width / 2); pldStyle(pld.legend, 'right', 'auto');
+      pldStyle(pld.legend, 'transform', 'translateX(-50%)');
+      pldPx(pld.legend, 'maxWidth', Math.min(W - 32, cr.width + 560));
     }
   }
-  pld.legend.style.opacity = m >= 0.999 ? '' : String(pldF(m));
+  pldOpH(pld.legend, m);
+  // the reset control: always on a desktop (under the map); on a phone only while the stage is turned
+  const turned = plsTurned();
+  const showReset = !narrow || turned;
+  pldStyle(pld.reset, 'display', showReset ? '' : 'none');
+  pld.reset.classList.toggle('pld-reset-on', turned);
+  pldOpH(pld.reset, m);
+  pldStyle(pld.reset, 'pointerEvents', m > 0.5 ? '' : 'none');
   // the map: pages only
   const showMap = plas.view === 'page';
-  pld.map.style.display = showMap ? '' : 'none';
-  if (!showMap) return;
-  pld.map.style.opacity = m >= 0.999 ? '' : String(pldF(m));
-  pld.map.style.pointerEvents = m > 0.5 ? '' : 'none';
+  pldStyle(pld.map, 'display', showMap ? '' : 'none');
+  const sc = ctx.app && ctx.app.scene;
+  let resetTop;
   if (narrow) {
     const row = pldRect(document.getElementById('plas-row'));
-    pld.map.style.top = Math.round(row && row.height > 0 ? row.top : 80) + 'px';
+    const rowTop = row && row.height > 0 ? row.top : 80;
+    if (showMap) pldPx(pld.map, 'top', rowTop);
+    resetTop = Math.round((row && row.height > 0 ? row.bottom : rowTop + 40) + 8);
   } else {
-    const sc = ctx.app && ctx.app.scene;
     const cred = pldRect(sc && sc.creditElement);
     const cb = cred && cred.height > 0 ? Math.min(cred.bottom, cred.top + 22) : 80;
-    pld.map.style.top = Math.round(cb + 12) + 'px';
+    if (showMap) pldPx(pld.map, 'top', cb + 12);
+    resetTop = Math.round(cb + 12 + (showMap ? 64 + 8 : 0));
   }
+  pldPx(pld.reset, 'top', resetTop);
+  if (!showMap) return;
+  pldOpH(pld.map, m);
+  pldStyle(pld.map, 'pointerEvents', m > 0.5 ? '' : 'none');
   const whole = !!plas.dwhole;
   pldSet(pld.map, 'aria-pressed', whole ? 'true' : 'false');
   pldSet(pld.map, 'aria-label', whole ? 'Show just this step' : 'Show the whole story');

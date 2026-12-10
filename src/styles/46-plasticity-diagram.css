@@ -1,6 +1,6 @@
-/* Plasticity's Diagram view (src/modes/plasticity-diagram.js): a plain node-and-line picture of the
-   step's piece of the story. One accent, crisp vector lines, no filters, no glow; nothing moves on its
-   own once a page has settled. */
+/* Plasticity's Diagram view (src/modes/plasticity-diagram.js, src/modes/plasticity-stage.js): the
+   step's piece of the story lifted out of the brain onto a 3D stage. The words are crisp SVG text pinned
+   over it; nothing moves on its own once a page has settled. */
 
 /* the Brain | Diagram switch, in the row with "← Stories" */
 .pld-switch { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 3px; box-sizing: border-box;
@@ -15,23 +15,27 @@
 /* while the diagram's 3D stage is up, the brain's own words are hidden (the stage draws on the same canvas) */
 #app.pld-on #plas-tags, #app.pld-on #plas-labels { visibility: hidden; }
 
-/* the picture: one SVG in screen pixels, under the card and the top chrome */
+/* the words over the 3D stage: one SVG in screen pixels, under the card and the top chrome. Names sit
+   under or beside their shape (a hairline leader when further out); a link's readout is a small pill. */
 .pld-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; overflow: hidden; }
 .pld-svg text { font-family: var(--font); }
-.pld-name { fill: var(--ink); font-weight: 500; }
-.pld-offword { fill: var(--ink-3); font-size: 12px; }
-.pld-word { font-size: 13px; font-weight: 500; text-anchor: middle; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,14,0.65); stroke-width: 3px; stroke-linejoin: round; }
-.pld-word-num { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.85; }
-.pld-name { paint-order: stroke; stroke: rgba(8,9,14,0.6); stroke-width: 3px; stroke-linejoin: round; letter-spacing: 0.02em; }
-.pld-dot { fill: var(--accent-plasticity); }
+.pld-name { fill: var(--ink); font-weight: 500; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,14,0.62); stroke-width: 3px; stroke-linejoin: round; }
+.pld-offword { fill: var(--ink-3); font-size: 12px; paint-order: stroke; stroke: rgba(8,9,14,0.62); stroke-width: 3px; stroke-linejoin: round; }
+.pld-lead { stroke: rgba(226,228,240,0.55); stroke-width: 1; shape-rendering: crispEdges; }
+.pld-pill-bg { fill: rgba(11,12,19,0.8); stroke: rgba(255,255,255,0.14); stroke-width: 1; }
+.pld-pill-up .pld-pill-bg { stroke: rgba(255,195,122,0.42); }
+.pld-pill-down .pld-pill-bg { stroke: rgba(122,167,255,0.45); }
+.pld-pill-t { font-size: 12.5px; font-weight: 500; letter-spacing: 0.02em; }
+.pld-pill-n { font-size: 12px; font-variant-numeric: tabular-nums; fill: var(--ink-2); font-weight: 400; }
 .pld-meter { visibility: hidden; font-weight: 500; }
 
-/* legend and the one honest caption, just above the card */
-.pld-legend { position: absolute; z-index: 15; pointer-events: none; text-align: center; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
-.pld-legend-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
+/* the legend: one quiet line just above the card; keys show only while that mark is on screen */
+.pld-legend { position: absolute; z-index: 15; pointer-events: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 4px 18px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; text-align: center;
+  width: max-content; /* centred on the card: without it, it shrinks to the room right of its left edge */ }
 .pld-key { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .pld-key svg { flex: none; }
-.pld-cap { color: var(--ink-3); font-size: 12.5px; margin-top: 2px; text-wrap: balance; }
+.pld-cap { color: var(--ink-3); }
 
 /* the whole-story map (top right, under the credit line) */
 .pld-map { position: absolute; right: 16px; top: 100px; z-index: 16; width: 168px; height: 64px; box-sizing: border-box;
@@ -41,6 +45,14 @@
 .pld-map:hover { color: var(--ink); border-color: rgba(236,143,208,0.45); }
 .pld-map[aria-pressed="true"] { border-color: var(--accent-plasticity); color: var(--ink); }
 .pld-map-svg { display: block; flex: none; }
+/* "Reset view": under the map; brighter once the stage has been turned */
+.pld-reset { position: absolute; right: 16px; top: 172px; z-index: 16; width: 168px; height: 32px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
+  transition: color 0.2s, border-color 0.2s; }
+.pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(236,143,208,0.45); }
+.pld-reset:focus-visible, .pld-map:focus-visible { outline: 2px solid var(--accent-plasticity); outline-offset: 2px; }
+.pld-reset svg { flex: none; }
 
 /* the card in diagram view: rows without bars (the lines carry the strengths) */
 .plas-card .plas-chg.plas-chg-nobar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
@@ -54,9 +66,10 @@
 @media (max-width: 760px) {
   .pld-switch { height: 40px; }
   .pld-switch button { padding: 0 12px; }
-  .pld-legend { font-size: 12px; }
-  .pld-legend-keys { gap: 2px 12px; }
-  .pld-cap { font-size: 12px; }
+  .pld-legend { font-size: 12px; gap: 2px 12px; width: auto; }
+  /* on a phone the reset is a small round control under the map, shown only while the stage is turned */
+  .pld-reset { right: 12px; width: 36px; height: 36px; padding: 0; }
+  .pld-reset span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* on a phone the map is a plain text pill in the switch row: the tiny drawing meant nothing there */
   .pld-map { right: 12px; width: auto; height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
   .pld-map-svg { display: none; }

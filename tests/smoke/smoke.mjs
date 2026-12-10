@@ -402,17 +402,20 @@ async function runSuite(page, label) {
     const sw = document.getElementById('plas-viewswitch');
     if (!sw || sw.hidden) throw new Error('no Brain | Diagram switch on a story page');
     sw.querySelector('[data-dview="diagram"]').click();
-    // the lift: about half of its 1.4 s
-    await window.__smoke.sleep(700);
+    // the extraction film: about half of its 3.6 s
+    await window.__smoke.sleep(1800);
     // the 3D stage draws on the same canvas: it must stay visible (the brain fades under the stage's backdrop)
     const st = document.getElementById('stage');
     if (!document.querySelector('.pld-svg')) throw new Error('no diagram during the lift');
     if (!document.getElementById('app').classList.contains('pld-on')) throw new Error('no pld-on during the lift');
-    await window.__smoke.sleep(2500);
+    await window.__smoke.sleep(2600);
     if (getComputedStyle(st).visibility === 'hidden') throw new Error('the canvas was hidden: the 3D stage needs it');
     if (window.NeuroScope.scene.controls.enabled) throw new Error('the brain controls still turn the hidden brain under the stage');
     const p1 = document.querySelectorAll('.pld-svg .pld-node').length;
-    if (p1 < 2 || p1 > 4) throw new Error('name p1 should show only its piece (2-4 circles), got ' + p1);
+    if (p1 < 2 || p1 > 4) throw new Error('name p1 should show only its piece (2-4 areas), got ' + p1);
+    const reset = document.querySelector('.pld-reset');
+    if (!reset || reset.tagName !== 'BUTTON' || reset.offsetParent === null) throw new Error('no visible Reset view button');
+    reset.focus(); if (document.activeElement !== reset) throw new Error('Reset view is not keyboard reachable');
     const card = document.getElementById('plas-card');
     if (card.querySelector('.plas-meter')) throw new Error('the card keeps its bars in diagram view');
     for (let i = 0; i < 3; i++) { card.querySelector('.plas-next').click(); await window.__smoke.sleep(400); }
@@ -420,7 +423,8 @@ async function runSuite(page, label) {
     if (!/4 of 4/.test(card.textContent)) throw new Error('did not reach name p4');
     document.querySelector('.pld-map').click(); await window.__smoke.sleep(1200);
     const whole = document.querySelectorAll('.pld-svg .pld-node').length;
-    if (whole < 3) throw new Error('whole story shows ' + whole + ' circles');
+    if (whole < 3) throw new Error('whole story shows ' + whole + ' areas');
+    if (document.querySelectorAll('.pld-svg .pld-pill').length < 1) throw new Error('no readout pill on p4');
     if (document.querySelector('.pld-map').getAttribute('aria-pressed') !== 'true') throw new Error('map aria-pressed');
     sw.querySelector('[data-dview="brain"]').click();
     await window.__smoke.sleep(3000);
@@ -428,11 +432,11 @@ async function runSuite(page, label) {
     if (st.style.opacity || st.style.visibility) throw new Error('canvas style left behind: ' + st.getAttribute('style'));
     sw.querySelector('[data-dview="diagram"]').click(); await window.__smoke.sleep(300);
     window.switchMode('atlas'); await window.__smoke.frames(3);
-    for (const sel of ['.pld-svg', '.pld-map', '.pld-legend', '#plas-viewswitch', '#plas-row'])
+    for (const sel of ['.pld-svg', '.pld-map', '.pld-reset', '.pld-legend', '#plas-viewswitch', '#plas-row'])
       if (document.querySelector(sel)) throw new Error('diagram DOM left behind: ' + sel);
     if (document.getElementById('app').classList.contains('pld-on')) throw new Error('pld-on left on #app');
     try { localStorage.removeItem('cg.plas.view'); } catch (e) { /* private mode */ }
-    return p1 + ' circles on p1, ' + whole + ' in the whole story';
+    return p1 + ' areas on p1, ' + whole + ' in the whole story';
   })()`);
 
   await step('cortex slider and both quality settings', `(async () => {

@@ -1,6 +1,6 @@
 // Plasticity diagram geometry: pure, DOM-free, deterministic. It turns a story's links (region → region)
-// into a plain node-and-line picture: one circle per brain AREA (the model knows nothing finer), a line
-// per link, thicker = stronger. The renderer (src/modes/plasticity-diagram.js) draws what this returns;
+// into a plain node-and-line picture: one shape per brain AREA (the model knows nothing finer), one
+// fibre bundle per link, more threads = stronger (plgStrands), and places the words around it (plgPlace). The renderer (src/modes/plasticity-diagram.js) draws what this returns;
 // small labs can reuse it later (nodes and links in, positions out).
 //
 // Everything here returns plain numbers. Text widths come in as a function, so node tests can pass a
@@ -10,20 +10,32 @@ export const PLG_COL_MAX = 340;   // px between columns, at most
 export const PLG_ROW_MAX = 170;   // px between rows, at most
 export const PLG_PAIR_BEND = 26;  // two links between the same pair: this far each side of the centre line (thick lines need the room)
 export const PLG_DODGE = 30;      // a straight line that would cross a circle or a name bows this far
-export const PLG_WORD_GAP = 14;   // a change word sits this far beside its line
 
 export function plgClamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
 function plgNum(v, d) { return typeof v === 'number' && Number.isFinite(v) ? v : d; }
 
 /**
- * Line width in px for a model weight (0..1). The ONE width rule of the diagram. 18 px per unit of
- * weight, so that a step's change (often 0.05 to 0.3) is a visible difference, not a fraction of a pixel.
+ * How many fibres (hair-fine threads) stand for a model weight: PLG_STRANDS·w, on an absolute scale
+ * that starts at 0. Fractional on purpose: the stage draws the last thread as far along as the weight
+ * reaches, so 0.51 → 0.47 (12.2 → 11.3 threads) is a visible difference, never a rounding. Monotonic,
+ * so more threads always means a stronger link. Junk counts as 0.
  */
-export const PLG_WIDTH_PER_W = 18;
-export function plgWidth(w) { return 1.5 + PLG_WIDTH_PER_W * plgClamp(plgNum(w, 0), 0, 1); }
+export const PLG_STRANDS = 24;
+export function plgStrands(w) { return PLG_STRANDS * plgClamp(plgNum(w, 0), 0, 1); }
 
-/** Circle radius for a free band of height h: clamp(22, 0.06·h, 32). */
-export function plgRadius(h) { return plgClamp(Math.round(0.06 * plgNum(h, 0)), 22, 32); }
+/** Brightness of a bundle for a weight: 0.5 + 0.5·w, monotonic (the second channel of strength). */
+export function plgGlow(w) { return 0.5 + 0.5 * plgClamp(plgNum(w, 0), 0, 1); }
+
+/**
+ * The side-by-side slot of thread i in a flat fascicle, from the middle out: 0, +1, -1, +2, -2, …
+ * So a bundle that gains threads widens evenly about its centre line, and its width is proportional
+ * to the thread count.
+ */
+export function plgSlot(i) {
+  const n = Math.max(0, Math.floor(plgNum(i, 0)));
+  if (!n) return 0;
+  return n % 2 ? (n + 1) / 2 : -n / 2;
+}
 
 /** inOutCubic on 0..1. */
 export function plgEase(t) {
@@ -222,14 +234,6 @@ export function plgQuadAt(s, c, e, t) {
   return { x: u * u * s.x + 2 * u * t * c.x + t * t * e.x, y: u * u * s.y + 2 * u * t * c.y + t * t * e.y };
 }
 
-/** Unit tangent of the quadratic curve at t. */
-export function plgQuadTan(s, c, e, t) {
-  const x = 2 * (1 - t) * (c.x - s.x) + 2 * t * (e.x - c.x);
-  const y = 2 * (1 - t) * (c.y - s.y) + 2 * t * (e.y - c.y);
-  const L = Math.hypot(x, y) || 1;
-  return { x: x / L, y: y / L };
-}
-
 /** Control point at the middle of a→b, pushed `bend` px along the left normal (−dy, dx). */
 export function plgControl(a, b, bend) {
   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
@@ -278,26 +282,6 @@ export function plgEdge(a, b, bend = 0, opt = {}) {
   const arrow = `M${f(base.x + n1.x * hw)} ${f(base.y + n1.y * hw)}L${f(tip.x)} ${f(tip.y)}L${f(base.x - n1.x * hw)} ${f(base.y - n1.y * hw)}`;
   const d = `M${f(s.x)} ${f(s.y)}Q${f(c.x)} ${f(c.y)} ${f(e.x)} ${f(e.y)}`;
   return { s, c, e, tip, arrow, d, mid: plgQuadAt(s, c, e, 0.5), len: Math.hypot(e.x - s.x, e.y - s.y) };
-}
-
-/**
- * The two edges of a stroke of width `width` along the curve s → c → e, as one SVG path (two
- * polylines). The diagram draws an earlier strength this way: a thin outline at the old width, on top
- * of the line, so a line that grew shows the old edges inside it and a line that shrank shows them
- * outside it.
- */
-export function plgOutline(s, c, e, width, steps = 16) {
-  const hw = Math.max(0, plgNum(width, 0)) / 2;
-  const f = (v) => (Math.round(v * 100) / 100).toString();
-  const side = (sg) => {
-    let d = '';
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps, p = plgQuadAt(s, c, e, t), tg = plgQuadTan(s, c, e, t);
-      d += (i ? 'L' : 'M') + f(p.x - tg.y * hw * sg) + ' ' + f(p.y + tg.x * hw * sg);
-    }
-    return d;
-  };
-  return side(1) + side(-1);
 }
 
 /**
@@ -409,58 +393,73 @@ export function plgBends(pos, links, opt = {}) {
 
 /* ---------- words beside lines, names under circles ---------- */
 
-function plgOverlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+/** Overlap area of two boxes {x, y, w, h}. */
+export function plgBoxOverlap(a, b) {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
 
-function plgRectCircle(b, c, pad) {
-  const qx = plgClamp(c.x, b.x, b.x + b.w), qy = plgClamp(c.y, b.y, b.y + b.h);
-  return Math.hypot(qx - c.x, qy - c.y) < c.r + pad;
+/** Distance from a point to a box (0 inside). */
+function plgBoxDist(b, x, y) {
+  const qx = plgClamp(x, b.x, b.x + b.w), qy = plgClamp(y, b.y, b.y + b.h);
+  return Math.hypot(qx - x, qy - y);
 }
 
 /**
- * Where a change word of size {w, h} can sit beside a line {s, c, e}: the middle, 14 px out on the side
- * away from the group centre, then the other side, then ±20 % along the line. A spot must be clear of
- * every circle (+6 px), every box in `boxes` (names, words already placed), every line sample in
- * `lines`, and inside `bounds`. Returns the word's box {x, y, w, h} or null (then the card carries it).
- * @param {{s,c,e}} edge
- * @param {{w:number,h:number}} size
- * @param {object} avoid {circles:[{x,y,r}], boxes:[{x,y,w,h}], lines:[{s,c,e,hw}], bounds:{x,y,w,h}, centre:{x,y}}
+ * How badly a label box sits: px² of overlap with every obstacle, plus what pokes out of bounds.
+ * avoid: {rects: [{x,y,w,h}], circles: [{x,y,r}], segs: [{ax,ay,bx,by,hw}], bounds: {x,y,w,h}, pad}
  */
-export function plgLabelSpot(edge, size, avoid = {}) {
-  if (!edge || !edge.s || !edge.e || !size) return null;
-  const s = edge.s, e = edge.e, c = edge.c || { x: (s.x + e.x) / 2, y: (s.y + e.y) / 2 };
-  const w = plgNum(size.w, 0), h = plgNum(size.h, 0);
-  const ctr = avoid.centre || null;
-  const circles = avoid.circles || [], boxes = avoid.boxes || [], lines = avoid.lines || [];
-  const bounds = avoid.bounds || null;
-  const tries = [];
-  const side0 = (t) => {
-    const p = plgQuadAt(s, c, e, t), tg = plgQuadTan(s, c, e, t);
-    const n = { x: -tg.y, y: tg.x };
-    if (!ctr) return n.y > 0 ? -1 : 1;
-    const d = n.x * (p.x - ctr.x) + n.y * (p.y - ctr.y);
-    return d > 0.5 ? 1 : (d < -0.5 ? -1 : (n.y > 0 ? -1 : 1));
-  };
-  for (const [t, flip] of [[0.5, 1], [0.5, -1], [0.3, 1], [0.7, 1], [0.3, -1], [0.7, -1]]) tries.push([t, side0(t) * flip]);
-  for (const [t, sg] of tries) {
-    const p = plgQuadAt(s, c, e, t), tg = plgQuadTan(s, c, e, t);
-    const n = { x: -tg.y * sg, y: tg.x * sg };
-    const reach = PLG_WORD_GAP + Math.abs(n.x) * w / 2 + Math.abs(n.y) * h / 2;
-    const bx = { x: p.x + n.x * reach - w / 2, y: p.y + n.y * reach - h / 2, w, h };
-    if (bounds && (bx.x < bounds.x || bx.y < bounds.y || bx.x + bx.w > bounds.x + bounds.w || bx.y + bx.h > bounds.y + bounds.h)) continue;
-    if (circles.some((ci) => plgRectCircle(bx, ci, 6))) continue;
-    if (boxes.some((o) => plgOverlap(bx, o))) continue;
-    let clear = true;
-    for (const L of lines) {
-      for (let i = 0; i <= 20 && clear; i++) {
-        const q = plgQuadAt(L.s, L.c, L.e, i / 20);
-        if (plgRectCircle(bx, { x: q.x, y: q.y, r: plgNum(L.hw, 1) }, 3)) clear = false;
-      }
-      if (!clear) break;
-    }
-    if (!clear) continue;
-    return bx;
+export function plgBoxCost(box, avoid = {}) {
+  const pad = plgNum(avoid.pad, 4);
+  let c = 0;
+  for (const r of avoid.rects || []) c += plgBoxOverlap(box, { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad }) * plgNum(r.k, 1);
+  const side = Math.min(box.w, box.h);
+  for (const ci of avoid.circles || []) {
+    const d = ci.r + pad - plgBoxDist(box, ci.x, ci.y);
+    if (d > 0) c += d * side * 2 * plgNum(ci.k, 1);
   }
-  return null;
+  for (const sg of avoid.segs || []) {
+    const len = Math.hypot(sg.bx - sg.ax, sg.by - sg.ay);
+    const n = Math.max(1, Math.ceil(len / 6));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const d = plgNum(sg.hw, 1) + pad - plgBoxDist(box, sg.ax + (sg.bx - sg.ax) * t, sg.ay + (sg.by - sg.ay) * t);
+      if (d > 0) c += d * (len / n) * 1.5;
+    }
+  }
+  const bd = avoid.bounds;
+  if (bd) {
+    const inside = plgBoxOverlap(box, bd);
+    c += (box.w * box.h - inside) * 6;
+  }
+  return c;
+}
+
+/**
+ * Place labels one by one (in the order given) at the best of their candidate spots: the spot whose
+ * own cost plus its clash with every obstacle and every label already placed is lowest. Pure and
+ * deterministic; the caller runs it only when the picture comes to rest, never every frame.
+ * @param {Array<{key:string, w:number, h:number, cands:Array<{x:number,y:number,cost?:number}>}>} labels
+ *   x, y: the top-left corner of the box at that candidate; cost: a preference in px² (0 = first choice)
+ * @param {object} avoid see plgBoxCost
+ * @returns {Object<string,{i:number,x:number,y:number,w:number,h:number,score:number}>}
+ */
+export function plgPlace(labels, avoid = {}) {
+  const out = {};
+  const av = { rects: (avoid.rects || []).slice(), circles: avoid.circles, segs: avoid.segs, bounds: avoid.bounds, pad: avoid.pad };
+  for (const L of labels || []) {
+    if (!L || !L.cands || !L.cands.length) continue;
+    let best = null;
+    L.cands.forEach((c, i) => {
+      const box = { x: c.x, y: c.y, w: L.w, h: L.h };
+      const score = plgNum(c.cost, 0) + plgBoxCost(box, av);
+      if (!best || score < best.score - 1e-9) best = { i, x: c.x, y: c.y, w: L.w, h: L.h, score };
+    });
+    out[L.key] = best;
+    av.rects.push({ x: best.x, y: best.y, w: best.w, h: best.h, k: 1.5 });
+  }
+  return out;
 }
 
 /**

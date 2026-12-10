@@ -3,16 +3,17 @@
 // The two or three brain areas the current step is about lift out of the brain as their own real
 // shapes (a cortical patch becomes a thin slab of cortex, a deep structure keeps its own mesh), and
 // float apart in a dark studio as pale, softly lit specimens with a fine rim light. The links between
-// them are fibre bundles: a few dozen thin strands that gain or lose strands (and so body) with the
-// model weight, with a dashed "sleeve" at the earlier strength and one signal that travels when the
-// page runs. The rest of the brain stays behind as a faint silhouette.
+// them are fibre bundles of hair-fine threads: the thread count (and brightness) follows the model
+// weight from 0, threads a step added stay warm, threads it took away stay as a dotted cool ghost, a
+// fine chevron near the target gives the direction, and one signal travels when the page runs.
 //
 // One object = one brain area. The model knows nothing finer, so nothing here draws single cells.
 //
 // This file owns the WebGL side only: its own Scene and camera on the app's renderer, its own drag
 // controls, an optional bloom chain on the high tier, and disposal of all of it. plasticity-diagram.js
 // stays the conductor: every frame it says where each area sits on screen, how strong each link is
-// and how far the page has got, and it draws the words (crisp SVG text pinned to plsProject()).
+// and how far the page has got, and it places and draws the words (crisp SVG text, from plsSpecAt() and
+// plsLinkAt()).
 // Nothing here runs at load time.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -21,6 +22,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CORTICAL_IDS } from '../brain/parcellation.js';
+import { plgStrands, plgGlow, PLG_STRANDS } from '../learn/plasticity-graph.js';
 
 const PLS_C = Object.freeze({
   accent: 0xec8fd0,     // the plasticity accent: the fibres
@@ -34,7 +36,6 @@ const PLS_C = Object.freeze({
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
   signal: 0xfff1f8,
-  sleeve: 0xe8ecf8,
   bgIn: 0x141622, bgOut: 0x040509, bgHaze: 0x1c1830,
   socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
 });
@@ -42,9 +43,7 @@ const PLS_FOV = { wide: 30, narrow: 34 };
 const PLS_DIST = 9;                 // camera distance to the composition (world units)
 const PLS_ELEV = 15 * Math.PI / 180;
 const PLS_FH = [4.03, 0, 1.63];     // the brain view's home direction, flattened (the stage faces it)
-const PLS_STRANDS = { high: 26, reduced: 22, low: 12 };
-const PLS_SEGS = { high: 72, reduced: 56, low: 36 };
-const PLS_RING = { high: 7, reduced: 6, low: 5 };
+const PLS_SEGS = { high: 72, reduced: 60, low: 44 };
 const PLS_EXPOSURE = 1.0;
 const PLS_TONE = 'neutral';
 // bloom: the brain view's own values at the first frame of the extraction, the stage's at rest, so
@@ -75,8 +74,7 @@ const pls = {
   bg: null, lights: null, env: null,
   specs: new Map(), links: new Map(), shapes: new Map(),
   owned: [],                // geometries/materials/textures this file made
-  tmpl: null, tmplKey: '',  // shared strand + sleeve templates
-  glowTex: null,
+  tmpl: null, tmplKey: '',  // the thread geometry every link shares
   composer: null, bloom: null, bloomRamp: 0,
   frame: null,              // {C, R, U, F, Y, D, fov, s, ox, oy, W, H, band}
   bandKey: '',
@@ -113,96 +111,131 @@ function plsTier() {
 
 /* ---------- shaders ---------- */
 
-// The fibre bundle and its "before" sleeve share one vertex shader. The centre line is a cubic
-// Bezier given by four uniforms, so the bundle follows the areas while they glide, with no geometry
-// rebuilt and nothing allocated per frame. Each strand sits at a fixed sunflower spot of the bundle's
-// cross-section, inner strands first; the weight says how many strands are lit (uN), so the visible
-// radius grows like the square root of the weight (area-preserving) and strand count is monotonic.
+// The fibre bundle: hair-fine threads drawn as screen-space ribbons. Each vertex carries where it is
+// along one thread (aU) and which side of the ribbon it is (aSide); the ribbon is widened in device
+// pixels in clip space, so a thread stays about 1 CSS px wide at any distance and any pixel ratio, and
+// its edge is anti-aliased analytically in the fragment shader (crisp with or without MSAA or bloom).
+// The centre line is a cubic Bezier given by four uniforms, so the bundle follows the areas while they
+// glide, with nothing rebuilt or allocated per frame. Thread i sits at slot plgSlot(i) of a flat
+// fascicle (0, +1, -1, +2, ...) with a little depth and a slow twist, pinched at both ends and tapering
+// toward the target. The weight says how many threads are drawn (uCount = plgStrands(w)); the thread at
+// the edge of the count is drawn as far along as the weight reaches. Two short arms (aT < 0) make a fine
+// chevron near the target: the direction, readable in a still.
 const PLS_FIBRE_VS = `
 uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2; uniform vec3 uP3;
 uniform vec3 uFwd;
-uniform float uR; uniform float uSr; uniform float uN; uniform float uSleeve; uniform float uGR;
-attribute vec4 aA;   // t along, strand rank, phase, brightness
-attribute vec2 aRing;
-attribute vec2 aOff;
-varying vec3 vN; varying vec3 vT; varying vec3 vW; varying vec4 vA; varying float vVis;
-#include <fog_pars_vertex>
+uniform float uSp; uniform float uArrowT; uniform float uArrowL;
+uniform vec2 uRes; uniform float uPx; uniform float uHaloPx;
+uniform float uHead; uniform float uSig; uniform float uFogNear; uniform float uFogFar;
+attribute float aU; attribute float aSide; attribute float aT; attribute float aJit;
+varying float vD; varying float vU; varying float vT; varying float vJit; varying float vFog; varying float vW;
 vec3 plsBez(float t) { float u = 1.0 - t; return u*u*u*uP0 + 3.0*u*u*t*uP1 + 3.0*u*t*t*uP2 + t*t*t*uP3; }
 vec3 plsBezD(float t) { float u = 1.0 - t; return 3.0*u*u*(uP1-uP0) + 6.0*u*t*(uP2-uP1) + 3.0*t*t*(uP3-uP2); }
-void main() {
-  float t = aA.x;
+float plsSlot(float i) { if (i < 0.5) return 0.0; float k = floor((i + 1.0) * 0.5); return mod(i, 2.0) > 0.5 ? k : -k; }
+float plsPinch(float t) { return mix(0.12, 1.0, pow(sin(3.14159265 * t), 0.7)) * (1.0 - 0.3 * t); }
+vec3 plsStrand(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 p = plsBez(t);
   vec3 T = normalize(plsBezD(clamp(t, 0.002, 0.998)));
   vec3 N = normalize(cross(T, uFwd));
-  vec3 B = normalize(cross(N, T));
-  float pinch = mix(0.22, 1.0, pow(sin(3.14159265 * t), 0.65));
-  vec3 p = plsBez(t);
-  vec3 ringN = N * aRing.x + B * aRing.y;
-  float vis = 1.0;
-  if (uSleeve > 0.5) {
-    p += ringN * uGR * pinch;
-  } else {
-    float ang = 1.7 * t + aA.z * 0.6;
-    float c = cos(ang), s = sin(ang);
-    vec2 o = vec2(c * aOff.x - s * aOff.y, s * aOff.x + c * aOff.y);
-    o += 0.07 * vec2(sin(t * 8.0 + aA.z * 6.2831), cos(t * 6.0 + aA.z * 4.0));
-    vis = clamp(uN - aA.y, 0.0, 1.0);
-    float sr = uSr * vis * mix(0.55, 1.0, pinch);
-    p += (N * o.x + B * o.y) * uR * pinch + ringN * sr;
-  }
-  vVis = vis;
-  vN = ringN; vT = T; vA = aA;
-  vec4 wp = modelMatrix * vec4(p, 1.0);
-  vW = wp.xyz;
-  vec4 mvPosition = viewMatrix * wp;
-  gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
+  vec3 B = cross(N, T);
+  float tw = 0.7 * (t - 0.5) + (aJit - 0.5) * 0.3;
+  vec2 o = vec2(plsSlot(aT) + 0.22 * sin(t * 7.0 + aJit * 19.0), (aJit - 0.5) * 2.2);
+  o = vec2(o.x * cos(tw) - o.y * sin(tw), o.x * sin(tw) + o.y * cos(tw));
+  return p + (N * o.x + B * o.y) * uSp * plsPinch(t);
+}
+vec3 plsArm(float u) {
+  vec3 H = plsBez(uArrowT);
+  vec3 T = normalize(plsBezD(uArrowT));
+  vec3 N = normalize(cross(T, uFwd));
+  float sg = aT < -1.5 ? -1.0 : 1.0;
+  return H + (-T + N * sg * 0.62) * uArrowL * u;
+}
+void main() {
+  vU = aU; vT = aT; vJit = aJit;
+  vec3 p, a, b;
+  if (aT < -0.5) { p = plsArm(aU); a = plsArm(aU - 0.05); b = plsArm(aU + 0.05); }
+  else { float du = 1.0 / PLS_SEG; p = plsStrand(aU); a = plsStrand(aU - du); b = plsStrand(aU + du);
+    if (aU <= 0.0) a = p - (b - p); if (aU >= 1.0) b = p + (p - a); }
+  mat4 mvp = projectionMatrix * modelViewMatrix;
+  vec4 c = mvp * vec4(p, 1.0);
+  vec4 ca = mvp * vec4(a, 1.0);
+  vec4 cb = mvp * vec4(b, 1.0);
+  vec2 h = uRes * 0.5;
+  vec2 sc = c.xy / c.w * h, sa = ca.xy / ca.w * h, sb = cb.xy / cb.w * h;
+  vec2 t = vec2(0.0);
+  vec2 d1 = sc - sa, d2 = sb - sc;
+  if (dot(d1, d1) > 1e-8) t += normalize(d1);
+  if (dot(d2, d2) > 1e-8) t += normalize(d2);
+  if (dot(t, t) < 1e-8) t = vec2(1.0, 0.0);
+  t = normalize(t);
+  vec2 n = vec2(-t.y, t.x);
+  // core width in CSS px; the ribbon also holds a soft halo, wider where the signal is
+  float w = aT < -0.5 ? 1.35 : 1.0;
+  float hd = uHead - fract(max(aT, 0.0) * 0.618) * 0.06;
+  float near = uSig * exp(-pow((aU - hd) / 0.08, 2.0));
+  float halfPx = (w * 0.5 + uHaloPx * (2.4 + 1.6 * near)) * uPx + 1.0;
+  c.xy += n * aSide * halfPx / h * c.w;
+  vD = aSide * halfPx;
+  vW = w * uPx;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vFog = 1.0 - 0.55 * smoothstep(uFogNear, uFogFar, -mv.z);
+  gl_Position = c;
 }`;
 
 const PLS_FIBRE_FS = `
-uniform vec3 uCol; uniform vec3 uTintCol; uniform vec3 uSigCol; uniform vec3 uKey; uniform vec3 uRimDir; uniform vec3 uRimCol;
-uniform float uOp; uniform float uTint; uniform float uHead; uniform float uSig; uniform float uW; uniform float uDash;
-uniform float uReveal; uniform float uS; uniform float uBreath;
-varying vec3 vN; varying vec3 vT; varying vec3 vW; varying vec4 vA; varying float vVis;
-#include <fog_pars_fragment>
+uniform vec3 uCol; uniform vec3 uColNew; uniform vec3 uColGhost; uniform vec3 uTintCol; uniform vec3 uSigCol;
+uniform float uCount; uniform float uBase; uniform float uGhost; uniform float uNewMix; uniform float uOp; uniform float uBright;
+uniform float uTint; uniform float uHead; uniform float uSig; uniform float uStatic; uniform float uReveal; uniform float uDotted;
+uniform float uPx; uniform float uHaloPx; uniform float uHaloK; uniform float uArrow; uniform float uSmax;
+varying float vD; varying float vU; varying float vT; varying float vJit; varying float vFog; varying float vW;
+float plsCore(float d, float w) { float hw = max(w * 0.5, 0.5); return (1.0 - smoothstep(hw - 0.6, hw + 0.6, d)) * min(1.0, w); }
 void main() {
-  if (vVis <= 0.001 || vA.x > uReveal) discard;
-  if (uDash > 0.5 && fract(vA.x * 26.0) > 0.42) discard;
-  vec3 V = normalize(cameraPosition - vW);
-  vec3 N = normalize(vN);
-  vec3 T = normalize(vT);
-  float dif = 0.28 + 0.72 * max(dot(N, uKey), 0.0);
-  vec3 H = normalize(uKey + V); float th = dot(T, H);
-  float kk = pow(sqrt(max(1.0 - th * th, 0.0)), 90.0);
-  vec3 H2 = normalize(uRimDir + V); float th2 = dot(T, H2);
-  float kk2 = pow(sqrt(max(1.0 - th2 * th2, 0.0)), 36.0);
-  float rim = pow(1.0 - abs(dot(N, V)), 2.2);
-  float ao = mix(0.5, 1.0, clamp(vA.y / max(uS - 1.0, 1.0), 0.0, 1.0));
-  float br = vA.w * mix(0.62, 1.0, uW) * uBreath;
-  vec3 c = uCol * (dif * ao * br * 0.8) + uCol * rim * 0.5 * br + vec3(1.0, 0.95, 0.93) * kk * 0.5 * br + uRimCol * kk2 * 0.32;
-  c = mix(c, uTintCol * (0.55 + 0.75 * dif), uTint * 0.6);
-  float d = vA.x - (uHead - vA.z * 0.07);
-  float g = smoothstep(0.085, 0.0, abs(d)) + (d < 0.0 ? exp(d * 14.0) * 0.32 : 0.0);
-  c += uSigCol * g * uSig * 1.35;
-  gl_FragColor = vec4(c, uOp);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
-}`;
-
-// The "before this step" sleeve: a dashed, edge-lit tube at the earlier strength, drawn over the
-// bundle (depthTest off) so it shows whichever way the link changed: inside a bundle that grew,
-// outside one that shrank.
-const PLS_SLEEVE_FS = `
-uniform vec3 uCol; uniform float uOp; uniform float uReveal;
-varying vec3 vN; varying vec3 vT; varying vec3 vW; varying vec4 vA; varying float vVis;
-void main() {
-  if (vA.x > uReveal || vA.x < 0.06 || vA.x > 0.94) discard;
-  if (fract(vA.x * 30.0) > 0.5) discard;
-  vec3 V = normalize(cameraPosition - vW);
-  float e = 1.0 - abs(dot(normalize(vN), V));
-  float a = smoothstep(0.55, 0.92, e) * uOp * 1.4;
-  gl_FragColor = vec4(uCol * a, a);
-  #include <colorspace_fragment>
+  float d = abs(vD);
+  float s = max(uHaloPx * uPx, 0.5);
+  float halo = exp(-(d * d) / (s * s)) * uHaloK;
+  float core = plsCore(d, vW);
+  vec3 col; float a;
+  if (vT < -0.5) {
+    // the direction chevron: solid, a touch brighter than the threads
+    a = (core + halo * 0.6) * uArrow;
+    col = (mix(uCol, uTintCol, uTint * 0.5) * (0.8 + 0.4 * uBright) + uSigCol * uStatic * 0.6) * a;
+  } else {
+    // the draw-in: inner threads first, each from the sending end, with a bright growing tip
+    float rk = vT / uSmax;
+    float rv = clamp(uReveal * 1.5 - rk * 0.5, 0.0, 1.0);
+    float drawn = 1.0 - smoothstep(rv - 0.02, rv, vU);
+    float tip = rv > 0.001 && rv < 0.999 ? exp(-abs(vU - rv) * 80.0) : 0.0;
+    // how much of this thread the weight reaches (the edge thread fades out along its length)
+    float shown = clamp(uCount - vT, 0.0, 1.0);
+    float part = shown >= 0.999 ? 1.0 : step(0.001, shown) * (1.0 - smoothstep(shown - 0.12, shown + 0.001, vU));
+    // threads lost this step: a dotted ghost where they were (cool), as plain as the threads that came
+    float lost = step(vT + 0.001, uGhost) * (1.0 - part);
+    float dots = 1.0 - smoothstep(0.28, 0.4, abs(fract(vU * 34.0) - 0.5));
+    float ghost = lost * dots * step(0.06, vU) * step(vU, 0.94);
+    // threads added this step keep a warm colour until the page changes
+    float isNew = step(uBase - 0.95, vT) * uNewMix;
+    vec3 base = mix(uCol, uColNew, isNew);
+    base = mix(base, uTintCol, uTint * 0.55);
+    float pinch = mix(0.12, 1.0, pow(sin(3.14159265 * vU), 0.7));
+    float br = uBright * (0.72 + 0.28 * vJit) * mix(0.5, 1.0, pinch);
+    float dash = uDotted > 0.5 ? step(0.45, fract(vU * 30.0)) : 1.0;
+    // the signal: one pulse, a few hundredths apart per thread, so it reads as light, not a rail
+    float hd = uHead - fract(vT * 0.618) * 0.06;
+    float pulse = exp(-pow((vU - hd) / 0.028, 2.0)) + (vU < hd ? exp(-(hd - vU) * 12.0) * 0.3 : 0.0);
+    pulse *= uSig * smoothstep(0.0, 0.08, hd) * (1.0 - smoothstep(0.9, 1.02, hd));
+    // reduced motion: a still highlight at the head instead of a travelling one
+    pulse += uStatic * exp(-pow((vU - 0.84) / 0.06, 2.0)) * 0.8;
+    float body = (core + halo) * part * dash * drawn;
+    float gh = (plsCore(d, 1.1 * uPx) * 0.55 + halo * 0.5) * ghost * drawn;
+    float tp = tip * (core + halo * 2.0) * step(vT + 0.001, uCount);
+    col = base * br * body + uSigCol * pulse * (core * 1.25 + halo * 1.4) * part * drawn + uColGhost * gh + uColNew * tp * 0.8;
+    a = max(body * br, max(gh, max(pulse * (core + halo) * part * drawn, tp)));
+    a = clamp(a, 0.0, 1.0);
+  }
+  a *= uOp * vFog;
+  // premultiplied: overlapping threads never add up past their own colour (no white knots at the ends)
+  gl_FragColor = vec4(col * uOp * vFog, a);
 }`;
 
 const PLS_BG_VS = `
@@ -298,9 +331,7 @@ export function plsOpen(sc, opts = {}) {
   const rim = new THREE.DirectionalLight(0x9fc4ff, 3.2);
   const rim2 = new THREE.DirectionalLight(0xffa8dc, 2.2);
   for (const l of [key, rim, rim2]) { scene.add(l); scene.add(l.target); }
-  pls.lights = { key, rim, rim2, keyDir: new THREE.Vector3(), rimDir: new THREE.Vector3() };
-
-  pls.glowTex = plsOwn(plsMakeGlowTexture());
+  pls.lights = { key, rim, rim2 };
 
   // drag to turn: our own controls on the same canvas; the brain's are off while we are up
   const canvas = sc.renderer.domElement;
@@ -337,11 +368,11 @@ export function plsClose() {
   pls.links.clear();
   for (const [, sh] of pls.shapes) if (sh.owned && sh.geo) sh.geo.dispose();
   pls.shapes.clear();
-  if (pls.tmpl) { pls.tmpl.strands.dispose(); pls.tmpl.sleeve.dispose(); pls.tmpl = null; pls.tmplKey = ''; }
+  if (pls.tmpl) { pls.tmpl.geo.dispose(); pls.tmpl = null; pls.tmplKey = ''; }
   for (const x of pls.owned) { try { x.dispose(); } catch (err) { /* already gone */ } }
   pls.owned.length = 0;
   if (pls.scene) pls.scene.clear();
-  pls.scene = pls.cam = pls.root = pls.bg = pls.lights = pls.glowTex = pls.tmplPool = null;
+  pls.scene = pls.cam = pls.root = pls.bg = pls.lights = pls.tmplPool = null;
   pls.frame = null; pls.film = null; pls.on = false; pls.sc = null;
 }
 
@@ -352,22 +383,6 @@ function plsDropComposer() {
   for (const rt of [c.renderTarget1, c.renderTarget2]) if (rt) { try { rt.dispose(); } catch (err) { /* dead context */ } }
   c.renderTarget1 = c.renderTarget2 = null;
   pls.composer = null; pls.bloom = null;
-}
-
-function plsMakeGlowTexture() {
-  const n = 128;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = n;
-  const g = cv.getContext('2d');
-  const grd = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.18, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(0.45, 'rgba(255,255,255,0.12)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, n, n);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 function plsDropEnv() {
@@ -455,8 +470,6 @@ export function plsFrameBand(band, W, H) {
   L.key.position.copy(C).addScaledVector(R, -4).addScaledVector(Y, 5).addScaledVector(F, 4); L.key.target.position.copy(C);
   L.rim.position.copy(C).addScaledVector(R, 3.5).addScaledVector(Y, 2.5).addScaledVector(F, -5); L.rim.target.position.copy(C);
   L.rim2.position.copy(C).addScaledVector(R, -4).addScaledVector(Y, -1.5).addScaledVector(F, -3.5); L.rim2.target.position.copy(C);
-  L.keyDir.copy(L.key.position).sub(C).normalize();
-  L.rimDir.copy(L.rim.position).sub(C).normalize();
   pls.bg.material.uniforms.uC.value.set(bx / W, 1 - by / H);
   pls.bg.material.uniforms.uAsp.value.set(W / Math.max(W, H) * 1.25, H / Math.max(W, H) * 1.25);
 }
@@ -467,11 +480,8 @@ function plsPxToWorld(x, y, z, out) {
   return out.copy(f.C).addScaledVector(f.R, (x - f.bx) * f.s).addScaledVector(f.U, (f.by - y) * f.s).addScaledVector(f.F, z);
 }
 
-/** World units per CSS px at the composition. */
-export function plsPxScale() { return pls.frame ? pls.frame.s : 0.01; }
-
 /** Project a world point to CSS px (whole pixels). out: {x, y, z}. */
-export function plsProject(v, out) {
+function plsProject(v, out) {
   const p = pls.v.p.copy(v).project(pls.cam);
   out.x = Math.round((p.x + 1) / 2 * pls.frame.W);
   out.y = Math.round((1 - p.y) / 2 * pls.frame.H);
@@ -864,101 +874,83 @@ export function plsNode(id, x, y, r, op, top, off, depth, away) {
   s.idx = pls.nodeN++;
 }
 
-/** Where an area's name goes: just under the specimen, projected (whole px). */
-export function plsAnchor(id, out) {
-  const s = pls.specs.get(id);
-  if (!s || !pls.frame) return null;
-  const v = pls.v.a.copy(s.outer.position).addScaledVector(pls.frame.U, -s.rw * 1.02);
-  return plsProject(v, out);
-}
-
 /* ---------- fibre bundles ---------- */
 
 function plsTemplates() {
   const tier = plsTier();
   if (pls.tmpl && pls.tmplKey === tier) return pls.tmpl;
-  if (pls.tmpl) { pls.tmpl.strands.dispose(); pls.tmpl.sleeve.dispose(); }
-  const S = PLS_STRANDS[tier], M = PLS_SEGS[tier], K = PLS_RING[tier];
-  pls.tmpl = { strands: plsTube(S, M, K, false), sleeve: plsTube(1, M, 28, true), S };
+  if (pls.tmpl) pls.tmpl.geo.dispose();
+  pls.tmpl = { geo: plsThreads(PLG_STRANDS, PLS_SEGS[tier]), M: PLS_SEGS[tier] };
   pls.tmplKey = tier;
   return pls.tmpl;
 }
 
-function plsTube(S, M, K, sleeve) {
-  const nv = S * (M + 1) * (K + 1);
-  const pos = new Float32Array(nv * 3);
-  const A = new Float32Array(nv * 4), ring = new Float32Array(nv * 2), off = new Float32Array(nv * 2);
+/** The thread geometry every link shares: S threads × (M + 1) points × 2 sides, plus the two chevron arms. */
+function plsThreads(S, M) {
+  const arms = 2, AM = 2;
+  const nv = S * (M + 1) * 2 + arms * (AM + 1) * 2;
+  const u = new Float32Array(nv), side = new Float32Array(nv), t = new Float32Array(nv), jit = new Float32Array(nv);
   const index = [];
   let o = 0;
-  for (let i = 0; i < S; i++) {
-    const rr = sleeve ? 0 : Math.sqrt((i + 0.5) / S), th = i * 2.399963;
-    const ox = rr * Math.cos(th), oy = rr * Math.sin(th);
-    const ph = sleeve ? 0 : plsHash('s' + i), br = sleeve ? 1 : 0.72 + 0.28 * plsHash('b' + i);
+  const strip = (id, segs, j) => {
     const base = o;
-    for (let m = 0; m <= M; m++) {
-      const t = m / M;
-      for (let k = 0; k <= K; k++) {
-        const a = k / K * Math.PI * 2;
-        A[o * 4] = t; A[o * 4 + 1] = i; A[o * 4 + 2] = ph; A[o * 4 + 3] = br;
-        ring[o * 2] = Math.cos(a); ring[o * 2 + 1] = Math.sin(a);
-        off[o * 2] = ox; off[o * 2 + 1] = oy;
-        o++;
-      }
+    for (let m = 0; m <= segs; m++) {
+      for (const sd of [-1, 1]) { u[o] = m / segs; side[o] = sd; t[o] = id; jit[o] = j; o++; }
     }
-    for (let m = 0; m < M; m++) {
-      for (let k = 0; k < K; k++) {
-        const a = base + m * (K + 1) + k, b = a + K + 1;
-        index.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-    }
-  }
+    for (let m = 0; m < segs; m++) { const q = base + m * 2; index.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  };
+  for (let i = 0; i < S; i++) strip(i, M, plsHash('t' + i));
+  strip(-1, AM, 0.5); strip(-2, AM, 0.5);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('aA', new THREE.BufferAttribute(A, 4));
-  g.setAttribute('aRing', new THREE.BufferAttribute(ring, 2));
-  g.setAttribute('aOff', new THREE.BufferAttribute(off, 2));
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+  g.setAttribute('aU', new THREE.BufferAttribute(u, 1));
+  g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+  g.setAttribute('aT', new THREE.BufferAttribute(t, 1));
+  g.setAttribute('aJit', new THREE.BufferAttribute(jit, 1));
   g.setIndex(index);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
   return g;
 }
 
 function plsNewLink(k) {
   const T = plsTemplates();
-  const curve = { uP0: { value: new THREE.Vector3() }, uP1: { value: new THREE.Vector3() }, uP2: { value: new THREE.Vector3() }, uP3: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(0, 0, 1) } };
-  const shape = { uR: { value: 0.1 }, uSr: { value: 0.01 }, uN: { value: 3 }, uSleeve: { value: 0 }, uGR: { value: 0 } };
-  const fu = Object.assign({}, curve, shape, THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
-    uCol: { value: new THREE.Color(PLS_C.accent) }, uTintCol: { value: new THREE.Color(PLS_C.warm) }, uSigCol: { value: new THREE.Color(PLS_C.signal) },
-    uKey: { value: new THREE.Vector3(0, 1, 0) }, uRimDir: { value: new THREE.Vector3(0, 0, -1) }, uRimCol: { value: new THREE.Color(0x9fc4ff) },
-    uOp: { value: 0 }, uTint: { value: 0 }, uHead: { value: -1 }, uSig: { value: 0 }, uW: { value: 0 }, uDash: { value: 0 },
-    uReveal: { value: 1 }, uS: { value: T.S }, uBreath: { value: 1 },
+  const u = {
+    uP0: { value: new THREE.Vector3() }, uP1: { value: new THREE.Vector3() }, uP2: { value: new THREE.Vector3() }, uP3: { value: new THREE.Vector3() },
+    uFwd: { value: new THREE.Vector3(0, 0, 1) }, uSp: { value: 0.01 }, uArrowT: { value: 0.86 }, uArrowL: { value: 0.05 },
+    uRes: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uHaloPx: { value: 1.1 }, uHaloK: { value: 0.16 },
+    uFogNear: { value: 8 }, uFogFar: { value: 14 },
+    uCol: { value: new THREE.Color(PLS_C.accent) }, uColNew: { value: new THREE.Color(PLS_C.warm) }, uColGhost: { value: new THREE.Color(PLS_C.cool) },
+    uTintCol: { value: new THREE.Color(PLS_C.warm) }, uSigCol: { value: new THREE.Color(PLS_C.signal) },
+    uCount: { value: 0 }, uBase: { value: 0 }, uGhost: { value: 0 }, uNewMix: { value: 0 }, uOp: { value: 0 }, uBright: { value: 1 },
+    uTint: { value: 0 }, uHead: { value: -1 }, uSig: { value: 0 }, uStatic: { value: 0 }, uReveal: { value: 1 }, uDotted: { value: 0 },
+    uArrow: { value: 1 }, uSmax: { value: PLG_STRANDS },
+  };
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: PLS_FIBRE_VS, fragmentShader: PLS_FIBRE_FS, uniforms: u, defines: { PLS_SEG: T.M.toFixed(1) },
+    transparent: true, depthTest: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
-  const mat = new THREE.ShaderMaterial({ vertexShader: PLS_FIBRE_VS, fragmentShader: PLS_FIBRE_FS, uniforms: fu, transparent: true, fog: true });
-  const mesh = new THREE.Mesh(T.strands, mat);
+  const mesh = new THREE.Mesh(T.geo, mat);
   mesh.frustumCulled = false;
-  const su = Object.assign({}, curve, {
-    uR: { value: 0 }, uSr: { value: 0 }, uN: { value: 0 }, uSleeve: { value: 1 }, uGR: { value: 0 },
-    uCol: { value: new THREE.Color(PLS_C.sleeve) }, uOp: { value: 0 }, uReveal: { value: 1 },
-  });
-  const smat = new THREE.ShaderMaterial({ vertexShader: PLS_FIBRE_VS, fragmentShader: PLS_SLEEVE_FS, uniforms: su, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
-  const sleeve = new THREE.Mesh(T.sleeve, smat);
-  sleeve.frustumCulled = false;
-  sleeve.renderOrder = 20;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: pls.glowTex, color: PLS_C.signal, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  sprite.renderOrder = 30;
-  pls.root.add(mesh); pls.root.add(sleeve); pls.root.add(sprite);
-  const L = { k, mesh, mat, sleeve, smat, sprite, stamp: 0, tier: plsTier(), from: '', to: '', bend: 0 };
+  mesh.renderOrder = 5;   // after the specimens, so a specimen in front hides the threads behind it
+  pls.root.add(mesh);
+  const L = { k, mesh, mat, stamp: 0, tier: plsTier(), from: '', to: '', bend: 0, w: 0, head: -1, half: 0 };
   pls.links.set(k, L);
   return L;
 }
 
 function plsDropLink(L) {
-  pls.root.remove(L.mesh); pls.root.remove(L.sleeve); pls.root.remove(L.sprite);
-  L.mat.dispose(); L.smat.dispose(); L.sprite.material.dispose();
+  pls.root.remove(L.mesh);
+  L.mat.dispose();
 }
 
 /**
- * One link, every frame.
- * o: {from, to, bend, w (current weight 0..1), wb (earlier weight for the sleeve), sleeve (0..1),
- *     col (hex), tint (0..1), tintCol (hex), off, op, head (0..1 signal position or -1), reveal (0..1)}
+ * One link, every frame (o is the caller's reused object; nothing is kept from it).
+ * o: {from, to, bend (px, the layout's), w (current weight 0..1), wb (the earlier weight: threads lost
+ *     since then show as a dotted ghost; threads gained show warm when newMix is 1), newMix (0..1),
+ *     col (hex), tint (0..1 flush), tintCol (hex), dotted (switched off), op, head (0..1 signal or -1),
+ *     still (0..1: the reduced-motion highlight at the head), reveal (0..1 draw-in)}
  */
 export function plsLink(k, o) {
   if (!pls.on || !pls.frame) return;
@@ -967,23 +959,22 @@ export function plsLink(k, o) {
   if (!L) L = plsNewLink(k);
   L.stamp = pls.stamp;
   L.from = o.from; L.to = o.to; L.bend = o.bend || 0;
-  const u = L.mat.uniforms, su = L.smat.uniforms;
-  const S = u.uS.value;
+  const u = L.mat.uniforms;
   const w = plsClamp(o.w, 0, 1);
-  u.uW.value = w;
-  u.uN.value = 3 + (S - 3) * w;
+  const wb = plsClamp(o.wb == null ? w : o.wb, 0, 1);
+  L.w = w;
+  u.uCount.value = plgStrands(w);
+  u.uBase.value = plgStrands(wb);
+  u.uGhost.value = wb > w ? plgStrands(wb) : 0;
+  u.uNewMix.value = wb < w ? (o.newMix || 0) : 0;
+  u.uBright.value = plgGlow(w);
   u.uCol.value.setHex(o.col);
   u.uTint.value = o.tint || 0;
   if (o.tintCol != null) u.uTintCol.value.setHex(o.tintCol);
-  u.uDash.value = o.off ? 1 : 0;
+  u.uDotted.value = o.dotted ? 1 : 0;
   u.uOp.value = o.op;
   u.uReveal.value = o.reveal == null ? 1 : o.reveal;
-  su.uReveal.value = u.uReveal.value;
-  u.uHead.value = o.head;
-  u.uSig.value = o.head >= 0 && o.head <= 1.15 ? 1 : 0;
-  // the sleeve sits at the earlier weight's radius
-  L.wb = plsClamp(o.wb == null ? w : o.wb, 0, 1);
-  L.sleeveA = o.sleeve || 0;
+  u.uStatic.value = o.still || 0;
   L.head = o.head;
 }
 
@@ -996,24 +987,43 @@ export function plsSweep() {
   pls.nodeN = 0;
 }
 
-/** The link's top, projected: where its words go. Returns null when unknown. */
-export function plsLinkLabel(k, out) {
+/** A point of a link's centre line at t, projected (whole CSS px). Returns null when unknown. */
+export function plsLinkAt(k, t, out) {
   const L = pls.links.get(k);
   if (!L || !pls.frame) return null;
-  const u = L.mat.uniforms;
-  // above the crest, unless the link runs below the middle of the picture (then under its belly),
-  // so two stacked links never put their words on top of each other
-  let my = 0, n = 0;
-  for (const [, s] of pls.specs) { plsProject(s.outer.position, out); my += out.y; n++; }
-  my = n ? my / n : 0;
-  const mid = plsBez(u, 0.5, pls.v.e);
-  plsProject(mid, out);
-  const below = out.y > my + 4;
-  const rad = u.uR.value * Math.sqrt(Math.max(u.uN.value, 3 + (u.uS.value - 3) * L.wb) / u.uS.value) + pls.frame.s * 6;
-  const v = mid.addScaledVector(pls.frame.U, below ? -rad : rad);
+  return plsProject(plsBez(L.mat.uniforms, t, pls.v.e), out);
+}
+
+/** Half the width of a link's bundle at its middle, in CSS px (for keeping words off it). */
+export function plsLinkHalfPx(k) {
+  const L = pls.links.get(k);
+  return L && pls.frame ? L.half : 0;
+}
+
+/** An area as the reader sees it now: its projected centre and a radius that holds the whole shape (CSS px). */
+export function plsSpecAt(id, out) {
+  const s = pls.specs.get(id);
+  if (!s || !pls.frame || !s.outer.visible) return null;
+  plsProject(s.outer.position, out);
+  const cx = out.x, cy = out.y;
+  const v = pls.v.a.copy(s.outer.position).addScaledVector(pls.frame.U, s.sh.radius * s.outer.scale.x);
   plsProject(v, out);
-  out.below = below;
+  out.r = Math.hypot(out.x - cx, out.y - cy);
+  out.x = cx; out.y = cy;
   return out;
+}
+
+/** A number that changes whenever the stage camera moves (the conductor re-places words once it rests). */
+export function plsCamStamp() {
+  if (!pls.cam) return 0;
+  const p = pls.cam.position;
+  return Math.round(p.x * 2000) + Math.round(p.y * 2000) * 7 + Math.round(p.z * 2000) * 13;
+}
+
+/** True while the reader holds the stage turned away from its home view (or it is easing back). */
+export function plsTurned() {
+  if (!pls.on || !pls.frame || !pls.cam) return false;
+  return pls.drag.active || !!pls.drag.back || pls.cam.position.distanceToSquared(pls.frame.home) > 1e-4;
 }
 
 function plsBez(u, t, out) {
@@ -1208,56 +1218,52 @@ export function plsRender(dt) {
   }
 
   // ---- links: the curve between the two specimens' faces, lifted toward the viewer
-  const kd = pls.lights.keyDir, rd = pls.lights.rimDir;
-  // the bundles draw themselves once the areas have landed (the words follow in the conductor)
-  const fibre = isFilm ? plsWin(P, Math.max(FL.fibre[0], lastLand - 0.03), FL.fibre[1]) : 1;
+  // the bundles draw themselves once the areas have (nearly) landed (the words follow in the conductor)
+  const fibre = isFilm ? plsLin(P, Math.min(FL.fibre[0], Math.max(0.7, lastLand - 0.06)), FL.fibre[1]) : 1;
+  renderer.getDrawingBufferSize(V.size);
+  const px = renderer.getPixelRatio();
   for (const [, L] of pls.links) {
     const a = pls.specs.get(L.from), b = pls.specs.get(L.to);
-    const u0 = L.mat.uniforms, su = L.smat.uniforms;
-    if (!a || !b) { L.mesh.visible = L.sleeve.visible = L.sprite.visible = false; continue; }
+    const u0 = L.mat.uniforms;
+    if (!a || !b) { L.mesh.visible = false; continue; }
     const pa = a.outer.position, pb = b.outer.position;
     const dir = V.a.subVectors(pb, pa);
     const dist = Math.max(dir.length(), 1e-4);
     dir.multiplyScalar(1 / dist);
     const ra = a.sh.radius * a.outer.scale.x, rb = b.sh.radius * b.outer.scale.x;   // world radius now
-    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, ra * 0.78);
-    const P3 = u0.uP3.value.copy(pb).addScaledVector(dir, -rb * 0.78);
+    const P0 = u0.uP0.value.copy(pa).addScaledVector(dir, ra * 0.62);
+    const P3 = u0.uP3.value.copy(pb).addScaledVector(dir, -rb * 0.62);
     const span = P0.distanceTo(P3);
     const side = V.b.crossVectors(f.F, dir).normalize();   // in the picture plane, across the link
-    const bow = V.c.copy(f.F).multiplyScalar(span * 0.22).addScaledVector(side, span * 0.16 * (L.bend > 0 ? 1 : (L.bend < 0 ? -1 : 0)));
+    // a link the layout bends (a loop, a skip past a middle area, a two-way pair) bows by as much in
+    // the picture plane, plus a little toward the viewer. The layout's bend is a quadratic control
+    // offset (peak bend/2); both cubic handles offset by B peak at 0.75·B, so B = bend·2/3 matches it
+    const bendW = L.bend * f.s * (2 / 3);
+    const bow = V.c.copy(f.F).multiplyScalar(span * 0.16).addScaledVector(side, -bendW);
     u0.uP1.value.copy(P0).addScaledVector(dir, span * 0.3).add(bow);
     u0.uP2.value.copy(P3).addScaledVector(dir, -span * 0.3).add(bow);
     u0.uFwd.value.copy(f.F);
-    // bundle size from the specimens' scale
-    const rMax = Math.min(a.rw, b.rw) * 0.42;
-    u0.uR.value = rMax;
-    u0.uSr.value = rMax * (plsTier() === 'low' ? 0.22 : 0.16);
-    u0.uKey.value.copy(kd); u0.uRimDir.value.copy(rd);
-    u0.uBreath.value = breath;
-    const S = u0.uS.value;
-    su.uGR.value = rMax * Math.sqrt((3 + (S - 3) * L.wb) / S) + u0.uSr.value * 1.1;
-    // an end still travelling (joining or leaving the step) holds its bundles back
+    // thread spacing: from the areas' size, never under about 2.3 CSS px (so the gaps stay dark)
+    const sp = Math.max(f.s * (f.narrow ? 2.3 : 2.8), Math.min(a.rw, b.rw) * 0.026);
+    u0.uSp.value = sp;
+    L.half = (Math.max(u0.uCount.value, u0.uGhost.value, 1) * 0.5 + 1) * sp / f.s;
+    u0.uArrowT.value = 0.86;
+    u0.uArrowL.value = Math.max(f.s * 11, sp * Math.max(u0.uCount.value, 2) * 0.42);
+    u0.uRes.value.copy(V.size); u0.uPx.value = px;
+    u0.uHaloK.value = sc.bloomEnabled ? 0.08 : 0.14;
+    u0.uFogNear.value = pls.scene.fog.near; u0.uFogFar.value = pls.scene.fog.far;
+    // an end still travelling (joining or leaving the step) holds its bundle back
     const ends = Math.min(1 - plsSmooth(plsLin(a.away, 0, 0.35)), 1 - plsSmooth(plsLin(b.away, 0, 0.35)));
     const m = Math.min(fibre, ends);
-    u0.uOp.value *= plsSmooth(plsLin(m, 0, 0.25)) * (isFade ? P : 1);
+    u0.uOp.value *= plsSmooth(plsLin(m, 0, 0.15)) * (isFade ? P : 1) * breath;
     u0.uReveal.value = Math.min(u0.uReveal.value, m);
-    su.uReveal.value = u0.uReveal.value;
-    su.uOp.value = 0.85 * L.sleeveA * u0.uOp.value;
-    L.sleeve.visible = su.uOp.value > 0.01;
+    u0.uArrow.value = plsSmooth(plsLin(u0.uReveal.value, 0.85, 1));
     L.mesh.visible = u0.uOp.value > 0.004 && u0.uReveal.value > 0.002;
-    // fog uniforms follow the scene's fog
-    if (u0.fogColor) { u0.fogColor.value.copy(pls.scene.fog.color); u0.fogNear.value = pls.scene.fog.near; u0.fogFar.value = pls.scene.fog.far; }
-    // the signal's glint (a soft sprite at the head; with bloom it is a small halo, without it the glow itself)
+    // one signal: a pulse of light along the threads (no sprite: the threads carry their own halo)
     const head = L.head;
-    const on = head >= 0 && head <= 1 && u0.uOp.value > 0.2 && !pls.reduced && head <= u0.uReveal.value;
-    L.sprite.visible = on;
-    if (on) {
-      plsBez(u0, head, L.sprite.position);
-      // a small glint, not a flare: it stays inside the bundle's own girth
-      const sz = Math.min(rMax, 14 * f.s) * (pls.sc.bloomEnabled ? 1.7 : 2.4);
-      L.sprite.scale.set(sz, sz, 1);
-      L.sprite.material.opacity = Math.sin(Math.PI * plsClamp(head, 0, 1)) * 0.75;
-    }
+    const on = head >= 0 && head <= 1.15 && !pls.reduced;
+    u0.uHead.value = on ? head : -1;
+    u0.uSig.value = on ? 1 : 0;
   }
 
   // ---- backdrop, environment

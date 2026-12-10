@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  plgWidth, plgRadius, plgEase, plgWin, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgLabelSpot, plgWrap,
-  plgStoryIds, plgControl, plgDistToQuad, plgQuadAt, plgOutline, PLG_PAIR_BEND,
+  plgStrands, plgGlow, plgSlot, PLG_STRANDS, plgPlace, plgBoxCost, plgBoxOverlap, plgEase, plgWin, plgPiece, plgLayers,
+  plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgControl, plgDistToQuad, plgQuadAt, PLG_PAIR_BEND,
 } from '../src/learn/plasticity-graph.js';
 import { PLX_ARCHETYPES, PLX_PLAIN_NAMES } from '../src/data/plasticity-examples.js';
 import { plmSimulate } from '../src/learn/plasticity-model.js';
@@ -38,22 +38,77 @@ function check(ids, links, box, narrow, label) {
   return L;
 }
 
-test('plgWidth: 1.5 + 18·w, clamped, and junk is 0', () => {
-  assert.equal(plgWidth(0), 1.5);
-  assert.equal(plgWidth(1), 19.5);
-  assert.ok(Math.abs(plgWidth(0.4) - 8.7) < 1e-9);
-  assert.equal(plgWidth(2), 19.5);
-  assert.equal(plgWidth(-1), 1.5);
-  assert.equal(plgWidth(NaN), 1.5);
-  assert.equal(plgWidth(undefined), 1.5);
+test('plgStrands: 24·w threads on an absolute scale from 0, monotonic, junk is 0', () => {
+  assert.equal(PLG_STRANDS, 24);
+  assert.equal(plgStrands(0), 0);
+  assert.equal(plgStrands(1), 24);
+  assert.ok(Math.abs(plgStrands(0.5) - 12) < 1e-9);
+  assert.equal(plgStrands(2), 24);
+  assert.equal(plgStrands(-1), 0);
+  assert.equal(plgStrands(NaN), 0);
+  assert.equal(plgStrands(undefined), 0);
+  // a small step is a visible difference (about one thread), never rounded away
+  assert.ok(plgStrands(0.51) - plgStrands(0.47) > 0.9);
+  let prev = -1;
+  for (let i = 0; i <= 100; i++) { const n = plgStrands(i / 100); assert.ok(n > prev); prev = n; }
+  // brightness: the second channel, also monotonic
+  assert.equal(plgGlow(0), 0.5); assert.equal(plgGlow(1), 1);
+  assert.ok(plgGlow(0.47) < plgGlow(0.51));
 });
 
-test('plgRadius clamps to 22..32 and easing stays in 0..1', () => {
-  assert.equal(plgRadius(100), 22);
-  assert.equal(plgRadius(450), 27);
-  assert.equal(plgRadius(2000), 32);
+test('plgSlot fills a flat bundle from the middle out, evenly on both sides', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(plgSlot), [0, 1, -1, 2, -2, 3, -3]);
+  // n threads span n slots: width proportional to the count
+  for (let n = 1; n <= 24; n++) {
+    const s = Array.from({ length: n }, (_, i) => plgSlot(i));
+    assert.equal(Math.max(...s) - Math.min(...s) + 1, n);
+    assert.equal(new Set(s).size, n);
+  }
+  assert.equal(plgSlot(-3), 0); assert.equal(plgSlot(NaN), 0);
+});
+
+test('easing stays in 0..1', () => {
   assert.equal(plgEase(0), 0); assert.equal(plgEase(1), 1); assert.equal(plgEase(0.5), 0.5);
   assert.equal(plgWin(0.2, 0.5, 1), 0); assert.equal(plgWin(2, 0.5, 1), 1);
+});
+
+test('plgBoxCost: zero when clear, grows with every kind of clash', () => {
+  const box = { x: 100, y: 100, w: 60, h: 20 };
+  assert.equal(plgBoxOverlap(box, { x: 0, y: 0, w: 10, h: 10 }), 0);
+  assert.equal(plgBoxOverlap(box, { x: 90, y: 90, w: 20, h: 20 }), 100);
+  const bounds = { x: 0, y: 0, w: 400, h: 300 };
+  assert.equal(plgBoxCost(box, { bounds, pad: 0 }), 0);
+  assert.ok(plgBoxCost(box, { rects: [{ x: 150, y: 110, w: 40, h: 40 }], pad: 0 }) > 0, 'a rect');
+  assert.ok(plgBoxCost(box, { circles: [{ x: 130, y: 140, r: 30 }], pad: 0 }) > 0, 'a circle');
+  assert.equal(plgBoxCost(box, { circles: [{ x: 130, y: 160, r: 30 }], pad: 0 }), 0, 'a circle just clear');
+  assert.ok(plgBoxCost(box, { segs: [{ ax: 0, ay: 110, bx: 400, by: 110, hw: 2 }], pad: 0 }) > 0, 'a bundle');
+  assert.ok(plgBoxCost({ x: 380, y: 10, w: 60, h: 20 }, { bounds, pad: 0 }) > 0, 'out of bounds');
+});
+
+test('plgPlace: each label takes its best clear spot, later ones avoid earlier ones', () => {
+  const bounds = { x: 0, y: 0, w: 600, h: 400 };
+  const shape = { x: 300, y: 200, r: 50 };
+  const under = { x: 270, y: 256, cost: 0 }, right = { x: 356, y: 190, cost: 200 }, left = { x: 184, y: 190, cost: 200 };
+  // a bundle runs right under the shape: the name goes beside it instead
+  const segs = [{ ax: 200, ay: 265, bx: 400, by: 265, hw: 6 }];
+  const a = plgPlace([{ key: 'n', w: 60, h: 18, cands: [under, right, left] }], { circles: [shape], segs, bounds });
+  assert.equal(a.n.i, 1);
+  // with nothing in the way the first choice wins
+  const b = plgPlace([{ key: 'n', w: 60, h: 18, cands: [under, right, left] }], { circles: [shape], bounds });
+  assert.equal(b.n.i, 0);
+  assert.equal(b.n.score, 0);
+  // two labels that want the same spot: the second moves
+  const c = plgPlace([{ key: 'a', w: 60, h: 18, cands: [under] }, { key: 'b', w: 60, h: 18, cands: [under, left] }], { bounds });
+  assert.equal(c.a.i, 0); assert.equal(c.b.i, 1);
+  assert.equal(plgBoxOverlap(c.a, c.b), 0);
+  // the card (a rect) is never covered when there is any other choice
+  const card = { x: 0, y: 250, w: 600, h: 150 };
+  const d = plgPlace([{ key: 'n', w: 60, h: 18, cands: [under, { x: 270, y: 120, cost: 500 }] }], { rects: [card], bounds });
+  assert.equal(d.n.i, 1);
+  // deterministic, and empty input is fine
+  assert.deepEqual(plgPlace([{ key: 'n', w: 60, h: 18, cands: [under, right, left] }], { circles: [shape], segs, bounds }), a);
+  assert.deepEqual(plgPlace([], {}), {});
+  assert.deepEqual(plgPlace([{ key: 'x', w: 10, h: 10, cands: [] }]), {});
 });
 
 test('built-in stories: whole-story and every piece lay out inside phone and desktop boxes', () => {
@@ -151,20 +206,6 @@ test('plgEdge runs rim to rim with a fixed-size head', () => {
   assert.equal(e2.tip.x - e2.e.x, e.tip.x - e.e.x, 'the head does not grow with the line');
 });
 
-test('plgLabelSpot returns a clear box, or null rather than an overlap', () => {
-  const a = { x: 100, y: 200, r: 22 }, b = { x: 400, y: 200, r: 22 };
-  const e = plgEdge(a, b, 0);
-  const bounds = { x: 0, y: 0, w: 600, h: 400 };
-  const spot = plgLabelSpot(e, { w: 80, h: 16 }, { circles: [a, b], bounds, centre: { x: 250, y: 260 }, lines: [{ ...e, hw: 4 }] });
-  assert.ok(spot, 'there is room');
-  assert.ok(spot.y + spot.h <= 200 - 4, 'above the line, away from the group centre');
-  // everything around the line is taken: no spot
-  const wall = [{ x: 0, y: 0, w: 600, h: 196 }, { x: 0, y: 204, w: 600, h: 196 }];
-  assert.equal(plgLabelSpot(e, { w: 80, h: 16 }, { circles: [a, b], boxes: wall, bounds }), null);
-  // a box too big for the bounds: no spot
-  assert.equal(plgLabelSpot(e, { w: 800, h: 16 }, { bounds }), null);
-});
-
 test('every plain region name wraps to at most 2 lines at 110 px (7.4 px per character)', () => {
   const m = (t) => t.length * 7.4;
   for (const [id, name] of Object.entries(PLX_PLAIN_NAMES)) {
@@ -234,31 +275,6 @@ test('phone end card of a 6-link story: long enough lines, no line through a nam
       }
     }
   });
-  // words: wherever plgLabelSpot puts one, it sits next to its own line
-  const boxes = Object.values(names);
-  const lines = edges.map((e) => ({ ...e, hw: 6 }));
-  let placed = 0;
-  edges.forEach((e) => {
-    const size = { w: 120, h: 16 };
-    const spot = plgLabelSpot(e, size, { circles, boxes, lines, bounds: { x: box.x - 8, y: box.y - 12, w: box.w + 16, h: box.h + 12 } });
-    if (!spot) return;
-    placed++;
-    boxes.push(spot);
-    const c = { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
-    const d = plgDistToQuad(c, e.s, e.c, e.e, 40);
-    assert.ok(d <= 14 + size.w / 2 + 4, `a word sits ${d.toFixed(1)} px from its line`);
-  });
-  assert.ok(placed >= 1);
-});
-
-test('plgOutline draws the two edges of a stroke at the old width', () => {
-  const s = { x: 0, y: 0 }, e = { x: 100, y: 0 }, c = { x: 50, y: 0 };
-  const d = plgOutline(s, c, e, 8, 4);
-  const ys = [...d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((m) => +m[2]);
-  assert.equal(ys.length, 10);
-  assert.ok(ys.slice(0, 5).every((y) => Math.abs(Math.abs(y) - 4) < 1e-9));
-  assert.ok(ys.slice(5).every((y) => Math.abs(Math.abs(y) - 4) < 1e-9));
-  assert.notEqual(Math.sign(ys[0]), Math.sign(ys[5]), 'one edge on each side');
 });
 
 test('a link that skips a column bows clearly away from the straight links at its ends', () => {
