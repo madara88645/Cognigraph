@@ -17,7 +17,7 @@ import { classifyWithOpenRouter, llmStoredKey, llmSetStoredKey, llmStoredModel, 
 import { PathwaysMode, pwPlayExternal, pwStopExternal } from './pathways.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { nsApplyModulators, nsSetHypothesis } from './neurons-ui.js';
-import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone } from '../ui/panels.js';
+import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
 
 const SC_ACCENT = 0xf28b74;
 const SC_TIMEOUT_MS = 20000;
@@ -121,7 +121,6 @@ function scRenderPanel() {
 
   const body = setSidePanel(`
     <div class="panel-title">Scenario: a moment</div>
-    <div class="panel-sub">Describe a moment. See which brain areas join in, second by second.</div>
     <textarea id="sc-input" class="search sc-input" rows="3" maxlength="${SC_MAX_INPUT}"
       aria-label="Describe a moment"
       placeholder="e.g. I walked into the exam and my mind went blank."></textarea>
@@ -440,7 +439,8 @@ function scIntro() {
     html: `
       <p class="pw-lede">Type a moment, or pick an example. You get the parts of the brain that join in, in
       order, and can play them on the brain at your own pace.</p>
-      <button class="text-btn primary only-narrow" type="button" data-open-panel>Type a moment or pick an example</button>
+      <button class="text-btn primary" type="button" data-open-panel>Type a moment or pick an example</button>
+      ${uiPanelHintHtml('scenario')}
       <div class="note">Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
       moments; with your own key, an AI writes one for your words.</div>
       ${scFold('How each engine works', `
@@ -507,6 +507,8 @@ function scToNeurons() {
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
   if (!pill) { toast('Neurons mode is not available.'); return; }
   pill.click();
+  // land on the sliders that are about to move (a hand-off, so the reader's own panel choice is not stored)
+  if (!uiNarrow()) setPanelCollapsed(false);
   setTimeout(() => {
     if (!nsApplyModulators(profile)) { toast('Neurons mode was not ready for the profile.'); return; }
     // The prediction has to be stated before the network is watched, or it is not a prediction.
