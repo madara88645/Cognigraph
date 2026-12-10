@@ -23,6 +23,8 @@ import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
 import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
+import { i18nT, i18nK, i18nTK, i18nN, i18nLang } from '../lib/i18n.js';
+import { i18nPlainName, i18nRegionName } from '../lib/i18n-data.js';
 
 const PLAS_ACCENT = 0xec8fd0;
 const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
@@ -30,11 +32,11 @@ const PLAS_HOLE = [44, 54, 88];   // rgb: the quiet glass-slate place an area le
 const PLAS_MAX_INPUT = 600;
 const PLAS_BASE_MODS = { dopamine: 0.25, cortisol: 0.2 };
 // story level: even the best-supported story mixes findings in people with animal work, hence "Partly"
-const PLAS_TIER_PLAIN = { human_direct: 'Partly shown in people', animal_inferred: 'Mostly from animal studies', estimated: 'Educated guess' };
-const PLAS_TIER_SCIENCE = { human_direct: 'human-direct', animal_inferred: 'animal-inferred', estimated: 'estimated' };
-const PLAS_AI_BADGE = 'Written by an AI, not checked';
+const PLAS_TIER_PLAIN = { human_direct: i18nK('Partly shown in people'), animal_inferred: i18nK('Mostly from animal studies'), estimated: i18nK('Educated guess') };
+const PLAS_TIER_SCIENCE = { human_direct: i18nK('human-direct'), animal_inferred: i18nK('animal-inferred'), estimated: i18nK('estimated') };
+const PLAS_AI_BADGE = i18nK('Written by an AI, not checked');
 const PLAS_VIEW_KEY = 'cg.plas.view';
-const PLAS_DGM_MORE = 'In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.';
+const PLAS_DGM_MORE = i18nK('In this picture each shape is one whole brain area, not one nerve cell, and each bundle of threads is one link: more threads means a stronger link in the model. Once the step’s change happens, slightly warmer threads are the ones it added and dotted threads the ones it took away.');
 
 const plas = {
   app: null,
@@ -85,9 +87,13 @@ function plasOffDoc() {
   plas.docListeners.length = 0;
 }
 
-function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? r.name : id; }
+function plasRegionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? i18nRegionName(r) : id; }
 /** The everyday name the reader sees ("Memory hub"); the app owns this map, not the model. */
-export function plasPlain(id) { return PLX_PLAIN_NAMES[id] || plasRegionName(id); }
+export function plasPlain(id) { return (PLX_PLAIN_NAMES[id] && i18nPlainName(id, PLX_PLAIN_NAMES[id])) || plasRegionName(id); }
+/** A plain name inside a sentence: lower case in English ("the memory hub"), as written in Turkish (it leads the sentence). */
+function plasPlainIn(id) { return i18nLang() === 'tr' ? plasPlain(id) : plasPlain(id).toLowerCase(); }
+/** The AI badge in the reader's language. */
+function plasAiBadge() { return i18nTK(PLAS_AI_BADGE); }
 
 function plasReducedMotion() {
   try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; }
@@ -106,14 +112,14 @@ function plasTemplateInfo() {
 function plasStoryName() {
   const a = plasTemplateInfo();
   if (a) return a.chip || a.title;
-  return (plas.scen && plas.scen.title) || 'Your story';
+  return (plas.scen && plas.scen.title) || i18nT('Your story');
 }
 
 /** The always-visible honesty badge on the card. */
 function plasCardBadge() {
   const m = plas.meta || {};
-  if (m.source === 'llm') return { text: m.partial ? PLAS_AI_BADGE + ' · cut short' : PLAS_AI_BADGE, cls: 'low' };
-  return { text: 'Simplified model', cls: 'mid' };
+  if (m.source === 'llm') return { text: m.partial ? i18nT('{badge} · cut short', { badge: plasAiBadge() }) : plasAiBadge(), cls: 'low' };
+  return { text: i18nT('Simplified model'), cls: 'mid' };
 }
 
 function plasStageWords(st, pg) {
@@ -131,10 +137,10 @@ function plasBlockedWhy(scen, c, lesioned) {
   if (!c || !c.blocked) return '';
   const l = scen.links[c.k];
   const off = l ? [l.from, l.to].filter((id) => lesioned(id)) : [];
-  if (off.length) return `The ${plasPlain(off[0]).toLowerCase()} is switched off in Atlas, so this link can’t change.`;
-  if (c.mech === 'dopamine_gated') return c.want === 'down' ? 'Without the surprise signal, this weakening can’t happen either.' : 'Marked, but no good surprise came, so the change fades.';
-  if (c.mech === 'replay_consolidation') return 'Sleep replay needs the memory hub, which is switched off in Atlas.';
-  return 'This change was blocked.';
+  if (off.length) return i18nT('The {name} is switched off in Atlas, so this link can’t change.', { name: plasPlainIn(off[0]) });
+  if (c.mech === 'dopamine_gated') return c.want === 'down' ? i18nT('Without the surprise signal, this weakening can’t happen either.') : i18nT('Marked, but no good surprise came, so the change fades.');
+  if (c.mech === 'replay_consolidation') return i18nT('Sleep replay needs the memory hub, which is switched off in Atlas.');
+  return i18nT('This change was blocked.');
 }
 
 /**
@@ -148,8 +154,8 @@ export function plasChangeRowHtml(scen, c, opt = {}) {
   const l = scen && scen.links ? scen.links[c.k] : null;
   if (!l) return '';
   const dir = c.blocked ? 'none' : (c.dir || plpDir((c.after || 0) - (c.before || 0)));
-  const pill = opt.pill != null ? opt.pill : (c.blocked ? 'no change' : pllMechPlain(c.mech, c.want || c.dir));
-  const words = opt.words || ['▲ stronger', '▼ weaker', 'no change'];
+  const pill = opt.pill != null ? opt.pill : (c.blocked ? i18nT('no change') : pllMechPlain(c.mech, c.want || c.dir));
+  const words = opt.words || [i18nT('▲ stronger'), i18nT('▼ weaker'), i18nT('no change')];
   const word = dir === 'up' ? words[0] : (dir === 'down' ? words[1] : words[2]);
   const b = plpFill(c.before), a = plpFill(c.after);
   const meter = opt.compact ? '' : `<span class="plas-meter" role="img" aria-label="${word}"><span class="plas-meter-was" style="width:${b}%"></span><span class="plas-meter-now" style="width:${b}%" data-to="${a}"></span></span>`;
@@ -172,17 +178,17 @@ function plasScienceWords(scen, pg) {
     const m = PLL_MECHS[c.mech];
     if (!m || seen.has('m:' + c.mech)) continue;
     seen.add('m:' + c.mech);
-    items.push(`<li>“${plasEsc(pllMechPlain(c.mech, c.want))}”: ${plasEsc(m.name)}</li>`);
+    items.push(`<li>“${plasEsc(pllMechPlain(c.mech, c.want))}”: ${plasEsc(i18nTK(m.name))}</li>`);
   }
-  return items.length ? `<p class="plas-more-h">Science words</p><ul class="plas-words">${items.join('')}</ul>` : '';
+  return items.length ? `<p class="plas-more-h">${i18nT('Science words')}</p><ul class="plas-words">${items.join('')}</ul>` : '';
 }
 
 function plasEvidenceLine() {
   const m = plas.meta || {};
-  if (m.source === 'llm') return `<p class="plas-more-h">How sure</p><p>${PLAS_AI_BADGE}. The app only checks that the brain areas exist, and works out the strengths itself.</p>`;
+  if (m.source === 'llm') return `<p class="plas-more-h">${i18nT('How sure')}</p><p>${i18nT('{badge}. The app only checks that the brain areas exist, and works out the strengths itself.', { badge: plasAiBadge() })}</p>`;
   const a = plasTemplateInfo();
   if (!a) return '';
-  return `<p class="plas-more-h">How sure</p><p><span class="badge mid">${plasEsc(PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess')}</span> ${plasEsc(a.sure_plain || '')}</p>`;
+  return `<p class="plas-more-h">${i18nT('How sure')}</p><p><span class="badge mid">${plasEsc(i18nTK(PLAS_TIER_PLAIN[a.evidence_tier] || PLAS_TIER_PLAIN.estimated))}</span> ${plasEsc(a.sure_plain || '')}</p>`;
 }
 
 /**
@@ -201,13 +207,13 @@ export function plasPageHtml(scen, pg, opts = {}) {
   const rows = pg.changes.map((c) => plasChangeRowHtml(scen, c, opts.diagram ? { pill: '', compact: true } : {})).join('');
   const why = [];
   for (const c of pg.changes) { const w = plasBlockedWhy(scen, c, lesioned); if (w && why.indexOf(w) < 0) why.push(w); }
-  const badge = opts.badge || { text: 'Simplified model', cls: 'mid' };
-  const zoomBtn = plasBtn('zoom', '<span class="plas-long">Zoom into one connection</span><span class="plas-short">Zoom in</span>', 'plas-zoom', ' title="Zoom into one connection"');
+  const badge = opts.badge || { text: i18nT('Simplified model'), cls: 'mid' };
+  const zoomBtn = plasBtn('zoom', `<span class="plas-long">${i18nT('Zoom into one connection')}</span><span class="plas-short">${i18nT('Zoom in')}</span>`, 'plas-zoom', ` title="${i18nT('Zoom into one connection')}"`);
   let next;
-  if (last && opts.streaming) next = `<button class="text-btn primary plas-btn plas-next" type="button" disabled>Writing the next part…</button>`;
-  else next = plasBtn('next', last ? 'Finish' : 'Next', 'primary plas-next', ' aria-keyshortcuts="ArrowRight"');
+  if (last && opts.streaming) next = `<button class="text-btn primary plas-btn plas-next" type="button" disabled>${i18nT('Writing the next part…')}</button>`;
+  else next = plasBtn('next', last ? i18nT('Finish') : i18nT('Next'), 'primary plas-next', ' aria-keyshortcuts="ArrowRight"');
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc(opts.name || '')} · ${i + 1} of ${total}${opts.streaming ? '+' : ''}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('{name} · {n} of {total}', { name: plasEsc(opts.name || ''), n: i + 1, total: total + (opts.streaming ? '+' : '') })}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
     <div class="plas-body">
       ${opts.notice ? `<p class="plas-note">${plasEsc(opts.notice)}</p>` : ''}
       ${i === 0 && opts.hook ? `<p class="plas-hook">${plasEsc(opts.hook)}</p>` : ''}
@@ -215,20 +221,20 @@ export function plasPageHtml(scen, pg, opts = {}) {
       <p class="plas-plain">${plasEsc(plain)}</p>
       <div class="plas-changes">${rows}</div>
       ${why.map((w) => `<p class="plas-why">${plasEsc(w)}</p>`).join('')}
-      <details class="plas-more"><summary>More</summary>
+      <details class="plas-more"><summary>${i18nT('More')}</summary>
         ${st.text && st.text !== plain ? `<p>${plasEsc(st.text)}</p>` : ''}
         ${plasScienceWords(scen, pg)}
         ${opts.evidence || ''}
         ${opts.zoomInMore ? `<div class="plas-zoomrow">${zoomBtn}</div>` : ''}
-        <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> Play the next steps by themselves</label>
-        <p>${plasBtn('details', 'Details for the curious', 'plas-quiet')}</p>
-        ${opts.diagram ? `<p class="plas-dgm-more">${PLAS_DGM_MORE}</p>` : ''}
+        <label class="plas-auto"><input type="checkbox" data-act="auto"${opts.auto ? ' checked' : ''}> ${i18nT('Play the next steps by themselves')}</label>
+        <p>${plasBtn('details', i18nT('Details for the curious'), 'plas-quiet')}</p>
+        ${opts.diagram ? `<p class="plas-dgm-more">${i18nTK(PLAS_DGM_MORE)}</p>` : ''}
       </details>
     </div>
     <div class="plas-foot">
-      ${plasBtn('back', 'Back', 'plas-back', i === 0 ? ' disabled' : ' aria-keyshortcuts="ArrowLeft"')}
+      ${plasBtn('back', i18nT('Back'), 'plas-back', i === 0 ? ' disabled' : ' aria-keyshortcuts="ArrowLeft"')}
       ${opts.zoomHere ? zoomBtn : ''}
-      ${opts.auto ? plasBtn('auto-off', 'Stop autoplay', 'plas-quiet') : ''}
+      ${opts.auto ? plasBtn('auto-off', i18nT('Stop autoplay'), 'plas-quiet') : ''}
       ${next}
     </div>`;
 }
@@ -243,7 +249,7 @@ function plasEnsureChrome() {
     el.id = 'plas-card';
     el.className = 'glass plas-card';
     el.setAttribute('aria-live', 'polite');
-    el.setAttribute('aria-label', 'Story');
+    el.setAttribute('aria-label', i18nT('Story'));
     host.appendChild(el);
     plas.card = el;
     plasOn(el, 'click', plasOnCardClick);
@@ -278,7 +284,7 @@ function plasEnsureChrome() {
     b.id = 'plas-home';
     b.type = 'button';
     b.className = 'text-btn plas-home';
-    b.textContent = '← Stories';
+    b.textContent = i18nT('← Stories');
     b.hidden = true;
     plas.row.appendChild(b);
     plas.home = b;
@@ -289,10 +295,10 @@ function plasEnsureChrome() {
     sw.id = 'plas-viewswitch';
     sw.className = 'pld-switch';
     sw.setAttribute('role', 'group');
-    sw.setAttribute('aria-label', 'How to show the story');
+    sw.setAttribute('aria-label', i18nT('How to show the story'));
     sw.hidden = true;
-    sw.innerHTML = '<button type="button" data-dview="brain" aria-pressed="true">Brain</button>'
-      + '<button type="button" data-dview="diagram" aria-pressed="false" title="A plain picture of just this step">Diagram</button>'
+    sw.innerHTML = `<button type="button" data-dview="brain" aria-pressed="true">${i18nT('Brain')}</button>`
+      + `<button type="button" data-dview="diagram" aria-pressed="false" title="${i18nT('A plain picture of just this step')}">${i18nT('Diagram')}</button>`
       + '<span class="pld-sr" aria-live="polite"></span>';
     plas.row.appendChild(sw);
     plas.sw = sw;
@@ -346,7 +352,7 @@ function plasSetView(v, animate) {
   plas.dview = next;
   plasSaveView(next);
   const live = plas.sw && plas.sw.querySelector ? plas.sw.querySelector('.pld-sr') : null;
-  if (live) live.textContent = next === 'diagram' ? 'Diagram: showing only the part of the story this step is about.' : 'Brain view.';
+  if (live) live.textContent = next === 'diagram' ? i18nT('Diagram: showing only the part of the story this step is about.') : i18nT('Brain view.');
   if (next === 'diagram') {
     if (plvCloseupActive()) { plvCloseupAbort(); plas.zoom = null; }
     plasRenderCard();
@@ -484,20 +490,20 @@ function plasStartHtml() {
   if (plas.ownOpen) {
     const sandbox = scSandboxed();
     own = `<div class="plas-own">
-      <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}" placeholder="What are you learning? For example: a new language, juggling, chess openings">${plasEsc(plas.text)}</textarea>
-      <div class="plas-own-row">${key && !sandbox ? plasBtn('write', 'Write my story', 'primary') : plasBtn('write', 'Show the closest example', '')}</div>
+      <textarea id="plas-input" class="search sc-input" rows="2" maxlength="${PLAS_MAX_INPUT}" placeholder="${i18nT('What are you learning? For example: a new language, juggling, chess openings')}">${plasEsc(plas.text)}</textarea>
+      <div class="plas-own-row">${key && !sandbox ? plasBtn('write', i18nT('Write my story'), 'primary') : plasBtn('write', i18nT('Show the closest example'), '')}</div>
       <p class="plas-small">${key && !sandbox
-        ? `An AI (<span class="mono">${plasEsc(llmStoredModel())}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.`
-        : (sandbox ? 'Writing your own story can’t run inside this preview. Open the hosted version to use a key.'
-          : `To get a story written for your words, add your own OpenRouter key. ${plasBtn('key', 'Add a key', 'plas-quiet')}`)}</p>
+        ? i18nT('An AI (<span class="mono">{model}</span>) writes the story with your own OpenRouter key, which stays in this browser. AI stories are not checked.', { model: plasEsc(llmStoredModel()) })
+        : (sandbox ? i18nT('Writing your own story can’t run inside this preview. Open the hosted version to use a key.')
+          : `${i18nT('To get a story written for your words, add your own OpenRouter key.')} ${plasBtn('key', i18nT('Add a key'), 'plas-quiet')}`)}</p>
     </div>`;
   }
   return `
     <div class="plas-body">
       ${n ? `<div class="plas-note${n.kind === 'refusal' ? ' plas-refusal' : ''}">${n.title ? `<strong>${plasEsc(n.title)}</strong> ` : ''}${plasEsc(n.text)}</div>` : ''}
-      <h2 class="plas-title plas-hero">When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.</h2>
+      <h2 class="plas-title plas-hero">${i18nT('When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.')}</h2>
       <div class="plas-choices">${cards}</div>
-      <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">Write your own… <span class="plas-small">(needs your own AI key)</span></button>
+      <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">${i18nT('Write your own…')} <span class="plas-small">${i18nT('(needs your own AI key)')}</span></button>
       ${own}
     </div>`;
 }
@@ -505,13 +511,13 @@ function plasStartHtml() {
 function plasWritingHtml() {
   const arrived = plas.scen ? plas.scen.links.length : 0;
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc((plas.scen && plas.scen.title) || 'Your story')}</span><span class="badge low plas-fixed">${PLAS_AI_BADGE}</span></div>
+    <div class="plas-head"><span class="plas-step">${plasEsc((plas.scen && plas.scen.title) || i18nT('Your story'))}</span><span class="badge low plas-fixed">${plasAiBadge()}</span></div>
     <div class="plas-body">
-      <h2 class="plas-title"><span class="sc-spinner" aria-hidden="true"></span> Writing your story…</h2>
-      <p class="plas-plain">An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.</p>
-      ${arrived ? `<p class="plas-small">${arrived} connection${arrived === 1 ? '' : 's'} so far.</p>` : ''}
+      <h2 class="plas-title"><span class="sc-spinner" aria-hidden="true"></span> ${i18nT('Writing your story…')}</h2>
+      <p class="plas-plain">${i18nT('An AI is choosing the brain areas and what changes at each step. The app checks it, works out the strengths and draws it.')}</p>
+      ${arrived ? `<p class="plas-small">${arrived === 1 ? i18nT('{n} connection so far.', { n: arrived }) : i18nT('{n} connections so far.', { n: arrived })}</p>` : ''}
     </div>
-    <div class="plas-foot">${plasBtn('stop', 'Stop', '')}</div>`;
+    <div class="plas-foot">${plasBtn('stop', i18nT('Stop'), '')}</div>`;
 }
 
 function plasEndHtml() {
@@ -525,56 +531,56 @@ function plasEndHtml() {
   let rows, lead = '';
   if (plas.whatIf && plas.ghost) {
     lead = dgm
-      ? `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.</p>`
-      : `<p class="plas-plain">Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.</p>`;
+      ? `<p class="plas-plain">${i18nT('Without the good-surprise signal, the changes that need it don’t stick. Dotted threads show what a connection had with the signal and lacks without it. “Same” means the signal made no difference there.')}</p>`
+      : `<p class="plas-plain">${i18nT('Without the good-surprise signal, the changes that need it don’t stick. Each small line shows where a connection ended up with the signal, and the bar shows where it ends up without it. “Same” means the signal made no difference there.')}</p>`;
     // the links the experiment changed come first, so the result is the first thing under the words
     rows = scen.links.map((l, k) => {
       const before = plas.ghost.final[k], after = plas.sim.final[k];
       return { k, before, after, dir: plpDir(after - before) };
     }).sort((x, y) => (x.dir === 'none') - (y.dir === 'none') || x.k - y.k)
-      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: ['▲ stronger', '▼ weaker', 'same'], compact: dgm })).join('');
+      .map((c) => plasChangeRowHtml(scen, c, { pill: '', words: [i18nT('▲ stronger'), i18nT('▼ weaker'), i18nT('same')], compact: dgm })).join('');
   } else {
     rows = scen.links.map((l, k) => {
       const before = l.w0, after = plas.sim.final[k];
       const blocked = plas.sim.blocked.indexOf(k) >= 0;
       // "overall": a link can weaken on one page and still end the story stronger than it started
       return plasChangeRowHtml(scen, { k, before, after, dir: plpDir(after - before), blocked, mech: '' },
-        { pill: blocked ? 'switched off' : '', words: ['▲ stronger overall', '▼ weaker overall', 'no change'], compact: dgm });
+        { pill: blocked ? i18nT('switched off') : '', words: [i18nT('▲ stronger overall'), i18nT('▼ weaker overall'), i18nT('no change')], compact: dgm });
     }).join('');
   }
   const ev = m.source === 'llm'
-    ? `<span class="badge low">${PLAS_AI_BADGE}</span>`
-    : `<span class="badge mid">${plasEsc(a ? (PLAS_TIER_PLAIN[a.evidence_tier] || 'Educated guess') : 'Simplified model')}</span>`;
+    ? `<span class="badge low">${plasAiBadge()}</span>`
+    : `<span class="badge mid">${plasEsc(a ? i18nTK(PLAS_TIER_PLAIN[a.evidence_tier] || PLAS_TIER_PLAIN.estimated) : i18nT('Simplified model'))}</span>`;
   let sure;
   if (m.source === 'llm') {
-    sure = `<p>An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.</p>
-      ${scen.takeaway_detail ? `<p class="plas-more-h">In science words</p><p>${plasEsc(scen.takeaway_detail)}</p>` : ''}
-      ${scen.rationale ? `<p class="plas-more-h">Why the AI chose these areas</p><p>${plasEsc(scen.rationale)}</p>` : ''}
-      ${m.partial ? '<p>The answer stopped early, so this is the part that arrived.</p>' : ''}`;
+    sure = `<p>${i18nT('An AI wrote this story and nothing checks its science. The app only checks that the brain areas exist, works out every strength itself and draws it.')}</p>
+      ${scen.takeaway_detail ? `<p class="plas-more-h">${i18nT('In science words')}</p><p>${plasEsc(scen.takeaway_detail)}</p>` : ''}
+      ${scen.rationale ? `<p class="plas-more-h">${i18nT('Why the AI chose these areas')}</p><p>${plasEsc(scen.rationale)}</p>` : ''}
+      ${m.partial ? `<p>${i18nT('The answer stopped early, so this is the part that arrived.')}</p>` : ''}`;
   } else if (a) {
     sure = `<p>${plasEsc(a.sure_plain || '')}</p>
-      <p class="plas-more-h">In science words</p>
+      <p class="plas-more-h">${i18nT('In science words')}</p>
       <p>${plasEsc(scen.takeaway_detail || a.takeaway_detail || '')}</p>
-      <p>Evidence: ${plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] || a.evidence_tier)}. ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
-      <p>The story is a hand-written example; the app’s simple model worked out every strength.</p>`;
-  } else sure = '<p>The app’s simple model worked out every strength.</p>';
-  const other = m.source === 'llm' ? plasBtn('home', 'Try a built-in story', 'plas-quiet') : plasBtn('other', a && a.id === 'name' ? 'Try: riding a bike' : 'Try: learning a name', 'plas-quiet');
-  const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', 'Bring the good surprise back', '') : plasBtn('whatif', 'What if there’s no good surprise?', '')) : '';
+      <p>${i18nT('Evidence: {tier}.', { tier: plasEsc(PLAS_TIER_SCIENCE[a.evidence_tier] ? i18nTK(PLAS_TIER_SCIENCE[a.evidence_tier]) : a.evidence_tier) })} ${plasEsc(a.tier_reason)} ${plasEsc(a.caveat)}</p>
+      <p>${i18nT('The story is a hand-written example; the app’s simple model worked out every strength.')}</p>`;
+  } else sure = `<p>${i18nT('The app’s simple model worked out every strength.')}</p>`;
+  const other = m.source === 'llm' ? plasBtn('home', i18nT('Try a built-in story'), 'plas-quiet') : plasBtn('other', a && a.id === 'name' ? i18nT('Try: riding a bike') : i18nT('Try: learning a name'), 'plas-quiet');
+  const whatIf = hasDa ? (plas.whatIf ? plasBtn('whatif-undo', i18nT('Bring the good surprise back'), '') : plasBtn('whatif', i18nT('What if there’s no good surprise?'), '')) : '';
   return `
-    <div class="plas-head"><span class="plas-step">${plasEsc(plasStoryName())} · the end</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('{name} · the end', { name: plasEsc(plasStoryName()) })}</span><span class="badge ${badge.cls} plas-fixed">${plasEsc(badge.text)}</span></div>
     <div class="plas-body">
-      ${lead ? `<p class="plas-kicker">An experiment</p><h2 class="plas-title plas-takeaway">What if there’s no good surprise?</h2>${lead}`
-    : `<p class="plas-kicker">What to remember</p>
-      <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || 'Practice changed which connections are strong.')}</h2>
-      <p class="plas-small">${dgm ? 'Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.' : 'The small line marks where each connection started; the bar shows where it ended, over the whole story.'}</p>`}
+      ${lead ? `<p class="plas-kicker">${i18nT('An experiment')}</p><h2 class="plas-title plas-takeaway">${i18nT('What if there’s no good surprise?')}</h2>${lead}`
+    : `<p class="plas-kicker">${i18nT('What to remember')}</p>
+      <h2 class="plas-title plas-takeaway">${plasEsc(scen.takeaway || i18nT('Practice changed which connections are strong.'))}</h2>
+      <p class="plas-small">${dgm ? i18nT('Each shape is one whole brain area; more threads means a stronger link. Dotted threads are the ones a connection lost over the whole story.') : i18nT('The small line marks where each connection started; the bar shows where it ended, over the whole story.')}</p>`}
       <div class="plas-changes">${rows}</div>
       <p class="plas-ev">${ev}</p>
-      <details class="plas-more"><summary>How sure is science about this?</summary>${sure}</details>
+      <details class="plas-more"><summary>${i18nT('How sure is science about this?')}</summary>${sure}</details>
     </div>
     <div class="plas-foot plas-foot-end">
-      ${plasBtn('replay', 'Replay', 'primary')}
+      ${plasBtn('replay', i18nT('Replay'), 'primary')}
       ${whatIf}
-      <span class="plas-foot-links">${other}${plasBtn('details', 'Details for the curious', 'plas-quiet')}</span>
+      <span class="plas-foot-links">${other}${plasBtn('details', i18nT('Details for the curious'), 'plas-quiet')}</span>
     </div>`;
 }
 
@@ -588,15 +594,15 @@ export function plasZoomLines(z) {
   const dir = z ? z.dir : 'up';
   const mech = z ? z.mech : '';
   let third;
-  if (z && z.blocked && mech === 'dopamine_gated') third = 'The change was marked, but no good surprise followed, so it fades and nothing is added.';
-  else if (z && z.blocked) third = 'This connection can’t change right now: one end is switched off in Atlas.';
-  else if (dir === 'down') third = 'This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.';
-  else if (dir === 'up' && mech === 'dopamine_gated') third = 'A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.';
-  else if (dir === 'up') third = 'They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.';
-  else third = 'Nothing changes here on this step.';
+  if (z && z.blocked && mech === 'dopamine_gated') third = i18nT('The change was marked, but no good surprise followed, so it fades and nothing is added.');
+  else if (z && z.blocked) third = i18nT('This connection can’t change right now: one end is switched off in Atlas.');
+  else if (dir === 'down') third = i18nT('This time some receivers are taken away, so the same signal has a smaller effect. Weakening is part of learning too.');
+  else if (dir === 'up' && mech === 'dopamine_gated') third = i18nT('A good-surprise signal (the purple blob) arrives too, so the change sticks: more receivers are added. The same signal now has a bigger effect.');
+  else if (dir === 'up') third = i18nT('They land on receivers. After practice there are more receivers here, so the same signal has a bigger effect.');
+  else third = i18nT('Nothing changes here on this step.');
   return [
-    'You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.',
-    'A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.',
+    i18nT('You are zoomed in on one connection. One nerve cell sends signals here; the next one receives them.'),
+    i18nT('A signal arrives, and the sending cell releases tiny chemical packets across a narrow gap.'),
     third,
   ];
 }
@@ -608,26 +614,26 @@ function plasZoomHtml() {
   const l = plas.scen && plas.scen.links[z.k];
   const last = step >= lines.length - 1;
   return `
-    <div class="plas-head"><span class="plas-step">Zoomed in · ${step + 1} of 3</span><span class="badge mid plas-fixed">Simplified model</span></div>
+    <div class="plas-head"><span class="plas-step">${i18nT('Zoomed in · {n} of 3', { n: step + 1 })}</span><span class="badge mid plas-fixed">${i18nT('Simplified model')}</span></div>
     <div class="plas-body">
-      ${l && step === 0 ? `<p class="plas-hook">One connection on ${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}</p>` : ''}
+      ${l && step === 0 ? `<p class="plas-hook">${i18nT('One connection on {from} → {to}', { from: plasEsc(plasPlain(l.from)), to: plasEsc(plasPlain(l.to)) })}</p>` : ''}
       <p class="plas-plain">${plasEsc(lines[step])}</p>
-      <p class="plas-small">Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.</p>
-      <details class="plas-more"><summary>More</summary>
-        <p class="plas-more-h">Science words</p>
+      <p class="plas-small">${i18nT('Drawn far bigger than real: the gap is about 20 millionths of a millimetre. One drawn connection stands for many.')}</p>
+      <details class="plas-more"><summary>${i18nT('More')}</summary>
+        <p class="plas-more-h">${i18nT('Science words')}</p>
         <ul class="plas-words">
-          <li>Connection: a synapse</li>
-          <li>Sending cell: the axon terminal, with its packets (vesicles) of glutamate</li>
-          <li>Gap: the synaptic cleft, about 20 nanometres wide</li>
-          <li>Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens</li>
-          ${z && z.mech === 'dopamine_gated' ? '<li>Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)</li>' : ''}
+          <li>${i18nT('Connection: a synapse')}</li>
+          <li>${i18nT('Sending cell: the axon terminal, with its packets (vesicles) of glutamate')}</li>
+          <li>${i18nT('Gap: the synaptic cleft, about 20 nanometres wide')}</li>
+          <li>${i18nT('Receivers: AMPA receptors on a dendritic spine, which also grows when the link strengthens')}</li>
+          ${z && z.mech === 'dopamine_gated' ? `<li>${i18nT('Purple blob: a dopamine fibre; its signal decides whether the change sticks (a three-factor rule)')}</li>` : ''}
         </ul>
       </details>
     </div>
     <div class="plas-foot">
-      ${plasBtn('cu-prev', 'Back', '', step === 0 ? ' disabled' : '')}
-      ${last ? '' : plasBtn('cu-next', 'Next', 'primary plas-next')}
-      ${plasBtn('cu-home', 'Back to the brain', last ? 'primary' : 'plas-quiet')}
+      ${plasBtn('cu-prev', i18nT('Back'), '', step === 0 ? ' disabled' : '')}
+      ${last ? '' : plasBtn('cu-next', i18nT('Next'), 'primary plas-next')}
+      ${plasBtn('cu-home', i18nT('Back to the brain'), last ? 'primary' : 'plas-quiet')}
     </div>`;
 }
 
@@ -672,13 +678,13 @@ function plasRenderPanel(keepOpen) {
   const open = keepOpen === undefined ? plasPanelOpen() : keepOpen;
   const key = llmStoredKey();
   const keyLine = key
-    ? `Writing your own stories uses <span class="mono">${plasEsc(llmStoredModel())}</span> with your OpenRouter key, which stays in this browser.`
-    : 'No AI key connected: you can watch the built-in stories.';
+    ? i18nT('Writing your own stories uses <span class="mono">{model}</span> with your OpenRouter key, which stays in this browser.', { model: plasEsc(llmStoredModel()) })
+    : i18nT('No AI key connected: you can watch the built-in stories.');
   const body = setSidePanel(`
-    <div class="panel-title">Plasticity</div>
-    <div class="panel-sub">Details for the curious: the numbers behind the story.</div>
-    <div id="plas-details-body">${plas.scen && plas.sim ? '' : '<p class="muted">Pick a story first. Its numbers, “what if” sliders and connection table appear here.</p>'}</div>
-    <p class="muted plas-panel-foot">${keyLine} <a href="#" id="plas-key">AI key settings</a> · <a href="#" id="plas-how">How this model works</a></p>`);
+    <div class="panel-title">${i18nT('Plasticity')}</div>
+    <div class="panel-sub">${i18nT('Details for the curious: the numbers behind the story.')}</div>
+    <div id="plas-details-body">${plas.scen && plas.sim ? '' : `<p class="muted">${i18nT('Pick a story first. Its numbers, “what if” sliders and connection table appear here.')}</p>`}</div>
+    <p class="muted plas-panel-foot">${keyLine} <a href="#" id="plas-key">${i18nT('AI key settings')}</a> · <a href="#" id="plas-how">${i18nT('How this model works')}</a></p>`);
   plasOn(plasEl('plas-key'), 'click', (e) => { e.preventDefault(); scOpenSettings(); });
   plasOn(plasEl('plas-how'), 'click', (e) => { e.preventDefault(); openDrawer('plasticity'); });
   if (body) plasRenderDetails();
@@ -746,44 +752,45 @@ function plasRenderDetails() {
     const mechs = [];
     for (const s of plas.scen.stages) for (const c of s.changes) if (c.link === l.id && mechs.indexOf(c.mech) < 0) mechs.push(c.mech);
     const now = pg ? (plas.learned ? pg.after[k] : pg.before[k]) : fin[k];
-    return `<tr><td>${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}${l.blocked ? ' <span class="badge danger">switched off</span>' : ''}
+    return `<tr><td>${plasEsc(plasPlain(l.from))} → ${plasEsc(plasPlain(l.to))}${l.blocked ? ` <span class="badge danger">${i18nT('switched off')}</span>` : ''}
       <div class="muted">${plasEsc(plasRegionName(l.from))} → ${plasEsc(plasRegionName(l.to))}</div></td>
-      <td class="mono">${l.w0.toFixed(2)} → ${(typeof now === 'number' ? now : l.w0).toFixed(2)}<div class="muted">end ${(typeof fin[k] === 'number' ? fin[k] : l.w0).toFixed(2)}</div></td>
-      <td>${mechs.map((m) => `<span class="plas-pill">${plasEsc(PLL_MECHS[m] ? PLL_MECHS[m].short : m)}</span>`).join(' ')}</td></tr>`;
+      <td class="mono">${i18nN(l.w0, 2)} → ${i18nN(typeof now === 'number' ? now : l.w0, 2)}<div class="muted">${i18nT('end {w}', { w: i18nN(typeof fin[k] === 'number' ? fin[k] : l.w0, 2) })}</div></td>
+      <td>${mechs.map((m) => `<span class="plas-pill">${plasEsc(PLL_MECHS[m] ? i18nTK(PLL_MECHS[m].short) : m)}</span>`).join(' ')}</td></tr>`;
   }).join('');
   const d = plas.scen.dropped || {};
   const ign = [];
-  if (d.region_ids) ign.push(d.region_ids + ' unknown region' + (d.region_ids === 1 ? '' : 's'));
-  if (d.lines) ign.push(d.lines + ' unusable line' + (d.lines === 1 ? '' : 's'));
-  if (d.links) ign.push(d.links + ' unusable link' + (d.links === 1 ? '' : 's'));
-  if (d.changes) ign.push(d.changes + ' unusable change' + (d.changes === 1 ? '' : 's'));
-  if (d.stages) ign.push(d.stages + ' empty step' + (d.stages === 1 ? '' : 's'));
-  if (d.capped) ign.push(d.capped + ' over the size limit');
-  if (d.coerced) ign.push(d.coerced + ' direction' + (d.coerced === 1 ? '' : 's') + ' corrected to match the mechanism');
-  if (d.trimmed) ign.push(d.trimmed + ' over-long text' + (d.trimmed === 1 ? '' : 's') + ' shortened');
+  const n1 = (n, one, many) => (n === 1 ? one : many);
+  if (d.region_ids) ign.push(n1(d.region_ids, i18nT('{n} unknown region', { n: d.region_ids }), i18nT('{n} unknown regions', { n: d.region_ids })));
+  if (d.lines) ign.push(n1(d.lines, i18nT('{n} unusable line', { n: d.lines }), i18nT('{n} unusable lines', { n: d.lines })));
+  if (d.links) ign.push(n1(d.links, i18nT('{n} unusable link', { n: d.links }), i18nT('{n} unusable links', { n: d.links })));
+  if (d.changes) ign.push(n1(d.changes, i18nT('{n} unusable change', { n: d.changes }), i18nT('{n} unusable changes', { n: d.changes })));
+  if (d.stages) ign.push(n1(d.stages, i18nT('{n} empty step', { n: d.stages }), i18nT('{n} empty steps', { n: d.stages })));
+  if (d.capped) ign.push(i18nT('{n} over the size limit', { n: d.capped }));
+  if (d.coerced) ign.push(n1(d.coerced, i18nT('{n} direction corrected to match the mechanism', { n: d.coerced }), i18nT('{n} directions corrected to match the mechanism', { n: d.coerced })));
+  if (d.trimmed) ign.push(n1(d.trimmed, i18nT('{n} over-long text shortened', { n: d.trimmed }), i18nT('{n} over-long texts shortened', { n: d.trimmed })));
   const meta = plas.meta || {};
   body.innerHTML = `
-    <h3>What if</h3>
-    <div class="slider-row"><span class="label">Good-surprise signal (dopamine) <span class="badge low">direction only</span></span><span class="value" id="plas-da-v">${da.toFixed(2)}</span>
+    <h3>${i18nT('What if')}</h3>
+    <div class="slider-row"><span class="label">${i18nT('Good-surprise signal (dopamine)')} <span class="badge low">${i18nT('direction only')}</span></span><span class="value" id="plas-da-v">${i18nN(da, 2)}</span>
       <input type="range" id="plas-da" min="0" max="1" step="0.01" value="${da}"></div>
-    <div class="slider-row"><span class="label">Stress (cortisol) <span class="badge low">direction only</span></span><span class="value" id="plas-co-v">${co.toFixed(2)}</span>
+    <div class="slider-row"><span class="label">${i18nT('Stress (cortisol)')} <span class="badge low">${i18nT('direction only')}</span></span><span class="value" id="plas-co-v">${i18nN(co, 2)}</span>
       <input type="range" id="plas-co" min="0" max="1" step="0.01" value="${co}"></div>
-    <p class="muted">Re-runs the app’s simple model instantly; nothing is sent to the AI.</p>
-    <p class="muted">${les.length ? 'Switched off in Atlas: ' + plasEsc(les.map(plasPlain).join(', ')) + '.' : 'Nothing switched off in Atlas.'} <a href="#" id="plas-to-atlas">Switch areas off in Atlas</a></p>
-    <h3>Connection strengths</h3>
-    <table class="plas-table"><thead><tr><th>Link</th><th>Strength (0–1)</th><th>Rule</th></tr></thead><tbody>${rows}</tbody></table>
-    <h3>How much changed, step by step</h3>
-    <canvas id="plas-chart" class="plas-chart" aria-label="How much the connections changed, step by step"></canvas>
-    <p class="muted plas-chart-note">Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.${plas.ghost ? ' Dashed: without your “what if” changes.' : ''}</p>
-    ${plas.scen.rationale ? `<h3>Why these areas</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
-    <p class="muted">${meta.source === 'llm' ? 'Written by <span class="mono">' + plasEsc(meta.model || '') + '</span> · its own confidence ' + (typeof plas.scen.confidence === 'number' ? plas.scen.confidence.toFixed(2) : '—') : 'Hand-written example'}${ign.length ? ' · Ignored: ' + plasEsc(ign.join(', ')) : ''}</p>
-    ${plas.scen.screened && plas.scen.screened.flagged ? '<div class="note">Some wording reads like medical advice. It isn’t; this is a teaching sketch.</div>' : ''}`;
+    <p class="muted">${i18nT('Re-runs the app’s simple model instantly; nothing is sent to the AI.')}</p>
+    <p class="muted">${les.length ? i18nT('Switched off in Atlas: {names}.', { names: plasEsc(les.map(plasPlain).join(', ')) }) : i18nT('Nothing switched off in Atlas.')} <a href="#" id="plas-to-atlas">${i18nT('Switch areas off in Atlas')}</a></p>
+    <h3>${i18nT('Connection strengths')}</h3>
+    <table class="plas-table"><thead><tr><th>${i18nT('Link')}</th><th>${i18nT('Strength (0–1)')}</th><th>${i18nT('Rule')}</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3>${i18nT('How much changed, step by step')}</h3>
+    <canvas id="plas-chart" class="plas-chart" aria-label="${i18nT('How much the connections changed, step by step')}"></canvas>
+    <p class="muted plas-chart-note">${i18nT('Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.')}${plas.ghost ? ' ' + i18nT('Dashed: without your “what if” changes.') : ''}</p>
+    ${plas.scen.rationale ? `<h3>${i18nT('Why these areas')}</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
+    <p class="muted">${meta.source === 'llm' ? i18nT('Written by <span class="mono">{model}</span> · its own confidence {c}', { model: plasEsc(meta.model || ''), c: typeof plas.scen.confidence === 'number' ? i18nN(plas.scen.confidence, 2) : '—' }) : i18nT('Hand-written example')}${ign.length ? ' · ' + i18nT('Ignored: {list}', { list: plasEsc(ign.join(', ')) }) : ''}</p>
+    ${plas.scen.screened && plas.scen.screened.flagged ? `<div class="note">${i18nT('Some wording reads like medical advice. It isn’t; this is a teaching sketch.')}</div>` : ''}`;
   const onSlider = (id, key, vid) => plasOn(plasEl(id), 'input', (e) => {
     const v = parseFloat(e.target.value);
     if (!plas.app.modulators) plas.app.modulators = {};
     plas.app.modulators[key] = v;
     plas.whatIf = null;
-    const ve = plasEl(vid); if (ve) ve.textContent = v.toFixed(2);
+    const ve = plasEl(vid); if (ve) ve.textContent = i18nN(v, 2);
     plasResim(true);
   });
   onSlider('plas-da', 'dopamine', 'plas-da-v');
@@ -843,7 +850,7 @@ function plasTags(pg, showChange) {
   const cur = new Set();
   if (pg) for (const c of pg.changes) { const l = plas.scen.links[c.k]; if (l) { cur.add(l.from); cur.add(l.to); } }
   const list = plasStoryRegions().map((id) => ({
-    key: 'r:' + id, region: id, text: plasPlain(id) + (plasLesioned(id) ? ' (off)' : ''),
+    key: 'r:' + id, region: id, text: plasLesioned(id) ? i18nT('{name} (off)', { name: plasPlain(id) }) : plasPlain(id),
     cls: 'plas-tag-region' + (pg && !cur.has(id) ? ' plas-tag-dim' : ''),
   }));
   if (showChange) {
@@ -853,7 +860,7 @@ function plasTags(pg, showChange) {
       const pk = l ? plas.linkK.get(l.id) : undefined;
       if (pk === undefined || pk < 0) continue;
       const dir = c.blocked ? 'none' : c.dir;
-      list.push({ key: 'l:' + l.id, link: pk, text: dir === 'up' ? '▲ stronger' : (dir === 'down' ? '▼ weaker' : 'no change'), cls: 'plas-tag-link plas-tag-' + dir });
+      list.push({ key: 'l:' + l.id, link: pk, text: dir === 'up' ? i18nT('▲ stronger') : (dir === 'down' ? i18nT('▼ weaker') : i18nT('no change')), cls: 'plas-tag-link plas-tag-' + dir });
     }
   }
   plvSetTags(list);
@@ -1265,18 +1272,18 @@ function plasRefuse(kind) {
   plas.streaming = false;
   plas.view = 'start';
   const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
-  plas.notice = { kind: 'refusal', title: copy.title, text: copy.body + ' Nothing was sent anywhere.' };
-  explain({ title: copy.title, html: `<p class="sc-refusal">${plasEsc(copy.body)}</p>` });
+  plas.notice = { kind: 'refusal', title: i18nTK(copy.title), text: i18nT('{body} Nothing was sent anywhere.', { body: i18nTK(copy.body) }) };
+  explain({ title: i18nTK(copy.title), html: `<p class="sc-refusal">${plasEsc(i18nTK(copy.body))}</p>` });
   plasRenderCard();
 }
 
 /** Plain words for why a story could not be written. Always ends by saying what is shown instead. */
 export function plasFailNote(res) {
-  const tail = ' Here is the closest built-in example instead.';
-  if (res && res.timedOut === 'first') return 'The AI didn’t answer within 12 seconds.' + tail;
-  if (res && res.blocked) return 'This page can’t reach the AI right now (blocked here, or no network).' + tail;
-  if (res && res.status) return (res.reason || 'The AI service returned an error.') + tail;
-  if (res && res.reason && /could not be used/.test(res.reason)) return 'The AI’s answer couldn’t be used.' + tail;
+  const tail = ' ' + i18nT('Here is the closest built-in example instead.');
+  if (res && res.timedOut === 'first') return i18nT('The AI didn’t answer within 12 seconds.') + tail;
+  if (res && res.blocked) return i18nT('This page can’t reach the AI right now (blocked here, or no network).') + tail;
+  if (res && res.status) return (res.reason || i18nT('The AI service returned an error.')) + tail;
+  if (res && (res.code === 'unusable' || (res.reason && /could not be used/.test(res.reason)))) return i18nT('The AI’s answer couldn’t be used.') + tail;
   return (res && res.reason ? res.reason + ' ' : '') + tail.trim();
 }
 
@@ -1288,7 +1295,7 @@ function plasWriteOwn() {
 
 export async function plasRun(text) {
   const t = String(text == null ? '' : text).trim().slice(0, PLAS_MAX_INPUT);
-  if (!t) { toast('Type something you are learning first.'); return; }
+  if (!t) { toast(i18nT('Type something you are learning first.')); return; }
   plas.text = t;
 
   const sensitive = llmDetectSensitive(t);
@@ -1296,8 +1303,8 @@ export async function plasRun(text) {
   if (sensitive.medical) { plasRefuse('medical'); return; }
 
   const key = llmStoredKey();
-  if (!key) { plasLocal(t, 'This is the closest built-in example. It wasn’t written for your words.'); return; }
-  if (scSandboxed()) { plasLocal(t, 'This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.'); return; }
+  if (!key) { plasLocal(t, i18nT('This is the closest built-in example. It wasn’t written for your words.')); return; }
+  if (scSandboxed()) { plasLocal(t, i18nT('This preview can’t reach the AI. Open the hosted version to write your own story. Here is the closest built-in example.')); return; }
 
   const model = llmStoredModel();
   const lesions = plasLesions();
@@ -1305,7 +1312,7 @@ export async function plasRun(text) {
   plasReset();
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   plas.ctl = ctl;
-  plas.scen = { ok: false, title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
+  plas.scen = { ok: false, title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
   plas.meta = { source: 'llm', model, partial: false };
   plas.streaming = true;
   plas.notice = null;
@@ -1333,7 +1340,7 @@ export async function plasRun(text) {
   try {
     res = await pllStreamPlasticity(t, { key, model, lesions, signal: ctl ? ctl.signal : undefined, onEvent });
   } catch (err) {
-    res = { ok: false, reason: 'Unexpected error while calling OpenRouter.' };
+    res = { ok: false, reason: i18nT('Unexpected error while calling OpenRouter.') };
   }
   if (plas.ctl !== ctl) return;       // superseded by a new request, or the mode was left (Stop keeps ctl)
   plas.ctl = null;
@@ -1343,14 +1350,14 @@ export async function plasRun(text) {
     // the final result is the authority (same validator, same order); keep the already-drawn links
     plas.scen = res;
     plas.meta = { source: 'llm', model: res.model || model, partial: !!res.partial };
-    if (res.partial) plas.notice = { kind: 'note', text: res.aborted ? 'Stopped. Showing what arrived.' : 'The answer stopped early; showing what arrived.' };
+    if (res.partial) plas.notice = { kind: 'note', text: res.aborted ? i18nT('Stopped. Showing what arrived.') : i18nT('The answer stopped early; showing what arrived.') };
     plasResim(false);
     if (plas.view === 'writing') plasStartStory(); else plasRefreshPageCard();
     return;
   }
   if (res && res.aborted && plas.scen && !plas.scen.stages.length) {
     plasReset(); plas.scen = null; plas.view = 'start';
-    plas.notice = { kind: 'note', text: 'Stopped before anything arrived.' };
+    plas.notice = { kind: 'note', text: i18nT('Stopped before anything arrived.') };
     plasRenderCard();
     return;
   }
@@ -1367,41 +1374,41 @@ function plasRefreshPageCard() {
 
 export function plasRegisterHowTab() {
   if (typeof registerDrawerTab !== 'function') return;
-  registerDrawerTab('plasticity', 'Plasticity', `
-    <p><strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.</p>
-    <h3>Real physiology</h3>
+  registerDrawerTab('plasticity', i18nT('Plasticity'), `
+    <p>${i18nT('<strong>Plasticity</strong> shows how practice changes the connections between brain regions. A language model (with your own key) or a hand-written example chooses the story; this app computes every number.')}</p>
+    <h3>${i18nT('Real physiology')}</h3>
     <ul>
-      <li>Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).</li>
-      <li>With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.</li>
-      <li>Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.</li>
-      <li>Cerebellar learning uses climbing-fibre error signals (Ito).</li>
-      <li>The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).</li>
-      <li>The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).</li>
+      <li>${i18nT('Long-term potentiation and depression exist and are well studied, first in hippocampal slices (Bliss &amp; Lømo 1973).')}</li>
+      <li>${i18nT('With LTP, dendritic spines enlarge and gain AMPA receptors (Matsuzaki et al. 2004). The close-up shows this receiving-side change.')}</li>
+      <li>${i18nT('Dopamine neurons signal reward prediction error (Schultz et al. 1997) and gate corticostriatal plasticity: a three-factor learning rule.')}</li>
+      <li>${i18nT('Cerebellar learning uses climbing-fibre error signals (Ito).')}</li>
+      <li>${i18nT('The hippocampus replays recent experience during sleep (Wilson &amp; McNaughton 1994).')}</li>
+      <li>${i18nT('The hippocampus is needed for new facts but not new motor skills (H.M.: Scoville &amp; Milner 1957; Milner 1962).')}</li>
     </ul>
-    <h3>Metaphor</h3>
+    <h3>${i18nT('Metaphor')}</h3>
     <ul>
-      <li>One glowing link stands for millions of synapses along a route.</li>
-      <li>"Strength" is a single number; real connections change in many ways.</li>
-      <li>A step of the story has no real duration.</li>
-      <li>The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).</li>
-      <li>Release probability is fixed in the drawing.</li>
-      <li>On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".</li>
+      <li>${i18nT('One glowing link stands for millions of synapses along a route.')}</li>
+      <li>${i18nT('"Strength" is a single number; real connections change in many ways.')}</li>
+      <li>${i18nT('A step of the story has no real duration.')}</li>
+      <li>${i18nT('The synaptic cleft is drawn about 3 million times too wide (the real gap is about 20 nm).')}</li>
+      <li>${i18nT('Release probability is fixed in the drawing.')}</li>
+      <li>${i18nT('On screen, regions have everyday names ("memory hub"); the science names are one tap away under "More".')}</li>
     </ul>
-    <h3>The rule (a textbook soft-bounded update, not fitted to data)</h3>
-    <div class="eq">up:   Δw = +η · a · g · (1 − w)
-down: Δw = −η · a · g · (w − 0.02)
-η = 0.30 per round · a = the story's amount (0.1–1)</div>
-    <p>The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.</p>
-    <p>Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.</p>
-    <h3>Not modelled</h3>
+    <h3>${i18nT('The rule (a textbook soft-bounded update, not fitted to data)')}</h3>
+    <div class="eq">${i18nT('up:   Δw = +η · a · g · (1 − w)')}
+${i18nT('down: Δw = −η · a · g · (w − 0.02)')}
+${i18nT("η = 0.30 per round · a = the story's amount (0.1–1)")}</div>
+    <p>${i18nT('The gate <code>g</code>: 0 if either end of the link is lesioned. LTP: 1, or 0.6 for hippocampal links when stress (cortisol) is above 0.5. LTD: 1. Dopamine-gated: dopamine ÷ 0.25, capped at 1.6 (halved if the VTA or substantia nigra is lesioned, 0 if both). Error-driven: 1 − performance (at least 0.15), so errors teach less as you improve. Sleep replay: 1 only in a sleep stage with the hippocampus intact.')}</p>
+    <p>${i18nT('Each step of the story is one stage, which may hold several practice rounds; the bars on the card show the strength before and after the whole step. The learning curve (under "Details for the curious") is the mean progress of every changed link toward its target. It is a readout of this toy model, not a measured learning curve.')}</p>
+    <h3>${i18nT('Not modelled')}</h3>
     <ul>
-      <li>Spike timing (no STDP window), individual synapses or neurons.</li>
-      <li>Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.</li>
-      <li>Real time constants, and noradrenaline, serotonin or acetylcholine effects.</li>
-      <li>Whether a route really exists: the app only checks that the region ids are real.</li>
+      <li>${i18nT('Spike timing (no STDP window), individual synapses or neurons.')}</li>
+      <li>${i18nT('Forgetting between sessions (except LTD the story asks for), metaplasticity, homeostatic scaling, interference between memories.')}</li>
+      <li>${i18nT('Real time constants, and noradrenaline, serotonin or acetylcholine effects.')}</li>
+      <li>${i18nT('Whether a route really exists: the app only checks that the region ids are real.')}</li>
     </ul>
-    <h3>Written by the language model vs computed by the app</h3>
-    <p>The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.</p>`);
+    <h3>${i18nT('Written by the language model vs computed by the app')}</h3>
+    <p>${i18nT('The model chooses the regions, the routes, the mechanism per stage, the relative amounts and all the words. It can be wrong, and nothing checks the science. The app validates the structure, maps every region to its everyday name itself, computes every weight, the curve and the lesion and dopamine effects, and draws everything.')}</p>`);
 }
 
 /* ---------- mode ---------- */
@@ -1495,8 +1502,8 @@ export const PlasticityMode = {
     if (!id || pldIsOn()) return;   // the brain under the diagram's stage is not what the reader sees
     const sci = plasRegionName(id);
     const ids = plasStoryRegions();
-    if (!ids.length) { toast(plasPlain(id) + ' · science name: ' + sci); return; }
-    toast(ids.indexOf(id) >= 0 ? plasPlain(id) + ' · science name: ' + sci : plasPlain(id) + ' is not part of this story.');
+    if (!ids.length) { toast(i18nT('{name} · science name: {sci}', { name: plasPlain(id), sci })); return; }
+    toast(ids.indexOf(id) >= 0 ? i18nT('{name} · science name: {sci}', { name: plasPlain(id), sci }) : i18nT('{name} is not part of this story.', { name: plasPlain(id) }));
   },
 
   onHover(id, app, pos) { hoverLabel(id && !pldIsOn() ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },

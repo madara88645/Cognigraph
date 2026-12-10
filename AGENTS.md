@@ -52,7 +52,8 @@ Source is small ES modules in `src/`; `python3 build.py` (stdlib only) concatena
 - `dist/index.html` is body-only (no `<html>/<head>`) on purpose; it still opens from `file://`.
 - No npm, no `package.json`, no bundler. Tests import the pure `src/` modules directly.
 - The OpenRouter key is optional and lives **only in the browser's localStorage** (`cg.openrouter.key`), entered in the app's Settings. No server, no env var, no `.env`. Without a key, Scenario uses the local keyword heuristic. Unit tests never call the network.
-- `tests/smoke/smoke.mjs` is not run in CI: it hard-codes the macOS Chrome path and needs the network (three.js + Google Fonts).
+- `tests/smoke/smoke.mjs` is not run in CI: it hard-codes the macOS Chrome path and needs the network (three.js + Google Fonts). It always runs the app in English, whatever the machine language (it passes `--lang=en-US` and stores `cg.lang = 'en'`).
+- The app picks Turkish on a first visit when the browser language starts with `tr` (choice stored in `cg.lang`, Settings → Language). English is the source text; Turkish tables live in `src/lib/i18n-tr-*.js` (see CONTRACTS.md, Phase 6).
 - Use `python3`, not `python`.
 
 ## Proje Özel Subagent'ları (Subagents)

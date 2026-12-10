@@ -11,7 +11,8 @@
 //     checked — nothing here can tell a right claim from a wrong one. llmScreenText() is the single
 //     exception, and it only flags diagnostic wording so the UI can add a note.
 import { REGIONS } from '../data/regions.js';
-import { LLM_MODULATORS, LLM_BASELINE, llmMarkLesionedSteps, llmLesionedInSteps } from './classify-local.js';
+import { LLM_MODULATORS, LLM_BASELINE, llmMarkLesionedSteps, llmLesionedInSteps, llmFold } from './classify-local.js';
+import { i18nK, i18nT, i18nLang } from '../lib/i18n.js';
 
 export const LLM_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 export const LLM_KEY_STORAGE = 'cg.openrouter.key';
@@ -40,10 +41,10 @@ export function llmSamplingParams(model, temperature) {
 
 /** The four models offered in Settings. Ids are just strings — OpenRouter validates them, we don't. */
 export const LLM_MODELS = [
-  { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna — cheap, fast (default)' },
-  { id: 'anthropic/claude-haiku-4.5', label: 'Claude Haiku 4.5 — careful prose' },
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash — fast, long context' },
-  { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B — open weights' },
+  { id: 'openai/gpt-6-luna', label: i18nK('GPT-6 Luna — cheap, fast (default)') },
+  { id: 'anthropic/claude-haiku-4.5', label: i18nK('Claude Haiku 4.5 — careful prose') },
+  { id: 'google/gemini-2.5-flash', label: i18nK('Gemini 2.5 Flash — fast, long context') },
+  { id: 'meta-llama/llama-3.3-70b-instruct', label: i18nK('Llama 3.3 70B — open weights') },
 ];
 
 const LLM_MAX_STEPS = 6;
@@ -123,11 +124,23 @@ export function llmRegionCatalogue() {
 }
 
 /**
+ * The block every prompt gets when the reader reads Turkish (never in English, so the English prompts
+ * stay exactly as they were). The rest of each prompt stays English: models follow English rules best,
+ * and the validators read the same JSON keys and values either way. Never passed through i18nT.
+ * @param {string} fields  the human-readable fields of that prompt's output, e.g. 'title, rationale'
+ */
+export function llmLanguageBlock(fields) {
+  return `\n\nLANGUAGE: The reader reads Turkish. Write every human-readable value (${fields}) in natural, plain, everyday Turkish, as a good Turkish popular-science writer would, addressing the reader as "sen". Short sentences; never word-for-word translationese. Where the rules above say "English" or "plain English", read "Turkish" or "plain Turkish". Use established Turkish terms (nöron, sinaps, nörotransmitter, dopamin, hipokampus, amigdala, prefrontal korteks, beyincik) and correct Turkish letters (ç ğ ı İ ö ş ü). Hedge in Turkish as carefully as the rules above ask ("muhtemelen", "büyük olasılıkla", "genellikle"). Keep JSON keys, region ids, mechanism names, "t", "kind" and "dir" values, and numbers exactly as specified above.`;
+}
+
+/**
  * The system prompt. Adapted from the old CogniGraph backend's classification prompt (five lobes, one
  * modulator) to this app's schema (28 region ids, an ordered sequence, six modulator values), keeping
  * its cortisol acute-vs-chronic regime rule and its "educational, never medical" constraints.
+ * @param {string[]} [lesions]
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
  */
-export function llmSystemPrompt(lesions) {
+export function llmSystemPrompt(lesions, lang = i18nLang()) {
   const lesioned = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
   const lesionLine = lesioned.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas. These regions are lesioned and cannot contribute: ${lesioned.join(', ')}; route the sequence around them where plausible and say so in the rationale.`
@@ -149,7 +162,7 @@ RULES
 6. intensity: 0 to 1, how strongly the whole episode is driven. confidence: 0 to 1, how well this mapping is supported — be honest, 0.4 to 0.6 is normal for an everyday description.
 7. rationale: 2 to 3 sentences of plain English on why you chose these regions and this profile. Hedge your claims ("likely", "typically", "in most textbook accounts"). It is shown to the reader word for word, so write it for them, not for me.
 8. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never claim to have measured this person's brain, hormones or mental state. If the description sounds like a health problem, answer only as a general teaching sketch and say so inside the rationale.
-9. If the description is empty, nonsense, or not about a human moment, set confidence to 0.2 or below and return a generic sensory-to-prefrontal sequence rather than guessing.`;
+9. If the description is empty, nonsense, or not about a human moment, set confidence to 0.2 or below and return a generic sensory-to-prefrontal sequence rather than guessing.${lang === 'tr' ? llmLanguageBlock('title, what_happens, why_it_matters, rationale') : ''}`;
 }
 
 /* ---------- validation / hardening ---------- */
@@ -220,11 +233,42 @@ export const LLM_SCREEN_PHRASES = [
   'you suffer from', 'your condition',
 ];
 
+/**
+ * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) at the
+ * start of a word. Like the English list it aims at wording addressed to the reader ("teşhisin",
+ * "ilacını al", "hastasın", "tedavi olmalısın"), not at general sentences about illness or doctors.
+ * A phrase written with a trailing space must end the word there ("hastasın", not "hastasını").
+ */
+export const LLM_SCREEN_PHRASES_TR = [
+  'teshisin', 'teshis koy', 'teshis kon', 'teshisi kon', 'tani kon', 'tanisi kon', 'tani koy',
+  'ilac almalisin', 'ilaci almalisin', 'ilacini al ', 'ilaclarini al ', 'ilacini almalisin', 'ilaclarini almalisin', 'ilac kullanmalisin', 'ilaci kullanmalisin',
+  'recete yaz', 'receteni', 'hastaligin var', 'hastaligin olabilir', 'hastaligin bu yuzden',
+  'rahatsizligin var', 'hastasin ', 'hastasiniz ', 'tedavi olmalisin', 'tedavi olman gerek',
+  'tedavi gormelisin', 'tedavi gormen gerek',
+];
+
+/**
+ * A Turkish match is not advice when the sentence denies it: the matched verb itself is negative
+ * ("teşhis koymuyorum", "tanı koyamam") or "değil" follows within a few words ("tanı koymak bu
+ * uygulamanın işi değil"). Folded text, so "değil" is "degil".
+ */
+function llmScreenNegatedTr(f, at) {
+  const words = f.slice(at).trim().split(' ').slice(0, 6);
+  if (words.includes('degil') || words.includes('degildir')) return true;
+  return words.slice(0, 3).some((w) => /(muyor|miyor|mayacak|meyecek|mam|mem|amam|emem|madim|medim|maz|mez)(um|im|sun|sin|uz|iz|lar|ler)?$/.test(w) && w.length > 4);
+}
+
 export function llmScreenText(str) {
   if (typeof str !== 'string' || !str) return { flagged: false, reason: '' };
   const t = ' ' + str.toLowerCase().replace(/\s+/g, ' ').trim() + ' ';
   for (const p of LLM_SCREEN_PHRASES) {
     if (t.indexOf(p) >= 0) return { flagged: true, reason: p.trim() };
+  }
+  const f = ' ' + llmFold(str).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  for (const p of LLM_SCREEN_PHRASES_TR) {
+    for (let i = f.indexOf(' ' + p); i >= 0; i = f.indexOf(' ' + p, i + 1)) {
+      if (!llmScreenNegatedTr(f, i)) return { flagged: true, reason: p.trim() };
+    }
   }
   return { flagged: false, reason: '' };
 }
@@ -240,7 +284,7 @@ export function llmScreenText(str) {
  */
 export function validateScenarioResult(raw, opts = {}) {
   const obj = llmExtractJson(raw);
-  if (!obj) return { ok: false, reason: 'The model did not return usable JSON.' };
+  if (!obj) return { ok: false, reason: i18nT('The model did not return usable JSON.') };
 
   const known = llmKnownIds();
   const rawSteps = Array.isArray(obj.steps) ? obj.steps : [];
@@ -273,7 +317,7 @@ export function validateScenarioResult(raw, opts = {}) {
   }
 
   if (steps.length < LLM_MIN_STEPS) {
-    return { ok: false, reason: 'The model returned no steps this app could use (no recognised region ids).' };
+    return { ok: false, reason: i18nT('The model returned no steps this app could use (no recognised region ids).') };
   }
 
   const nm = (obj.neuromodulators && typeof obj.neuromodulators === 'object') ? obj.neuromodulators : {};
@@ -297,7 +341,7 @@ export function validateScenarioResult(raw, opts = {}) {
   return {
     ok: true,
     source: 'llm',
-    title: llmText(obj.title, LLM_MAX_TITLE) || 'Your scenario',
+    title: llmText(obj.title, LLM_MAX_TITLE) || i18nT('Your scenario'),
     steps: marked,
     lesioned: llmLesionedInSteps(marked, lesions),
     neuromodulators,
@@ -319,13 +363,13 @@ export function llmReferer() {
 }
 
 export function llmHttpReason(status) {
-  if (status === 401 || status === 403) return 'OpenRouter rejected the key (HTTP ' + status + '). Check it in Scenario settings.';
-  if (status === 402) return 'OpenRouter says this account has no credit left (HTTP 402).';
-  if (status === 404) return 'OpenRouter does not know that model id (HTTP 404). Pick another one in settings.';
-  if (status === 408) return 'OpenRouter timed out (HTTP 408).';
-  if (status === 429) return 'OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.';
-  if (status >= 500) return 'OpenRouter had a server error (HTTP ' + status + '). Not your fault; try again shortly.';
-  return 'OpenRouter returned HTTP ' + status + '.';
+  if (status === 401 || status === 403) return i18nT('OpenRouter rejected the key (HTTP {status}). Check it in Scenario settings.', { status });
+  if (status === 402) return i18nT('OpenRouter says this account has no credit left (HTTP 402).');
+  if (status === 404) return i18nT('OpenRouter does not know that model id (HTTP 404). Pick another one in settings.');
+  if (status === 408) return i18nT('OpenRouter timed out (HTTP 408).');
+  if (status === 429) return i18nT('OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.');
+  if (status >= 500) return i18nT('OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.', { status });
+  return i18nT('OpenRouter returned HTTP {status}.', { status });
 }
 
 /**
@@ -342,9 +386,9 @@ export async function classifyWithOpenRouter(text, opts = {}) {
   const doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   const lesions = Array.isArray(opts.lesions) ? opts.lesions.filter((id) => typeof id === 'string' && id) : [];
 
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
-  if (!prompt) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.') };
+  if (!prompt) return { ok: false, reason: i18nT('Nothing to classify — describe a moment first.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so the LLM path is unavailable.') };
 
   const headers = {
     'Content-Type': 'application/json',
@@ -376,27 +420,27 @@ export async function classifyWithOpenRouter(text, opts = {}) {
   } catch (err) {
     const name = err && err.name;
     if (name === 'AbortError' || (opts.signal && opts.signal.aborted)) {
-      return { ok: false, aborted: true, reason: 'The request was cancelled or timed out.' };
+      return { ok: false, aborted: true, reason: i18nT('The request was cancelled or timed out.') };
     }
     // A TypeError from fetch before any response means the request never left the page: CSP, an
     // offline machine, or a blocked sandbox. The mode turns this into the sandbox explanation.
     return {
       ok: false, blocked: true,
-      reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.',
+      reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.'),
     };
   }
 
-  if (!res || typeof res.status !== 'number') return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' };
+  if (!res || typeof res.status !== 'number') return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') };
   if (!res.ok) return { ok: false, status: res.status, reason: llmHttpReason(res.status) };
 
   let payload;
-  try { payload = await res.json(); } catch (err) { return { ok: false, reason: 'OpenRouter sent a reply that was not JSON.' }; }
+  try { payload = await res.json(); } catch (err) { return { ok: false, reason: i18nT('OpenRouter sent a reply that was not JSON.') }; }
 
   const choice = payload && Array.isArray(payload.choices) ? payload.choices[0] : null;
   const content = choice && choice.message ? choice.message.content : null;
   if (!content) {
     const apiErr = payload && payload.error && payload.error.message;
-    return { ok: false, reason: apiErr ? 'OpenRouter: ' + llmText(apiErr, 200) : 'OpenRouter returned no message content.' };
+    return { ok: false, reason: apiErr ? 'OpenRouter: ' + llmText(apiErr, 200) : i18nT('OpenRouter returned no message content.') };
   }
 
   const result = validateScenarioResult(content, { lesions });

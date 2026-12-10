@@ -7,6 +7,8 @@
 // `takeaway`, `sure_plain`) is what a curious beginner reads by default: everyday words, no
 // abbreviations. The detail level (stage `text`, `takeaway_detail`, `tier_reason`, `caveat`) carries
 // the proper terms and the citations, one tap away under "More". Plain words, never wrong words.
+// Turkish: the display text is laid over these objects at boot (I18N_TRD_ARCHETYPES, i18n-data.js).
+import { i18nT, i18nLang } from '../lib/i18n.js';
 
 export const PLX_ARCHETYPES = [
   { id: 'name', chip: 'Learning a new name', sub: 'a fact', kind: 'fact',
@@ -120,6 +122,13 @@ const PLX_SKILL_WORDS = ['ride', 'riding', 'bike', 'bicycle', 'swim', 'swimming'
   'ski', 'skiing', 'balance', 'draw', 'drawing', 'write by hand'];
 const PLX_ASSOC_WORDS = ['bell', 'reward', 'treat', 'food', 'dog', 'cue', 'habit', 'notification', 'smell',
   'conditioned', 'coffee'];
+// Turkish stems (Turkish page only), folded like the text; matched with a left boundary only, because
+// Turkish adds its endings to the word ("bisiklete", "köpeğim").
+const PLX_SKILL_WORDS_TR = ['bisiklet', 'yüzme', 'yüzmey', 'araba kullan', 'araba sür', 'piyano', 'gitar', 'keman', 'bateri',
+  'dans', 'klavye', 'fırlat', 'tekme', 'paten', 'kaykay', 'kayak', 'denge', 'çizim', 'resim yap', 'jonglör', 'tenis',
+  'futbol', 'basketbol', 'voleybol', 'yüzücü', 'kas hafıza'];
+const PLX_ASSOC_WORDS_TR = ['zil', 'ödül', 'mama', 'köpek', 'köpeğ', 'ipucu', 'alışkanlık', 'bildirim', 'koku', 'şartlan', 'kahve',
+  'ikram', 'zili'];
 
 /** Lower-case, Turkish dotted/dotless i mapped by hand, accents stripped — the llmFold approach. */
 function plxFold(s) {
@@ -137,6 +146,16 @@ function plxHits(text, words) {
   return n;
 }
 
+/** Turkish stems: a left word boundary only (the stem may carry any ending). */
+function plxHitsTr(text, words) {
+  let n = 0;
+  for (const w of words) {
+    const re = new RegExp('(^|[^a-z])' + plxFold(w).replace(/ /g, '\\s+'));
+    if (re.test(text)) n++;
+  }
+  return n;
+}
+
 /**
  * The no-key fallback: count keyword hits and hand back the closest of the three examples. It never
  * pretends to have analysed the reader's words — the title says "Example:".
@@ -144,8 +163,9 @@ function plxHits(text, words) {
  */
 export function plxLocalPick(text) {
   const t = plxFold(text);
-  const skill = plxHits(t, PLX_SKILL_WORDS);
-  const assoc = plxHits(t, PLX_ASSOC_WORDS);
+  const tr = i18nLang() === 'tr';
+  const skill = plxHits(t, PLX_SKILL_WORDS) + (tr ? plxHitsTr(t, PLX_SKILL_WORDS_TR) : 0);
+  const assoc = plxHits(t, PLX_ASSOC_WORDS) + (tr ? plxHitsTr(t, PLX_ASSOC_WORDS_TR) : 0);
   let id = 'name';
   if (skill > 0 && skill > assoc) id = 'bike';
   else if (assoc > 0 && assoc > skill) id = 'bell';
@@ -156,7 +176,7 @@ export function plxLocalPick(text) {
 export function plxTemplate(id) {
   const a = PLX_ARCHETYPES.find((x) => x.id === id) || PLX_ARCHETYPES[0];
   const c = JSON.parse(JSON.stringify(a));
-  c.title = 'Example: ' + a.title;
+  c.title = i18nT('Example: {title}', { title: a.title });
   c.source = 'local';
   c.matchedTo = a.id;
   return c;

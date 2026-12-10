@@ -10,7 +10,8 @@
 //     and text capped, objects rebuilt from named own keys only (so `__proto__` is inert). The CONTENT
 //     is not fact-checked — llmScreenText() only flags diagnostic wording so the UI can add a note.
 import { REGIONS } from '../data/regions.js';
-import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams, llmRegionCatalogue, llmScreenText, llmText, llmExtractJson, llmHttpReason, llmReferer, } from './openrouter.js';
+import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams, llmRegionCatalogue, llmScreenText, llmText, llmExtractJson, llmHttpReason, llmReferer, llmLanguageBlock } from './openrouter.js';
+import { i18nLang, i18nT, i18nK, i18nTK } from '../lib/i18n.js';
 
 export const PLL_MAX_PROMPT_CHARS = 600;
 export const PLL_MAX_TOKENS = 1200;
@@ -31,24 +32,24 @@ export const PLL_KINDS = ['fact', 'skill', 'habit', 'association', 'other'];
  * `plain` is what the reader sees on screen; `name` (the science term) only appears under "More".
  */
 export const PLL_MECHS = Object.freeze({
-  hebbian_ltp: { dir: 'up', short: 'LTP', name: 'long-term potentiation (LTP)', plain: 'used together → stronger',
+  hebbian_ltp: { dir: 'up', short: 'LTP', name: i18nK('long-term potentiation (LTP)'), plain: i18nK('used together → stronger'),
     line: 'Links that are used at the same moment get stronger.' },
-  ltd: { dir: 'down', short: 'LTD', name: 'long-term depression (LTD)', plain: 'used less → weaker',
+  ltd: { dir: 'down', short: 'LTD', name: i18nK('long-term depression (LTD)'), plain: i18nK('used less → weaker'),
     line: 'A link that is used less, or at the wrong moment, gets weaker.' },
-  dopamine_gated: { dir: null, def: 'up', short: 'Dopamine-gated', name: 'dopamine-gated (three-factor) learning',
-    plain: 'a good surprise makes it stick', plainDown: 'worse than expected → weaker',
+  dopamine_gated: { dir: null, def: 'up', short: i18nK('Dopamine-gated'), name: i18nK('dopamine-gated (three-factor) learning'),
+    plain: i18nK('a good surprise makes it stick'), plainDown: i18nK('worse than expected → weaker'),
     line: 'The change only sticks if a good-surprise signal (dopamine) follows soon after. A link weakens only when things turn out worse than expected; an outcome that was fully expected changes nothing.' },
-  error_driven: { dir: null, def: 'down', short: 'Error-driven', name: 'error-driven learning', plain: 'mistakes tune it',
+  error_driven: { dir: null, def: 'down', short: i18nK('Error-driven'), name: i18nK('error-driven learning'), plain: i18nK('mistakes tune it'),
     line: 'A mistake signal weakens the links that led to it.' },
-  replay_consolidation: { dir: 'up', short: 'Sleep replay', name: 'memory replay and consolidation', plain: 'replayed in sleep',
+  replay_consolidation: { dir: 'up', short: i18nK('Sleep replay'), name: i18nK('memory replay and consolidation'), plain: i18nK('replayed in sleep'),
     line: 'During sleep the memory hub replays the day, and the rest of the brain slowly learns it.' },
 });
 
 /** The on-screen words for one change: plain, direction-aware, never an abbreviation. */
 export function pllMechPlain(mech, dir) {
   const m = PLL_MECHS[mech];
-  if (!m) return dir === 'down' ? 'gets weaker' : 'gets stronger';
-  return dir === 'down' && m.plainDown ? m.plainDown : m.plain;
+  if (!m) return dir === 'down' ? i18nT('gets weaker') : i18nT('gets stronger');
+  return i18nTK(dir === 'down' && m.plainDown ? m.plainDown : m.plain);
 }
 
 export const PLL_MAX_PLAIN = 140;
@@ -82,12 +83,12 @@ export function pllCapSentence(s, max) {
 export function pllMechSentence(mech, dir) {
   const up = dir !== 'down';
   switch (mech) {
-    case 'hebbian_ltp': return 'These areas work at the same moment, so the link between them gets stronger.';
-    case 'ltd': return 'This link is used less, so it gets weaker.';
-    case 'dopamine_gated': return up ? 'A good surprise comes soon after, so this change sticks.' : 'Things turn out worse than expected, so this link gets weaker.';
-    case 'error_driven': return up ? 'A mistake signal tunes this link, and here it gets stronger.' : 'A mistake signal weakens the link that led to the mistake.';
-    case 'replay_consolidation': return 'During sleep the memory hub replays the day, and this link slowly gets stronger.';
-    default: return up ? 'This link gets stronger with practice.' : 'This link gets weaker.';
+    case 'hebbian_ltp': return i18nT('These areas work at the same moment, so the link between them gets stronger.');
+    case 'ltd': return i18nT('This link is used less, so it gets weaker.');
+    case 'dopamine_gated': return up ? i18nT('A good surprise comes soon after, so this change sticks.') : i18nT('Things turn out worse than expected, so this link gets weaker.');
+    case 'error_driven': return up ? i18nT('A mistake signal tunes this link, and here it gets stronger.') : i18nT('A mistake signal weakens the link that led to the mistake.');
+    case 'replay_consolidation': return i18nT('During sleep the memory hub replays the day, and this link slowly gets stronger.');
+    default: return up ? i18nT('This link gets stronger with practice.') : i18nT('This link gets weaker.');
   }
 }
 
@@ -118,7 +119,14 @@ const PLL_SYNONYMS = {
 
 /* ---------- prompt ---------- */
 
-export function pllSystemPrompt(lesions) {
+/** What the Turkish block adds for this prompt: the plain level's own word limits and banned words. */
+const PLL_TR_RULES = `\nIn Turkish: "plain", "label", "hook", "role" and "takeaway" are for a curious beginner. There, at most 2 short sentences and 18 words, and NEVER the words potansiyasyon, depresyon, konsolidasyon, sinaps, sinaptik, korteks, hipokampus, beyincik, striatum, dopamin, nörotransmitter or reseptör: call regions by everyday names ("hafıza merkezi", "hareket alanı", "denge ve zaman merkezi") and say "iyi sürpriz" and "hata sinyali". The established terms belong in "text" and "takeaway_detail" only. Hedge with "muhtemelen" or "büyük olasılıkla".`;
+
+/**
+ * @param {string[]} [lesions]
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
+ */
+export function pllSystemPrompt(lesions, lang = i18nLang()) {
   const ids = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
   const lesionLine = ids.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
@@ -154,7 +162,7 @@ RULES
 8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
 9. Be honest: this is a plausible story, not a finding. Hedge with one word ("likely", "probably") whenever a sentence says what happens in a real brain rather than what the drawing shows. Do not invent numbers of synapses, percentages, concentrations or study results.
 10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
-11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.${lang === 'tr' ? llmLanguageBlock('title, hook, role, label, plain, text, takeaway, takeaway_detail, rationale') + PLL_TR_RULES : ''}`;
 }
 
 /* ---------- validation ---------- */
@@ -219,7 +227,7 @@ function pllAcceptMeta(o, st) {
   const kind = typeof kindRaw === 'string' && PLL_KINDS.indexOf(kindRaw.trim().toLowerCase()) >= 0
     ? kindRaw.trim().toLowerCase() : 'other';
   st.meta = {
-    title: llmText(pllGet(o, 'title'), 80) || 'Your learning story',
+    title: llmText(pllGet(o, 'title'), 80) || i18nT('Your learning story'),
     hook: pllCapSentence(llmText(pllGet(o, 'hook'), 400), PLL_MAX_HOOK),
     kind,
     confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
@@ -301,7 +309,7 @@ function pllAcceptStage(o, st) {
   const plain = pllPlainLine(pllGet(o, 'plain'), rawText, pllMechSentence(changes[0].mech, changes[0].dir));
   if (text.length < rawText.length || (rawPlain && plain.length < rawPlain.length)) st.dropped.trimmed++;
   const stage = {
-    label: llmText(pllGet(o, 'label'), 40) || ('Step ' + n),
+    label: llmText(pllGet(o, 'label'), 40) || i18nT('Step {n}', { n }),
     repeats,
     sleep: pllGet(o, 'sleep') === true || ctx.needsSleep,
     plain,
@@ -365,7 +373,7 @@ export function pllAcceptLine(line, st) {
 export function pllFinish(st, extra = {}) {
   const fields = [];
   const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
-  const meta = st.meta || { title: 'Your learning story', hook: '', kind: 'other', confidence: 0.5 };
+  const meta = st.meta || { title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5 };
   screen(meta.title, 'title');
   screen(meta.hook, 'hook');
   st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));
@@ -395,7 +403,8 @@ export function pllFinish(st, extra = {}) {
     dropped: Object.assign({}, st.dropped),
     screened: { flagged: fields.length > 0, fields },
   };
-  if (!ok) out.reason = extra.reason || 'The model’s answer could not be used (no recognised regions or changes).';
+  // code: what the mode tests (the reason is in the reader's language)
+  if (!ok) { out.reason = extra.reason || i18nT('The model’s answer could not be used (no recognised regions or changes).'); if (!extra.reason) out.code = 'unusable'; }
   else if (extra.reason) out.reason = extra.reason;
   return out;
 }
@@ -464,9 +473,9 @@ export async function pllStreamPlasticity(text, opts = {}) {
     .filter((id) => typeof id === 'string' && id);
 
   // same wording as classifyWithOpenRouter (a test pins the parity); the mode never shows these, it checks first
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
-  if (!content0) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.') };
+  if (!content0) return { ok: false, reason: i18nT('Nothing to classify — describe a moment first.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so the LLM path is unavailable.') };
 
   const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : null;
   const emit = (ev) => { if (!onEvent) return; try { onEvent(ev); } catch (err) { /* a broken listener never breaks the stream */ } };
@@ -570,11 +579,11 @@ export async function pllStreamPlasticity(text, opts = {}) {
   } catch (err) {
     clearTimers();
     if (opts.signal && onUserAbort) { try { opts.signal.removeEventListener('abort', onUserAbort); } catch (e2) { /* ignore */ } }
-    if (timedOut) return { ok: false, timedOut, reason: 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.' };
-    if ((err && err.name === 'AbortError') || userAborted) return { ok: false, aborted: true, reason: 'The request was cancelled.' };
-    return { ok: false, blocked: true, reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.' };
+    if (timedOut) return { ok: false, timedOut, reason: i18nT('The model didn’t answer within {s} seconds.', { s: Math.round(firstMs / 1000) }) };
+    if ((err && err.name === 'AbortError') || userAborted) return { ok: false, aborted: true, reason: i18nT('The request was cancelled.') };
+    return { ok: false, blocked: true, reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.') };
   }
-  if (!res || typeof res.status !== 'number') { clearTimers(); return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' }; }
+  if (!res || typeof res.status !== 'number') { clearTimers(); return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') }; }
   if (!res.ok) { clearTimers(); return { ok: false, status: res.status, reason: llmHttpReason(res.status) }; }
 
   let ctype = '';
@@ -619,16 +628,16 @@ export async function pllStreamPlasticity(text, opts = {}) {
     interrupted = true;
   }
 
-  if (tooLong) return finish({ partial: true, reason: 'The answer was too long.' });
+  if (tooLong) return finish({ partial: true, reason: i18nT('The answer was too long.') });
   if (apiError) return finish({ partial: true, reason: apiError });
   if (interrupted || timedOut) {
     const r = finish({ partial: true });
     if (timedOut) r.timedOut = timedOut;
     if (userAborted && !timedOut) r.aborted = true;
     if (!r.ok) {
-      r.reason = userAborted && !timedOut ? 'The request was cancelled.'
-        : (timedOut === 'first' ? 'The model didn’t answer within ' + Math.round(firstMs / 1000) + ' seconds.'
-          : 'The answer stopped before anything usable arrived.');
+      r.reason = userAborted && !timedOut ? i18nT('The request was cancelled.')
+        : (timedOut === 'first' ? i18nT('The model didn’t answer within {s} seconds.', { s: Math.round(firstMs / 1000) })
+          : i18nT('The answer stopped before anything usable arrived.'));
     }
     return r;
   }

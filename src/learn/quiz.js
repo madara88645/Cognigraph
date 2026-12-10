@@ -18,15 +18,17 @@ import { REGIONS } from '../data/regions.js';
 import { PATHWAYS } from '../data/pathways.js';
 import { GLOSSARY } from '../data/glossary.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
+import { i18nT, i18nK, i18nTK, i18nLang, i18nLower, i18nUpper } from '../lib/i18n.js';
+import { i18nPlainName, i18nRegionName, i18nGroup, i18nConn, i18nGlossary } from '../lib/i18n-data.js';
 
 export const LQ_OPTIONS = 4;
 export const LQ_SEEN_STORAGE = 'cg.glossary.seen';
 
 export const LQ_KICKERS = {
-  region_role: 'Which region does this?',
-  next_step: 'What comes next?',
-  lesion: 'What breaks if this is damaged?',
-  term: 'Which term is this?',
+  region_role: i18nK('Which region does this?'),
+  next_step: i18nK('What comes next?'),
+  lesion: i18nK('What breaks if this is damaged?'),
+  term: i18nK('Which term is this?'),
 };
 
 /* ---------- deterministic randomness ---------- */
@@ -84,12 +86,20 @@ export function lqShortName(name) {
  * The everyday name the rest of the app uses ("Main vision area"), falling back to the science name.
  * Options lead with it; the science name travels along in `subs`, shown small underneath.
  */
-export function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id]) || (r ? r.name : ''); }
+export function lqPlainName(r) { return (r && PLX_PLAIN_NAMES[r.id] && i18nPlainName(r.id, PLX_PLAIN_NAMES[r.id])) || (r ? i18nRegionName(r) : ''); }
+/** A plain name inside a sentence: lower case in English, as written in Turkish (its case is its own). */
+function lqPlainIn(r) { return i18nLang() === 'tr' ? i18nLower(lqPlainName(r)) : lqPlainName(r).toLowerCase(); }
 /** Hide a plain name inside a prompt ("The planning area: keeps..." would give the answer away). */
 export function lqMaskName(text, name, by) {
   const n = String(name || '').trim();
   if (!n) return String(text || '');
   const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (i18nLang() === 'tr') {
+    // Turkish: the name with any ending it carries ("hafıza merkezinin"), letter boundaries that know ı and ş
+    const escTr = esc.replace(/[İi]/g, '[İi]').replace(/[Iı]/g, '[Iı]');   // /i alone does not pair İ with i
+    const outTr = String(text || '').replace(new RegExp('(^|[^\\p{L}])' + escTr + '[\\p{L}’\']*', 'giu'), (m, pre) => pre + by);
+    return i18nUpper(outTr.charAt(0)) + outTr.slice(1);
+  }
   const out = String(text || '').replace(new RegExp('\\b(?:the\\s+)?' + esc + '\\b', 'gi'), by);
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -97,7 +107,7 @@ export function lqMaskName(text, name, by) {
 function lqRegionOptions(q) {
   if (!q) return q;
   const byPlain = new Map(REGIONS.map((r) => [lqPlainName(r), r]));
-  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(r.name) : ''; });
+  q.subs = q.options.map((o) => { const r = byPlain.get(o); return r ? lqShortName(i18nRegionName(r)) : ''; });
   return q;
 }
 
@@ -194,15 +204,15 @@ function lqRegionRoleQ(item, rnd) {
   const d = lqPickDistractors(lqPlainName(r), same, rest, rnd);
   if (!d) return null;
   return lqRegionOptions(lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.region_role,
-    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), 'this part'),
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.region_role),
+    prompt: lqMaskName(r.plain || r.one_liner, lqPlainName(r), i18nT('this part')),
     regionId: r.id,
     source: {
       title: lqPlainName(r),
-      sub: r.name,
-      badge: 'from the region card',
+      sub: i18nRegionName(r),
+      badge: i18nT('from the region card'),
       lines: [r.plain || r.one_liner],
-      more: [r.one_liner, 'Group: ' + r.group, 'Connects with: ' + (r.key_connections || []).join(', ')],
+      more: [r.one_liner, i18nT('Group: {group}', { group: i18nGroup(r.group) }), i18nT('Connects with: {list}', { list: (r.key_connections || []).map(i18nConn).join(', ') })],
     },
   }, lqPlainName(r), d, rnd));
 }
@@ -212,23 +222,24 @@ function lqLesionQ(item, rnd) {
   if (!r || !r.lesion_effects) return null;
   const said = (x) => lqFirstSentence(x.lesion_plain || x.lesion_effects);
   const correct = said(r);
-  const short = lqShortName(r.name).toLowerCase();
-  const plain = lqPlainName(r).toLowerCase();
+  const low = (s) => (i18nLang() === 'tr' ? i18nLower(s) : s.toLowerCase());
+  const short = low(lqShortName(i18nRegionName(r)));
+  const plain = low(lqPlainName(r));
   // A distractor that names the region in the question would give the answer away by elimination.
-  const clean = (s) => s.toLowerCase().indexOf(short) < 0 && s.toLowerCase().indexOf(plain) < 0;
+  const clean = (s) => low(s).indexOf(short) < 0 && low(s).indexOf(plain) < 0;
   const others = REGIONS.filter((x) => x.id !== r.id && x.lesion_effects).map(said).filter(clean);
   const same = REGIONS.filter((x) => x.id !== r.id && x.group === r.group && x.lesion_effects).map(said).filter(clean);
   const d = lqPickDistractors(correct, same, others, rnd);
   if (!d) return null;
   return lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.lesion,
-    prompt: 'What breaks if the ' + lqPlainName(r).toLowerCase() + ' is damaged?',
-    promptSub: r.name,
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.lesion),
+    prompt: i18nT('What breaks if the {name} is damaged?', { name: i18nLang() === 'tr' ? lqPlainName(r) : lqPlainIn(r) }),
+    promptSub: i18nRegionName(r),
     regionId: r.id,
     source: {
       title: lqPlainName(r),
-      sub: r.name,
-      badge: 'from the region card',
+      sub: i18nRegionName(r),
+      badge: i18nT('from the region card'),
       lines: [r.lesion_plain || r.lesion_effects],
       more: [r.lesion_effects, r.famous_case_or_evidence || ''].filter(Boolean),
     },
@@ -254,17 +265,19 @@ function lqNextStepQ(item, rnd) {
   const d = lqPickDistractors(lqPlainName(target), inPathway, rest, rnd);
   if (!d) return null;
   return lqRegionOptions(lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.next_step,
-    prompt: 'In "' + p.title + '", step ' + (item.step + 1) + ' is the ' + lqPlainName(hereRegion).toLowerCase() + ': '
-      + (target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
-        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), 'the next part')) + ' Which part does the next step use?',
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.next_step),
+    prompt: i18nT('In "{title}", step {n} is the {name}: {text} Which part does the next step use?', {
+      title: p.title, n: item.step + 1, name: lqPlainIn(hereRegion),
+      text: target.id === hereRegion.id ? lqFirstSentence(here.plain || here.what_happens)
+        : lqMaskName(lqFirstSentence(here.plain || here.what_happens), lqPlainName(target), i18nT('the next part')),
+    }),
     regionId: target.id,
     source: {
-      title: p.title + ' — step ' + (item.step + 2),
-      badge: 'from the pathway',
+      title: i18nT('{title} — step {n}', { title: p.title, n: item.step + 2 }),
+      badge: i18nT('from the pathway'),
       lines: [lqPlainName(target), next.plain || next.what_happens].filter(Boolean),
       more: [
-        target.name + (typeof next.approx_ms === 'number' && p.timeline === 'ms' ? ' · about ' + next.approx_ms + ' ms in' : ''),
+        typeof next.approx_ms === 'number' && p.timeline === 'ms' ? i18nT('{name} · about {ms} ms in', { name: i18nRegionName(target), ms: next.approx_ms }) : i18nRegionName(target),
         next.what_happens,
         next.why_it_matters,
       ].filter(Boolean),
@@ -276,15 +289,19 @@ function lqTermQ(item, rnd) {
   const slug = String(item.id).slice('term:'.length);
   const g = lqTermBySlug(slug);
   if (!g) return null;
-  const others = GLOSSARY.filter((x) => x.term !== g.term).map((x) => x.term);
-  const d = lqPickDistractors(g.term, [], others, rnd);
+  // what the reader sees: the term and definition in their language (the id above stays the English term)
+  const shown = i18nGlossary(GLOSSARY);
+  const term = (x) => { const rec = shown.find((s) => (s.key || s.term) === x.term); return rec ? rec.term : x.term; };
+  const def = (x) => { const rec = shown.find((s) => (s.key || s.term) === x.term); return rec ? rec.plain_definition : x.plain_definition; };
+  const others = GLOSSARY.filter((x) => x.term !== g.term).map(term);
+  const d = lqPickDistractors(term(g), [], others, rnd);
   if (!d) return null;
   return lqFinish({
-    id: item.id, type: item.type, kicker: LQ_KICKERS.term,
-    prompt: g.plain_definition,
+    id: item.id, type: item.type, kicker: i18nTK(LQ_KICKERS.term),
+    prompt: def(g),
     regionId: null,
-    source: { title: g.term, badge: 'from the glossary', lines: [g.plain_definition] },
-  }, g.term, d, rnd);
+    source: { title: term(g), badge: i18nT('from the glossary'), lines: [def(g)] },
+  }, term(g), d, rnd);
 }
 
 /* ---------- public API ---------- */

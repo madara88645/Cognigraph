@@ -104,6 +104,7 @@ function startChrome(profileDir) {
     '--allow-file-access-from-files',
     '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--window-size=1400,900',
+    '--lang=en-US',   // the checks read English; the app picks Turkish on a Turkish machine otherwise
     'about:blank',
   ], { stdio: 'ignore' });
   return proc;
@@ -141,6 +142,11 @@ async function openPage(cdp, url) {
   await cdp.send('Runtime.enable', {}, sessionId);
   await cdp.send('Log.enable', {}, sessionId);
   await cdp.send('Page.enable', {}, sessionId);
+  // Pin the page to English on any machine: the app follows the browser language on a first visit
+  // (cg.lang, see CONTRACTS.md Phase 6), and every check below reads English text.
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "try { if (!localStorage.getItem('cg.lang')) localStorage.setItem('cg.lang', 'en'); } catch (e) { /* storage blocked */ }",
+  }, sessionId);
 
   const evaluate = async (expression, awaitPromise = true) => {
     const res = await cdp.send('Runtime.evaluate', {

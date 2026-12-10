@@ -1,7 +1,8 @@
 // CogniGraph (v2, codename NeuroScope) boot. Owned by the orchestrator. Modes register themselves via the MODES map below.
 // Every other file defines functions/consts only — no top-level side effects except here.
 import { createScene } from './brain/scene.js';
-import { initUI, setModeChrome, explain, toast } from './ui/panels.js';
+import { initUI, setModeChrome, explain, toast, uiOpenSettings } from './ui/panels.js';
+import { i18nInit, i18nT } from './lib/i18n.js';
 import { initGlossary } from './ui/glossary.js';
 import { welcomeInit } from './ui/welcome.js';
 import { AtlasMode } from './modes/atlas.js';
@@ -26,6 +27,8 @@ const app = {
 window.switchMode = (id) => switchMode(id);
 
 async function boot() {
+  // first: the language decides the skeleton's words and the data before anything reads them
+  const resume = i18nInit();
   window.CogniGraph = app; window.NeuroScope = app; // debug/verification handles (used by browser checks)
   const canvas = document.getElementById('stage');
   app.scene = await createScene(canvas, { quality: app.quality });
@@ -42,8 +45,14 @@ async function boot() {
   app.scene.onPick((id, pos) => app.mode && app.mode.onPick && app.mode.onPick(id, app, pos));
   app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));
 
-  switchMode('pathways'); // land on the narrating mode; Atlas assumes you already know what you want
+  // land on the narrating mode (Atlas assumes you already know what you want), or, right after a
+  // language switch, back where the reader was
+  switchMode(resume && app.modes[resume.mode] ? resume.mode : 'pathways');
   try { welcomeInit(app, switchMode); } catch (e) { console.warn('welcome', e); }
+  if (resume) {
+    if (resume.settings) uiOpenSettings();
+    toast(i18nT('Language: English'), 3500);
+  }
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; app.time += dt;
@@ -76,5 +85,5 @@ function switchMode(id) {
 
 boot().catch((err) => {
   console.error(err);
-  explain({ title: 'Could not start', html: `<p class="muted">${String(err && err.message || err)}</p>` });
+  explain({ title: i18nT('Could not start'), html: `<p class="muted">${String(err && err.message || err)}</p>` });
 });

@@ -6,6 +6,8 @@ import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDon
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
 import { regionColor } from '../brain/geometry.js';
+import { i18nT, i18nK, i18nTK, i18nLang } from '../lib/i18n.js';
+import { i18nRegionName, i18nPlainName, i18nGroup, i18nConn, i18nRegionKeywords } from '../lib/i18n-data.js';
 
 /* ------------------------------------------------------------------ grouping */
 // REGIONS[].group is free text ("frontal lobe (language-dominant hemisphere)"), so the
@@ -13,14 +15,14 @@ import { regionColor } from '../brain/geometry.js';
 // "basal ganglia (ventral striatum) / limbic" must land under Basal ganglia, and
 // "frontal/temporal (folded cortex)" (the insula) under Frontal.
 const ATLAS_GROUP_RULES = [
-  ['Basal ganglia', ['basal ganglia']],
-  ['White matter', ['white matter', 'commissure']],
-  ['Brainstem & cerebellum', ['brainstem', 'cerebellum']],
-  ['Subcortical & limbic', ['diencephalon', 'limbic/subcortical']],
-  ['Occipital lobe', ['occipit']],
-  ['Frontal lobe', ['frontal']],
-  ['Parietal lobe', ['parietal']],
-  ['Temporal lobe', ['temporal']],
+  [i18nK('Basal ganglia'), ['basal ganglia']],
+  [i18nK('White matter'), ['white matter', 'commissure']],
+  [i18nK('Brainstem & cerebellum'), ['brainstem', 'cerebellum']],
+  [i18nK('Subcortical & limbic'), ['diencephalon', 'limbic/subcortical']],
+  [i18nK('Occipital lobe'), ['occipit']],
+  [i18nK('Frontal lobe'), ['frontal']],
+  [i18nK('Parietal lobe'), ['parietal']],
+  [i18nK('Temporal lobe'), ['temporal']],
 ];
 const ATLAS_GROUP_ORDER = [
   'Frontal lobe', 'Parietal lobe', 'Temporal lobe', 'Occipital lobe',
@@ -32,7 +34,7 @@ export function atlasGroupOf(region) {
   for (const [label, needles] of ATLAS_GROUP_RULES) {
     for (const n of needles) if (g.includes(n)) return label;
   }
-  return 'Other';
+  return i18nK('Other');
 }
 
 /* ------------------------------------------------------ text helpers / matching */
@@ -42,10 +44,16 @@ function atlasEsc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 /** Everyday name first ("Memory hub"); the science name stays one line below it. */
-function atlasPlain(r) { return (r && PLX_PLAIN_NAMES[r.id]) || atlasShortName(r ? r.name : ''); }
+function atlasPlain(r) { return (r && i18nPlainName(r.id, PLX_PLAIN_NAMES[r.id])) || atlasShortName(r ? i18nRegionName(r) : ''); }
 
 function atlasCss(hex) { return '#' + (hex >>> 0).toString(16).padStart(6, '0'); }
-function atlasNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function atlasNorm(s) { return atlasFold(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+/** In Turkish, letters are folded to ASCII first ("hafıza" -> "hafiza", "İşitme" -> "isitme") so they survive atlasNorm. */
+function atlasFold(s) {
+  const t = String(s || '');
+  if (i18nLang() !== 'tr') return t;
+  return t.replace(/İ/g, 'I').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 
 /** Every string that should resolve to this region ("V4", "ffa", "posterior parietal cortex"). */
 function atlasKeys(r) {
@@ -134,7 +142,10 @@ function atlasRenderList(app, query) {
   const q = atlasNorm(query || '');
   const matches = REGIONS.filter((r) => {
     if (!q) return true;
-    const hay = atlasNorm([r.name, PLX_PLAIN_NAMES[r.id] || '', r.id, r.group, r.one_liner, r.plain || '', (r.functions || []).join(' ')].join(' '));
+    const parts = [r.name, PLX_PLAIN_NAMES[r.id] || '', r.id, r.group, r.one_liner, r.plain || '', (r.functions || []).join(' ')];
+    // in Turkish the Turkish names, group and search words join the English ones (both languages find a part)
+    if (i18nLang() === 'tr') parts.push(i18nRegionName(r), i18nPlainName(r.id, ''), i18nGroup(r.group), i18nRegionKeywords(r.id));
+    const hay = atlasNorm(parts.join(' '));
     return hay.includes(q);
   });
   const byGroup = new Map();
@@ -149,7 +160,7 @@ function atlasRenderList(app, query) {
   atlasVisible = [];
   let html = '';
   for (const g of order) {
-    html += `<h3>${atlasEsc(g)}</h3><div class="list">`;
+    html += `<h3>${atlasEsc(i18nTK(g))}</h3><div class="list">`;
     for (const r of byGroup.get(g)) {
       atlasVisible.push(r.id);
       const les = app.lesions.has(r.id);
@@ -157,15 +168,15 @@ function atlasRenderList(app, query) {
       // Everyday name in the row, the science abbreviation beside it in grey, the full name in the
       // title (and for screen readers), so no row loses its way back to the textbook name.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
-        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}" title="${atlasEsc(r.name)}">`
+        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}" title="${atlasEsc(i18nRegionName(r))}">`
         + `<span class="dot"></span><span class="atlas-name">${atlasEsc(plain)}</span>`
-        + `<span class="atlas-sci">${atlasEsc(atlasShortName(r.name))}</span>`
-        + `<span class="atlas-full">${atlasEsc(r.name)}</span>`
-        + (les ? '<span class="atlas-flag">off</span>' : '') + '</div>';
+        + `<span class="atlas-sci">${atlasEsc(atlasShortName(i18nRegionName(r)))}</span>`
+        + `<span class="atlas-full">${atlasEsc(i18nRegionName(r))}</span>`
+        + (les ? `<span class="atlas-flag">${i18nT('off')}</span>` : '') + '</div>';
     }
     html += '</div>';
   }
-  if (!matches.length) html = '<p class="muted">No region matches that.</p>';
+  if (!matches.length) html = `<p class="muted">${i18nT('No region matches that.')}</p>`;
   atlasListEl.innerHTML = html;
   if (atlasCursor >= atlasVisible.length) atlasCursor = atlasVisible.length - 1;
   atlasPaintCursor();
@@ -188,7 +199,7 @@ function atlasSyncActive(app) {
     const les = app.lesions.has(id);
     el.classList.toggle('atlas-lesioned', les);
     let flag = el.querySelector('.atlas-flag');
-    if (les && !flag) { flag = document.createElement('span'); flag.className = 'atlas-flag'; flag.textContent = 'off'; el.appendChild(flag); }
+    if (les && !flag) { flag = document.createElement('span'); flag.className = 'atlas-flag'; flag.textContent = i18nT('off'); el.appendChild(flag); }
     if (!les && flag) flag.remove();
   });
 }
@@ -200,21 +211,21 @@ function atlasConnectionChips(r) {
   if (!list.length) return '';
   const chips = list.map((c) => {
     const id = atlasMatchRegion(c);
-    if (id && id !== r.id) return `<button class="atlas-chip" data-region="${atlasEsc(id)}">${atlasEsc(c)}</button>`;
-    return `<span class="atlas-chip is-plain">${atlasEsc(c)}</span>`;
+    if (id && id !== r.id) return `<button class="atlas-chip" data-region="${atlasEsc(id)}">${atlasEsc(i18nConn(c))}</button>`;
+    return `<span class="atlas-chip is-plain">${atlasEsc(i18nConn(c))}</span>`;
   }).join('');
-  return `<h4 class="atlas-h">Key connections</h4><div class="atlas-chips">${chips}</div>`;
+  return `<h4 class="atlas-h">${i18nT('Key connections')}</h4><div class="atlas-chips">${chips}</div>`;
 }
 
 /** The honesty line every region card carries, right under the science name. */
-const ATLAS_SIMPLIFIED = '<p class="atlas-simplified">Simplified: real jobs are shared across many parts.</p>';
+function atlasSimplified() { return `<p class="atlas-simplified">${i18nT('Simplified: real jobs are shared across many parts.')}</p>`; }
 
 /** The way back from one part to the opening card, on every region card. */
-const ATLAS_WHOLE_BRAIN = '<div class="explain-actions"><button class="text-btn atlas-whole" type="button">Whole brain</button></div>';
+function atlasWholeBrainBtn() { return `<div class="explain-actions"><button class="text-btn atlas-whole" type="button">${i18nT('Whole brain')}</button></div>`; }
 
 /** The science name as one grey line, led by a small swatch of the part's own colour (the highlight stays the accent). */
 function atlasSciLine(r) {
-  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(r.name)}</p>`;
+  return `<p class="sci"><span class="atlas-swatch" style="--dot:${atlasCss(regionColor(r.id))}" aria-hidden="true"></span>${atlasEsc(i18nRegionName(r))}</p>`;
 }
 
 function atlasRegionCard(r, app) {
@@ -224,22 +235,22 @@ function atlasRegionCard(r, app) {
   // connections and the evidence wait under "More".
   const damageOnCard = atlasLesionMode || app.lesions.has(r.id);
   const damage = (r.lesion_plain || r.lesion_effects)
-    ? `<div class="note"><strong>If it is damaged: </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
+    ? `<div class="note"><strong>${i18nT('If it is damaged:')} </strong>${atlasEsc(r.lesion_plain || r.lesion_effects)}</div>` : '';
   const html = [
     atlasSciLine(r),
-    ATLAS_SIMPLIFIED,
+    atlasSimplified(),
     `<p class="pw-lede">${atlasEsc(r.plain || r.one_liner || '')}</p>`,
     damageOnCard ? damage : '',
-    ATLAS_WHOLE_BRAIN,
-    `<details class="more"><summary>More: what it does, where it is${damageOnCard ? '' : ', if it is damaged'}</summary>`,
-    r.plain && r.one_liner ? `<p class="more-h">In science words</p><p>${atlasEsc(r.one_liner)}</p>` : '',
+    atlasWholeBrainBtn(),
+    `<details class="more"><summary>${damageOnCard ? i18nT('More: what it does, where it is') : i18nT('More: what it does, where it is, if it is damaged')}</summary>`,
+    r.plain && r.one_liner ? `<p class="more-h">${i18nT('In science words')}</p><p>${atlasEsc(r.one_liner)}</p>` : '',
     fns ? `<ul>${fns}</ul>` : '',
-    `<dl class="kv"><dt>Location</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
-      + `<dt>System</dt><dd>${atlasEsc(r.group || '')}</dd></dl>`,
+    `<dl class="kv"><dt>${i18nT('Location')}</dt><dd>${atlasEsc(r.approx_location || '')}</dd>`
+      + `<dt>${i18nT('System')}</dt><dd>${atlasEsc(i18nGroup(r.group || ''))}</dd></dl>`,
     atlasConnectionChips(r),
     damageOnCard ? '' : damage,
-    r.lesion_plain && r.lesion_effects ? `<p class="more-h">Damage, in science words</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
-    r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
+    r.lesion_plain && r.lesion_effects ? `<p class="more-h">${i18nT('Damage, in science words')}</p><p class="muted">${atlasEsc(r.lesion_effects)}</p>` : '',
+    r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '',
     atlasDrawingNote(r, app),
     '</details>',
     atlasLesionLine(app),
@@ -247,27 +258,27 @@ function atlasRegionCard(r, app) {
   explain({
     title: atlasPlain(r),
     html,
-    badge: app.lesions.has(r.id) ? 'switched off' : null,
+    badge: app.lesions.has(r.id) ? i18nT('switched off') : null,
     badgeClass: app.lesions.has(r.id) ? 'low' : '',
   });
 }
 
 function atlasLesionCard(r, app) {
   explain({
-    title: 'Switched off: ' + atlasPlain(r),
+    title: i18nT('Switched off: {name}', { name: atlasPlain(r) }),
     html: [
       atlasSciLine(r),
-      `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || 'No lesion description available.')}</p>`,
-      '<div class="note">A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".</div>',
-      '<p class="muted">Click it again to switch it back on.</p>',
+      `<p class="pw-lede">${atlasEsc(r.lesion_plain || r.lesion_effects || i18nT('No lesion description available.'))}</p>`,
+      `<div class="note">${i18nT('A real injury (a lesion) is never this clean. Damage crosses region boundaries, cuts passing fibres, and the rest of the network reorganises over months. Treat this as "what tends to break", not "what will happen".')}</div>`,
+      `<p class="muted">${i18nT('Click it again to switch it back on.')}</p>`,
       atlasLesionLine(app),
-      ATLAS_WHOLE_BRAIN,
-      (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>More: the science words, how we know</summary>`
+      atlasWholeBrainBtn(),
+      (r.famous_case_or_evidence || r.lesion_plain) ? `<details class="more"><summary>${i18nT('More: the science words, how we know')}</summary>`
         + (r.lesion_plain && r.lesion_effects ? `<p>${atlasEsc(r.lesion_effects)}</p>` : '')
-        + (r.famous_case_or_evidence ? `<p class="more-h">How we know</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
+        + (r.famous_case_or_evidence ? `<p class="more-h">${i18nT('How we know')}</p><p class="muted">${atlasEsc(r.famous_case_or_evidence)}</p>` : '')
         + '</details>' : '',
     ].join(''),
-    badge: 'switched off',
+    badge: i18nT('switched off'),
     badgeClass: 'danger',
   });
 }
@@ -278,36 +289,36 @@ function atlasIsRealShape(app) { return !!(app && app.scene && app.scene.anatomy
 // What is approximate about one region's drawing, in the region card's "More". The wording
 // follows the brain on screen: the atlas mesh and the procedural fallback differ.
 const ATLAS_APPROX_NOTES = {
-  v4: 'V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).',
-  mt_v5: 'MT/V5 has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
-  ffa: 'The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.',
-  locus_coeruleus: 'The locus coeruleus is a thin strip, about as long as a fingernail but only a couple of millimetres wide, and neither atlas labels it, so it is a thickened marker placed by hand in the brainstem.',
+  v4: i18nK('V4 has no border of its own in the atlas, so it is shown as an approximate patch (the whole fusiform gyrus at the back of the brain).'),
+  mt_v5: i18nK('MT/V5 has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.'),
+  ffa: i18nK('The face area has no border of its own in the atlas, so it is shown as an approximate round patch at its usual position.'),
+  locus_coeruleus: i18nK('The locus coeruleus is a thin strip, about as long as a fingernail but only a couple of millimetres wide, and neither atlas labels it, so it is a thickened marker placed by hand in the brainstem.'),
 };
 function atlasDrawingNote(r, app) {
   if (atlasIsRealShape(app)) {
-    if (r.id === 'insula') return '<p class="muted">Where it is: the insula is buried inside a deep fold at the side of the brain (the lateral sulcus), hidden by the lobes around it. That is why the outer layer turns see-through to show it.</p>';
-    return ATLAS_APPROX_NOTES[r.id] ? `<p class="muted">Drawing note: ${ATLAS_APPROX_NOTES[r.id]}</p>` : '';
+    if (r.id === 'insula') return `<p class="muted">${i18nT('Where it is: the insula is buried inside a deep fold at the side of the brain (the lateral sulcus), hidden by the lobes around it. That is why the outer layer turns see-through to show it.')}</p>`;
+    return ATLAS_APPROX_NOTES[r.id] ? `<p class="muted">${i18nT('Drawing note: {note}', { note: i18nTK(ATLAS_APPROX_NOTES[r.id]) })}</p>` : '';
   }
   return r.id === 'insula'
-    ? '<p class="muted">Drawing note: the insula is shown here as a small exposed patch. In a real brain it is completely buried inside the lateral sulcus, hidden by the frontal, parietal and temporal opercula.</p>'
+    ? `<p class="muted">${i18nT('Drawing note: the insula is shown here as a small exposed patch. In a real brain it is completely buried inside the lateral sulcus, hidden by the frontal, parietal and temporal opercula.')}</p>`
     : '';
 }
 
 function atlasIntroCard(app) {
   // One sentence, the coloured patches as the thing to do, and one quiet link to the full list.
   explain({
-    title: 'Explore the brain',
+    title: i18nT('Explore the brain'),
     html: [
-      '<p class="pw-lede">Each colour marks a part. Tap one to see what it helps with.</p>',
-      '<p class="muted atlas-how">Drag to turn it<span class="only-wide">, scroll to zoom</span></p>',
-      '<button class="link-btn atlas-all-parts" type="button" data-open-panel>See all ' + REGIONS.length + ' parts</button>',
+      `<p class="pw-lede">${i18nT('Each colour marks a part. Tap one to see what it helps with.')}</p>`,
+      `<p class="muted atlas-how">${i18nT('Drag to turn it<span class="only-wide">, scroll to zoom</span>')}</p>`,
+      `<button class="link-btn atlas-all-parts" type="button" data-open-panel>${i18nT('See all {n} parts', { n: REGIONS.length })}</button>`,
       uiPanelHintHtml('atlas'),
       atlasLesionLine(app),
-      '<details class="more"><summary>More: about this model</summary>',
-      '<p>Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.</p>',
+      `<details class="more"><summary>${i18nT('More: about this model')}</summary>`,
+      `<p>${i18nT('Twenty-eight regions: thirteen patches painted onto the outer layer (cortex), fifteen deeper structures modelled as their own shapes underneath. The eye button in the corner makes the outer layer see-through.')}</p>`,
       atlasIsRealShape(app)
-        ? '<p class="muted">The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.</p>'
-        : '<p class="muted">This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain. Colours are chosen so the structures stay distinguishable, not because brains look like that.</p>',
+        ? `<p class="muted">${i18nT('The shape comes from open brain atlases: 3D maps that scientists made from scans of real human brains. The coloured areas are simplified teaching regions, not exact borders. Three of them (V4, MT/V5 and the face area) are approximate patches, and the locus coeruleus is a thickened marker placed by hand, because the real one is too thin to see at this size. The colours are chosen so the parts stay easy to tell apart, not because brains look like that.')}</p>`
+        : `<p class="muted">${i18nT('This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain. Colours are chosen so the structures stay distinguishable, not because brains look like that.')}</p>`,
       '</details>',
     ].join(''),
   });
@@ -322,10 +333,10 @@ function atlasLesionLine(app) {
   // switching off is a mode the reader turned on (L or the panel toggle): it is named here with its
   // undo, because the panel toggle that shows it may be folded away
   const mode = atlasLesionMode
-    ? '<p class="atlas-lesion-line">Switching off is on: tap a part to see what breaks · <button class="link-btn atlas-lesion-mode-off" type="button">Turn it off</button></p>'
+    ? `<p class="atlas-lesion-line">${i18nT('Switching off is on: tap a part to see what breaks')} · <button class="link-btn atlas-lesion-mode-off" type="button">${i18nT('Turn it off')}</button></p>`
     : '';
   if (!n) return mode;
-  return mode + `<p class="atlas-lesion-line">${n} switched off · <button class="link-btn atlas-lesion-all" type="button">Switch all back on</button></p>`;
+  return mode + `<p class="atlas-lesion-line">${i18nT('{n} switched off', { n })} · <button class="link-btn atlas-lesion-all" type="button">${i18nT('Switch all back on')}</button></p>`;
 }
 
 /** Redraw whichever card is showing, so a change of mode or count is on it at once. */
@@ -350,7 +361,7 @@ function atlasResetLesions(app) {
   atlasUpdateLesionChrome(app);
   const r = app.selection && REGIONS.find((x) => x.id === app.selection);
   if (r) atlasRegionCard(r, app); else atlasIntroCard(app);
-  toast('All regions switched back on');
+  toast(i18nT('All regions switched back on'));
 }
 
 /* ------------------------------------------------------------------ selection */
@@ -392,7 +403,7 @@ function atlasToggleLesion(id, app) {
   if (app.lesions.has(id)) {
     app.lesions.delete(id);
     app.scene.setLesion(id, false);
-    toast(atlasPlain(r) + ' switched back on');
+    toast(i18nT('{name} switched back on', { name: atlasPlain(r) }));
   } else {
     app.lesions.add(id);
     app.scene.setLesion(id, true);
@@ -405,14 +416,14 @@ function atlasToggleLesion(id, app) {
 
 function atlasUpdateLesionChrome(app) {
   if (atlasLesionBtn) {
-    atlasLesionBtn.textContent = atlasLesionMode ? 'On' : 'Off';
+    atlasLesionBtn.textContent = atlasLesionMode ? i18nT('On') : i18nT('Off');
     atlasLesionBtn.setAttribute('aria-pressed', atlasLesionMode ? 'true' : 'false');
     atlasLesionBtn.classList.toggle('active', atlasLesionMode);
   }
   if (atlasLesionBar) {
     atlasLesionBar.hidden = app.lesions.size === 0;
     const c = atlasLesionBar.querySelector('.atlas-lesion-count');
-    if (c) c.textContent = app.lesions.size + ' switched off';
+    if (c) c.textContent = i18nT('{n} switched off', { n: app.lesions.size });
   }
   if (atlasBody) atlasBody.classList.toggle('atlas-lesion-on', atlasLesionMode);
 }
@@ -420,7 +431,7 @@ function atlasUpdateLesionChrome(app) {
 function atlasSetLesionMode(on, app) {
   atlasLesionMode = !!on;
   atlasUpdateLesionChrome(app);
-  toast(atlasLesionMode ? 'Switching off is on: click a region to see what breaks' : 'Switching off is off');
+  toast(atlasLesionMode ? i18nT('Switching off is on: click a region to see what breaks') : i18nT('Switching off is off'));
   if (app && app.mode && app.mode.id === 'atlas') atlasRefreshCard(app);
 }
 
@@ -435,13 +446,13 @@ export const AtlasMode = {
     atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
-      '<input class="search atlas-search" type="search" placeholder="Search, e.g. memory, faces, movement" aria-label="Search regions" autocomplete="off" spellcheck="false">',
+      `<input class="search atlas-search" type="search" placeholder="${atlasEsc(i18nT('Search, e.g. memory, faces, movement'))}" aria-label="${atlasEsc(i18nT('Search regions'))}" autocomplete="off" spellcheck="false">`,
       '<div class="toggle-row atlas-toggle">',
-      '  <span><span class="atlas-toggle-label">Switch off regions</span><span class="muted atlas-toggle-sub">Click a region to see what breaks (L)</span></span>',
-      '  <button class="text-btn atlas-lesion-btn" type="button" aria-pressed="false">Off</button>',
+      `  <span><span class="atlas-toggle-label">${i18nT('Switch off regions')}</span><span class="muted atlas-toggle-sub">${i18nT('Click a region to see what breaks (L)')}</span></span>`,
+      `  <button class="text-btn atlas-lesion-btn" type="button" aria-pressed="false">${i18nT('Off')}</button>`,
       '</div>',
-      '<div class="atlas-lesion-bar" hidden><span class="atlas-lesion-count">0 switched off</span>',
-      '  <button class="text-btn atlas-lesion-reset" type="button">Switch all back on</button></div>',
+      `<div class="atlas-lesion-bar" hidden><span class="atlas-lesion-count">${i18nT('{n} switched off', { n: 0 })}</span>`,
+      `  <button class="text-btn atlas-lesion-reset" type="button">${i18nT('Switch all back on')}</button></div>`,
       '<div class="atlas-list"></div>',
     ].join(''));
 
@@ -515,7 +526,7 @@ export const AtlasMode = {
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
     // Plain name only; the science name waits on the card.
-    hoverLabel(r ? atlasPlain(r) + (app.lesions.has(r.id) ? ' (switched off)' : '') : null, pos);
+    hoverLabel(r ? (app.lesions.has(r.id) ? i18nT('{name} (switched off)', { name: atlasPlain(r) }) : atlasPlain(r)) : null, pos);
   },
 
   onKey(e, app) {
@@ -543,26 +554,26 @@ export const AtlasMode = {
 /* ------------------------------------------------ "How this works" drawer tab */
 
 export function atlasRegisterRenderingTab(anatomy) {
-  registerDrawerTab('rendering', 'Rendering', anatomy === 'atlas' ? [
+  registerDrawerTab('rendering', i18nT('Rendering'), anatomy === 'atlas' ? [
     '<ul>',
-    '<li><strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.</li>',
-    '<li><strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.</li>',
-    '<li><strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas\'s many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.</li>',
-    '<li><strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.</li>',
-    '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
-    '<li><strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.</li>',
+    `<li>${i18nT("<strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.")}</li>`,
+    `<li>${i18nT("<strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.")}</li>`,
+    `<li>${i18nT("<strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas's many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.")}</li>`,
+    `<li>${i18nT("<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.")}</li>`,
     '</ul>',
-    '<p class="muted">If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.</p>',
+    `<p class="muted">${i18nT("If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.")}</p>`,
   ].join('') : [
     '<ul>',
-    '<li><strong>This is the simple fallback brain.</strong> The model made from real brain scans could not load (or <code>?brain=procedural</code> is in the address), so this one is used instead.</li>',
-    '<li><strong>Nothing here was scanned.</strong> Every surface is drawn by code when the page opens — about 108,000 triangles of spheres, tubes and one lathe-turned stem.</li>',
-    '<li><strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.</li>',
-    '<li><strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.</li>',
-    '<li><strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.</li>',
-    '<li><strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.</li>',
-    '<li><strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.</li>',
+    `<li>${i18nT("<strong>This is the simple fallback brain.</strong> The model made from real brain scans could not load (or <code>?brain=procedural</code> is in the address), so this one is used instead.")}</li>`,
+    `<li>${i18nT("<strong>Nothing here was scanned.</strong> Every surface is drawn by code when the page opens — about 108,000 triangles of spheres, tubes and one lathe-turned stem.")}</li>`,
+    `<li>${i18nT("<strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.")}</li>`,
+    `<li>${i18nT("<strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.")}</li>`,
     '</ul>',
   ].join(''));
 }

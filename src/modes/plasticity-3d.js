@@ -7,6 +7,7 @@
 // Everything is created inside functions, parented to one root group added with scene.addOverlay(),
 // tracked in plv.bag and disposed in plvDispose(). Animation is driven only from plvUpdate(dt): no
 // timers, intervals or extra animation frames. No per-frame allocation in the hot loops.
+import { i18nT } from '../lib/i18n.js';
 
 const PLV_COL = {
   low: 0x6a7bb8, high: 0xec8fd0, hot: 0xffd27a, down: 0x56607e, blocked: 0x3b4254,
@@ -934,10 +935,10 @@ function plvBuildKit() {
     host.appendChild(box);
     // plain words, introduced a step at a time (science names live in the card's "More")
     const defs = [
-      ['Sending cell', new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
-      ['Receiving cell', new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
-      ['Gap', new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
-      ['Receivers', new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
+      [i18nT('Sending cell'), new T.Vector3(-0.15, PLV_PRE_Y + 0.24, 0), 'l', 0],
+      [i18nT('Receiving cell'), new T.Vector3(0.11, PLV_SHAFT_Y + 0.12, 0), 'r', 0],
+      [i18nT('Gap'), new T.Vector3(0.15, (PLV_PRE_Y + PLV_PSD_Y) / 2, 0), 'r', 1],
+      [i18nT('Receivers'), new T.Vector3(-0.08, PLV_PSD_Y + 0.005, 0.0), 'l', 2],
     ];
     for (const [text, local, side, step] of defs) {
       const el = document.createElement('span');
