@@ -179,12 +179,13 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 #explain-panel.has-close .explain-head { position: absolute; top: 12px; right: 12px; margin: 0; }
 #explain-panel.has-close .explain-kicker { display: none; }
 .explain-close { position: relative; width: 44px; height: 44px; margin: -7px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
-.explain-close::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.05); transition: background .15s; }
+.explain-close::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.05); }
 .explain-close:hover::before { background: rgba(255,255,255,0.12); }
 .explain-close:hover { color: var(--ink); }
 .explain-close svg { position: relative; }
 /* tabs (uiTabs): one underline row, one panel */
-.ui-tablist { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
+/* 3px of room round the tabs (taken back by the margins) so a focus ring is not cut by the scroller */
+.ui-tablist { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 11px -3px 0; padding: 3px 3px 0; scroll-padding-inline: 3px; overflow-x: auto; scrollbar-width: none; }
 .ui-tablist::-webkit-scrollbar { display: none; }
 .ui-tab { flex: none; border: 0; background: none; padding: 6px 0 7px; margin-bottom: -1px; font: 500 var(--fs-sm) var(--font); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
 .ui-tab:hover { color: var(--ink); }
@@ -293,6 +294,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 /* ---- micro-interactions (only when the reader has not asked for less motion) ---- */
 @media (prefers-reduced-motion: no-preference) {
   .text-btn, .mode-pill, .icon-btn, .welcome-choice { transition: background .2s, color .2s, border-color .2s, transform .12s, filter .2s; }
+  .explain-close::before { transition: background .15s; }
   .text-btn:active, .mode-pill:active, .icon-btn:active, .welcome-choice:active { transform: scale(.97); }
   #app.mode-enter #side-panel-body, #app.mode-enter #explain-panel > * { animation: ui-rise .2s ease-out; }
   #welcome:not([hidden]) { animation: ui-pop .24s ease-out; }
@@ -510,7 +512,8 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-actions .text-btn.atlas-more-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .atlas-more-quiet { display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--ink-2); font-size: var(--fs-sm); padding: 7px 6px; }
 .atlas-more-quiet:hover { color: var(--ink); }
-.atlas-chev { flex: none; transition: transform .15s; }
+.atlas-chev { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .atlas-chev { transition: transform .15s; } }
 .atlas-more-btn[aria-expanded="true"] .atlas-chev { transform: rotate(180deg); }
 /* the reader's own state (switching off is on, N off) under a hairline */
 .atlas-state { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
@@ -558,7 +561,10 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
   #explain-panel[data-card="region-open"] .ui-tablist {
     position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
-    background: rgb(21,23,32);
+    /* the sheet's own glass, not a darker solid band; text scrolling under it is blurred away */
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
   }
 }
 
