@@ -221,7 +221,7 @@ test('in Turkish the card, the tabs and the place sentences have no English left
   s.run('i18nUse("tr"); i18nApplyData();');
   const c = s.card('broca');
   assert.equal(c.title, 'Konuşma alanı');
-  assert.match(text(c.body), /Daha fazla anlat/);
+  assert.match(text(c.body), /Daha fazlasını göster/);
   const english = /\b(Tell me more|Show less|Where|If it stops|Science words|How we know|Works with|Switch|Simplified|About this model|Real injuries|In the|Deep inside|Usually)\b/;
   for (const r of s.run('REGIONS')) {
     const list = s.run(`atlasSections(REGIONS.find((x) => x.id === ${JSON.stringify(r.id)}), { keyed: true, lesioned: true, view: { glass: 1 } })`);
