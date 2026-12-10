@@ -12,6 +12,7 @@
 import { REGIONS } from '../data/regions.js';
 import { PATHWAYS } from '../data/pathways.js';
 import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams } from './openrouter.js';
+import { i18nT, i18nLang } from '../lib/i18n.js';
 
 export const ASK_MAX_QUESTION = 400;
 export const ASK_MAX_ANSWER = 900;
@@ -21,6 +22,8 @@ export const ASK_TEMPERATURE = 0.1;
 export const ASK_CONTEXT_CHARS = 6000;
 /** The exact sentence the prompt demands when the answer is not in the context. */
 export const ASK_CANT_TELL = "I can't tell from this app's data";
+/** Its Turkish twin, asked for when the reader reads Turkish. Either one marks an answer as "can't tell". */
+export const ASK_CANT_TELL_TR = 'Bunu bu uygulamanın verilerinden çıkaramıyorum';
 
 /* ---------- context ---------- */
 
@@ -102,8 +105,17 @@ export function askScenarioRecord(result) {
 
 /* ---------- prompt ---------- */
 
-export function askSystemPrompt(context) {
+/**
+ * @param {object} context
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
+ */
+export function askSystemPrompt(context, lang = i18nLang()) {
   const ids = askContextIds(context);
+  // Turkish: the rules stay English (models follow them best); one block asks for Turkish words and
+  // its own exact "can't tell" sentence, which askValidateAnswer() also accepts.
+  const trBlock = lang === 'tr'
+    ? `\n\nLANGUAGE: The reader reads Turkish. Write the answer in natural, plain, everyday Turkish, addressing the reader as "sen", with correct Turkish letters (ç ğ ı İ ö ş ü). Where the rules say "Plain English", read "plain Turkish". Instead of the English "can't tell" line, reply exactly: "${ASK_CANT_TELL_TR}." and nothing else. Keep every id in square brackets exactly as written.`
+    : '';
   return `You answer questions about ONE record from CogniGraph, an educational brain simulation. The record is given to you as JSON. It is the only source you may use.
 
 RULES
@@ -114,7 +126,7 @@ RULES
 5. Never diagnose, never give medical or personal advice, and never claim anything was measured about the reader.
 
 RECORD JSON
-${askContextJson(context)}`;
+${askContextJson(context)}${trBlock}`;
 }
 
 /* ---------- answer validation ---------- */
@@ -157,11 +169,12 @@ export function askValidateAnswer(raw, context) {
   const ids = askContextIds(context);
   const text = askText(raw, ASK_MAX_ANSWER);
   if (!text) {
-    return { ok: false, reason: 'The model returned an empty answer.', answer: '', citations: [], ungrounded: true, unknown: [], cantTell: false };
+    return { ok: false, reason: i18nT('The model returned an empty answer.'), answer: '', citations: [], ungrounded: true, unknown: [], cantTell: false };
   }
   const answer = askSentenceCap(text, ASK_MAX_SENTENCES);
   const { citations, unknown } = askParseCitations(answer, ids);
-  const cantTell = answer.toLowerCase().indexOf(ASK_CANT_TELL.toLowerCase()) >= 0;
+  const low = answer.toLowerCase();
+  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0 || low.indexOf(ASK_CANT_TELL_TR.toLowerCase()) >= 0;
   return {
     ok: true,
     answer,
@@ -182,12 +195,12 @@ function askReferer() {
 }
 
 function askHttpReason(status) {
-  if (status === 401 || status === 403) return 'OpenRouter rejected the key (HTTP ' + status + '). Check it in Settings.';
-  if (status === 402) return 'OpenRouter says this account has no credit left (HTTP 402).';
-  if (status === 404) return 'OpenRouter does not know that model id (HTTP 404). Pick another one in Settings.';
-  if (status === 429) return 'OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.';
-  if (status >= 500) return 'OpenRouter had a server error (HTTP ' + status + '). Not your fault; try again shortly.';
-  return 'OpenRouter returned HTTP ' + status + '.';
+  if (status === 401 || status === 403) return i18nT('OpenRouter rejected the key (HTTP {status}). Check it in Settings.', { status });
+  if (status === 402) return i18nT('OpenRouter says this account has no credit left (HTTP 402).');
+  if (status === 404) return i18nT('OpenRouter does not know that model id (HTTP 404). Pick another one in Settings.');
+  if (status === 429) return i18nT('OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.');
+  if (status >= 500) return i18nT('OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.', { status });
+  return i18nT('OpenRouter returned HTTP {status}.', { status });
 }
 
 /**
@@ -204,10 +217,10 @@ export async function askGrounded(question, context, opts = {}) {
   const ids = askContextIds(context);
   const doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
 
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Settings to use Ask.' };
-  if (!q) return { ok: false, reason: 'Type a question first.' };
-  if (!ids.length) return { ok: false, reason: 'Nothing is selected, so there is no record to ask about.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so Ask is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Settings to use Ask.') };
+  if (!q) return { ok: false, reason: i18nT('Type a question first.') };
+  if (!ids.length) return { ok: false, reason: i18nT('Nothing is selected, so there is no record to ask about.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so Ask is unavailable.') };
 
   const headers = {
     'Content-Type': 'application/json',
@@ -236,25 +249,25 @@ export async function askGrounded(question, context, opts = {}) {
   } catch (err) {
     const name = err && err.name;
     if (name === 'AbortError' || (opts.signal && opts.signal.aborted)) {
-      return { ok: false, aborted: true, reason: 'The request was cancelled or timed out.' };
+      return { ok: false, aborted: true, reason: i18nT('The request was cancelled or timed out.') };
     }
     return {
       ok: false, blocked: true,
-      reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.',
+      reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.'),
     };
   }
 
-  if (!res || typeof res.status !== 'number') return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' };
+  if (!res || typeof res.status !== 'number') return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') };
   if (!res.ok) return { ok: false, status: res.status, reason: askHttpReason(res.status) };
 
   let payload;
-  try { payload = await res.json(); } catch (err) { return { ok: false, reason: 'OpenRouter sent a reply that was not JSON.' }; }
+  try { payload = await res.json(); } catch (err) { return { ok: false, reason: i18nT('OpenRouter sent a reply that was not JSON.') }; }
 
   const choice = payload && Array.isArray(payload.choices) ? payload.choices[0] : null;
   const content = choice && choice.message ? choice.message.content : null;
   if (!content) {
     const apiErr = payload && payload.error && payload.error.message;
-    return { ok: false, reason: apiErr ? 'OpenRouter: ' + askText(apiErr, 200) : 'OpenRouter returned no message content.' };
+    return { ok: false, reason: apiErr ? 'OpenRouter: ' + askText(apiErr, 200) : i18nT('OpenRouter returned no message content.') };
   }
 
   const out = askValidateAnswer(content, context);

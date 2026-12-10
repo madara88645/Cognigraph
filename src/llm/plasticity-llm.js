@@ -10,7 +10,8 @@
 //     and text capped, objects rebuilt from named own keys only (so `__proto__` is inert). The CONTENT
 //     is not fact-checked — llmScreenText() only flags diagnostic wording so the UI can add a note.
 import { REGIONS } from '../data/regions.js';
-import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams, llmRegionCatalogue, llmScreenText, llmText, llmExtractJson, llmHttpReason, llmReferer, } from './openrouter.js';
+import { LLM_ENDPOINT, llmResolveModel, llmSamplingParams, llmRegionCatalogue, llmScreenText, llmText, llmExtractJson, llmHttpReason, llmReferer, llmLanguageBlock } from './openrouter.js';
+import { i18nLang } from '../lib/i18n.js';
 
 export const PLL_MAX_PROMPT_CHARS = 600;
 export const PLL_MAX_TOKENS = 1200;
@@ -118,7 +119,14 @@ const PLL_SYNONYMS = {
 
 /* ---------- prompt ---------- */
 
-export function pllSystemPrompt(lesions) {
+/** What the Turkish block adds for this prompt: the plain level's own word limits and banned words. */
+const PLL_TR_RULES = `\nIn Turkish: "plain", "label", "hook", "role" and "takeaway" are for a curious beginner. There, at most 2 short sentences and 18 words, and NEVER the words potansiyasyon, depresyon, konsolidasyon, sinaps, sinaptik, korteks, hipokampus, beyincik, striatum, dopamin, nörotransmitter or reseptör: call regions by everyday names ("hafıza merkezi", "hareket alanı", "denge ve zaman merkezi") and say "iyi sürpriz" and "hata sinyali". The established terms belong in "text" and "takeaway_detail" only. Hedge with "muhtemelen" or "büyük olasılıkla".`;
+
+/**
+ * @param {string[]} [lesions]
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
+ */
+export function pllSystemPrompt(lesions, lang = i18nLang()) {
   const ids = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
   const lesionLine = ids.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
@@ -154,7 +162,7 @@ RULES
 8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
 9. Be honest: this is a plausible story, not a finding. Hedge with one word ("likely", "probably") whenever a sentence says what happens in a real brain rather than what the drawing shows. Do not invent numbers of synapses, percentages, concentrations or study results.
 10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
-11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.${lang === 'tr' ? llmLanguageBlock('title, hook, role, label, plain, text, takeaway, takeaway_detail, rationale') + PLL_TR_RULES : ''}`;
 }
 
 /* ---------- validation ---------- */

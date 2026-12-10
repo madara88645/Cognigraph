@@ -7,6 +7,8 @@
 // says `source: 'local'` and carries the cues it matched, so the UI can show its working.
 import { PATHWAYS } from '../data/pathways.js';
 import { REGIONS } from '../data/regions.js';
+import { i18nT, i18nK, i18nTK } from '../lib/i18n.js';
+import { i18nRegionName } from '../lib/i18n-data.js';
 
 /** The six modulator keys, in the fixed order the UI and the sliders use. */
 export const LLM_MODULATORS = ['dopamine', 'acetylcholine', 'noradrenaline', 'serotonin', 'gaba', 'cortisol'];
@@ -102,80 +104,184 @@ const LLM_PATH_CUES = {
  */
 const LLM_MOD_CUES = [
   {
-    cue: 'threat and pressure',
+    cue: i18nK('threat and pressure'),
     words: ['stress', 'exam', 'deadline', 'threat', 'panic', 'pressure', 'high stakes', 'fear',
       'afraid', 'scar', 'terrif', 'danger', 'anxi', 'nervous', 'fright', 'worri', 'overwhelm',
       'snake', 'emergency', 'crisis', 'fail', 'punish', 'judg', 'stage', 'interview'],
     mod: { cortisol: 0.45, noradrenaline: 0.20, serotonin: -0.10, gaba: -0.10 },
   },
   {
-    cue: 'prolonged load',
+    cue: i18nK('prolonged load'),
     words: ['chronic', 'burnout', 'exhaust', 'weeks', 'months', 'every day', 'constant', 'sleepless',
       'insomnia', 'all night', 'overtrain', 'again and again', 'endless'],
     mod: { cortisol: 0.30, serotonin: -0.15, gaba: -0.05 },
   },
   {
-    cue: 'reward and novelty',
+    cue: i18nK('reward and novelty'),
     words: ['reward', 'win', 'prize', 'money', 'score', 'level up', 'excit', 'fun', 'game', 'gaming', 'play',
       'espresso', 'coffee', 'caffeine', 'crav', 'goal', 'achiev', 'novel', 'curious', 'surpris',
       'idea', 'brainstorm', 'creativ', 'new', 'treat', 'chocolate'],
     mod: { dopamine: 0.35, noradrenaline: 0.10 },
   },
   {
-    cue: 'social warmth',
+    cue: i18nK('social warmth'),
     words: ['friend', 'family', 'together', 'campfire', 'warm', 'laugh', 'hug', 'love', 'kind',
       'trust', 'safe', 'belong', 'storytell', 'chat', 'conversation', 'shar', 'cozy', 'grateful'],
     mod: { serotonin: 0.30, gaba: 0.15, cortisol: -0.10 },
   },
   {
-    cue: 'sustained focus',
+    cue: i18nK('sustained focus'),
     words: ['focus', 'concentrat', 'attention', 'study', 'learn', 'read', 'writ', 'code', 'coding',
       'algorithm', 'detail', 'careful', 'engross', 'deep work', 'zone', 'practic', 'memor',
       'remember', 'recall', 'solv', 'think', 'analy', 'revis'],
     mod: { acetylcholine: 0.35 },
   },
   {
-    cue: 'alertness and speed',
+    cue: i18nK('alertness and speed'),
     words: ['sudden', 'alert', 'vigilan', 'fast', 'quick', 'react', 'split second', 'sharp', 'startl',
       'loud', 'driv', 'race', 'compet', 'opponent', 'multiplayer', 'track', 'rush', 'urgent'],
     mod: { noradrenaline: 0.30, gaba: -0.05 },
   },
   {
-    cue: 'calm and rest',
+    cue: i18nK('calm and rest'),
     words: ['calm', 'relax', 'rest', 'sleep', 'nap', 'breath', 'meditat', 'quiet', 'slow', 'peace',
       'unwind', 'drowsy', 'bed', 'night', 'gentle', 'still'],
     mod: { gaba: 0.30, serotonin: 0.20, noradrenaline: -0.25, cortisol: -0.10 },
   },
   {
-    cue: 'movement and effort',
+    cue: i18nK('movement and effort'),
     words: ['run', 'lift', 'deadlift', 'tennis', 'serve', 'guitar', 'piano', 'throw', 'swim', 'cycl',
       'gym', 'workout', 'danc', 'sport', 'typing', 'movement', 'muscle', 'walk', 'climb', 'kick'],
     mod: { dopamine: 0.15, noradrenaline: 0.15, acetylcholine: 0.10 },
   },
 ];
 
+/* ---------- Turkish cues (used only when classifyLocal is called with lang 'tr') ---------- */
+
+/**
+ * The same eight pathways, in Turkish. Written with Turkish letters and folded once (llmFold) before
+ * matching, so "sınav", "SINAV" and "sinav" all hit. Turkish adds its endings on the right, so a cue of
+ * 4+ letters is a stem with a left word edge only ('hatırla' hits "hatırlayamadım"); a cue of 3 letters
+ * or fewer must be a whole word, as in English. A stem stops before a last letter that changes when an
+ * ending is added (pratik → pratiği, kitap → kitabı), or lists both forms. Bare "yüz" is left out on purpose: it is also "hundred"
+ * and the start of "yüzmek" (to swim) and "yüzünden" (because of).
+ */
+export const LLM_PATH_CUES_TR = {
+  recognize_face: ['yüzünü', 'yüzüne', 'yüzleri', 'yüz ifade', 'surat', 'tanı', 'arkadaş', 'kalabal',
+    'birini', 'birisi', 'insanlar', 'parti', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
+    'buluş', 'karşılaş'],
+  recall_word: ['hatırla', 'unut', 'isim', 'ismini', 'adını', 'ezber', 'sınav', 'cevap', 'cevab', 'yanıt',
+    'bomboş', 'aklım', 'aklıma', 'kafam boş', 'fikir', 'fikr', 'kavram', 'beyin fırtınası', 'yaratıcı',
+    'hayal', 'icat', 'icad', 'hikâye', 'öykü', 'kelime', 'sözcü'],
+  fear_response: ['yılan', 'tehdi', 'kork', 'tehlike', 'irkil', 'panik', 'örümce', 'ürktü', 'ürper',
+    'endişe', 'kaygı', 'gergin', 'sahne', 'alarm', 'gölge', 'karanl', 'dehşet', 'davetsiz', 'hırsız',
+    'çığlık'],
+  making_decision: ['karar', 'seçim', 'seçme', 'seçti', 'seçece', 'seçenek', 'tercih', 'satın',
+    'alışveriş', 'menü', 'ikilem', 'atıştırmal', 'otomat', 'hangi', 'kararsız'],
+  reading_sentence: ['okuy', 'okud', 'okum', 'okur', 'cümle', 'kitap', 'kitab', 'paragraf', 'makale', 'yazıy',
+    'yazd', 'yazma', 'yazark', 'şiir', 'altyazı', 'odaklan', 'konsantre', 'algoritma', 'kodla', 'kodu',
+    'yazılım', 'ders çalış', 'akışta'],
+  motor_skill_learning: ['prati', 'antrenman', 'tenis', 'servis', 'beceri', 'gitar', 'piyano',
+    'tekrar tekrar', 'tekrarla', 'idman', 'spor', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
+    'dans', 'fırlat', 'kaldır', 'prova', 'klavye'],
+  attention_shift: ['dikkat', 'aniden', 'birden', 'bir anda', 'araba sür', 'araba kullan', 'fark et',
+    'uyanık', 'tepki', 'beklenmedik', 'rakip', 'maçt', 'maçı', 'oyun', 'refleks', 'acil', 'fren',
+    'trafik', 'otoyol', 'yaya', 'çarp', 'korna', 'araç', 'direksiyon', 'yolda', 'sokak'],
+  sleep_consolidation: ['uyku', 'uyud', 'uyuy', 'uyumak', 'şekerleme', 'gece', 'rüya', 'pekiş', 'yorgun',
+    'dinlen', 'yatak', 'yatağ', 'uykusuz', 'uyand', 'uyanınca', 'sabah'],
+};
+
+/** Turkish words for the eight modulator categories, keyed by the category's English name. */
+export const LLM_MOD_CUES_TR = {
+  'threat and pressure': ['stres', 'sınav', 'son teslim', 'tehdi', 'panik', 'baskı', 'yüksek riskli',
+    'kork', 'tehlike', 'endişe', 'kaygı', 'gergin', 'bunal', 'yılan', 'acil', 'kriz', 'başarısız',
+    'ceza', 'yargıla', 'sahne', 'mülakat', 'iş görüşmesi'],
+  'prolonged load': ['kroni', 'tüken', 'bitkin', 'haftalar', 'haftadır', 'aylar', 'aydır', 'her gün',
+    'sürekli', 'uykusuz', 'bütün gece', 'sabaha kadar', 'durmadan', 'bitmeyen'],
+  'reward and novelty': ['ödül', 'kazan', 'para', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
+    'oyun', 'kahve', 'kafein', 'canım çek', 'hedef', 'başardı', 'yeni', 'merak', 'merağ', 'sürpriz', 'fikir',
+    'fikr', 'beyin fırtınası', 'yaratıcı', 'çikolata', 'tatlı'],
+  'social warmth': ['arkadaş', 'aile', 'birlikte', 'kamp ateşi', 'sıca', 'samimi', 'gülü', 'kahkaha',
+    'sarıl', 'sevgi', 'sevdi', 'nazik', 'güven', 'huzur', 'sohbet', 'muhabbet', 'paylaş', 'minnettar',
+    'dost'],
+  'sustained focus': ['odaklan', 'konsantre', 'dikkat', 'ders çalış', 'çalışıyor', 'öğren', 'okuy', 'okum',
+    'yazıy', 'yazma', 'kodla', 'kodu', 'algoritma', 'ayrıntı', 'kendimi kaptır', 'prati', 'ezber',
+    'hatırla', 'çözm', 'çözd', 'çözüyor', 'düşün', 'analiz', 'akışta'],
+  'alertness and speed': ['aniden', 'birden', 'bir anda', 'uyanık', 'hızlı', 'çabuk', 'tepki', 'keskin',
+    'irkil', 'gürültü', 'yüksek ses', 'araba sür', 'yarış', 'rakip', 'çok oyunculu', 'takip', 'acele',
+    'refleks'],
+  'calm and rest': ['sakin', 'rahatla', 'dinlen', 'uyku', 'uyud', 'uyuy', 'şekerleme', 'nefes',
+    'meditasyon', 'sessiz', 'yavaş', 'huzur', 'gevşe', 'uykulu', 'yatak', 'yatağ', 'gece', 'yumuşa'],
+  'movement and effort': ['koşu', 'koşt', 'koşar', 'kaldır', 'tenis', 'servis', 'gitar', 'piyano',
+    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor',
+    'klavye', 'hareket', 'kas', 'yürü', 'tırman', 'tekme'],
+};
+
+/** Turkish words too common to count as shared content (written folded, as they are compared). */
+const LLM_STOP_TR = new Set([
+  'icin', 'gibi', 'daha', 'sonra', 'olan', 'oldu', 'kadar', 'bunu', 'beni', 'benim', 'senin', 'onun',
+  'diye', 'iken', 'olarak', 'yani', 'sanki', 'artik', 'ancak', 'fakat', 'hala', 'simdi', 'biraz',
+  'cunku', 'eger', 'kendi', 'hepsi', 'bile', 'ayni', 'baska', 'once', 'zaten', 'sadece', 'bazen',
+  'olur', 'olmak', 'oluyor', 'yapmak', 'yaptim', 'ettim', 'etmek', 'cok', 'hem', 'veya',
+  'ama', 'icinde', 'uzerinde', 'karsi', 'gore', 'bana', 'sana', 'ona', 'bize', 'onlar', 'bunlar',
+]);
+
+let llmTrCueCache = null;
+
+/** The Turkish tables folded once for matching, each folded cue remembered with its written form. */
+function llmTrCues() {
+  if (llmTrCueCache) return llmTrCueCache;
+  const fold = (list) => {
+    const out = [];
+    const seen = new Set();
+    for (const w of list) {
+      const f = llmNorm(llmFold(w)).trim();
+      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w }); }
+    }
+    return out;
+  };
+  const path = {};
+  for (const id of Object.keys(LLM_PATH_CUES_TR)) path[id] = fold(LLM_PATH_CUES_TR[id]);
+  const mod = {};
+  for (const k of Object.keys(LLM_MOD_CUES_TR)) mod[k] = fold(LLM_MOD_CUES_TR[k]);
+  llmTrCueCache = { path, mod };
+  return llmTrCueCache;
+}
+
+/** The written forms of the Turkish cues that hit a folded, normalised text. */
+function llmTrHits(fnorm, list) {
+  return (list || []).filter((c) => llmHas(fnorm, c.f)).map((c) => c.w);
+}
+
 /* ---------- pathway scoring ---------- */
 
 let llmBlobCache = null;
+let llmBlobCacheTr = null;
 
-/** Normalized searchable text for every pathway: title + scenario sentence + all step prose. */
-function llmPathwayBlobs() {
-  if (llmBlobCache) return llmBlobCache;
-  llmBlobCache = PATHWAYS.map((p) => ({
+/**
+ * Normalized searchable text for every pathway: title + scenario sentence + all step prose. With
+ * `folded` (Turkish) the prose is folded first, so its Turkish letters survive normalising.
+ */
+function llmPathwayBlobs(folded) {
+  if (!folded && llmBlobCache) return llmBlobCache;
+  if (folded && llmBlobCacheTr) return llmBlobCacheTr;
+  const prep = folded ? (t) => llmNorm(llmFold(t)) : llmNorm;
+  const blobs = PATHWAYS.map((p) => ({
     id: p.id,
     pathway: p,
-    blob: llmNorm([p.title, p.scenario_sentence,
+    blob: prep([p.title, p.scenario_sentence,
       p.steps.map((s) => s.what_happens + ' ' + s.why_it_matters).join(' ')].join(' ')),
   }));
-  return llmBlobCache;
+  if (folded) llmBlobCacheTr = blobs; else llmBlobCache = blobs;
+  return blobs;
 }
 
 /** Content words from the user's text: 4+ letters, not a stopword, de-duplicated, order preserved. */
-function llmContentWords(norm) {
+function llmContentWords(norm, tr) {
   const out = [];
   const seen = new Set();
   for (const w of norm.trim().split(' ')) {
-    if (w.length < 4 || LLM_STOP.has(w) || seen.has(w)) continue;
+    if (w.length < 4 || LLM_STOP.has(w) || (tr && LLM_STOP_TR.has(w)) || seen.has(w)) continue;
     seen.add(w);
     out.push(w);
   }
@@ -186,10 +292,12 @@ function llmContentWords(norm) {
  * Score every pathway. Curated cues dominate (1.0 each); shared content words with the pathway's own
  * prose add a little (0.3 each, capped) so an unusual but on-topic description still lands somewhere.
  */
-function llmScorePathways(norm) {
-  const words = llmContentWords(norm);
-  return llmPathwayBlobs().map((entry) => {
+function llmScorePathways(norm, fnorm) {
+  const tr = typeof fnorm === 'string';
+  const words = llmContentWords(tr ? fnorm : norm, tr);
+  return llmPathwayBlobs(tr).map((entry) => {
     const cues = (LLM_PATH_CUES[entry.id] || []).filter((c) => llmHas(norm, c));
+    if (tr) for (const w of llmTrHits(fnorm, llmTrCues().path[entry.id])) if (cues.indexOf(w) < 0) cues.push(w);
     let overlap = 0;
     for (const w of words) if (entry.blob.indexOf(' ' + w) >= 0) overlap++;
     const score = cues.length + Math.min(1.2, overlap * 0.3);
@@ -205,11 +313,12 @@ function llmCueStrength(hits) {
   return Math.min(1, 0.45 + 0.25 * (hits - 1));
 }
 
-function llmProfile(norm) {
+function llmProfile(norm, fnorm) {
   const profile = { ...LLM_BASELINE };
   const matched = [];
   for (const entry of LLM_MOD_CUES) {
     const hits = entry.words.filter((w) => llmHas(norm, w));
+    if (typeof fnorm === 'string') for (const w of llmTrHits(fnorm, llmTrCues().mod[entry.cue])) if (hits.indexOf(w) < 0) hits.push(w);
     if (!hits.length) continue;
     const strength = llmCueStrength(hits.length);
     for (const k of Object.keys(entry.mod)) profile[k] = profile[k] + entry.mod[k] * strength;
@@ -233,7 +342,7 @@ export function llmDominantModulator(profile) {
 
 function llmRegionName(id) {
   const r = REGIONS.find((x) => x.id === id);
-  return r ? r.name : id;
+  return r ? i18nRegionName(r) : id;
 }
 
 /**
@@ -245,23 +354,23 @@ function llmDefaultSteps(dominantKey) {
   const steps = [
     {
       region_ids: ['v1'], approx_ms: 60,
-      what_happens: 'Whatever the moment looks like arrives in primary visual cortex, which pulls out edges, contrast and orientation before anything is recognised.',
-      why_it_matters: 'Almost every everyday episode starts with sensory cortex, so this is the safe first step when the description does not name a specific task.',
+      what_happens: i18nT('Whatever the moment looks like arrives in primary visual cortex, which pulls out edges, contrast and orientation before anything is recognised.'),
+      why_it_matters: i18nT('Almost every everyday episode starts with sensory cortex, so this is the safe first step when the description does not name a specific task.'),
     },
     {
       region_ids: ['thalamus'], approx_ms: 120,
-      what_happens: 'The thalamus keeps relaying and gating what reaches cortex, letting some signals through and damping others.',
-      why_it_matters: 'It is the traffic control point for nearly all sensory input, so its state shapes how much of the moment gets processed at all.',
+      what_happens: i18nT('The thalamus keeps relaying and gating what reaches cortex, letting some signals through and damping others.'),
+      why_it_matters: i18nT('It is the traffic control point for nearly all sensory input, so its state shapes how much of the moment gets processed at all.'),
     },
     {
       region_ids: ['ppc'], approx_ms: 220,
-      what_happens: 'Posterior parietal cortex assembles the pieces into a spatial picture of where things are relative to the body.',
-      why_it_matters: 'Orienting to a scene is a general-purpose step that shows up in most tasks, whether or not they involve movement.',
+      what_happens: i18nT('Posterior parietal cortex assembles the pieces into a spatial picture of where things are relative to the body.'),
+      why_it_matters: i18nT('Orienting to a scene is a general-purpose step that shows up in most tasks, whether or not they involve movement.'),
     },
     {
       region_ids: ['dlpfc'], approx_ms: 350,
-      what_happens: 'Dorsolateral prefrontal cortex holds the result in mind and decides what, if anything, to do about it.',
-      why_it_matters: 'This is where a perceived situation becomes something you can reason about, report or act on.',
+      what_happens: i18nT('Dorsolateral prefrontal cortex holds the result in mind and decides what, if anything, to do about it.'),
+      why_it_matters: i18nT('This is where a perceived situation becomes something you can reason about, report or act on.'),
     },
   ];
   const insert = {
@@ -269,48 +378,48 @@ function llmDefaultSteps(dominantKey) {
       at: 1,
       step: {
         region_ids: ['amygdala', 'hypothalamus'], approx_ms: 90,
-        what_happens: 'The amygdala tags the situation as significant and signals the hypothalamus, which starts the slow hormonal stress response.',
-        why_it_matters: 'The description used stress words, so a salience-and-stress branch is more likely than a purely neutral pass.',
+        what_happens: i18nT('The amygdala tags the situation as significant and signals the hypothalamus, which starts the slow hormonal stress response.'),
+        why_it_matters: i18nT('The description used stress words, so a salience-and-stress branch is more likely than a purely neutral pass.'),
       },
     },
     noradrenaline: {
       at: 1,
       step: {
         region_ids: ['locus_coeruleus'], approx_ms: 100,
-        what_happens: 'The locus coeruleus releases noradrenaline broadly across cortex, raising gain so strong signals stand out from weak ones.',
-        why_it_matters: 'The description sounded urgent or fast, and this is the system usually invoked for that kind of vigilance.',
+        what_happens: i18nT('The locus coeruleus releases noradrenaline broadly across cortex, raising gain so strong signals stand out from weak ones.'),
+        why_it_matters: i18nT('The description sounded urgent or fast, and this is the system usually invoked for that kind of vigilance.'),
       },
     },
     dopamine: {
       at: 3,
       step: {
         region_ids: ['vta', 'nucleus_accumbens'], approx_ms: 300,
-        what_happens: 'Midbrain dopamine neurons and the nucleus accumbens respond to something better (or newer) than expected, biasing you towards approaching it.',
-        why_it_matters: 'The description mentioned reward or novelty, which is the usual trigger for this circuit in teaching examples.',
+        what_happens: i18nT('Midbrain dopamine neurons and the nucleus accumbens respond to something better (or newer) than expected, biasing you towards approaching it.'),
+        why_it_matters: i18nT('The description mentioned reward or novelty, which is the usual trigger for this circuit in teaching examples.'),
       },
     },
     acetylcholine: {
       at: 3,
       step: {
         region_ids: ['acc'], approx_ms: 300,
-        what_happens: 'Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.',
-        why_it_matters: 'The description was about focused effort, and effort monitoring usually rides alongside sustained attention.',
+        what_happens: i18nT('Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.'),
+        why_it_matters: i18nT('The description was about focused effort, and effort monitoring usually rides alongside sustained attention.'),
       },
     },
     serotonin: {
       at: 3,
       step: {
         region_ids: ['raphe_nuclei', 'vmpfc_ofc'], approx_ms: 320,
-        what_happens: 'Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.',
-        why_it_matters: 'The description was calm or social, which in teaching models is framed around slow, mood-setting systems.',
+        what_happens: i18nT('Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.'),
+        why_it_matters: i18nT('The description was calm or social, which in teaching models is framed around slow, mood-setting systems.'),
       },
     },
     gaba: {
       at: 3,
       step: {
         region_ids: ['raphe_nuclei'], approx_ms: 320,
-        what_happens: 'Widespread inhibition keeps the network quiet and stable rather than letting activity spread.',
-        why_it_matters: 'The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.',
+        what_happens: i18nT('Widespread inhibition keeps the network quiet and stable rather than letting activity spread.'),
+        why_it_matters: i18nT('The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.'),
       },
     },
   }[dominantKey];
@@ -325,7 +434,7 @@ function llmDefaultSteps(dominantKey) {
  * hand; everything else (ö ü ğ ç ş, and any accented Latin) is stripped of its combining marks. The
  * result goes through llmNorm, so "kendimi öldürmek" and "KENDIMI OLDURMEK" score identically.
  */
-function llmFold(s) {
+export function llmFold(s) {
   return String(s == null ? '' : s)
     .replace(/İ/g, 'I').replace(/ı/g, 'i')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -426,17 +535,21 @@ export function llmLesionedInSteps(steps, lesions) {
 /**
  * Classify a free-text moment with keywords only.
  * @param {string} text
- * @param {object} [opts] {lesions: string[]} — region ids lesioned in Atlas
+ * @param {object} [opts] {lesions: string[], lang: 'en'|'tr'} — region ids lesioned in Atlas; with lang
+ *   'tr' the Turkish cues are read too (default 'en': English cues only, exactly as before)
  * @returns {object} ScenarioResult with source 'local'. Always ok:true — it has no way to fail.
  */
 export function classifyLocal(text, opts = {}) {
   const raw = String(text == null ? '' : text);
   const norm = llmNorm(raw);
-  const empty = norm.trim().length === 0;
+  // Turkish: the English cues still read the plain text (a reader may type either language), and the
+  // Turkish cues read a folded copy, where "ı ş ğ ü ö ç" have become plain letters instead of spaces.
+  const fnorm = opts.lang === 'tr' ? llmNorm(llmFold(raw)) : undefined;
+  const empty = (fnorm === undefined ? norm : fnorm).trim().length === 0;
 
-  const { profile, matched } = llmProfile(norm);
+  const { profile, matched } = llmProfile(norm, fnorm);
   const dominant = llmDominantModulator(profile);
-  const ranked = empty ? [] : llmScorePathways(norm);
+  const ranked = empty ? [] : llmScorePathways(norm, fnorm);
   const best = ranked[0];
   const usePathway = !!best && best.score >= LLM_MIN_SCORE;
 
@@ -454,7 +567,7 @@ export function classifyLocal(text, opts = {}) {
     }));
   } else {
     pathwayId = null;
-    title = empty ? 'Nothing to work with yet' : 'A general cortical response';
+    title = empty ? i18nT('Nothing to work with yet') : i18nT('A general cortical response');
     steps = llmDefaultSteps(dominant.key);
   }
 
@@ -491,23 +604,29 @@ export function classifyLocal(text, opts = {}) {
   };
 }
 
+/** The modulator keys as the rationale names them (English: the key itself). */
+const LLM_MOD_WORD = {
+  dopamine: i18nK('dopamine'), acetylcholine: i18nK('acetylcholine'), noradrenaline: i18nK('noradrenaline'),
+  serotonin: i18nK('serotonin'), gaba: i18nK('gaba'), cortisol: i18nK('cortisol'),
+};
+
 function llmRationale({ empty, usePathway, best, matched, dominant, cueWords, steps }) {
   if (empty) {
-    return 'There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, '
-      + 'parietal orienting, prefrontal control, with every neuromodulator left at its resting value. '
-      + 'Type a moment — a few sentences is plenty — and the cues in it will change both halves.';
+    return i18nT('There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, parietal orienting, prefrontal control, with every neuromodulator left at its resting value. Type a moment — a few sentences is plenty — and the cues in it will change both halves.');
   }
-  const cueList = cueWords.slice(0, 6).map((c) => '"' + c + '"').join(', ');
-  const modList = matched.map((m) => m.cue).join(', ');
+  const cueList = cueWords.slice(0, 6).map((c) => i18nT('"{word}"', { word: c })).join(', ');
+  const modList = matched.map((m) => i18nTK(m.cue)).join(', ');
   const where = usePathway
-    ? 'Those words look closest to the built-in pathway "' + best.pathway.title + '", so its steps are replayed as written.'
-    : 'Nothing matched a built-in pathway closely enough, so the steps are a generic '
-      + steps.map((s) => llmRegionName(s.region_ids[0]).replace(/\s*\([^()]*\)\s*$/, '')).join(' → ')
-      + ' sketch rather than a claim about this particular moment.';
+    ? i18nT('Those words look closest to the built-in pathway "{title}", so its steps are replayed as written.', { title: best.pathway.title })
+    : i18nT('Nothing matched a built-in pathway closely enough, so the steps are a generic {chain} sketch rather than a claim about this particular moment.', {
+      chain: steps.map((s) => llmRegionName(s.region_ids[0]).replace(/\s*\([^()]*\)\s*$/, '')).join(' → '),
+    });
   const mods = matched.length
-    ? 'The modulator profile moved because of ' + modList + ' cues, with ' + (dominant.key || 'nothing')
-      + ' shifted furthest from its resting value.'
-    : 'No modulator cues fired, so the profile is left at its resting values.';
-  return 'Matched on ' + (cueList || 'no specific keywords') + '. ' + where + ' ' + mods
-    + ' This is keyword matching, not a model of your brain.';
+    ? i18nT('The modulator profile moved because of {cues} cues, with {mod} shifted furthest from its resting value.', {
+      cues: modList, mod: dominant.key ? i18nTK(LLM_MOD_WORD[dominant.key] || dominant.key) : i18nT('nothing'),
+    })
+    : i18nT('No modulator cues fired, so the profile is left at its resting values.');
+  return i18nT('Matched on {cues}. {where} {mods} This is keyword matching, not a model of your brain.', {
+    cues: cueList || i18nT('no specific keywords'), where, mods,
+  });
 }

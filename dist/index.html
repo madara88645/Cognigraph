@@ -2280,7 +2280,7 @@ const I18N_TR_HOW = {
 
   // ---- Scenario tab
   '<strong>No key:</strong> a keyword heuristic matches your words against the eight Pathways and a small emotion lexicon. English only; the rationale lists the words it matched.':
-    '<strong>Anahtar yoksa:</strong> bir anahtar kelime tahmini, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Yalnızca İngilizce çalışır; gerekçe, eşleşen sözcükleri listeler.',
+    '<strong>Anahtar yoksa:</strong> bir anahtar kelime tahmini, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Türkçe ve İngilizce sözcükleri tanır; gerekçe, eşleşen sözcükleri listeler.',
   '<strong>With your OpenRouter key:</strong> one request, strict JSON, 3-6 ordered steps, six 0-1 values, a hedged rationale and a confidence.':
     '<strong>OpenRouter anahtarınla:</strong> tek bir istek, katı JSON, sıralı 3-6 adım, 0 ile 1 arasında altı değer, temkinli bir gerekçe ve bir güven düzeyi.',
   '<strong>Checked:</strong> unknown region ids dropped, numbers clamped, text truncated, broken JSON recovered or rejected. Diagnostic-sounding wording gets an extra warning.':
@@ -2306,7 +2306,7 @@ const I18N_TRD_NEUROMOD_UI = {
     caution: 'En gerçeğe yakın kaydırıcılardan biri: iki etki de belgelenmiş mekanizmalardır.',
     short: 'Daha az atım sıklığı uyumu, daha zayıf tekrarlayan uyarıcıdan uyarıcıya sinapslar.',
     real: 'Bazal ön beyinden gelen asetilkolin yavaş uyum potasyum akımlarını baskılar, böylece nöronlar süren girdi altında ateşlemeyi sürdürür; ayrıca tekrarlayan kortikal sinapsları dışarıdan gelen duyusal sinapslardan daha çok söndürür (Hasselmo).',
-    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan sürüşüne dokunmaz.',
+    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan itişine dokunmaz.',
   },
   gainNE: {
     name: 'Noradrenalin',
@@ -3578,6 +3578,285 @@ const I18N_TRD_REGIONS = {
   },
 };
 
+// ===================== lib/i18n-tr-scenario.js =====================
+// Turkish for Scenario mode (src/modes/scenario.js), the Ask box (src/ui/ask.js, src/llm/ask.js), the
+// reasons the OpenRouter client gives (src/llm/openrouter.js) and the local keyword rules' own text
+// (src/llm/classify-local.js: its default steps and its rationale). Phase 6.
+//   I18N_TR_SCENARIO   keyed by the English text, merged into the dictionary by i18nDict()
+// The Turkish cue words the keyword rules match live in classify-local.js itself (LLM_PATH_CUES_TR,
+// LLM_MOD_CUES_TR): they are logic, not display text. The prompts are never translated here; they ask
+// the model for Turkish themselves (llmLanguageBlock).
+// Only plain object literals: no top-level calls.
+
+const I18N_TR_SCENARIO = {
+  // ---- the six examples (each Turkish text lands on the same moment and chemical as its English)
+  'Academic Exam Stress': 'Sınav stresi',
+  'Struggling to remember answers during a high-stakes final exam under extreme time pressure.':
+    'Zaman baskısı altında, çok şeyin bağlı olduğu bir final sınavında cevapları hatırlamaya çalışmak.',
+  'Deep Focus Study Session': 'Derin odaklanma',
+  'Engrossed in writing a complex software algorithm, completely in the zone and ignoring distractions.':
+    'Karmaşık bir yazılım algoritması yazmaya dalmak: tamamen akışta, dikkat dağıtan hiçbir şeyi duymadan.',
+  'Creative Brainstorming': 'Yaratıcı beyin fırtınası',
+  'Generating a flood of novel ideas for a new sci-fi story, jumping from concept to concept.':
+    'Yeni bir bilimkurgu hikâyesi için bir fikirden ötekine atlayarak art arda yeni fikirler üretmek.',
+  'Public Speaking Anxiety': 'Sahne kaygısı',
+  'Stepping onto a stage in front of a thousand people, feeling a sudden surge of stage fright.':
+    'Bin kişinin önünde sahneye çıkarken birden sahne korkusunun dalga gibi yükseldiğini hissetmek.',
+  'Competitive Gaming Focus': 'Rekabetçi oyunda odak',
+  'Playing a fast-paced multiplayer match, tracking multiple opponents and making split-second tactical decisions.':
+    'Hızlı tempolu, çok oyunculu bir maçta birkaç rakibi aynı anda takip edip saniyeler içinde taktik kararlar vermek.',
+  'Social Campfire': 'Kamp ateşi sohbeti',
+  'Engaging in warm, relaxed storytelling with close friends around a campfire.':
+    'Kamp ateşinin başında yakın arkadaşlarla sıcak, rahat bir sohbette hikâyeler anlatmak.',
+
+  // ---- chemical names (bars) and their everyday names (the one-line summary)
+  'Dopamine': 'Dopamin',
+  'Acetylcholine': 'Asetilkolin',
+  'Noradrenaline': 'Noradrenalin',
+  'Serotonin': 'Serotonin',
+  'Cortisol / stress': 'Kortizol / stres',
+  'reward signal': 'ödül sinyali',
+  'focus signal': 'odak sinyali',
+  'alertness signal': 'uyanıklık sinyali',
+  'mood signal': 'ruh hâli sinyali',
+  'calming signal': 'sakinleştirici sinyal',
+  'stress hormone': 'stres hormonu',
+  'Brain chemistry: close to its usual level.': 'Beyin kimyası: her zamanki düzeyine yakın.',
+  '{name} higher than usual': '{name} her zamankinden yüksek',
+  '{name} lower than usual': '{name} her zamankinden düşük',
+  'Brain chemistry: {list}.': 'Beyin kimyası: {list}.',
+  'Assembled for one typed sentence, not measured. Treat the order as a sketch and any millisecond value as borrowed from lab group averages.':
+    'Yazılan tek bir cümle için kuruldu, ölçülmedi. Sırayı bir taslak, milisaniye değerlerini de laboratuvardaki grup ortalamalarından ödünç alınmış say.',
+
+  // ---- side panel
+  'Scenario: a moment': 'Senaryo: bir an',
+  'Describe a moment': 'Bir an yaz',
+  'e.g. I walked into the exam and my mind went blank.': 'örn. Sınava girdim ve aklım bomboş kaldı.',
+  'Run': 'Çalıştır',
+  'This sounds like learning over time. Plasticity shows how connections change with practice.':
+    'Bu, zamanla öğrenmeye benziyor. Plastisite, bağlantıların pratikle nasıl değiştiğini gösterir.',
+  'Try Plasticity →': 'Plastisite’yi dene →',
+  'Examples': 'Örnekler',
+  'More examples': 'Diğer örnekler',
+  'Practice over days, not one moment?': 'Tek bir an değil de günlere yayılan bir pratik mi?',
+  'Connect AI': 'Yapay zekâyı bağla',
+  'Asking <span class="mono">{model}</span>… <span class="muted">up to 20 s</span>':
+    '<span class="mono">{model}</span> modeline soruluyor… <span class="muted">en çok 20 sn</span>',
+  'AI': 'Yapay zekâ',
+  'Built-in rules — the AI call did not go through.': 'Yerleşik kurallar: yapay zekâ çağrısı gerçekleşmedi.',
+  'Not run.': 'Çalıştırılmadı.',
+  'Nothing was sent anywhere.': 'Hiçbir yere bir şey gönderilmedi.',
+  'writes a fresh sequence': 'yeni bir dizi yazar',
+  'Built-in rules (no AI)': 'Yerleşik kurallar (yapay zekâ yok)',
+
+  // ---- the result card
+  'Broken: {names} is switched off in Atlas': 'Bozuk: {names} Atlas’ta kapalı',
+  'Broken: {names} are switched off in Atlas': 'Bozuk: {names} Atlas’ta kapalı',
+  '~{s} s': '~{s} sn',
+  'order only': 'yalnızca sıra',
+  'One step goes through {names}, switched off in Atlas.': 'Bir adım, Atlas’ta kapatılan {names} üzerinden geçiyor.',
+  '{n} steps go through {names}, switched off in Atlas.': '{n} adım, Atlas’ta kapatılan {names} üzerinden geçiyor.',
+  'Those steps stay in the list, marked as broken. The brain-chemistry line is not adjusted, because nothing here models that.':
+    'Bu adımlar listede kalır ve bozuk diye işaretlenir. Beyin kimyası satırı değiştirilmez, çünkü burada bunu modelleyen bir şey yok.',
+  'removed 1 unrecognised region id': 'tanınmayan 1 bölge kimliği çıkarıldı',
+  'removed {n} unrecognised region ids': 'tanınmayan {n} bölge kimliği çıkarıldı',
+  'kept the first {n} steps': 'ilk {n} adım tutuldu',
+  'removed 1 malformed step': 'bozuk 1 adım çıkarıldı',
+  'removed {n} malformed steps': 'bozuk {n} adım çıkarıldı',
+  'Hardening {list} from the model\'s reply.': 'Modelin yanıtı denetlendi: {list}.',
+  'AI via OpenRouter': 'OpenRouter üzerinden yapay zekâ',
+  'Built-in rules': 'Yerleşik kurallar',
+  'confidence {n}': 'güven {n}',
+  'intensity {n}': 'yoğunluk {n}',
+  'The wording drifted toward diagnosis or advice. Read it as a story about mechanisms only.':
+    'İfadeler tanıya ya da tavsiyeye doğru kaydı. Bunu yalnızca mekanizmalar üzerine bir hikâye olarak oku.',
+  'The closest moment we know: {title}': 'Bildiğimiz en yakın an: {title}',
+  'Your scenario': 'Senin senaryon',
+  'Written by an AI, not evidence': 'Yapay zekâ yazdı, kanıt değil',
+  'Built-in rules, not evidence': 'Yerleşik kurallar, kanıt değil',
+  'Play it on the brain': 'Beyinde oynat',
+  'An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.':
+    'Bunu bir yapay zekâ yazdı: akla yatkın bir hikâye, kimsenin beyninin okunması değil. Yalnızca bölge adları denetlendi.',
+  'Keyword matching, not understanding: it picked the nearest of the eight built-in moments. With your own AI key (Settings) you get a sequence written for your sentence.':
+    'Anlama değil, anahtar kelime eşleştirmesi: sekiz hazır andan en yakınını seçti. Kendi yapay zekâ anahtarınla (Ayarlar) senin cümlene özel yazılmış bir dizi alırsın.',
+  'More: brain chemistry, reasoning, Neurons': 'Ayrıntılar: beyin kimyası, gerekçe, Nöronlar',
+  'Brain chemistry (neuromodulators)': 'Beyin kimyası (nöromodülatörler)',
+  'Past the tick = more in play than usual, not a dose.': 'Çizginin ötesi = her zamankinden daha etkin demek, bir doz değil.',
+  'Why these regions': 'Neden bu bölgeler',
+  '(no rationale returned)': '(gerekçe gelmedi)',
+  'Send these chemicals to Neurons': 'Bu kimyasalları Nöronlar’a gönder',
+  'This scenario': 'Bu senaryo',
+
+  // ---- the opening card
+  'What happens in my brain in this moment?': 'Bu anda beynimde neler oluyor?',
+  'a plausible story, not evidence': 'akla yatkın bir hikâye, kanıt değil',
+  'Type a moment, or pick an example. You get the parts of the brain that join in, in order, and can play them on the brain at your own pace.':
+    'Bir an yaz ya da bir örnek seç. Devreye giren beyin bölgelerini sırasıyla görürsün ve onları kendi hızında beyinde oynatabilirsin.',
+  'Type a moment or pick an example': 'Bir an yaz ya da örnek seç',
+  'Not evidence. Without an AI key, built-in rules pick the closest of eight textbook moments; with your own key, an AI writes one for your words.':
+    'Kanıt değil. Yapay zekâ anahtarı yoksa yerleşik kurallar sekiz ders kitabı anından en yakınını seçer; kendi anahtarınla bir yapay zekâ senin sözlerine özel bir tane yazar.',
+  'How each engine works': 'İki yol nasıl çalışır',
+  'With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the eight built-in pathways and a small lexicon, and tells you which words it matched.':
+    'Anahtar yoksa bu bir <strong>yerel anahtar kelime tahmini</strong>: sözcüklerini sekiz hazır yolakla ve küçük bir sözlükle eşleştirir, hangi sözcüklerin eşleştiğini de söyler. Türkçe ve İngilizce sözcükleri tanır.',
+  'With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this app cannot verify: unknown region ids, out-of-range numbers, missing fields.':
+    'Kendi OpenRouter anahtarınla bir <strong>dil modeline</strong> sorar, sonra uygulamanın doğrulayamadığı her şeyi atar: bilinmeyen bölge kimlikleri, aralık dışı sayılar, eksik alanlar.',
+
+  // ---- replay row and toasts
+  'Watch it play by itself': 'Kendi kendine oynamasını izle',
+  'Nothing to replay yet.': 'Henüz oynatılacak bir şey yok.',
+  'This result has no usable steps to replay.': 'Bu sonuçta oynatılabilecek bir adım yok.',
+  'Run a scenario first.': 'Önce bir senaryo çalıştır.',
+  'Neurons mode is not available.': 'Nöronlar modu kullanılamıyor.',
+  'Neurons mode was not ready for the profile.': 'Nöronlar modu profil için hazır değildi.',
+  'Describe a moment first.': 'Önce bir an yaz.',
+  'AI call failed — showing the built-in rules.': 'Yapay zekâ çağrısı başarısız oldu; yerleşik kurallar gösteriliyor.',
+  '{name} — run a scenario to see it in a sequence.': '{name}: bir dizi içinde görmek için bir senaryo çalıştır.',
+
+  // ---- engine notes
+  'The LLM request timed out after 20 seconds, so the local heuristic ran instead.':
+    'Yapay zekâ isteği 20 saniye içinde yanıt alamadı, bu yüzden onun yerine yerel tahmin çalıştı.',
+  'The LLM path is blocked in this sandbox — open the hosted version or the local file. The heuristic still works.':
+    'Yapay zekâ yolu bu korumalı ortamda engelli: barındırılan sürümü ya da yerel dosyayı aç. Yerel tahmin yine çalışır.',
+  'The LLM call failed for an unknown reason.': 'Yapay zekâ çağrısı bilinmeyen bir nedenle başarısız oldu.',
+  '{reason} The local heuristic ran instead.': '{reason} Onun yerine yerel tahmin çalıştı.',
+  'Built-in keyword rules: no AI connected. Connect AI in Settings for a sequence written for your words.':
+    'Yerleşik anahtar kelime kuralları: bağlı bir yapay zekâ yok. Sözlerine özel yazılmış bir dizi için Ayarlar’dan yapay zekâyı bağla.',
+  'Unexpected error while calling OpenRouter.': 'OpenRouter çağrılırken beklenmedik bir hata oldu.',
+  'Written by {model} through OpenRouter, then filtered.': '{model} tarafından OpenRouter üzerinden yazıldı, sonra süzüldü.',
+  'unknown error': 'bilinmeyen hata',
+
+  // ---- refusals (nothing is sent anywhere when these show)
+  'This isn’t something to simulate': 'Bu, canlandırılacak bir şey değil',
+  'This reads as being about your own wellbeing, and an educational simulation can’t help with that. If you’re struggling, please reach out to someone you trust or a local helpline.':
+    'Yazdıkların senin kendi iyi oluşunla ilgili görünüyor ve eğitim amaçlı bir simülasyon bu konuda yardımcı olamaz. Zor bir dönemden geçiyorsan lütfen güvendiğin biriyle ya da bulunduğun yerdeki bir yardım hattıyla konuş.',
+  'CogniGraph does not diagnose or advise on health. Try describing an everyday moment instead.':
+    'CogniGraph tanı koymaz, sağlıkla ilgili öneri de vermez. Bunun yerine gündelik hayattan bir an yazmayı dene.',
+
+  // ---- Ask box (src/ui/ask.js)
+  '{pathway} · step {n}': '{pathway} · {n}. adım',
+  'Nothing selected — click a region, a pathway step or run a scenario first.':
+    'Hiçbir şey seçili değil: önce bir bölgeye ya da bir yolak adımına tıkla veya bir senaryo çalıştır.',
+  'ask|About': 'Konu:',
+  'Open this step in Pathways': 'Bu adımı Yolaklar’da aç',
+  'Open this region in Atlas': 'Bu bölgeyi Atlas’ta aç',
+  'That did not work.': 'Bu işe yaramadı.',
+  'From this app\'s data only': 'Yalnızca bu uygulamanın verilerinden',
+  'Not grounded in the app\'s data': 'Uygulamanın verilerine dayanmıyor',
+  'Cited {ids}, which is not in this app\'s data.': '{ids} kaynağını gösterdi, ama bu, uygulamanın verilerinde yok.',
+  'Asking the model…': 'Modele soruluyor…',
+  'Ask about this record…': 'Bu kayıt hakkında sor…',
+  'Ask about the selected record': 'Seçili kayıt hakkında sor',
+  'Add an OpenRouter key in Settings to ask about what is on screen.':
+    'Ekrandakiler hakkında soru sormak için Ayarlar’a bir OpenRouter anahtarı ekle.',
+  'Open Settings': 'Ayarları aç',
+  'Open {title} in Pathways.': '“{title}” anını Yolaklar’da aç.',
+  'That citation does not point anywhere in this app.': 'Bu kaynak gösterimi uygulamada hiçbir yere götürmüyor.',
+  'Type a question first.': 'Önce bir soru yaz.',
+  'Select a region, a pathway step or run a scenario first.': 'Önce bir bölge ya da yolak adımı seç veya bir senaryo çalıştır.',
+  'Ask needs an OpenRouter key — add one in Settings.': 'Sor için bir OpenRouter anahtarı gerekir; Ayarlar’dan ekle.',
+  'Unexpected error while asking.': 'Soru sorulurken beklenmedik bir hata oldu.',
+  'The request timed out after 20 seconds.': 'İstek 20 saniye içinde yanıt alamadı.',
+
+  // ---- reasons from the OpenRouter client (src/llm/openrouter.js, src/llm/ask.js)
+  'The model returned an empty answer.': 'Model boş bir yanıt döndürdü.',
+  'OpenRouter rejected the key (HTTP {status}). Check it in Settings.': 'OpenRouter anahtarı reddetti (HTTP {status}). Ayarlar’dan kontrol et.',
+  'OpenRouter rejected the key (HTTP {status}). Check it in Scenario settings.': 'OpenRouter anahtarı reddetti (HTTP {status}). Ayarlar’dan kontrol et.',
+  'OpenRouter says this account has no credit left (HTTP 402).': 'OpenRouter bu hesapta kredi kalmadığını söylüyor (HTTP 402).',
+  'OpenRouter does not know that model id (HTTP 404). Pick another one in Settings.':
+    'OpenRouter bu model kimliğini tanımıyor (HTTP 404). Ayarlar’dan başka bir model seç.',
+  'OpenRouter does not know that model id (HTTP 404). Pick another one in settings.':
+    'OpenRouter bu model kimliğini tanımıyor (HTTP 404). Ayarlar’dan başka bir model seç.',
+  'OpenRouter timed out (HTTP 408).': 'OpenRouter zaman aşımına uğradı (HTTP 408).',
+  'OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.':
+    'OpenRouter bu anahtarın istek sayısını sınırlıyor (HTTP 429). Biraz bekle ve yeniden dene.',
+  'OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.':
+    'OpenRouter’da bir sunucu hatası oldu (HTTP {status}). Senin hatan değil; birazdan yeniden dene.',
+  'OpenRouter returned HTTP {status}.': 'OpenRouter HTTP {status} yanıtı döndürdü.',
+  'No OpenRouter key. Add one in Settings to use Ask.': 'OpenRouter anahtarı yok. Sor’u kullanmak için Ayarlar’dan bir tane ekle.',
+  'Nothing is selected, so there is no record to ask about.': 'Hiçbir şey seçili değil, bu yüzden sorulacak bir kayıt yok.',
+  'This environment has no fetch, so Ask is unavailable.': 'Bu ortamda fetch yok, bu yüzden Sor kullanılamıyor.',
+  'The request was cancelled or timed out.': 'İstek iptal edildi ya da zaman aşımına uğradı.',
+  'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.':
+    'openrouter.ai’ye ulaşılamadı: istek sayfadan çıkmadan engellendi ya da ağ bağlantısı yok.',
+  'OpenRouter sent a reply this app could not read.': 'OpenRouter, bu uygulamanın okuyamadığı bir yanıt gönderdi.',
+  'OpenRouter sent a reply that was not JSON.': 'OpenRouter, JSON olmayan bir yanıt gönderdi.',
+  'OpenRouter returned no message content.': 'OpenRouter’ın yanıtında ileti içeriği yoktu.',
+  'The model did not return usable JSON.': 'Model kullanılabilir bir JSON döndürmedi.',
+  'The model returned no steps this app could use (no recognised region ids).':
+    'Model, bu uygulamanın kullanabileceği hiçbir adım döndürmedi (tanınan bölge kimliği yok).',
+  'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.':
+    'OpenRouter anahtarı yok. Ayarlar’dan bir tane ekle ya da yerel tahminle devam et.',
+  'Nothing to classify — describe a moment first.': 'Sınıflandırılacak bir şey yok: önce bir an yaz.',
+  'This environment has no fetch, so the LLM path is unavailable.': 'Bu ortamda fetch yok, bu yüzden yapay zekâ yolu kullanılamıyor.',
+
+  // ---- the local keyword rules (src/llm/classify-local.js)
+  'threat and pressure': 'tehdit ve baskı',
+  'prolonged load': 'uzun süren yük',
+  'reward and novelty': 'ödül ve yenilik',
+  'social warmth': 'sosyal sıcaklık',
+  'sustained focus': 'süren odak',
+  'alertness and speed': 'uyanıklık ve hız',
+  'calm and rest': 'sakinlik ve dinlenme',
+  'movement and effort': 'hareket ve çaba',
+  'Whatever the moment looks like arrives in primary visual cortex, which pulls out edges, contrast and orientation before anything is recognised.':
+    'Anın görüntüsü önce birincil görme korteksine ulaşır; burası, bir şey tanınmadan önce kenarları, kontrastı ve yönelimi ayıklar.',
+  'Almost every everyday episode starts with sensory cortex, so this is the safe first step when the description does not name a specific task.':
+    'Gündelik anların neredeyse hepsi duyusal korteksle başlar; anlattığın an belirli bir iş söylemiyorsa en güvenli ilk adım budur.',
+  'The thalamus keeps relaying and gating what reaches cortex, letting some signals through and damping others.':
+    'Talamus, kortekse ulaşan bilgiyi aktarmayı ve süzmeyi sürdürür: bazı sinyalleri geçirir, bazılarını bastırır.',
+  'It is the traffic control point for nearly all sensory input, so its state shapes how much of the moment gets processed at all.':
+    'Neredeyse tüm duyusal girdinin trafik denetim noktasıdır; bu yüzden durumu, anın ne kadarının işleneceğini belirler.',
+  'Posterior parietal cortex assembles the pieces into a spatial picture of where things are relative to the body.':
+    'Arka parietal korteks parçaları birleştirip şeylerin bedene göre nerede durduğunu gösteren uzamsal bir resim kurar.',
+  'Orienting to a scene is a general-purpose step that shows up in most tasks, whether or not they involve movement.':
+    'Bir sahneye yönelmek, hareket içersin ya da içermesin çoğu işte görülen genel amaçlı bir adımdır.',
+  'Dorsolateral prefrontal cortex holds the result in mind and decides what, if anything, to do about it.':
+    'Dorsolateral prefrontal korteks sonucu akılda tutar ve bir şey yapılacaksa ne yapılacağına karar verir.',
+  'This is where a perceived situation becomes something you can reason about, report or act on.':
+    'Algılanan bir durum burada üzerine düşünebileceğin, anlatabileceğin ya da harekete geçebileceğin bir şeye dönüşür.',
+  'The amygdala tags the situation as significant and signals the hypothalamus, which starts the slow hormonal stress response.':
+    'Amigdala durumu önemli diye işaretler ve hipotalamusa sinyal gönderir; hipotalamus da yavaş, hormonal stres yanıtını başlatır.',
+  'The description used stress words, so a salience-and-stress branch is more likely than a purely neutral pass.':
+    'Anlattığın anda stres sözcükleri vardı; bu yüzden tamamen nötr bir geçişten çok, önem ve stres dalı daha olası.',
+  'The locus coeruleus releases noradrenaline broadly across cortex, raising gain so strong signals stand out from weak ones.':
+    'Locus coeruleus kortekse geniş çapta noradrenalin salar ve kazancı artırır; böylece güçlü sinyaller zayıflardan ayrışır.',
+  'The description sounded urgent or fast, and this is the system usually invoked for that kind of vigilance.':
+    'Anlattığın an acil ya da hızlı görünüyordu; bu tür bir tetikte olma hâli için genellikle bu sistemden söz edilir.',
+  'Midbrain dopamine neurons and the nucleus accumbens respond to something better (or newer) than expected, biasing you towards approaching it.':
+    'Orta beyindeki dopamin nöronları ve nükleus akumbens beklenenden daha iyi (ya da daha yeni) bir şeye yanıt verir ve seni ona yaklaşmaya yöneltir.',
+  'The description mentioned reward or novelty, which is the usual trigger for this circuit in teaching examples.':
+    'Anlattığın anda ödül ya da yenilik geçiyordu; öğretim örneklerinde bu devreyi genellikle bu tetikler.',
+  'Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.':
+    'Anterior singulat korteks, işin ne kadar çabaya mal olduğunu ve bir şeylerin ters gidip gitmediğini izler.',
+  'The description was about focused effort, and effort monitoring usually rides alongside sustained attention.':
+    'Anlattığın an odaklanmış çabayla ilgiliydi; çabayı izlemek genellikle süren dikkatle birlikte gider.',
+  'Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.':
+    'Rafe çekirdeklerinden gelen serotonin ve ventromedial prefrontal korteks, tek bir hesaplamadan çok anın genel tonunu ayarlar.',
+  'The description was calm or social, which in teaching models is framed around slow, mood-setting systems.':
+    'Anlattığın an sakin ya da sosyaldi; öğretim modellerinde bu, yavaş, ruh hâlini belirleyen sistemler üzerinden anlatılır.',
+  'Widespread inhibition keeps the network quiet and stable rather than letting activity spread.':
+    'Yaygın baskılama, etkinliğin yayılmasına izin vermek yerine ağı sakin ve dengeli tutar.',
+  'The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.':
+    'Anlattığın an dinlendirici görünüyordu; yatışmış bir ağ için genellikle baskılayıcı tondan söz edilir.',
+  'Nothing to work with yet': 'Henüz üzerinde çalışılacak bir şey yok',
+  'A general cortical response': 'Genel bir kortikal yanıt',
+  'There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, parietal orienting, prefrontal control, with every neuromodulator left at its resting value. Type a moment — a few sentences is plenty — and the cues in it will change both halves.':
+    'Okunacak bir şey yoktu, bu yüzden bu varsayılan taslak: duyusal korteks, talamusta aktarım, parietal yönelim, prefrontal denetim; her nöromodülatör dinlenme değerinde. Bir an yaz (birkaç cümle yeter), içindeki ipuçları iki yarıyı da değiştirir.',
+  '"{word}"': '“{word}”',
+  'Those words look closest to the built-in pathway "{title}", so its steps are replayed as written.':
+    'Bu sözcükler en çok hazır “{title}” yolağına benziyor, bu yüzden onun adımları yazıldığı gibi gösteriliyor.',
+  'Nothing matched a built-in pathway closely enough, so the steps are a generic {chain} sketch rather than a claim about this particular moment.':
+    'Hiçbir hazır yolak yeterince yakın değildi; bu yüzden adımlar bu ana dair bir iddia değil, genel bir {chain} taslağı.',
+  'The modulator profile moved because of {cues} cues, with {mod} shifted furthest from its resting value.':
+    'Kimyasal profil {cues} ipuçları nedeniyle değişti; dinlenme değerinden en çok uzaklaşan {mod} oldu.',
+  'nothing': 'hiçbiri',
+  'No modulator cues fired, so the profile is left at its resting values.':
+    'Hiçbir kimyasal ipucu yakalanmadı, bu yüzden profil dinlenme değerlerinde kaldı.',
+  'Matched on {cues}. {where} {mods} This is keyword matching, not a model of your brain.':
+    'Eşleşen sözcükler: {cues}. {where} {mods} Bu bir anahtar kelime eşleştirmesi, beyninin bir modeli değil.',
+  'no specific keywords': 'belirgin bir anahtar kelime yok',
+};
+
 // ===================== lib/i18n-tr-shell.js =====================
 // Turkish for the shell (Phase 6): the skeleton in src/body.html (top bar, tabs, view menu, timeline
 // buttons, plots, welcome card, drawer, disclaimer), the drawer chrome and About tab (panels.js),
@@ -3772,7 +4051,7 @@ function i18nNorm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function i18nDict() {
   if (!i18nDictCache) {
     const d = Object.create(null);
-    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS]) {
+    for (const table of [I18N_TR_SHELL, I18N_TR_PATHWAYS, I18N_TR_ATLAS, I18N_TR_GLOSSARY, I18N_TR_HOW, I18N_TR_NEURONS, I18N_TR_SCENARIO]) {
       for (const k of Object.keys(table || {})) d[i18nNorm(k)] = table[k];
     }
     i18nDictCache = d;
@@ -6109,6 +6388,8 @@ const ASK_TEMPERATURE = 0.1;
 const ASK_CONTEXT_CHARS = 6000;
 /** The exact sentence the prompt demands when the answer is not in the context. */
 const ASK_CANT_TELL = "I can't tell from this app's data";
+/** Its Turkish twin, asked for when the reader reads Turkish. Either one marks an answer as "can't tell". */
+const ASK_CANT_TELL_TR = 'Bunu bu uygulamanın verilerinden çıkaramıyorum';
 
 /* ---------- context ---------- */
 
@@ -6190,8 +6471,17 @@ function askScenarioRecord(result) {
 
 /* ---------- prompt ---------- */
 
-function askSystemPrompt(context) {
+/**
+ * @param {object} context
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
+ */
+function askSystemPrompt(context, lang = i18nLang()) {
   const ids = askContextIds(context);
+  // Turkish: the rules stay English (models follow them best); one block asks for Turkish words and
+  // its own exact "can't tell" sentence, which askValidateAnswer() also accepts.
+  const trBlock = lang === 'tr'
+    ? `\n\nLANGUAGE: The reader reads Turkish. Write the answer in natural, plain, everyday Turkish, addressing the reader as "sen", with correct Turkish letters (ç ğ ı İ ö ş ü). Where the rules say "Plain English", read "plain Turkish". Instead of the English "can't tell" line, reply exactly: "${ASK_CANT_TELL_TR}." and nothing else. Keep every id in square brackets exactly as written.`
+    : '';
   return `You answer questions about ONE record from CogniGraph, an educational brain simulation. The record is given to you as JSON. It is the only source you may use.
 
 RULES
@@ -6202,7 +6492,7 @@ RULES
 5. Never diagnose, never give medical or personal advice, and never claim anything was measured about the reader.
 
 RECORD JSON
-${askContextJson(context)}`;
+${askContextJson(context)}${trBlock}`;
 }
 
 /* ---------- answer validation ---------- */
@@ -6245,11 +6535,12 @@ function askValidateAnswer(raw, context) {
   const ids = askContextIds(context);
   const text = askText(raw, ASK_MAX_ANSWER);
   if (!text) {
-    return { ok: false, reason: 'The model returned an empty answer.', answer: '', citations: [], ungrounded: true, unknown: [], cantTell: false };
+    return { ok: false, reason: i18nT('The model returned an empty answer.'), answer: '', citations: [], ungrounded: true, unknown: [], cantTell: false };
   }
   const answer = askSentenceCap(text, ASK_MAX_SENTENCES);
   const { citations, unknown } = askParseCitations(answer, ids);
-  const cantTell = answer.toLowerCase().indexOf(ASK_CANT_TELL.toLowerCase()) >= 0;
+  const low = answer.toLowerCase();
+  const cantTell = low.indexOf(ASK_CANT_TELL.toLowerCase()) >= 0 || low.indexOf(ASK_CANT_TELL_TR.toLowerCase()) >= 0;
   return {
     ok: true,
     answer,
@@ -6270,12 +6561,12 @@ function askReferer() {
 }
 
 function askHttpReason(status) {
-  if (status === 401 || status === 403) return 'OpenRouter rejected the key (HTTP ' + status + '). Check it in Settings.';
-  if (status === 402) return 'OpenRouter says this account has no credit left (HTTP 402).';
-  if (status === 404) return 'OpenRouter does not know that model id (HTTP 404). Pick another one in Settings.';
-  if (status === 429) return 'OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.';
-  if (status >= 500) return 'OpenRouter had a server error (HTTP ' + status + '). Not your fault; try again shortly.';
-  return 'OpenRouter returned HTTP ' + status + '.';
+  if (status === 401 || status === 403) return i18nT('OpenRouter rejected the key (HTTP {status}). Check it in Settings.', { status });
+  if (status === 402) return i18nT('OpenRouter says this account has no credit left (HTTP 402).');
+  if (status === 404) return i18nT('OpenRouter does not know that model id (HTTP 404). Pick another one in Settings.');
+  if (status === 429) return i18nT('OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.');
+  if (status >= 500) return i18nT('OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.', { status });
+  return i18nT('OpenRouter returned HTTP {status}.', { status });
 }
 
 /**
@@ -6292,10 +6583,10 @@ async function askGrounded(question, context, opts = {}) {
   const ids = askContextIds(context);
   const doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
 
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Settings to use Ask.' };
-  if (!q) return { ok: false, reason: 'Type a question first.' };
-  if (!ids.length) return { ok: false, reason: 'Nothing is selected, so there is no record to ask about.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so Ask is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Settings to use Ask.') };
+  if (!q) return { ok: false, reason: i18nT('Type a question first.') };
+  if (!ids.length) return { ok: false, reason: i18nT('Nothing is selected, so there is no record to ask about.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so Ask is unavailable.') };
 
   const headers = {
     'Content-Type': 'application/json',
@@ -6324,25 +6615,25 @@ async function askGrounded(question, context, opts = {}) {
   } catch (err) {
     const name = err && err.name;
     if (name === 'AbortError' || (opts.signal && opts.signal.aborted)) {
-      return { ok: false, aborted: true, reason: 'The request was cancelled or timed out.' };
+      return { ok: false, aborted: true, reason: i18nT('The request was cancelled or timed out.') };
     }
     return {
       ok: false, blocked: true,
-      reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.',
+      reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.'),
     };
   }
 
-  if (!res || typeof res.status !== 'number') return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' };
+  if (!res || typeof res.status !== 'number') return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') };
   if (!res.ok) return { ok: false, status: res.status, reason: askHttpReason(res.status) };
 
   let payload;
-  try { payload = await res.json(); } catch (err) { return { ok: false, reason: 'OpenRouter sent a reply that was not JSON.' }; }
+  try { payload = await res.json(); } catch (err) { return { ok: false, reason: i18nT('OpenRouter sent a reply that was not JSON.') }; }
 
   const choice = payload && Array.isArray(payload.choices) ? payload.choices[0] : null;
   const content = choice && choice.message ? choice.message.content : null;
   if (!content) {
     const apiErr = payload && payload.error && payload.error.message;
-    return { ok: false, reason: apiErr ? 'OpenRouter: ' + askText(apiErr, 200) : 'OpenRouter returned no message content.' };
+    return { ok: false, reason: apiErr ? 'OpenRouter: ' + askText(apiErr, 200) : i18nT('OpenRouter returned no message content.') };
   }
 
   const out = askValidateAnswer(content, context);
@@ -6453,80 +6744,184 @@ const LLM_PATH_CUES = {
  */
 const LLM_MOD_CUES = [
   {
-    cue: 'threat and pressure',
+    cue: i18nK('threat and pressure'),
     words: ['stress', 'exam', 'deadline', 'threat', 'panic', 'pressure', 'high stakes', 'fear',
       'afraid', 'scar', 'terrif', 'danger', 'anxi', 'nervous', 'fright', 'worri', 'overwhelm',
       'snake', 'emergency', 'crisis', 'fail', 'punish', 'judg', 'stage', 'interview'],
     mod: { cortisol: 0.45, noradrenaline: 0.20, serotonin: -0.10, gaba: -0.10 },
   },
   {
-    cue: 'prolonged load',
+    cue: i18nK('prolonged load'),
     words: ['chronic', 'burnout', 'exhaust', 'weeks', 'months', 'every day', 'constant', 'sleepless',
       'insomnia', 'all night', 'overtrain', 'again and again', 'endless'],
     mod: { cortisol: 0.30, serotonin: -0.15, gaba: -0.05 },
   },
   {
-    cue: 'reward and novelty',
+    cue: i18nK('reward and novelty'),
     words: ['reward', 'win', 'prize', 'money', 'score', 'level up', 'excit', 'fun', 'game', 'gaming', 'play',
       'espresso', 'coffee', 'caffeine', 'crav', 'goal', 'achiev', 'novel', 'curious', 'surpris',
       'idea', 'brainstorm', 'creativ', 'new', 'treat', 'chocolate'],
     mod: { dopamine: 0.35, noradrenaline: 0.10 },
   },
   {
-    cue: 'social warmth',
+    cue: i18nK('social warmth'),
     words: ['friend', 'family', 'together', 'campfire', 'warm', 'laugh', 'hug', 'love', 'kind',
       'trust', 'safe', 'belong', 'storytell', 'chat', 'conversation', 'shar', 'cozy', 'grateful'],
     mod: { serotonin: 0.30, gaba: 0.15, cortisol: -0.10 },
   },
   {
-    cue: 'sustained focus',
+    cue: i18nK('sustained focus'),
     words: ['focus', 'concentrat', 'attention', 'study', 'learn', 'read', 'writ', 'code', 'coding',
       'algorithm', 'detail', 'careful', 'engross', 'deep work', 'zone', 'practic', 'memor',
       'remember', 'recall', 'solv', 'think', 'analy', 'revis'],
     mod: { acetylcholine: 0.35 },
   },
   {
-    cue: 'alertness and speed',
+    cue: i18nK('alertness and speed'),
     words: ['sudden', 'alert', 'vigilan', 'fast', 'quick', 'react', 'split second', 'sharp', 'startl',
       'loud', 'driv', 'race', 'compet', 'opponent', 'multiplayer', 'track', 'rush', 'urgent'],
     mod: { noradrenaline: 0.30, gaba: -0.05 },
   },
   {
-    cue: 'calm and rest',
+    cue: i18nK('calm and rest'),
     words: ['calm', 'relax', 'rest', 'sleep', 'nap', 'breath', 'meditat', 'quiet', 'slow', 'peace',
       'unwind', 'drowsy', 'bed', 'night', 'gentle', 'still'],
     mod: { gaba: 0.30, serotonin: 0.20, noradrenaline: -0.25, cortisol: -0.10 },
   },
   {
-    cue: 'movement and effort',
+    cue: i18nK('movement and effort'),
     words: ['run', 'lift', 'deadlift', 'tennis', 'serve', 'guitar', 'piano', 'throw', 'swim', 'cycl',
       'gym', 'workout', 'danc', 'sport', 'typing', 'movement', 'muscle', 'walk', 'climb', 'kick'],
     mod: { dopamine: 0.15, noradrenaline: 0.15, acetylcholine: 0.10 },
   },
 ];
 
+/* ---------- Turkish cues (used only when classifyLocal is called with lang 'tr') ---------- */
+
+/**
+ * The same eight pathways, in Turkish. Written with Turkish letters and folded once (llmFold) before
+ * matching, so "sınav", "SINAV" and "sinav" all hit. Turkish adds its endings on the right, so a cue of
+ * 4+ letters is a stem with a left word edge only ('hatırla' hits "hatırlayamadım"); a cue of 3 letters
+ * or fewer must be a whole word, as in English. A stem stops before a last letter that changes when an
+ * ending is added (pratik → pratiği, kitap → kitabı), or lists both forms. Bare "yüz" is left out on purpose: it is also "hundred"
+ * and the start of "yüzmek" (to swim) and "yüzünden" (because of).
+ */
+const LLM_PATH_CUES_TR = {
+  recognize_face: ['yüzünü', 'yüzüne', 'yüzleri', 'yüz ifade', 'surat', 'tanı', 'arkadaş', 'kalabal',
+    'birini', 'birisi', 'insanlar', 'parti', 'gülümse', 'yabancı', 'selamlaş', 'kamp ateşi', 'sohbet',
+    'buluş', 'karşılaş'],
+  recall_word: ['hatırla', 'unut', 'isim', 'ismini', 'adını', 'ezber', 'sınav', 'cevap', 'cevab', 'yanıt',
+    'bomboş', 'aklım', 'aklıma', 'kafam boş', 'fikir', 'fikr', 'kavram', 'beyin fırtınası', 'yaratıcı',
+    'hayal', 'icat', 'icad', 'hikâye', 'öykü', 'kelime', 'sözcü'],
+  fear_response: ['yılan', 'tehdi', 'kork', 'tehlike', 'irkil', 'panik', 'örümce', 'ürktü', 'ürper',
+    'endişe', 'kaygı', 'gergin', 'sahne', 'alarm', 'gölge', 'karanl', 'dehşet', 'davetsiz', 'hırsız',
+    'çığlık'],
+  making_decision: ['karar', 'seçim', 'seçme', 'seçti', 'seçece', 'seçenek', 'tercih', 'satın',
+    'alışveriş', 'menü', 'ikilem', 'atıştırmal', 'otomat', 'hangi', 'kararsız'],
+  reading_sentence: ['okuy', 'okud', 'okum', 'okur', 'cümle', 'kitap', 'kitab', 'paragraf', 'makale', 'yazıy',
+    'yazd', 'yazma', 'yazark', 'şiir', 'altyazı', 'odaklan', 'konsantre', 'algoritma', 'kodla', 'kodu',
+    'yazılım', 'ders çalış', 'akışta'],
+  motor_skill_learning: ['prati', 'antrenman', 'tenis', 'servis', 'beceri', 'gitar', 'piyano',
+    'tekrar tekrar', 'tekrarla', 'idman', 'spor', 'kas', 'hareket', 'bisiklet', 'yüzme', 'yüzüyor',
+    'dans', 'fırlat', 'kaldır', 'prova', 'klavye'],
+  attention_shift: ['dikkat', 'aniden', 'birden', 'bir anda', 'araba sür', 'araba kullan', 'fark et',
+    'uyanık', 'tepki', 'beklenmedik', 'rakip', 'maçt', 'maçı', 'oyun', 'refleks', 'acil', 'fren',
+    'trafik', 'otoyol', 'yaya', 'çarp', 'korna', 'araç', 'direksiyon', 'yolda', 'sokak'],
+  sleep_consolidation: ['uyku', 'uyud', 'uyuy', 'uyumak', 'şekerleme', 'gece', 'rüya', 'pekiş', 'yorgun',
+    'dinlen', 'yatak', 'yatağ', 'uykusuz', 'uyand', 'uyanınca', 'sabah'],
+};
+
+/** Turkish words for the eight modulator categories, keyed by the category's English name. */
+const LLM_MOD_CUES_TR = {
+  'threat and pressure': ['stres', 'sınav', 'son teslim', 'tehdi', 'panik', 'baskı', 'yüksek riskli',
+    'kork', 'tehlike', 'endişe', 'kaygı', 'gergin', 'bunal', 'yılan', 'acil', 'kriz', 'başarısız',
+    'ceza', 'yargıla', 'sahne', 'mülakat', 'iş görüşmesi'],
+  'prolonged load': ['kroni', 'tüken', 'bitkin', 'haftalar', 'haftadır', 'aylar', 'aydır', 'her gün',
+    'sürekli', 'uykusuz', 'bütün gece', 'sabaha kadar', 'durmadan', 'bitmeyen'],
+  'reward and novelty': ['ödül', 'kazan', 'para', 'puan', 'skor', 'seviye atla', 'heyecan', 'eğlen',
+    'oyun', 'kahve', 'kafein', 'canım çek', 'hedef', 'başardı', 'yeni', 'merak', 'merağ', 'sürpriz', 'fikir',
+    'fikr', 'beyin fırtınası', 'yaratıcı', 'çikolata', 'tatlı'],
+  'social warmth': ['arkadaş', 'aile', 'birlikte', 'kamp ateşi', 'sıca', 'samimi', 'gülü', 'kahkaha',
+    'sarıl', 'sevgi', 'sevdi', 'nazik', 'güven', 'huzur', 'sohbet', 'muhabbet', 'paylaş', 'minnettar',
+    'dost'],
+  'sustained focus': ['odaklan', 'konsantre', 'dikkat', 'ders çalış', 'çalışıyor', 'öğren', 'okuy', 'okum',
+    'yazıy', 'yazma', 'kodla', 'kodu', 'algoritma', 'ayrıntı', 'kendimi kaptır', 'prati', 'ezber',
+    'hatırla', 'çözm', 'çözd', 'çözüyor', 'düşün', 'analiz', 'akışta'],
+  'alertness and speed': ['aniden', 'birden', 'bir anda', 'uyanık', 'hızlı', 'çabuk', 'tepki', 'keskin',
+    'irkil', 'gürültü', 'yüksek ses', 'araba sür', 'yarış', 'rakip', 'çok oyunculu', 'takip', 'acele',
+    'refleks'],
+  'calm and rest': ['sakin', 'rahatla', 'dinlen', 'uyku', 'uyud', 'uyuy', 'şekerleme', 'nefes',
+    'meditasyon', 'sessiz', 'yavaş', 'huzur', 'gevşe', 'uykulu', 'yatak', 'yatağ', 'gece', 'yumuşa'],
+  'movement and effort': ['koşu', 'koşt', 'koşar', 'kaldır', 'tenis', 'servis', 'gitar', 'piyano',
+    'fırlat', 'yüzme', 'yüzüyor', 'bisiklet', 'spor salonu', 'antrenman', 'idman', 'dans', 'spor',
+    'klavye', 'hareket', 'kas', 'yürü', 'tırman', 'tekme'],
+};
+
+/** Turkish words too common to count as shared content (written folded, as they are compared). */
+const LLM_STOP_TR = new Set([
+  'icin', 'gibi', 'daha', 'sonra', 'olan', 'oldu', 'kadar', 'bunu', 'beni', 'benim', 'senin', 'onun',
+  'diye', 'iken', 'olarak', 'yani', 'sanki', 'artik', 'ancak', 'fakat', 'hala', 'simdi', 'biraz',
+  'cunku', 'eger', 'kendi', 'hepsi', 'bile', 'ayni', 'baska', 'once', 'zaten', 'sadece', 'bazen',
+  'olur', 'olmak', 'oluyor', 'yapmak', 'yaptim', 'ettim', 'etmek', 'cok', 'hem', 'veya',
+  'ama', 'icinde', 'uzerinde', 'karsi', 'gore', 'bana', 'sana', 'ona', 'bize', 'onlar', 'bunlar',
+]);
+
+let llmTrCueCache = null;
+
+/** The Turkish tables folded once for matching, each folded cue remembered with its written form. */
+function llmTrCues() {
+  if (llmTrCueCache) return llmTrCueCache;
+  const fold = (list) => {
+    const out = [];
+    const seen = new Set();
+    for (const w of list) {
+      const f = llmNorm(llmFold(w)).trim();
+      if (f && !seen.has(f)) { seen.add(f); out.push({ f, w }); }
+    }
+    return out;
+  };
+  const path = {};
+  for (const id of Object.keys(LLM_PATH_CUES_TR)) path[id] = fold(LLM_PATH_CUES_TR[id]);
+  const mod = {};
+  for (const k of Object.keys(LLM_MOD_CUES_TR)) mod[k] = fold(LLM_MOD_CUES_TR[k]);
+  llmTrCueCache = { path, mod };
+  return llmTrCueCache;
+}
+
+/** The written forms of the Turkish cues that hit a folded, normalised text. */
+function llmTrHits(fnorm, list) {
+  return (list || []).filter((c) => llmHas(fnorm, c.f)).map((c) => c.w);
+}
+
 /* ---------- pathway scoring ---------- */
 
 let llmBlobCache = null;
+let llmBlobCacheTr = null;
 
-/** Normalized searchable text for every pathway: title + scenario sentence + all step prose. */
-function llmPathwayBlobs() {
-  if (llmBlobCache) return llmBlobCache;
-  llmBlobCache = PATHWAYS.map((p) => ({
+/**
+ * Normalized searchable text for every pathway: title + scenario sentence + all step prose. With
+ * `folded` (Turkish) the prose is folded first, so its Turkish letters survive normalising.
+ */
+function llmPathwayBlobs(folded) {
+  if (!folded && llmBlobCache) return llmBlobCache;
+  if (folded && llmBlobCacheTr) return llmBlobCacheTr;
+  const prep = folded ? (t) => llmNorm(llmFold(t)) : llmNorm;
+  const blobs = PATHWAYS.map((p) => ({
     id: p.id,
     pathway: p,
-    blob: llmNorm([p.title, p.scenario_sentence,
+    blob: prep([p.title, p.scenario_sentence,
       p.steps.map((s) => s.what_happens + ' ' + s.why_it_matters).join(' ')].join(' ')),
   }));
-  return llmBlobCache;
+  if (folded) llmBlobCacheTr = blobs; else llmBlobCache = blobs;
+  return blobs;
 }
 
 /** Content words from the user's text: 4+ letters, not a stopword, de-duplicated, order preserved. */
-function llmContentWords(norm) {
+function llmContentWords(norm, tr) {
   const out = [];
   const seen = new Set();
   for (const w of norm.trim().split(' ')) {
-    if (w.length < 4 || LLM_STOP.has(w) || seen.has(w)) continue;
+    if (w.length < 4 || LLM_STOP.has(w) || (tr && LLM_STOP_TR.has(w)) || seen.has(w)) continue;
     seen.add(w);
     out.push(w);
   }
@@ -6537,10 +6932,12 @@ function llmContentWords(norm) {
  * Score every pathway. Curated cues dominate (1.0 each); shared content words with the pathway's own
  * prose add a little (0.3 each, capped) so an unusual but on-topic description still lands somewhere.
  */
-function llmScorePathways(norm) {
-  const words = llmContentWords(norm);
-  return llmPathwayBlobs().map((entry) => {
+function llmScorePathways(norm, fnorm) {
+  const tr = typeof fnorm === 'string';
+  const words = llmContentWords(tr ? fnorm : norm, tr);
+  return llmPathwayBlobs(tr).map((entry) => {
     const cues = (LLM_PATH_CUES[entry.id] || []).filter((c) => llmHas(norm, c));
+    if (tr) for (const w of llmTrHits(fnorm, llmTrCues().path[entry.id])) if (cues.indexOf(w) < 0) cues.push(w);
     let overlap = 0;
     for (const w of words) if (entry.blob.indexOf(' ' + w) >= 0) overlap++;
     const score = cues.length + Math.min(1.2, overlap * 0.3);
@@ -6556,11 +6953,12 @@ function llmCueStrength(hits) {
   return Math.min(1, 0.45 + 0.25 * (hits - 1));
 }
 
-function llmProfile(norm) {
+function llmProfile(norm, fnorm) {
   const profile = { ...LLM_BASELINE };
   const matched = [];
   for (const entry of LLM_MOD_CUES) {
     const hits = entry.words.filter((w) => llmHas(norm, w));
+    if (typeof fnorm === 'string') for (const w of llmTrHits(fnorm, llmTrCues().mod[entry.cue])) if (hits.indexOf(w) < 0) hits.push(w);
     if (!hits.length) continue;
     const strength = llmCueStrength(hits.length);
     for (const k of Object.keys(entry.mod)) profile[k] = profile[k] + entry.mod[k] * strength;
@@ -6584,7 +6982,7 @@ function llmDominantModulator(profile) {
 
 function llmRegionName(id) {
   const r = REGIONS.find((x) => x.id === id);
-  return r ? r.name : id;
+  return r ? i18nRegionName(r) : id;
 }
 
 /**
@@ -6596,23 +6994,23 @@ function llmDefaultSteps(dominantKey) {
   const steps = [
     {
       region_ids: ['v1'], approx_ms: 60,
-      what_happens: 'Whatever the moment looks like arrives in primary visual cortex, which pulls out edges, contrast and orientation before anything is recognised.',
-      why_it_matters: 'Almost every everyday episode starts with sensory cortex, so this is the safe first step when the description does not name a specific task.',
+      what_happens: i18nT('Whatever the moment looks like arrives in primary visual cortex, which pulls out edges, contrast and orientation before anything is recognised.'),
+      why_it_matters: i18nT('Almost every everyday episode starts with sensory cortex, so this is the safe first step when the description does not name a specific task.'),
     },
     {
       region_ids: ['thalamus'], approx_ms: 120,
-      what_happens: 'The thalamus keeps relaying and gating what reaches cortex, letting some signals through and damping others.',
-      why_it_matters: 'It is the traffic control point for nearly all sensory input, so its state shapes how much of the moment gets processed at all.',
+      what_happens: i18nT('The thalamus keeps relaying and gating what reaches cortex, letting some signals through and damping others.'),
+      why_it_matters: i18nT('It is the traffic control point for nearly all sensory input, so its state shapes how much of the moment gets processed at all.'),
     },
     {
       region_ids: ['ppc'], approx_ms: 220,
-      what_happens: 'Posterior parietal cortex assembles the pieces into a spatial picture of where things are relative to the body.',
-      why_it_matters: 'Orienting to a scene is a general-purpose step that shows up in most tasks, whether or not they involve movement.',
+      what_happens: i18nT('Posterior parietal cortex assembles the pieces into a spatial picture of where things are relative to the body.'),
+      why_it_matters: i18nT('Orienting to a scene is a general-purpose step that shows up in most tasks, whether or not they involve movement.'),
     },
     {
       region_ids: ['dlpfc'], approx_ms: 350,
-      what_happens: 'Dorsolateral prefrontal cortex holds the result in mind and decides what, if anything, to do about it.',
-      why_it_matters: 'This is where a perceived situation becomes something you can reason about, report or act on.',
+      what_happens: i18nT('Dorsolateral prefrontal cortex holds the result in mind and decides what, if anything, to do about it.'),
+      why_it_matters: i18nT('This is where a perceived situation becomes something you can reason about, report or act on.'),
     },
   ];
   const insert = {
@@ -6620,48 +7018,48 @@ function llmDefaultSteps(dominantKey) {
       at: 1,
       step: {
         region_ids: ['amygdala', 'hypothalamus'], approx_ms: 90,
-        what_happens: 'The amygdala tags the situation as significant and signals the hypothalamus, which starts the slow hormonal stress response.',
-        why_it_matters: 'The description used stress words, so a salience-and-stress branch is more likely than a purely neutral pass.',
+        what_happens: i18nT('The amygdala tags the situation as significant and signals the hypothalamus, which starts the slow hormonal stress response.'),
+        why_it_matters: i18nT('The description used stress words, so a salience-and-stress branch is more likely than a purely neutral pass.'),
       },
     },
     noradrenaline: {
       at: 1,
       step: {
         region_ids: ['locus_coeruleus'], approx_ms: 100,
-        what_happens: 'The locus coeruleus releases noradrenaline broadly across cortex, raising gain so strong signals stand out from weak ones.',
-        why_it_matters: 'The description sounded urgent or fast, and this is the system usually invoked for that kind of vigilance.',
+        what_happens: i18nT('The locus coeruleus releases noradrenaline broadly across cortex, raising gain so strong signals stand out from weak ones.'),
+        why_it_matters: i18nT('The description sounded urgent or fast, and this is the system usually invoked for that kind of vigilance.'),
       },
     },
     dopamine: {
       at: 3,
       step: {
         region_ids: ['vta', 'nucleus_accumbens'], approx_ms: 300,
-        what_happens: 'Midbrain dopamine neurons and the nucleus accumbens respond to something better (or newer) than expected, biasing you towards approaching it.',
-        why_it_matters: 'The description mentioned reward or novelty, which is the usual trigger for this circuit in teaching examples.',
+        what_happens: i18nT('Midbrain dopamine neurons and the nucleus accumbens respond to something better (or newer) than expected, biasing you towards approaching it.'),
+        why_it_matters: i18nT('The description mentioned reward or novelty, which is the usual trigger for this circuit in teaching examples.'),
       },
     },
     acetylcholine: {
       at: 3,
       step: {
         region_ids: ['acc'], approx_ms: 300,
-        what_happens: 'Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.',
-        why_it_matters: 'The description was about focused effort, and effort monitoring usually rides alongside sustained attention.',
+        what_happens: i18nT('Anterior cingulate cortex tracks how much effort the task is costing and whether it is going wrong.'),
+        why_it_matters: i18nT('The description was about focused effort, and effort monitoring usually rides alongside sustained attention.'),
       },
     },
     serotonin: {
       at: 3,
       step: {
         region_ids: ['raphe_nuclei', 'vmpfc_ofc'], approx_ms: 320,
-        what_happens: 'Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.',
-        why_it_matters: 'The description was calm or social, which in teaching models is framed around slow, mood-setting systems.',
+        what_happens: i18nT('Raphe serotonin and ventromedial prefrontal cortex settle the overall tone of the episode rather than any single computation.'),
+        why_it_matters: i18nT('The description was calm or social, which in teaching models is framed around slow, mood-setting systems.'),
       },
     },
     gaba: {
       at: 3,
       step: {
         region_ids: ['raphe_nuclei'], approx_ms: 320,
-        what_happens: 'Widespread inhibition keeps the network quiet and stable rather than letting activity spread.',
-        why_it_matters: 'The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.',
+        what_happens: i18nT('Widespread inhibition keeps the network quiet and stable rather than letting activity spread.'),
+        why_it_matters: i18nT('The description sounded restful, and inhibitory tone is the usual shorthand for a settled network.'),
       },
     },
   }[dominantKey];
@@ -6777,17 +7175,21 @@ function llmLesionedInSteps(steps, lesions) {
 /**
  * Classify a free-text moment with keywords only.
  * @param {string} text
- * @param {object} [opts] {lesions: string[]} — region ids lesioned in Atlas
+ * @param {object} [opts] {lesions: string[], lang: 'en'|'tr'} — region ids lesioned in Atlas; with lang
+ *   'tr' the Turkish cues are read too (default 'en': English cues only, exactly as before)
  * @returns {object} ScenarioResult with source 'local'. Always ok:true — it has no way to fail.
  */
 function classifyLocal(text, opts = {}) {
   const raw = String(text == null ? '' : text);
   const norm = llmNorm(raw);
-  const empty = norm.trim().length === 0;
+  // Turkish: the English cues still read the plain text (a reader may type either language), and the
+  // Turkish cues read a folded copy, where "ı ş ğ ü ö ç" have become plain letters instead of spaces.
+  const fnorm = opts.lang === 'tr' ? llmNorm(llmFold(raw)) : undefined;
+  const empty = (fnorm === undefined ? norm : fnorm).trim().length === 0;
 
-  const { profile, matched } = llmProfile(norm);
+  const { profile, matched } = llmProfile(norm, fnorm);
   const dominant = llmDominantModulator(profile);
-  const ranked = empty ? [] : llmScorePathways(norm);
+  const ranked = empty ? [] : llmScorePathways(norm, fnorm);
   const best = ranked[0];
   const usePathway = !!best && best.score >= LLM_MIN_SCORE;
 
@@ -6805,7 +7207,7 @@ function classifyLocal(text, opts = {}) {
     }));
   } else {
     pathwayId = null;
-    title = empty ? 'Nothing to work with yet' : 'A general cortical response';
+    title = empty ? i18nT('Nothing to work with yet') : i18nT('A general cortical response');
     steps = llmDefaultSteps(dominant.key);
   }
 
@@ -6842,25 +7244,31 @@ function classifyLocal(text, opts = {}) {
   };
 }
 
+/** The modulator keys as the rationale names them (English: the key itself). */
+const LLM_MOD_WORD = {
+  dopamine: i18nK('dopamine'), acetylcholine: i18nK('acetylcholine'), noradrenaline: i18nK('noradrenaline'),
+  serotonin: i18nK('serotonin'), gaba: i18nK('gaba'), cortisol: i18nK('cortisol'),
+};
+
 function llmRationale({ empty, usePathway, best, matched, dominant, cueWords, steps }) {
   if (empty) {
-    return 'There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, '
-      + 'parietal orienting, prefrontal control, with every neuromodulator left at its resting value. '
-      + 'Type a moment — a few sentences is plenty — and the cues in it will change both halves.';
+    return i18nT('There was nothing to read, so this is the default sketch: sensory cortex, thalamic relay, parietal orienting, prefrontal control, with every neuromodulator left at its resting value. Type a moment — a few sentences is plenty — and the cues in it will change both halves.');
   }
-  const cueList = cueWords.slice(0, 6).map((c) => '"' + c + '"').join(', ');
-  const modList = matched.map((m) => m.cue).join(', ');
+  const cueList = cueWords.slice(0, 6).map((c) => i18nT('"{word}"', { word: c })).join(', ');
+  const modList = matched.map((m) => i18nTK(m.cue)).join(', ');
   const where = usePathway
-    ? 'Those words look closest to the built-in pathway "' + best.pathway.title + '", so its steps are replayed as written.'
-    : 'Nothing matched a built-in pathway closely enough, so the steps are a generic '
-      + steps.map((s) => llmRegionName(s.region_ids[0]).replace(/\s*\([^()]*\)\s*$/, '')).join(' → ')
-      + ' sketch rather than a claim about this particular moment.';
+    ? i18nT('Those words look closest to the built-in pathway "{title}", so its steps are replayed as written.', { title: best.pathway.title })
+    : i18nT('Nothing matched a built-in pathway closely enough, so the steps are a generic {chain} sketch rather than a claim about this particular moment.', {
+      chain: steps.map((s) => llmRegionName(s.region_ids[0]).replace(/\s*\([^()]*\)\s*$/, '')).join(' → '),
+    });
   const mods = matched.length
-    ? 'The modulator profile moved because of ' + modList + ' cues, with ' + (dominant.key || 'nothing')
-      + ' shifted furthest from its resting value.'
-    : 'No modulator cues fired, so the profile is left at its resting values.';
-  return 'Matched on ' + (cueList || 'no specific keywords') + '. ' + where + ' ' + mods
-    + ' This is keyword matching, not a model of your brain.';
+    ? i18nT('The modulator profile moved because of {cues} cues, with {mod} shifted furthest from its resting value.', {
+      cues: modList, mod: dominant.key ? i18nTK(LLM_MOD_WORD[dominant.key] || dominant.key) : i18nT('nothing'),
+    })
+    : i18nT('No modulator cues fired, so the profile is left at its resting values.');
+  return i18nT('Matched on {cues}. {where} {mods} This is keyword matching, not a model of your brain.', {
+    cues: cueList || i18nT('no specific keywords'), where, mods,
+  });
 }
 
 // ===================== llm/openrouter.js =====================
@@ -6987,11 +7395,23 @@ function llmRegionCatalogue() {
 }
 
 /**
+ * The block every prompt gets when the reader reads Turkish (never in English, so the English prompts
+ * stay exactly as they were). The rest of each prompt stays English: models follow English rules best,
+ * and the validators read the same JSON keys and values either way. Never passed through i18nT.
+ * @param {string} fields  the human-readable fields of that prompt's output, e.g. 'title, rationale'
+ */
+function llmLanguageBlock(fields) {
+  return `\n\nLANGUAGE: The reader reads Turkish. Write every human-readable value (${fields}) in natural, plain, everyday Turkish, as a good Turkish popular-science writer would, addressing the reader as "sen". Short sentences; never word-for-word translationese. Where the rules above say "English" or "plain English", read "Turkish" or "plain Turkish". Use established Turkish terms (nöron, sinaps, nörotransmitter, dopamin, hipokampus, amigdala, prefrontal korteks, beyincik) and correct Turkish letters (ç ğ ı İ ö ş ü). Hedge in Turkish as carefully as the rules above ask ("muhtemelen", "büyük olasılıkla", "genellikle"). Keep JSON keys, region ids, mechanism names, "t", "kind" and "dir" values, and numbers exactly as specified above.`;
+}
+
+/**
  * The system prompt. Adapted from the old CogniGraph backend's classification prompt (five lobes, one
  * modulator) to this app's schema (28 region ids, an ordered sequence, six modulator values), keeping
  * its cortisol acute-vs-chronic regime rule and its "educational, never medical" constraints.
+ * @param {string[]} [lesions]
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
  */
-function llmSystemPrompt(lesions) {
+function llmSystemPrompt(lesions, lang = i18nLang()) {
   const lesioned = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
   const lesionLine = lesioned.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas. These regions are lesioned and cannot contribute: ${lesioned.join(', ')}; route the sequence around them where plausible and say so in the rationale.`
@@ -7013,7 +7433,7 @@ RULES
 6. intensity: 0 to 1, how strongly the whole episode is driven. confidence: 0 to 1, how well this mapping is supported — be honest, 0.4 to 0.6 is normal for an everyday description.
 7. rationale: 2 to 3 sentences of plain English on why you chose these regions and this profile. Hedge your claims ("likely", "typically", "in most textbook accounts"). It is shown to the reader word for word, so write it for them, not for me.
 8. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never claim to have measured this person's brain, hormones or mental state. If the description sounds like a health problem, answer only as a general teaching sketch and say so inside the rationale.
-9. If the description is empty, nonsense, or not about a human moment, set confidence to 0.2 or below and return a generic sensory-to-prefrontal sequence rather than guessing.`;
+9. If the description is empty, nonsense, or not about a human moment, set confidence to 0.2 or below and return a generic sensory-to-prefrontal sequence rather than guessing.${lang === 'tr' ? llmLanguageBlock('title, what_happens, why_it_matters, rationale') : ''}`;
 }
 
 /* ---------- validation / hardening ---------- */
@@ -7084,11 +7504,24 @@ const LLM_SCREEN_PHRASES = [
   'you suffer from', 'your condition',
 ];
 
+/**
+ * The same screen for answers written in Turkish, matched on a folded copy (ı→i, ş→s, ğ→g…) and only at
+ * the start of a word, so endings still match: "teşhisin", "reçeteni", "hastalığın var".
+ */
+const LLM_SCREEN_PHRASES_TR = [
+  'teshis', 'tani kon', 'tanisi kon', 'tani koy', 'ilac al', 'ilacini', 'ilaclarini', 'recete',
+  'hastaligin', 'rahatsizligin', 'hastasin', 'tedavi ol', 'tedavi gor',
+];
+
 function llmScreenText(str) {
   if (typeof str !== 'string' || !str) return { flagged: false, reason: '' };
   const t = ' ' + str.toLowerCase().replace(/\s+/g, ' ').trim() + ' ';
   for (const p of LLM_SCREEN_PHRASES) {
     if (t.indexOf(p) >= 0) return { flagged: true, reason: p.trim() };
+  }
+  const f = ' ' + llmFold(str).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  for (const p of LLM_SCREEN_PHRASES_TR) {
+    if (f.indexOf(' ' + p) >= 0) return { flagged: true, reason: p };
   }
   return { flagged: false, reason: '' };
 }
@@ -7104,7 +7537,7 @@ function llmScreenText(str) {
  */
 function validateScenarioResult(raw, opts = {}) {
   const obj = llmExtractJson(raw);
-  if (!obj) return { ok: false, reason: 'The model did not return usable JSON.' };
+  if (!obj) return { ok: false, reason: i18nT('The model did not return usable JSON.') };
 
   const known = llmKnownIds();
   const rawSteps = Array.isArray(obj.steps) ? obj.steps : [];
@@ -7137,7 +7570,7 @@ function validateScenarioResult(raw, opts = {}) {
   }
 
   if (steps.length < LLM_MIN_STEPS) {
-    return { ok: false, reason: 'The model returned no steps this app could use (no recognised region ids).' };
+    return { ok: false, reason: i18nT('The model returned no steps this app could use (no recognised region ids).') };
   }
 
   const nm = (obj.neuromodulators && typeof obj.neuromodulators === 'object') ? obj.neuromodulators : {};
@@ -7161,7 +7594,7 @@ function validateScenarioResult(raw, opts = {}) {
   return {
     ok: true,
     source: 'llm',
-    title: llmText(obj.title, LLM_MAX_TITLE) || 'Your scenario',
+    title: llmText(obj.title, LLM_MAX_TITLE) || i18nT('Your scenario'),
     steps: marked,
     lesioned: llmLesionedInSteps(marked, lesions),
     neuromodulators,
@@ -7183,13 +7616,13 @@ function llmReferer() {
 }
 
 function llmHttpReason(status) {
-  if (status === 401 || status === 403) return 'OpenRouter rejected the key (HTTP ' + status + '). Check it in Scenario settings.';
-  if (status === 402) return 'OpenRouter says this account has no credit left (HTTP 402).';
-  if (status === 404) return 'OpenRouter does not know that model id (HTTP 404). Pick another one in settings.';
-  if (status === 408) return 'OpenRouter timed out (HTTP 408).';
-  if (status === 429) return 'OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.';
-  if (status >= 500) return 'OpenRouter had a server error (HTTP ' + status + '). Not your fault; try again shortly.';
-  return 'OpenRouter returned HTTP ' + status + '.';
+  if (status === 401 || status === 403) return i18nT('OpenRouter rejected the key (HTTP {status}). Check it in Scenario settings.', { status });
+  if (status === 402) return i18nT('OpenRouter says this account has no credit left (HTTP 402).');
+  if (status === 404) return i18nT('OpenRouter does not know that model id (HTTP 404). Pick another one in settings.');
+  if (status === 408) return i18nT('OpenRouter timed out (HTTP 408).');
+  if (status === 429) return i18nT('OpenRouter is rate-limiting this key (HTTP 429). Wait a moment and try again.');
+  if (status >= 500) return i18nT('OpenRouter had a server error (HTTP {status}). Not your fault; try again shortly.', { status });
+  return i18nT('OpenRouter returned HTTP {status}.', { status });
 }
 
 /**
@@ -7206,9 +7639,9 @@ async function classifyWithOpenRouter(text, opts = {}) {
   const doFetch = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   const lesions = Array.isArray(opts.lesions) ? opts.lesions.filter((id) => typeof id === 'string' && id) : [];
 
-  if (!key) return { ok: false, reason: 'No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.' };
-  if (!prompt) return { ok: false, reason: 'Nothing to classify — describe a moment first.' };
-  if (!doFetch) return { ok: false, reason: 'This environment has no fetch, so the LLM path is unavailable.' };
+  if (!key) return { ok: false, reason: i18nT('No OpenRouter key. Add one in Scenario settings, or keep using the local heuristic.') };
+  if (!prompt) return { ok: false, reason: i18nT('Nothing to classify — describe a moment first.') };
+  if (!doFetch) return { ok: false, reason: i18nT('This environment has no fetch, so the LLM path is unavailable.') };
 
   const headers = {
     'Content-Type': 'application/json',
@@ -7240,27 +7673,27 @@ async function classifyWithOpenRouter(text, opts = {}) {
   } catch (err) {
     const name = err && err.name;
     if (name === 'AbortError' || (opts.signal && opts.signal.aborted)) {
-      return { ok: false, aborted: true, reason: 'The request was cancelled or timed out.' };
+      return { ok: false, aborted: true, reason: i18nT('The request was cancelled or timed out.') };
     }
     // A TypeError from fetch before any response means the request never left the page: CSP, an
     // offline machine, or a blocked sandbox. The mode turns this into the sandbox explanation.
     return {
       ok: false, blocked: true,
-      reason: 'Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.',
+      reason: i18nT('Could not reach openrouter.ai — the request was blocked before it left the page, or the network is down.'),
     };
   }
 
-  if (!res || typeof res.status !== 'number') return { ok: false, reason: 'OpenRouter sent a reply this app could not read.' };
+  if (!res || typeof res.status !== 'number') return { ok: false, reason: i18nT('OpenRouter sent a reply this app could not read.') };
   if (!res.ok) return { ok: false, status: res.status, reason: llmHttpReason(res.status) };
 
   let payload;
-  try { payload = await res.json(); } catch (err) { return { ok: false, reason: 'OpenRouter sent a reply that was not JSON.' }; }
+  try { payload = await res.json(); } catch (err) { return { ok: false, reason: i18nT('OpenRouter sent a reply that was not JSON.') }; }
 
   const choice = payload && Array.isArray(payload.choices) ? payload.choices[0] : null;
   const content = choice && choice.message ? choice.message.content : null;
   if (!content) {
     const apiErr = payload && payload.error && payload.error.message;
-    return { ok: false, reason: apiErr ? 'OpenRouter: ' + llmText(apiErr, 200) : 'OpenRouter returned no message content.' };
+    return { ok: false, reason: apiErr ? 'OpenRouter: ' + llmText(apiErr, 200) : i18nT('OpenRouter returned no message content.') };
   }
 
   const result = validateScenarioResult(content, { lesions });
@@ -7388,7 +7821,14 @@ const PLL_SYNONYMS = {
 
 /* ---------- prompt ---------- */
 
-function pllSystemPrompt(lesions) {
+/** What the Turkish block adds for this prompt: the plain level's own word limits and banned words. */
+const PLL_TR_RULES = `\nIn Turkish: "plain", "label", "hook", "role" and "takeaway" are for a curious beginner. There, at most 2 short sentences and 18 words, and NEVER the words potansiyasyon, depresyon, konsolidasyon, sinaps, sinaptik, korteks, hipokampus, beyincik, striatum, dopamin, nörotransmitter or reseptör: call regions by everyday names ("hafıza merkezi", "hareket alanı", "denge ve zaman merkezi") and say "iyi sürpriz" and "hata sinyali". The established terms belong in "text" and "takeaway_detail" only. Hedge with "muhtemelen" or "büyük olasılıkla".`;
+
+/**
+ * @param {string[]} [lesions]
+ * @param {'en'|'tr'} [lang]  the reader's language (default: the page's); 'en' is the prompt as it always was
+ */
+function pllSystemPrompt(lesions, lang = i18nLang()) {
   const ids = (Array.isArray(lesions) ? lesions : []).filter((id) => typeof id === 'string' && id);
   const lesionLine = ids.length
     ? `\n\nLESIONS — the reader has switched these regions off in the Atlas: ${ids.join(', ')}. Do not route learning through them where another route is plausible, and if a kind of learning depends on them, say in the rationale that it would be impaired.`
@@ -7424,7 +7864,7 @@ RULES
 8. takeaway: one plain sentence of at most 20 words, same rules as plain. takeaway_detail: the same with the terms.
 9. Be honest: this is a plausible story, not a finding. Hedge with one word ("likely", "probably") whenever a sentence says what happens in a real brain rather than what the drawing shows. Do not invent numbers of synapses, percentages, concentrations or study results.
 10. This is an educational visualisation, not medical software. Never diagnose, never suggest treatment, never address the reader as a patient.
-11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.`;
+11. If the description is not about learning anything, set confidence to 0.2 or below and tell a generic three-stage story of learning a new fact.${lang === 'tr' ? llmLanguageBlock('title, hook, role, label, plain, text, takeaway, takeaway_detail, rationale') + PLL_TR_RULES : ''}`;
 }
 
 /* ---------- validation ---------- */
@@ -12533,8 +12973,9 @@ function askRegion(id) { return REGIONS.find((r) => r.id === id) || null; }
 function askShortName(id) {
   const r = askRegion(id);
   if (!r) return id;
-  const paren = r.name.match(/\(([^()]{1,14})\)\s*$/);
-  return paren ? paren[1] : r.name.replace(/\s*\([^()]*\)\s*$/, '');
+  const name = i18nRegionName(r);
+  const paren = name.match(/\(([^()]{1,14})\)\s*$/);
+  return paren ? paren[1] : name.replace(/\s*\([^()]*\)\s*$/, '');
 }
 
 /** 'recall_word#2' -> {pathway, index} (0-based), or null. */
@@ -12566,7 +13007,7 @@ function askSelectionContext() {
   if (!id) return null;
   const rec = askRegionRecord(id);
   if (!rec) return null;
-  return { label: rec.name, records: [rec] };
+  return { label: i18nRegionName(askRegion(id)) || rec.name, records: [rec] };
 }
 
 /** Pathways is another worker's file too; its open step is read off the side panel it already renders. */
@@ -12576,7 +13017,7 @@ function askPathwayContext() {
   if (!item || !step) return null;
   const rec = askStepRecord(item.dataset.pw, parseInt(step.dataset.step, 10));
   if (!rec) return null;
-  return { label: rec.pathway + ' · step ' + rec.step, records: [rec] };
+  return { label: i18nT('{pathway} · step {n}', { pathway: rec.pathway, n: rec.step }), records: [rec] };
 }
 
 /** What a question would actually be asked about, right now. */
@@ -12595,10 +13036,10 @@ function askPaintTarget() {
   if (!el) return;
   const ctx = askResolveContext();
   if (!ctx) {
-    el.innerHTML = '<span class="muted">Nothing selected — click a region, a pathway step or run a scenario first.</span>';
+    el.innerHTML = `<span class="muted">${i18nT('Nothing selected — click a region, a pathway step or run a scenario first.')}</span>`;
   } else {
     const ids = ctx.records.map((r) => r.id).join(', ');
-    el.innerHTML = `<span class="muted">About</span> <strong>${askEsc(ctx.label || ids)}</strong>
+    el.innerHTML = `<span class="muted">${i18nTC('ask', 'About')}</span> <strong>${askEsc(ctx.label || ids)}</strong>
       <span class="mono ask-ids">${askEsc(ids)}</span>`;
   }
   askMeasure();
@@ -12608,11 +13049,11 @@ function askChipHtml(id) {
   const step = askParseStepId(id);
   if (step) {
     return `<button class="ask-chip" type="button" data-cite="${askEsc(id)}"
-      title="Open this step in Pathways">${askEsc(step.pathway.title)} · step ${step.index + 1}</button>`;
+      title="${i18nT('Open this step in Pathways')}">${i18nT('{pathway} · step {n}', { pathway: askEsc(step.pathway.title), n: step.index + 1 })}</button>`;
   }
   if (askRegion(id)) {
     return `<button class="ask-chip" type="button" data-cite="${askEsc(id)}"
-      title="Open this region in Atlas">${askEsc(askShortName(id))}</button>`;
+      title="${i18nT('Open this region in Atlas')}">${askEsc(askShortName(id))}</button>`;
   }
   return `<button class="ask-chip" type="button" data-cite="${askEsc(id)}">${askEsc(id)}</button>`;
 }
@@ -12620,15 +13061,15 @@ function askChipHtml(id) {
 function askAnswerHtml(a) {
   if (!a) return '';
   if (!a.ok) {
-    return `<div class="ask-answer-body ask-fail">${askEsc(a.reason || 'That did not work.')}</div>`;
+    return `<div class="ask-answer-body ask-fail">${askEsc(a.reason || i18nT('That did not work.'))}</div>`;
   }
   const grounded = !a.ungrounded;
   const badge = grounded
-    ? `<span class="badge low">From this app's data only</span>`
-    : `<span class="badge danger ask-bad">Not grounded in the app's data</span>`;
+    ? `<span class="badge low">${i18nT('From this app\'s data only')}</span>`
+    : `<span class="badge danger ask-bad">${i18nT('Not grounded in the app\'s data')}</span>`;
   const chips = (a.citations || []).map(askChipHtml).join('');
   const unknown = (a.unknown && a.unknown.length)
-    ? `<div class="ask-unknown">Cited ${askEsc(a.unknown.map((x) => '[' + x + ']').join(' '))}, which is not in this app's data.</div>`
+    ? `<div class="ask-unknown">${i18nT('Cited {ids}, which is not in this app\'s data.', { ids: askEsc(a.unknown.map((x) => '[' + x + ']').join(' ')) })}</div>`
     : '';
   return `
     <div class="ask-answer-head">${badge}</div>
@@ -12643,7 +13084,7 @@ function askPaintAnswer() {
   const a = askState.answer;
   if (askState.busy) {
     box.hidden = false;
-    box.innerHTML = `<div class="ask-answer-body muted"><span class="ask-spinner" aria-hidden="true"></span>Asking the model…</div>`;
+    box.innerHTML = `<div class="ask-answer-body muted"><span class="ask-spinner" aria-hidden="true"></span>${i18nT('Asking the model…')}</div>`;
   } else if (!a) {
     box.hidden = true;
     box.innerHTML = '';
@@ -12678,18 +13119,18 @@ function askRenderPanel() {
   panel.innerHTML = keyed ? `
     <div class="ask-row">
       <input id="ask-q" class="search ask-input" type="text" maxlength="${ASK_UI_MAX_Q}" autocomplete="off"
-        placeholder="Ask about this record…" aria-label="Ask about the selected record">
-      <button class="text-btn primary" id="ask-go" type="button">Ask</button>
+        placeholder="${i18nT('Ask about this record…')}" aria-label="${i18nT('Ask about the selected record')}">
+      <button class="text-btn primary" id="ask-go" type="button">${i18nT('Ask')}</button>
     </div>
     <div class="ask-target" id="ask-target"></div>
     <div class="ask-answer" id="ask-answer" hidden></div>` : `
     <div class="ask-row">
       <input id="ask-q" class="search ask-input" type="text" disabled
-        placeholder="Ask about this record…" aria-label="Ask about the selected record">
-      <button class="text-btn primary" id="ask-go" type="button" disabled>Ask</button>
+        placeholder="${i18nT('Ask about this record…')}" aria-label="${i18nT('Ask about the selected record')}">
+      <button class="text-btn primary" id="ask-go" type="button" disabled>${i18nT('Ask')}</button>
     </div>
-    <p class="ask-locked">Add an OpenRouter key in Settings to ask about what is on screen.
-      <button class="text-btn ask-settings" type="button">Open Settings</button></p>`;
+    <p class="ask-locked">${i18nT('Add an OpenRouter key in Settings to ask about what is on screen.')}
+      <button class="text-btn ask-settings" type="button">${i18nT('Open Settings')}</button></p>`;
 
   const input = askEl('ask-q');
   if (input && keyed) {
@@ -12796,7 +13237,7 @@ function askOpenCitation(id) {
     if (switchTo) switchTo('pathways');
     setTimeout(() => {
       const item = document.querySelector('.pw-item[data-pw="' + step.pathway.id + '"]');
-      if (item) item.click(); else { toast('Open ' + step.pathway.title + ' in Pathways.'); return; }
+      if (item) item.click(); else { toast(i18nT('Open {title} in Pathways.', { title: step.pathway.title })); return; }
       setTimeout(() => {
         const row = document.querySelector('.pw-step[data-step="' + step.index + '"]');
         if (row) row.click();
@@ -12814,7 +13255,7 @@ function askOpenCitation(id) {
   }
 
   if (id === 'scenario' && switchTo) { switchTo('scenario'); return; }
-  toast('That citation does not point anywhere in this app.');
+  toast(i18nT('That citation does not point anywhere in this app.'));
 }
 
 /* ---------- asking ---------- */
@@ -12828,13 +13269,13 @@ async function askSubmit() {
   const input = askEl('ask-q');
   const q = input ? String(input.value || '').trim() : '';
   askState.question = q;
-  if (!q) { toast('Type a question first.'); return; }
+  if (!q) { toast(i18nT('Type a question first.')); return; }
 
   const ctx = askResolveContext();
-  if (!ctx) { toast('Select a region, a pathway step or run a scenario first.'); return; }
+  if (!ctx) { toast(i18nT('Select a region, a pathway step or run a scenario first.')); return; }
 
   const key = llmStoredKey();
-  if (!key) { toast('Ask needs an OpenRouter key — add one in Settings.'); return; }
+  if (!key) { toast(i18nT('Ask needs an OpenRouter key — add one in Settings.')); return; }
 
   askAbort();
   const ctl = (typeof AbortController === 'function') ? new AbortController() : null;
@@ -12848,13 +13289,13 @@ async function askSubmit() {
   try {
     res = await askGrounded(q, ctx, { key, model: llmStoredModel(), signal: ctl ? ctl.signal : undefined });
   } catch (err) {
-    res = { ok: false, reason: 'Unexpected error while asking.' };
+    res = { ok: false, reason: i18nT('Unexpected error while asking.') };
   }
   if (askState.ctl !== ctl) return;              // superseded by a newer question
   if (askState.timer) { clearTimeout(askState.timer); askState.timer = 0; }
   askState.ctl = null;
   askState.busy = false;
-  if (res && res.aborted) res = { ok: false, reason: 'The request timed out after 20 seconds.' };
+  if (res && res.aborted) res = { ok: false, reason: i18nT('The request timed out after 20 seconds.') };
   askState.answer = res;
   askPaintAnswer();
 }
@@ -23693,12 +24134,12 @@ const SC_MAX_STEPS = 6;                 // mirrors LLM_MAX_STEPS in openrouter.j
 
 /** The six preset moments the first CogniGraph shipped with, brought back as one-click examples. */
 const SC_PRESETS = [
-  { id: 'exam', emoji: '🎓', label: 'Academic Exam Stress', text: 'Struggling to remember answers during a high-stakes final exam under extreme time pressure.' },
-  { id: 'focus', emoji: '💻', label: 'Deep Focus Study Session', text: 'Engrossed in writing a complex software algorithm, completely in the zone and ignoring distractions.' },
-  { id: 'creative', emoji: '🎨', label: 'Creative Brainstorming', text: 'Generating a flood of novel ideas for a new sci-fi story, jumping from concept to concept.' },
-  { id: 'speaking', emoji: '🎤', label: 'Public Speaking Anxiety', text: 'Stepping onto a stage in front of a thousand people, feeling a sudden surge of stage fright.' },
-  { id: 'gaming', emoji: '🎮', label: 'Competitive Gaming Focus', text: 'Playing a fast-paced multiplayer match, tracking multiple opponents and making split-second tactical decisions.' },
-  { id: 'campfire', emoji: '🔥', label: 'Social Campfire', text: 'Engaging in warm, relaxed storytelling with close friends around a campfire.' },
+  { id: 'exam', emoji: '🎓', label: i18nK('Academic Exam Stress'), text: i18nK('Struggling to remember answers during a high-stakes final exam under extreme time pressure.') },
+  { id: 'focus', emoji: '💻', label: i18nK('Deep Focus Study Session'), text: i18nK('Engrossed in writing a complex software algorithm, completely in the zone and ignoring distractions.') },
+  { id: 'creative', emoji: '🎨', label: i18nK('Creative Brainstorming'), text: i18nK('Generating a flood of novel ideas for a new sci-fi story, jumping from concept to concept.') },
+  { id: 'speaking', emoji: '🎤', label: i18nK('Public Speaking Anxiety'), text: i18nK('Stepping onto a stage in front of a thousand people, feeling a sudden surge of stage fright.') },
+  { id: 'gaming', emoji: '🎮', label: i18nK('Competitive Gaming Focus'), text: i18nK('Playing a fast-paced multiplayer match, tracking multiple opponents and making split-second tactical decisions.') },
+  { id: 'campfire', emoji: '🔥', label: i18nK('Social Campfire'), text: i18nK('Engaging in warm, relaxed storytelling with close friends around a campfire.') },
 ];
 
 /** Chips shown before "More examples". */
@@ -23709,14 +24150,21 @@ const SC_CHIPS_VISIBLE = 3;
  * points at Plasticity, which is the mode that shows connections changing.
  */
 const SC_LEARNING_HINT_RE = /\b(learn(?:ing|ed|s)?|practi[cs](?:e|ed|es|ing)|stud(?:y|ying|ied)|train(?:ing|ed)?|every day|each day|daily|weeks?|months?|habits?|getting better|improv(?:e|ing))\b/i;
+/** The same for Turkish: stems with a left word edge only, because Turkish adds its endings on the right. */
+const SC_LEARNING_HINT_RE_TR = /(^|[^\p{L}])(öğren|çalış|pratik|alıştırma|antrenman|idman|her gün|günlük|haftalar|haftadır|aylar|aydır|alışkanlık|gelişiyor|ilerliyor)/iu;
+
+/** Does this text describe practice over time? Turkish readers may type either language. */
+function scLearningHint(text) {
+  const t = String(text || '');
+  return SC_LEARNING_HINT_RE.test(t) || (i18nLang() === 'tr' && SC_LEARNING_HINT_RE_TR.test(t));
+}
 
 const SC_MOD_LABELS = {
-  dopamine: 'Dopamine', acetylcholine: 'Acetylcholine', noradrenaline: 'Noradrenaline',
-  serotonin: 'Serotonin', gaba: 'GABA tone', cortisol: 'Cortisol / stress',
+  dopamine: i18nK('Dopamine'), acetylcholine: i18nK('Acetylcholine'), noradrenaline: i18nK('Noradrenaline'),
+  serotonin: i18nK('Serotonin'), gaba: i18nK('GABA tone'), cortisol: i18nK('Cortisol / stress'),
 };
 
-const SC_CAVEATS = 'Assembled for one typed sentence, not measured. Treat the order as a sketch and any '
-  + 'millisecond value as borrowed from lab group averages.';
+const SC_CAVEATS = i18nK('Assembled for one typed sentence, not measured. Treat the order as a sketch and any millisecond value as borrowed from lab group averages.');
 
 const sc = {
   app: null,
@@ -23754,15 +24202,16 @@ function scOffAll() {
 
 function scRegionName(id) {
   const r = REGIONS.find((x) => x.id === id);
-  return r ? r.name : id;
+  return r ? i18nRegionName(r) : id;
 }
 
 function scShortName(id) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r) return id;
-  const paren = r.name.match(/\(([^()]{1,12})\)\s*$/);
+  const name = i18nRegionName(r);
+  const paren = name.match(/\(([^()]{1,12})\)\s*$/);
   if (paren) return paren[1];
-  return r.name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
+  return name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
 }
 
 /** True when the page is running inside a sandbox we already know blocks outbound fetch. */
@@ -23778,29 +24227,29 @@ function scSandboxed() {
 
 function scRenderPanel() {
   const chip = (p) => `
-    <button class="sc-chip" type="button" data-preset="${scEsc(p.id)}" title="${scEsc(p.text)}">
-      <span class="sc-chip-emoji" aria-hidden="true">${p.emoji}</span>${scEsc(p.label)}
+    <button class="sc-chip" type="button" data-preset="${scEsc(p.id)}" title="${scEsc(i18nTK(p.text))}">
+      <span class="sc-chip-emoji" aria-hidden="true">${p.emoji}</span>${scEsc(i18nTK(p.label))}
     </button>`;
   const first = SC_PRESETS.slice(0, SC_CHIPS_VISIBLE).map(chip).join('');
   const rest = SC_PRESETS.slice(SC_CHIPS_VISIBLE).map(chip).join('');
 
   const body = setSidePanel(`
-    <div class="panel-title">Scenario: a moment</div>
+    <div class="panel-title">${i18nT('Scenario: a moment')}</div>
     <textarea id="sc-input" class="search sc-input" rows="3" maxlength="${SC_MAX_INPUT}"
-      aria-label="Describe a moment"
-      placeholder="e.g. I walked into the exam and my mind went blank."></textarea>
+      aria-label="${i18nT('Describe a moment')}"
+      placeholder="${i18nT('e.g. I walked into the exam and my mind went blank.')}"></textarea>
     <div class="sc-runrow">
-      <button class="text-btn primary" id="sc-run" type="button">Run</button>
+      <button class="text-btn primary" id="sc-run" type="button">${i18nT('Run')}</button>
       <span class="sc-hint mono">⌘/Ctrl + ↵</span>
     </div>
-    <div class="sc-learn-hint" id="sc-learn-hint" hidden>This sounds like learning over time. Plasticity shows how
-      connections change with practice. <a href="#" id="sc-hint-go">Try Plasticity →</a></div>
+    <div class="sc-learn-hint" id="sc-learn-hint" hidden>${i18nT(`This sounds like learning over time. Plasticity shows how
+      connections change with practice.`)} <a href="#" id="sc-hint-go">${i18nT('Try Plasticity →')}</a></div>
     <div class="sc-status" id="sc-status"></div>
 
-    <h3>Examples</h3>
+    <h3>${i18nT('Examples')}</h3>
     <div class="sc-chips">${first}</div>
-    <details class="sc-more-ex"><summary>More examples</summary><div class="sc-chips">${rest}</div></details>
-    <p class="cross-link">Practice over days, not one moment? <a href="#" id="sc-to-learning">Try Plasticity →</a></p>`);
+    <details class="sc-more-ex"><summary>${i18nT('More examples')}</summary><div class="sc-chips">${rest}</div></details>
+    <p class="cross-link">${i18nT('Practice over days, not one moment?')} <a href="#" id="sc-to-learning">${i18nT('Try Plasticity →')}</a></p>`);
 
   const input = scEl('sc-input');
   if (input) {
@@ -23825,11 +24274,12 @@ function scRenderPanel() {
     scOn(el, 'click', () => {
       const p = SC_PRESETS.find((x) => x.id === el.dataset.preset);
       if (!p) return;
+      const text = i18nTK(p.text);
       const box = scEl('sc-input');
-      if (box) box.value = p.text;
-      sc.lastText = p.text;
-      scPaintLearningHint(p.text);
-      scRun(p.text);
+      if (box) box.value = text;
+      sc.lastText = text;
+      scPaintLearningHint(text);
+      scRun(text);
     });
   });
 
@@ -23840,7 +24290,7 @@ function scRenderPanel() {
 /** Show the "this sounds like learning" hint under Run. It never blocks a run. */
 function scPaintLearningHint(text) {
   const el = scEl('sc-learn-hint');
-  if (el) el.hidden = !SC_LEARNING_HINT_RE.test(String(text || ''));
+  if (el) el.hidden = !scLearningHint(text);
 }
 
 /** Go to Plasticity, carrying whatever is typed into its "write your own" box when there is one. */
@@ -23860,35 +24310,35 @@ function scPaintStatus() {
 
   const st = sc.status || { kind: key ? 'ready-llm' : 'ready-local' };
   const model_ = st.model || model;
-  const connect = `<a href="#" class="sc-connect">Connect AI</a>`;
+  const connect = `<a href="#" class="sc-connect">${i18nT('Connect AI')}</a>`;
   if (st.kind === 'running') {
     el.className = 'sc-status sc-running';
-    el.innerHTML = `<span class="sc-spinner" aria-hidden="true"></span>Asking <span class="mono">${scEsc(model_)}</span>… <span class="muted">up to 20 s</span>`;
+    el.innerHTML = `<span class="sc-spinner" aria-hidden="true"></span>${i18nT('Asking <span class="mono">{model}</span>… <span class="muted">up to 20 s</span>', { model: scEsc(model_) })}`;
     return;
   }
   if (st.kind === 'llm') {
     el.className = 'sc-status sc-ok';
-    el.innerHTML = `<span class="sc-dot"></span>AI · <span class="mono">${scEsc(model_)}</span>`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('AI')} · <span class="mono">${scEsc(model_)}</span>`;
     return;
   }
   if (st.kind === 'fallback') {
     el.className = 'sc-status sc-warn';
-    el.innerHTML = `<span class="sc-dot"></span>Built-in rules — the AI call did not go through. <span class="muted">${scEsc(st.reason || '')}</span>`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('Built-in rules — the AI call did not go through.')} <span class="muted">${scEsc(st.reason || '')}</span>`;
     return;
   }
   if (st.kind === 'not-run') {
     el.className = 'sc-status sc-warn';
-    el.innerHTML = `<span class="sc-dot"></span>Not run. <span class="muted">Nothing was sent anywhere.</span>`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('Not run.')} <span class="muted">${i18nT('Nothing was sent anywhere.')}</span>`;
     return;
   }
   if (st.kind === 'ready-llm') {
     el.className = 'sc-status';
-    el.innerHTML = `<span class="sc-dot sc-dot-on"></span>AI · <span class="mono">${scEsc(model_)}</span> <span class="muted">writes a fresh sequence</span>`;
+    el.innerHTML = `<span class="sc-dot sc-dot-on"></span>${i18nT('AI')} · <span class="mono">${scEsc(model_)}</span> <span class="muted">${i18nT('writes a fresh sequence')}</span>`;
     return;
   }
   // 'local' and 'ready-local': the keyword rules, which need nothing
   el.className = 'sc-status';
-  el.innerHTML = `<span class="sc-dot"></span>Built-in rules (no AI) · ${connect}`;
+  el.innerHTML = `<span class="sc-dot"></span>${i18nT('Built-in rules (no AI)')} · ${connect}`;
 }
 
 function scSetStatus(kind, extra) {
@@ -23909,9 +24359,9 @@ function scBars(profile) {
     const base = LLM_BASELINE[k];
     const above = v >= base;
     return `<div class="sc-bar${above ? '' : ' sc-bar-down'}">
-      <span class="sc-bar-name">${scEsc(SC_MOD_LABELS[k] || k)}</span>
+      <span class="sc-bar-name">${scEsc(i18nTK(SC_MOD_LABELS[k]) || k)}</span>
       <span class="sc-bar-track"><i style="width:${Math.round(v * 100)}%"></i><b style="left:${Math.round(base * 100)}%"></b></span>
-      <span class="sc-bar-val mono">${v.toFixed(2)}</span>
+      <span class="sc-bar-val mono">${i18nN(v, 2)}</span>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -23932,19 +24382,23 @@ function scFirstSentence(text) {
 function scBrokenHtml(s) {
   const ids = Array.isArray(s.broken_ids) ? s.broken_ids : [];
   if (!s.broken || !ids.length) return '';
-  const names = ids.map(scPlainName).join(' and ');
-  const verb = ids.length === 1 ? 'is' : 'are';
-  return `<span class="sc-step-broken">Broken: ${scEsc(names)} ${verb} switched off in Atlas</span>`;
+  // English keeps its plain 'a and b and c'; Turkish lists with commas and 've'
+  const names = scEsc(i18nLang() === 'tr' ? i18nList(ids.map(scPlainName)) : ids.map(scPlainName).join(' and '));
+  const line = ids.length === 1 ? i18nT('Broken: {names} is switched off in Atlas', { names })
+    : i18nT('Broken: {names} are switched off in Atlas', { names });
+  return `<span class="sc-step-broken">${line}</span>`;
 }
 
 /** Everyday region name first ("Memory hub"), the same words Pathways and Plasticity use. */
-function scPlainName(id) { return (typeof PLX_PLAIN_NAMES !== 'undefined' && PLX_PLAIN_NAMES[id]) || scShortName(id); }
+function scPlainName(id) { return (typeof PLX_PLAIN_NAMES !== 'undefined' && PLX_PLAIN_NAMES[id] && i18nPlainName(id, PLX_PLAIN_NAMES[id])) || scShortName(id); }
 
 function scStepsHtml(result) {
   return `<ol class="sc-steps" id="sc-steps">` + result.steps.map((s, i) => {
     const names = s.region_ids.map(scPlainName).join(' + ');
     // seconds, the unit Pathways uses on its cards; the exact milliseconds stay in Pathways' "More"
-    const ms = (typeof s.approx_ms === 'number') ? '~' + parseFloat((s.approx_ms / 1000).toFixed(s.approx_ms < 1000 ? 2 : 1)) + ' s' : 'order only';
+    const ms = (typeof s.approx_ms === 'number')
+      ? i18nT('~{s} s', { s: i18nDec(parseFloat((s.approx_ms / 1000).toFixed(s.approx_ms < 1000 ? 2 : 1))) })
+      : i18nT('order only');
     const what = s.plain || scFirstSentence(s.what_happens);
     const full = [s.region_ids.map(scShortName).join(' + '), s.what_happens, s.why_it_matters].filter(Boolean).join('\n\n');
     return `<li data-i="${i}"${i === 0 ? ' class="active"' : ''}${s.broken ? ' data-broken="1"' : ''} title="${scEsc(full)}" role="button" tabindex="0">
@@ -23964,9 +24418,12 @@ function scLesionNoteHtml(result) {
   const ids = Array.isArray(result.lesioned) ? result.lesioned : [];
   if (!ids.length) return '';
   const n = result.steps.filter((s) => s.broken).length;
-  return `<div class="note sc-lesion-note">${n === 1 ? 'One step goes' : n + ' steps go'} through
-    ${scEsc(ids.map(scPlainName).join(', '))}, switched off in Atlas. Those steps stay in the list, marked
-    as broken. The brain-chemistry line is not adjusted, because nothing here models that.</div>`;
+  const names = scEsc(ids.map(scPlainName).join(', '));
+  const lead = n === 1 ? i18nT(`One step goes through
+    {names}, switched off in Atlas.`, { names }) : i18nT(`{n} steps go through
+    {names}, switched off in Atlas.`, { n, names });
+  return `<div class="note sc-lesion-note">${lead} ${i18nT(`Those steps stay in the list, marked
+    as broken. The brain-chemistry line is not adjusted, because nothing here models that.`)}</div>`;
 }
 
 /**
@@ -23988,13 +24445,12 @@ function scStopReplay() {
 function scDroppedHtml(d) {
   if (!d) return '';
   const parts = [];
-  if (d.region_ids) parts.push('removed ' + d.region_ids + ' unrecognised region id' + (d.region_ids === 1 ? '' : 's'));
-  if (d.capped) parts.push('kept the first ' + SC_MAX_STEPS + ' steps');
-  if (d.malformed) parts.push('removed ' + d.malformed + ' malformed step' + (d.malformed === 1 ? '' : 's'));
+  if (d.region_ids) parts.push(d.region_ids === 1 ? i18nT('removed 1 unrecognised region id') : i18nT('removed {n} unrecognised region ids', { n: d.region_ids }));
+  if (d.capped) parts.push(i18nT('kept the first {n} steps', { n: SC_MAX_STEPS }));
+  if (d.malformed) parts.push(d.malformed === 1 ? i18nT('removed 1 malformed step') : i18nT('removed {n} malformed steps', { n: d.malformed }));
   if (!parts.length) return '';
-  const list = parts.length === 1 ? parts[0]
-    : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
-  return `<p class="muted">Hardening ${scEsc(list)} from the model's reply.</p>`;
+  const list = i18nList(parts);
+  return `<p class="muted">${i18nT('Hardening {list} from the model\'s reply.', { list: scEsc(list) })}</p>`;
 }
 
 function scShowResult(result, note) {
@@ -24002,56 +24458,56 @@ function scShowResult(result, note) {
   sc.result = result;
   if (typeof note === 'string') sc.note = note;
   const llm = result.source === 'llm';
-  const conf = typeof result.confidence === 'number' ? result.confidence.toFixed(2) : '—';
-  const intensity = typeof result.intensity === 'number' ? result.intensity.toFixed(2) : '—';
+  const conf = typeof result.confidence === 'number' ? i18nN(result.confidence, 2) : '—';
+  const intensity = typeof result.intensity === 'number' ? i18nN(result.intensity, 2) : '—';
   const meta = [
-    llm ? 'AI via OpenRouter' : 'Built-in rules',
+    llm ? i18nT('AI via OpenRouter') : i18nT('Built-in rules'),
     result.model ? result.model : null,
-    'confidence ' + conf,
-    'intensity ' + intensity,
+    i18nT('confidence {n}', { n: conf }),
+    i18nT('intensity {n}', { n: intensity }),
   ].filter(Boolean).map(scEsc).join(' · ');
   const dropped = scDroppedHtml(result.dropped);
   const screened = (result.screened && result.screened.flagged)
-    ? `<div class="note">The wording drifted toward diagnosis or advice. Read it as a story about
-       mechanisms only.</div>`
+    ? `<div class="note">${i18nT(`The wording drifted toward diagnosis or advice. Read it as a story about
+       mechanisms only.`)}</div>`
     : '';
   // Without AI the rules reuse one of the eight built-in pathways. Say so in the title, so the result
   // never passes for something written for this sentence.
-  const title = (!llm && result.pathway_id && result.title) ? 'The closest moment we know: ' + result.title
-    : (result.title || 'Your scenario');
+  const title = (!llm && result.pathway_id && result.title) ? i18nT('The closest moment we know: {title}', { title: result.title })
+    : (result.title || i18nT('Your scenario'));
 
   explain({
     title,
-    badge: llm ? 'Written by an AI, not evidence' : 'Built-in rules, not evidence',
+    badge: llm ? i18nT('Written by an AI, not evidence') : i18nT('Built-in rules, not evidence'),
     badgeClass: 'low',
     html: `
       ${sc.lastText ? `<p class="sc-quote">${scEsc(sc.lastText)}</p>` : ''}
       ${scLesionNoteHtml(result)}
       ${scStepsHtml(result)}
       <div class="explain-actions" id="sc-replay-row">
-        <button class="text-btn primary" id="sc-replay" type="button">Play it on the brain</button>
+        <button class="text-btn primary" id="sc-replay" type="button">${i18nT('Play it on the brain')}</button>
       </div>
       <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators))}</p>
       ${screened}
       <div class="note">${llm
-        ? 'An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.'
-        : 'Keyword matching, not understanding: it picked the nearest of the eight built-in moments. With your own AI key (Settings) you get a sequence written for your sentence.'}</div>
+        ? i18nT('An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.')
+        : i18nT('Keyword matching, not understanding: it picked the nearest of the eight built-in moments. With your own AI key (Settings) you get a sequence written for your sentence.')}</div>
       <details class="more">
-        <summary>More: brain chemistry, reasoning, Neurons</summary>
-        <p class="more-h">Brain chemistry (neuromodulators)</p>
+        <summary>${i18nT('More: brain chemistry, reasoning, Neurons')}</summary>
+        <p class="more-h">${i18nT('Brain chemistry (neuromodulators)')}</p>
         ${scBars(result.neuromodulators)}
-        <p class="muted sc-bar-legend">Past the tick = more in play than usual, not a dose.</p>
-        <p class="more-h">Why these regions</p>
-        <p class="sc-rationale">${scEsc(result.rationale || '(no rationale returned)')}</p>
+        <p class="muted sc-bar-legend">${i18nT('Past the tick = more in play than usual, not a dose.')}</p>
+        <p class="more-h">${i18nT('Why these regions')}</p>
+        <p class="sc-rationale">${scEsc(result.rationale || i18nT('(no rationale returned)'))}</p>
         ${sc.note ? `<p class="muted">${scEsc(sc.note)}</p>` : ''}
         ${dropped}
         <p class="muted sc-meta">${meta}</p>
-        <p><button class="text-btn" id="sc-neurons" type="button">Send these chemicals to Neurons</button></p>
+        <p><button class="text-btn" id="sc-neurons" type="button">${i18nT('Send these chemicals to Neurons')}</button></p>
       </details>`,
   });
 
   if (typeof askSetContext === 'function') {
-    askSetContext({ label: result.title || 'This scenario', records: [askScenarioRecord(result)].filter(Boolean) });
+    askSetContext({ label: result.title || i18nT('This scenario'), records: [askScenarioRecord(result)].filter(Boolean) });
   }
 
   // the row is re-drawn on every step, so its buttons are delegated
@@ -24079,8 +24535,8 @@ function scShowResult(result, note) {
 
 /** Everyday names for the six neuromodulators, used in the one-line chemistry summary. */
 const SC_MOD_PLAIN = {
-  dopamine: 'reward signal', acetylcholine: 'focus signal', noradrenaline: 'alertness signal',
-  serotonin: 'mood signal', gaba: 'calming signal', cortisol: 'stress hormone',
+  dopamine: i18nK('reward signal'), acetylcholine: i18nK('focus signal'), noradrenaline: i18nK('alertness signal'),
+  serotonin: i18nK('mood signal'), gaba: i18nK('calming signal'), cortisol: i18nK('stress hormone'),
 };
 
 /**
@@ -24092,27 +24548,30 @@ function scChemLine(profile) {
     const v = profile && typeof profile[k] === 'number' ? profile[k] : LLM_BASELINE[k];
     return { k, d: v - LLM_BASELINE[k] };
   }).filter((x) => Math.abs(x.d) >= 0.05).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2);
-  if (!moved.length) return 'Brain chemistry: close to its usual level.';
-  return 'Brain chemistry: ' + moved.map((x) => SC_MOD_PLAIN[x.k] + (x.d > 0 ? ' higher' : ' lower') + ' than usual').join(', ') + '.';
+  if (!moved.length) return i18nT('Brain chemistry: close to its usual level.');
+  const items = moved.map((x) => (x.d > 0
+    ? i18nT('{name} higher than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })
+    : i18nT('{name} lower than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })));
+  return i18nT('Brain chemistry: {list}.', { list: items.join(', ') });
 }
 
 function scIntro() {
   explain({
-    title: 'What happens in my brain in this moment?',
-    badge: 'a plausible story, not evidence',
+    title: i18nT('What happens in my brain in this moment?'),
+    badge: i18nT('a plausible story, not evidence'),
     badgeClass: 'low',
     html: `
-      <p class="pw-lede">Type a moment, or pick an example. You get the parts of the brain that join in, in
-      order, and can play them on the brain at your own pace.</p>
-      <button class="text-btn primary" type="button" data-open-panel>Type a moment or pick an example</button>
+      <p class="pw-lede">${i18nT(`Type a moment, or pick an example. You get the parts of the brain that join in, in
+      order, and can play them on the brain at your own pace.`)}</p>
+      <button class="text-btn primary" type="button" data-open-panel>${i18nT('Type a moment or pick an example')}</button>
       ${uiPanelHintHtml('scenario')}
-      <div class="note">Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
-      moments; with your own key, an AI writes one for your words.</div>
-      ${scFold('How each engine works', `
-        <p>With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the
-        eight built-in pathways and a small lexicon, and tells you which words it matched.</p>
-        <p>With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this
-        app cannot verify: unknown region ids, out-of-range numbers, missing fields.</p>`)}`,
+      <div class="note">${i18nT(`Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
+      moments; with your own key, an AI writes one for your words.`)}</div>
+      ${scFold(i18nT('How each engine works'), `
+        <p>${i18nT(`With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the
+        eight built-in pathways and a small lexicon, and tells you which words it matched.`)}</p>
+        <p>${i18nT(`With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this
+        app cannot verify: unknown region ids, out-of-range numbers, missing fields.`)}</p>`)}`,
   });
 }
 
@@ -24136,11 +24595,11 @@ function scReplayRow(i, n) {
   // the row is rebuilt, so a keyboard reader's focus is handed to the button that now does the same job
   const had = typeof document !== 'undefined' && row.contains && document.activeElement && row.contains(document.activeElement)
     ? document.activeElement.id : '';
-  row.innerHTML = `<span class="muted">Step ${i + 1} of ${n}</span>
-    ${i > 0 ? '<button class="text-btn" id="sc-step-back" type="button">‹ Back</button>' : ''}
+  row.innerHTML = `<span class="muted">${i18nT('Step {n} of {total}', { n: i + 1, total: n })}</span>
+    ${i > 0 ? `<button class="text-btn" id="sc-step-back" type="button">${i18nT('‹ Back')}</button>` : ''}
     ${last
-    ? '<button class="text-btn" id="sc-autoplay" type="button">Watch it play by itself</button>'
-    : '<button class="text-btn primary" id="sc-step-next" type="button">Next ›</button>'}`;
+    ? `<button class="text-btn" id="sc-autoplay" type="button">${i18nT('Watch it play by itself')}</button>`
+    : `<button class="text-btn primary" id="sc-step-next" type="button">${i18nT('Next ›')}</button>`}`;
   if (had) {
     const to = scEl(had) || scEl(last ? 'sc-autoplay' : 'sc-step-next');
     if (to) { try { to.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
@@ -24162,32 +24621,32 @@ function scStep(delta) {
  * (offered on the last step as "Watch it play by itself") runs the same reading-paced clock as Pathways.
  */
 function scReplay(autoplay) {
-  if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast('Nothing to replay yet.'); return; }
+  if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast(i18nT('Nothing to replay yet.')); return; }
   const onStep = (i, step, p) => { scMarkStep(i); scReplayRow(i, p && p.steps ? p.steps.length : 1); };
   const played = pwPlayExternal({
     id: 'scenario-run',
     title: sc.result.title,
     scenario_sentence: sc.lastText,
     steps: sc.result.steps,
-    accuracy_caveats: SC_CAVEATS,
+    accuracy_caveats: i18nTK(SC_CAVEATS),
   }, { app: sc.app, onStep, color: SC_ACCENT, autoplay: autoplay === true });
-  if (!played) { toast('This result has no usable steps to replay.'); return; }
+  if (!played) { toast(i18nT('This result has no usable steps to replay.')); return; }
   sc.replaying = true;
 }
 
 function scToNeurons() {
   const profile = sc.result && sc.result.neuromodulators;
-  if (!profile) { toast('Run a scenario first.'); return; }
+  if (!profile) { toast(i18nT('Run a scenario first.')); return; }
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
-  if (!pill) { toast('Neurons mode is not available.'); return; }
+  if (!pill) { toast(i18nT('Neurons mode is not available.')); return; }
   pill.click();
   // land on the sliders that are about to move (a hand-off, so the reader's own panel choice is not stored)
   if (!uiNarrow()) setPanelCollapsed(false);
   setTimeout(() => {
-    if (!nsApplyModulators(profile)) { toast('Neurons mode was not ready for the profile.'); return; }
+    if (!nsApplyModulators(profile)) { toast(i18nT('Neurons mode was not ready for the profile.')); return; }
     // The prediction has to be stated before the network is watched, or it is not a prediction.
     if (typeof nsSetHypothesis === 'function') {
-      nsSetHypothesis({ title: sc.result.title || 'Your scenario', profile });
+      nsSetHypothesis({ title: sc.result.title || i18nT('Your scenario'), profile });
     }
   }, 0);
 }
@@ -24205,26 +24664,24 @@ function scAbort() {
  * was reported as a CSP problem — and the reader would go looking for the wrong fix.
  */
 function scFailureMessage(res) {
-  if (res && res.aborted) return 'The LLM request timed out after 20 seconds, so the local heuristic ran instead.';
+  if (res && res.aborted) return i18nT('The LLM request timed out after 20 seconds, so the local heuristic ran instead.');
   if (res && res.blocked) {
-    return 'The LLM path is blocked in this sandbox — open the hosted version or the local file. '
-      + 'The heuristic still works.';
+    return i18nT('The LLM path is blocked in this sandbox — open the hosted version or the local file. The heuristic still works.');
   }
-  const reason = (res && res.reason) ? res.reason : 'The LLM call failed for an unknown reason.';
-  return reason + ' The local heuristic ran instead.';
+  const reason = (res && res.reason) ? res.reason : i18nT('The LLM call failed for an unknown reason.');
+  return i18nT('{reason} The local heuristic ran instead.', { reason });
 }
 
 /* ---------- sensitive input ---------- */
 
 const SC_REFUSALS = {
   crisis: {
-    title: 'This isn’t something to simulate',
-    body: 'This reads as being about your own wellbeing, and an educational simulation can’t help with '
-      + 'that. If you’re struggling, please reach out to someone you trust or a local helpline.',
+    title: i18nK('This isn’t something to simulate'),
+    body: i18nK('This reads as being about your own wellbeing, and an educational simulation can’t help with that. If you’re struggling, please reach out to someone you trust or a local helpline.'),
   },
   medical: {
-    title: 'This isn’t something to simulate',
-    body: 'CogniGraph does not diagnose or advise on health. Try describing an everyday moment instead.',
+    title: i18nK('This isn’t something to simulate'),
+    body: i18nK('CogniGraph does not diagnose or advise on health. Try describing an everyday moment instead.'),
   },
 };
 
@@ -24240,14 +24697,14 @@ function scRefuse(kind) {
   if (sc.app && sc.app.scene) sc.app.scene.clearHighlights();
   const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
   explain({
-    title: copy.title,
-    html: `<p class="sc-refusal">${scEsc(copy.body)}</p>`,
+    title: i18nTK(copy.title),
+    html: `<p class="sc-refusal">${scEsc(i18nTK(copy.body))}</p>`,
   });
 }
 
 async function scRun(text) {
   const t = String(text == null ? '' : text).trim().slice(0, SC_MAX_INPUT);
-  if (!t) { toast('Describe a moment first.'); return; }
+  if (!t) { toast(i18nT('Describe a moment first.')); return; }
   sc.lastText = t;
   uiPanelDone();
 
@@ -24264,7 +24721,7 @@ async function scRun(text) {
 
   if (!key) {
     scSetStatus('local');
-    scShowResult(classifyLocal(t, { lesions }), 'Built-in keyword rules: no AI connected. Connect AI in Settings for a sequence written for your words.');
+    scShowResult(classifyLocal(t, { lesions, lang: i18nLang() }), i18nT('Built-in keyword rules: no AI connected. Connect AI in Settings for a sequence written for your words.'));
     return;
   }
 
@@ -24278,7 +24735,7 @@ async function scRun(text) {
   try {
     res = await classifyWithOpenRouter(t, { key, model, lesions, signal: ctl ? ctl.signal : undefined });
   } catch (err) {
-    res = { ok: false, reason: 'Unexpected error while calling OpenRouter.' };
+    res = { ok: false, reason: i18nT('Unexpected error while calling OpenRouter.') };
   }
   if (sc.ctl !== ctl) return;          // superseded by a newer run, or the mode was left
   if (sc.timer) { clearTimeout(sc.timer); sc.timer = 0; }
@@ -24286,16 +24743,16 @@ async function scRun(text) {
 
   if (res && res.ok) {
     scSetStatus('llm', { model: res.model || model });
-    scShowResult(res, 'Written by ' + (res.model || model) + ' through OpenRouter, then filtered.');
+    scShowResult(res, i18nT('Written by {model} through OpenRouter, then filtered.', { model: res.model || model }));
     return;
   }
 
   const aborted = !!(res && res.aborted);
   const blocked = !aborted && (!!(res && res.blocked) || (scSandboxed() && res && !res.status));
   const message = scFailureMessage(blocked ? Object.assign({}, res, { blocked: true }) : res);
-  scSetStatus('fallback', { model, reason: (res && res.reason) ? res.reason : 'unknown error' });
-  scShowResult(classifyLocal(t, { lesions }), message);
-  toast('AI call failed — showing the built-in rules.');
+  scSetStatus('fallback', { model, reason: (res && res.reason) ? res.reason : i18nT('unknown error') });
+  scShowResult(classifyLocal(t, { lesions, lang: i18nLang() }), message);
+  toast(i18nT('AI call failed — showing the built-in rules.'));
 }
 
 /* ---------- settings drawer tab ---------- */
@@ -24436,7 +24893,7 @@ const ScenarioMode = {
 
   onPick(id, app, pos) {
     if (sc.replaying) { PathwaysMode.onPick(id, app, pos); return; }
-    if (id) toast(scRegionName(id) + ' — run a scenario to see it in a sequence.');
+    if (id) toast(i18nT('{name} — run a scenario to see it in a sequence.', { name: scRegionName(id) }));
   },
 
   onHover(id, app, pos) {

@@ -83,7 +83,7 @@ export const I18N_TR_HOW = {
 
   // ---- Scenario tab
   '<strong>No key:</strong> a keyword heuristic matches your words against the eight Pathways and a small emotion lexicon. English only; the rationale lists the words it matched.':
-    '<strong>Anahtar yoksa:</strong> bir anahtar kelime tahmini, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Yalnızca İngilizce çalışır; gerekçe, eşleşen sözcükleri listeler.',
+    '<strong>Anahtar yoksa:</strong> bir anahtar kelime tahmini, sözcüklerini sekiz yolakla ve küçük bir duygu sözlüğüyle eşleştirir. Türkçe ve İngilizce sözcükleri tanır; gerekçe, eşleşen sözcükleri listeler.',
   '<strong>With your OpenRouter key:</strong> one request, strict JSON, 3-6 ordered steps, six 0-1 values, a hedged rationale and a confidence.':
     '<strong>OpenRouter anahtarınla:</strong> tek bir istek, katı JSON, sıralı 3-6 adım, 0 ile 1 arasında altı değer, temkinli bir gerekçe ve bir güven düzeyi.',
   '<strong>Checked:</strong> unknown region ids dropped, numbers clamped, text truncated, broken JSON recovered or rejected. Diagnostic-sounding wording gets an extra warning.':
@@ -109,7 +109,7 @@ export const I18N_TRD_NEUROMOD_UI = {
     caution: 'En gerçeğe yakın kaydırıcılardan biri: iki etki de belgelenmiş mekanizmalardır.',
     short: 'Daha az atım sıklığı uyumu, daha zayıf tekrarlayan uyarıcıdan uyarıcıya sinapslar.',
     real: 'Bazal ön beyinden gelen asetilkolin yavaş uyum potasyum akımlarını baskılar, böylece nöronlar süren girdi altında ateşlemeyi sürdürür; ayrıca tekrarlayan kortikal sinapsları dışarıdan gelen duyusal sinapslardan daha çok söndürür (Hasselmo).',
-    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan sürüşüne dokunmaz.',
+    sim: 'atım sonrası sıçrama d’yi yarıya kadar düşürür (daha az uyum) ve tekrarlayan uyarıcıdan uyarıcıya ağırlıkları %60’a kadar küçültür; arka plan itişine dokunmaz.',
   },
   gainNE: {
     name: 'Noradrenalin',
