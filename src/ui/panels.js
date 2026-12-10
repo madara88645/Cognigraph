@@ -176,6 +176,7 @@ export function explain({ title, titleSr, html, badge, badgeClass, kicker, onClo
   uiExplainClose = typeof onClose === 'function' ? onClose : null;
   $('explain-close').hidden = !uiExplainClose;
   const panel = $('explain-panel');
+  panel.style.minHeight = '';   // a height held for one card's tabs (uiTabs steady) never carries to the next
   panel.classList.toggle('has-close', !!uiExplainClose);
   if (card) panel.dataset.card = card; else delete panel.dataset.card;
   // the head floats over the title's top-right corner: keep the title clear of it
@@ -388,10 +389,21 @@ export function uiTabsKeyIndex(i, key, n) {
 /**
  * A row of tabs and one tab panel inside `host`. sections: [{id, label, html}], where html is trusted
  * app markup or a function returning it (read each time its tab is shown; glossary terms get linked).
- * opts: {selected, label (the tablist's accessible name), idPrefix, onSelect(id), focus}.
+ * opts: {selected, label (the tablist's accessible name), idPrefix, onSelect(id), focus, steady (a box to hold
+ * at the tallest page's height)}.
  * Arrow keys, Home and End work only while focus is on a tab, and switching a tab redraws only the panel.
  * Returns {select(id, focus)}.
  */
+let uiSteadyBox = null;
+let uiSteadyBound = false;
+/** A measured height goes stale when the window changes size: drop it then (the card simply fits again). */
+function uiSteadyWatch(box) {
+  uiSteadyBox = box;
+  if (uiSteadyBound || typeof window === 'undefined' || !window.addEventListener) return;
+  uiSteadyBound = true;
+  window.addEventListener('resize', () => { if (uiSteadyBox) uiSteadyBox.style.minHeight = ''; });
+}
+
 export function uiTabs(host, sections, opts = {}) {
   if (!host || !sections || !sections.length) return null;
   const pre = opts.idPrefix || 'ui-tab';
@@ -420,6 +432,20 @@ export function uiTabs(host, sections, opts = {}) {
   });
   host.appendChild(list);
   host.appendChild(panel);
+  const pageHtml = (s) => {
+    const html = typeof s.html === 'function' ? s.html() : (s.html || '');
+    return (typeof linkTerms === 'function') ? linkTerms(html) : html;
+  };
+  // opts.steady: the box (the whole card) keeps one height across tabs, so the head and the tab row do not
+  // jump from under the pointer. Each page is measured once, at mount; the box's own max-height still caps it.
+  if (opts.steady && opts.steady.style) {
+    const box = opts.steady;
+    box.style.minHeight = '';
+    let tall = 0;
+    sections.forEach((s) => { panel.innerHTML = pageHtml(s); tall = Math.max(tall, box.offsetHeight || 0); });
+    if (tall) box.style.minHeight = tall + 'px';
+    uiSteadyWatch(box);
+  }
   function select(id, focus) {
     const i = sections.findIndex((s) => s.id === id);
     if (i < 0) return;
@@ -429,9 +455,7 @@ export function uiTabs(host, sections, opts = {}) {
       b.tabIndex = j === i ? 0 : -1;
     });
     panel.setAttribute('aria-labelledby', tabs[i].id);
-    const s = sections[i];
-    const html = typeof s.html === 'function' ? s.html() : (s.html || '');
-    panel.innerHTML = (typeof linkTerms === 'function') ? linkTerms(html) : html;
+    panel.innerHTML = pageHtml(sections[i]);
     panel.scrollTop = 0;
     if (focus) uiFocus(tabs[i]);
     if (typeof tabs[i].scrollIntoView === 'function') tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });

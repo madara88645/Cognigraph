@@ -282,3 +282,56 @@ test('Escape reaches the mode only when nothing else is open; the Ask bar alone 
   esc();
   assert.equal(s.run('__app.selection'), 'broca');
 });
+
+/** A DOM element that keeps its attributes, children and listeners: enough to mount uiTabs for real. */
+function liveElement(tag = 'div') {
+  const attrs = new Map(); const on = {};
+  const el = {
+    tagName: tag.toUpperCase(), id: '', className: '', dataset: {}, children: [], style: {}, tabIndex: -1, scrollTop: 0,
+    textContent: '', _html: '', offsetHeight: 0, scrollWidth: 0, clientWidth: 0, scrollLeft: 0,
+    get innerHTML() { return el._html; }, set innerHTML(v) { el._html = v; if (v === '') el.children = []; },
+    setAttribute(k, v) { attrs.set(k, String(v)); }, getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null },
+    appendChild(c) { el.children.push(c); return c; },
+    addEventListener(t, f) { (on[t] = on[t] || []).push(f); }, _fire(t, e) { (on[t] || []).forEach((f) => f(e)); },
+    classList: classSet(), focus() { el._focused = true; }, scrollIntoView() {},
+  };
+  return el;
+}
+
+test('uiTabs: a real ARIA tab row; only the panel is redrawn; the box keeps the tallest page\'s height', () => {
+  const s = scope();
+  const ctx = s.run('globalThis');
+  ctx.document.createElement = (t) => liveElement(t);
+  const host = liveElement(); const box = liveElement();
+  // the box measures as tall as the page showing in the panel
+  const heights = { '<p>a</p>': 120, '<p>bbb</p>': 300, '<p>c</p>': 180 };
+  Object.defineProperty(box, 'offsetHeight', { get: () => heights[(host.children[1] || {}).innerHTML] || 0 });
+  ctx.__host = host; ctx.__box = box;
+  s.run(`uiTabs(__host, [{ id: 'a', label: 'A', html: '<p>a</p>' }, { id: 'b', label: 'B', html: () => '<p>bbb</p>' }, { id: 'c', label: 'C', html: '<p>c</p>' }],
+    { selected: 'c', label: 'Part', idPrefix: 't', steady: __box })`);
+  const [list, panel] = host.children;
+  assert.equal(list.getAttribute('role'), 'tablist');
+  assert.equal(list.getAttribute('aria-label'), 'Part');
+  assert.equal(panel.getAttribute('role'), 'tabpanel');
+  const bs = list.children;
+  assert.deepEqual(bs.map((b) => b.getAttribute('role')), ['tab', 'tab', 'tab']);
+  assert.deepEqual(bs.map((b) => b.getAttribute('aria-selected')), ['false', 'false', 'true']);
+  assert.deepEqual(bs.map((b) => b.tabIndex), [-1, -1, 0]);
+  assert.ok(bs.every((b) => b.getAttribute('aria-controls') === 't-panel'));
+  assert.equal(panel.getAttribute('aria-labelledby'), 't-c');
+  assert.equal(panel.innerHTML, '<p>c</p>');
+  // the tallest page (b) holds the box, whatever tab shows
+  assert.equal(box.style.minHeight, '300px');
+  // keyboard: Right from the last tab wraps to the first; only the panel is redrawn
+  list._fire('keydown', { target: bs[2], key: 'ArrowRight', preventDefault() {} });
+  assert.equal(panel.innerHTML, '<p>a</p>');
+  assert.deepEqual(bs.map((b) => b.getAttribute('aria-selected')), ['true', 'false', 'false']);
+  assert.deepEqual(bs.map((b) => b.tabIndex), [0, -1, -1]);
+  assert.ok(bs[0]._focused);
+  assert.equal(host.children[1], panel, 'the same panel element');
+  assert.equal(box.style.minHeight, '300px');
+  // a click on a tab selects it too
+  list._fire('click', { target: { closest: () => bs[1] } });
+  assert.equal(panel.innerHTML, '<p>bbb</p>');
+  assert.equal(panel.getAttribute('aria-labelledby'), 't-b');
+});

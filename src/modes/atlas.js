@@ -336,7 +336,7 @@ function atlasMountTabs(r, app, focus) {
   const ids = atlasSections(r, atlasCtx(r, app)).map((x) => ({ id: x.id, label: x.label }));
   const sections = ids.map((x) => ({ ...x, html: () => (atlasSections(r, atlasCtx(r, app)).find((y) => y.id === x.id) || {}).html || '' }));
   uiTabs(host, sections, {
-    selected: atlasTab || 'where', label: atlasPlain(r), idPrefix: 'atlas-tab', focus,
+    selected: atlasTab || 'where', label: atlasPlain(r), idPrefix: 'atlas-tab', focus, steady: document.getElementById('explain-panel'),
     onSelect: (id) => { atlasTab = id; atlasViewShown = null; },
   });
 }
