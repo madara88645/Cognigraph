@@ -12,7 +12,7 @@
 .pld-switch button[aria-pressed="true"] { background: rgba(236,143,208,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
 .pld-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* while the diagram is up, the brain's own words are hidden (the canvas fades in JS) */
+/* while the diagram's 3D stage is up, the brain's own words are hidden (the stage draws on the same canvas) */
 #app.pld-on #plas-tags, #app.pld-on #plas-labels { visibility: hidden; }
 
 /* the picture: one SVG in screen pixels, under the card and the top chrome */
@@ -20,7 +20,9 @@
 .pld-svg text { font-family: var(--font); }
 .pld-name { fill: var(--ink); font-weight: 500; }
 .pld-offword { fill: var(--ink-3); font-size: 12px; }
-.pld-word { font-size: 13px; font-weight: 500; text-anchor: middle; }
+.pld-word { font-size: 13px; font-weight: 500; text-anchor: middle; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,14,0.65); stroke-width: 3px; stroke-linejoin: round; }
+.pld-word-num { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.pld-name { paint-order: stroke; stroke: rgba(8,9,14,0.6); stroke-width: 3px; stroke-linejoin: round; letter-spacing: 0.02em; }
 .pld-dot { fill: var(--accent-plasticity); }
 .pld-meter { visibility: hidden; font-weight: 500; }
 

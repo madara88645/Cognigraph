@@ -404,12 +404,13 @@ async function runSuite(page, label) {
     sw.querySelector('[data-dview="diagram"]').click();
     // the lift: about half of its 1.4 s
     await window.__smoke.sleep(700);
+    // the 3D stage draws on the same canvas: it must stay visible (the brain fades under the stage's backdrop)
     const st = document.getElementById('stage');
-    const mid = parseFloat(st.style.opacity || '1');
     if (!document.querySelector('.pld-svg')) throw new Error('no diagram during the lift');
-    if (!(mid > 0 && mid < 1)) throw new Error('the brain is not fading during the lift: ' + st.style.opacity);
+    if (!document.getElementById('app').classList.contains('pld-on')) throw new Error('no pld-on during the lift');
     await window.__smoke.sleep(2500);
-    if (getComputedStyle(st).visibility !== 'hidden') throw new Error('the brain is still visible behind the diagram');
+    if (getComputedStyle(st).visibility === 'hidden') throw new Error('the canvas was hidden: the 3D stage needs it');
+    if (window.NeuroScope.scene.controls.enabled) throw new Error('the brain controls still turn the hidden brain under the stage');
     const p1 = document.querySelectorAll('.pld-svg .pld-node').length;
     if (p1 < 2 || p1 > 4) throw new Error('name p1 should show only its piece (2-4 circles), got ' + p1);
     const card = document.getElementById('plas-card');

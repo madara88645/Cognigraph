@@ -21,7 +21,7 @@ import { plmSimulate } from '../learn/plasticity-model.js';
 import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageSeconds } from '../learn/plasticity-pace.js';
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
 import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
-import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping } from './plasticity-diagram.js';
+import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
 
 const PLAS_ACCENT = 0xec8fd0;
@@ -1450,18 +1450,21 @@ export const PlasticityMode = {
 
   update(dt) { plasUpdate(dt); plasDiagramFrame(dt); },
 
+  /** After the camera moved: the diagram's 3D stage renders here and pins its words. */
+  lateUpdate(dt) { if (pldIsOn()) pldLate(dt); },
+
   /** main.js skips the 3D render while the diagram fully covers the brain (the scene still updates). */
   sceneHidden() { return pldSceneHidden(); },
 
   onPick(id) {
-    if (!id) return;
+    if (!id || pldIsOn()) return;   // the brain under the diagram's stage is not what the reader sees
     const sci = plasRegionName(id);
     const ids = plasStoryRegions();
     if (!ids.length) { toast(plasPlain(id) + ' · science name: ' + sci); return; }
     toast(ids.indexOf(id) >= 0 ? plasPlain(id) + ' · science name: ' + sci : plasPlain(id) + ' is not part of this story.');
   },
 
-  onHover(id, app, pos) { hoverLabel(id ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },
+  onHover(id, app, pos) { hoverLabel(id && !pldIsOn() ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },
 
   onKey(e) {
     // (a focused button keeps its own Space / Enter: panels.js does not ask the mode for those)
