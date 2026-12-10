@@ -243,6 +243,25 @@ async function runSuite(page, label) {
     return n;
   })()`);
 
+  await step('Pathways opens on one moment: Start opens step 1, the readout is hidden but filled', `(async () => {
+    window.switchMode('pathways');
+    await window.__smoke.frames(3);
+    const start = document.getElementById('pw-start');
+    if (!start) throw new Error('no Start on the opening card');
+    if (document.querySelectorAll('#explain-body .pw-pick').length !== 7) throw new Error('the card should hold the other 7 moments for phones');
+    start.click();
+    await window.__smoke.sleep(120);
+    const on = document.querySelector('#pw-list .pw-item.active');
+    if (!on || on.dataset.pw !== 'recognize_face') throw new Error('Start opened ' + (on && on.dataset.pw));
+    const active = document.querySelector('#pw-steps .pw-step.active');
+    if (!active || active.dataset.step !== '0') throw new Error('Start did not open step 1');
+    const ro = document.getElementById('timeline-readout');
+    if (getComputedStyle(ro).display !== 'none') throw new Error('the ms readout still shows');
+    if (!ro.textContent || /undefined|NaN/.test(ro.textContent)) throw new Error('readout: ' + ro.textContent);
+    if (!document.getElementById('timeline').classList.contains('pw-calm')) throw new Error('timeline is not neutral');
+    return ro.textContent;
+  })()`);
+
   await step('all 8 pathways step to their last step', `(async () => {
     window.switchMode('pathways');
     await window.__smoke.frames(3);
@@ -357,7 +376,11 @@ async function runSuite(page, label) {
     const html = document.getElementById('side-panel-body').innerHTML;
     if (/undefined|\\[object Object\\]|NaN ms/.test(html)) throw new Error('junk in scenario result');
     const replay = document.getElementById('sc-replay');
-    if (replay) { replay.click(); await window.__smoke.sleep(1500); }
+    if (replay) {
+      replay.click(); await window.__smoke.sleep(1500);
+      // the calm Pathways timeline (neutral dots, hidden readout) is gated on Pathways' own runs
+      if (document.getElementById('timeline').classList.contains('pw-calm')) throw new Error('Scenario replay inherited the Pathways timeline look');
+    }
     return steps;
   })()`);
 
