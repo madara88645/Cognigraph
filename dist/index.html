@@ -10586,8 +10586,8 @@ function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
   document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); uiCloseWelcome(); switchMode(b.dataset.mode); }));
   // the three ways a reader opens or folds the panel themselves; only these are remembered
-  $('side-panel-toggle').addEventListener('click', () => { setPanelCollapsed(true); uiPanelRemember(false); });
-  $('panel-open').addEventListener('click', () => { setPanelCollapsed(false); uiPanelRemember(true); });
+  $('side-panel-toggle').addEventListener('click', () => { setPanelCollapsed(true); uiPanelRemember(false); uiFocus($('panel-open')); });
+  $('panel-open').addEventListener('click', () => { setPanelCollapsed(false); uiPanelRemember(true); uiPanelFocusFirst(); });
   if (uiNarrow()) setPanelCollapsed(true);
   $('help-btn').addEventListener('click', () => (isDrawerOpen() && !uiDrawerIsSettings() ? closeDrawer() : openDrawer()));
   $('how-close').addEventListener('click', closeDrawer);
@@ -10612,6 +10612,7 @@ function initUI(app, switchMode) {
     e.preventDefault();
     setPanelCollapsed(false);
     uiPanelRemember(true);
+    uiPanelFocusFirst();
   });
   // "Show intro again" buttons live in drawer tabs that are re-rendered, so they are delegated
   document.addEventListener('click', (e) => {
@@ -10734,25 +10735,52 @@ function uiPanelRemember(open) {
   try {
     if (open) {
       localStorage.setItem(UI_PANEL_HINT_KEY + id, 'seen');
+      uiPanelHintNow.delete(id);
       document.querySelectorAll('.panel-hint').forEach((el) => el.remove());
     }
     if (!uiNarrow()) localStorage.setItem(UI_PANEL_KEY + id, open ? 'open' : 'closed');
   } catch (err) { /* private mode: the panel just starts folded again */ }
 }
 
+/** Modes whose hint is showing in this page visit: it stays put until a reload, then never again. */
+const uiPanelHintNow = new Set();
+
 /**
- * The one-time line under a card's panel link, until the reader has opened this mode's panel once.
- * Returns '' for modes that do not fold, and after that first open.
+ * The one-time line under a card's panel link. It is stored as seen the first time it is shown, keeps
+ * showing for the rest of that visit (cards re-render often), and ends at once when the panel is opened.
+ * Returns '' for modes that do not fold, and on every later visit.
  */
 function uiPanelHintHtml(id) {
   if (!UI_PANEL_FOLD[id]) return '';
-  try { if (localStorage.getItem(UI_PANEL_HINT_KEY + id) === 'seen') return ''; } catch (err) { return ''; }
+  if (!uiPanelHintNow.has(id)) {
+    try {
+      if (localStorage.getItem(UI_PANEL_HINT_KEY + id) === 'seen') return '';
+      localStorage.setItem(UI_PANEL_HINT_KEY + id, 'seen');
+    } catch (err) { return ''; }
+    uiPanelHintNow.add(id);
+  }
   return '<p class="panel-hint">Your lists and controls are here.</p>';
+}
+
+function uiFocus(el) {
+  if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+}
+
+/** After the reader opens the panel: move focus to its first control (the search box, the first moment…). */
+function uiPanelFocusFirst() {
+  const body = $('side-panel-body');
+  if (!body || typeof body.querySelector !== 'function') return;
+  uiFocus(body.querySelector('input:not([type=hidden]):not([disabled]), textarea, select, button:not([disabled]), summary, a[href], [tabindex="0"]'));
 }
 
 /** Collapse/expand the side panel; on narrow viewports it is an overlay and starts collapsed. */
 function setPanelCollapsed(on) {
-  $('side-panel').classList.toggle('collapsed', on);
+  const side = $('side-panel');
+  // a folded panel is out of sight, so it is out of the Tab order and the screen-reader tree too
+  const hadFocus = on && typeof document !== 'undefined' && side.contains && side.contains(document.activeElement);
+  side.classList.toggle('collapsed', on);
+  side.inert = !!on;
+  if (hadFocus) uiFocus($('panel-open'));
   $('app').classList.toggle('panel-collapsed', on);
   // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
   if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();

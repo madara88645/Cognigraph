@@ -18,7 +18,7 @@ function scope(width = 1440) {
   vm.runInContext(bundleSource(), ctx, { filename: 'full-bundle.js' });
   const run = (code) => vm.runInContext(code, ctx);
   // record what the panel was asked to do instead of touching classes on the stub elements
-  run('var __panel = []; setPanelCollapsed = function (on) { __panel.push(on ? "fold" : "open"); };');
+  run('var __panel = []; var __realCollapse = setPanelCollapsed; setPanelCollapsed = function (on) { __panel.push(on ? "fold" : "open"); };');
   const enter = (id) => run(`appRef = { mode: { id: ${JSON.stringify(id)} }, scene: null }; setModeChrome(${JSON.stringify(id)}, appRef.mode); setSidePanel("x");`);
   const last = () => { const a = run('__panel'); return a[a.length - 1]; };
   return { ctx, run, enter, last };
@@ -91,4 +91,25 @@ test('the fold map lists only modes whose card has a visible panel link, never P
   const folded = JSON.parse(s.run('JSON.stringify(Object.keys(UI_PANEL_FOLD).sort())'));
   assert.deepEqual(folded, ['atlas', 'neurons', 'pathways', 'scenario']);
   assert.ok(!folded.includes('plasticity') && !folded.includes('learn'));
+});
+
+test('a folded panel leaves the Tab order (inert), and an open one comes back', () => {
+  const s = scope();
+  s.run('appRef = { mode: { id: "atlas" }, scene: null };');
+  const side = s.ctx.document.getElementById('side-panel');
+  s.run('__realCollapse(true);');
+  assert.equal(side.inert, true, 'folded: inert');
+  s.run('__realCollapse(false);');
+  assert.equal(side.inert, false, 'open: back in the Tab order');
+});
+
+test('the panel hint is shown for one visit only, even if the panel is never opened', () => {
+  const s = scope();
+  s.enter('atlas');
+  assert.match(s.run('uiPanelHintHtml("atlas")'), /Your lists and controls are here\./, 'first showing');
+  assert.equal(s.ctx.localStorage.getItem('cg.panel.hint.atlas'), 'seen', 'stored as seen when first shown');
+  assert.match(s.run('uiPanelHintHtml("atlas")'), /Your lists/, 'a re-render in the same visit keeps it');
+  // a reload: same storage, fresh page
+  s.run('uiPanelHintNow.clear();');
+  assert.equal(s.run('uiPanelHintHtml("atlas")'), '', 'never repeated on a later visit');
 });
