@@ -9,6 +9,7 @@ import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenSt
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
 import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
+import { rtagUpdate, rtagRemove } from '../ui/region-tag.js';
 import { i18nT, i18nK, i18nTK, i18nLang, i18nList, i18nDec, i18nLower } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
@@ -1002,6 +1003,7 @@ export const PathwaysMode = {
     if (labIsOpen()) labCloseStroop();
     pwOffAll();
     hoverLabel(null);
+    rtagRemove();
     pwTimelineNote('');
     showTimeline(false);
     const track = pwEl('timeline-track');
@@ -1027,6 +1029,13 @@ export const PathwaysMode = {
         pwGoTo(pw.index + 1);
       }
     }
+  },
+
+  // after the camera moved: the current step's part named on the brain (one tag, its first part only)
+  lateUpdate(dt, app) {
+    const step = pw.pathway && pw.pathway.steps[pw.index];
+    const id = step && step.region_ids && step.region_ids[0];
+    rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
   },
 
   onPick(id, app) {

@@ -17,6 +17,7 @@ import { classifyWithOpenRouter, llmStoredKey, llmSetStoredKey, llmStoredModel, 
 import { PathwaysMode, pwPlayExternal, pwStopExternal } from './pathways.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { nsApplyModulators, nsSetHypothesis } from './neurons-ui.js';
+import { rtagRemove } from '../ui/region-tag.js';
 import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
 import { i18nT, i18nTK, i18nK, i18nN, i18nDec, i18nList, i18nLang, i18nSettingsHtml } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
@@ -780,11 +781,18 @@ export const ScenarioMode = {
     showTimeline(false);
     hoverLabel(null);
     scOffAll();
+    rtagRemove();
     if (app && app.scene) app.scene.clearHighlights();
   },
 
   update(dt, app) {
     if (sc.replaying) PathwaysMode.update(dt, app);
+  },
+
+  // while a result plays on the brain, its current step's part is named there, as in Pathways
+  lateUpdate(dt, app) {
+    if (sc.replaying && PathwaysMode.lateUpdate) PathwaysMode.lateUpdate(dt, app);
+    else rtagRemove();
   },
 
   onPick(id, app, pos) {

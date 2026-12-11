@@ -20647,6 +20647,7 @@ const PathwaysMode = {
     if (labIsOpen()) labCloseStroop();
     pwOffAll();
     hoverLabel(null);
+    rtagRemove();
     pwTimelineNote('');
     showTimeline(false);
     const track = pwEl('timeline-track');
@@ -20672,6 +20673,13 @@ const PathwaysMode = {
         pwGoTo(pw.index + 1);
       }
     }
+  },
+
+  // after the camera moved: the current step's part named on the brain (one tag, its first part only)
+  lateUpdate(dt, app) {
+    const step = pw.pathway && pw.pathway.steps[pw.index];
+    const id = step && step.region_ids && step.region_ids[0];
+    rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
   },
 
   onPick(id, app) {
@@ -27312,11 +27320,18 @@ const ScenarioMode = {
     showTimeline(false);
     hoverLabel(null);
     scOffAll();
+    rtagRemove();
     if (app && app.scene) app.scene.clearHighlights();
   },
 
   update(dt, app) {
     if (sc.replaying) PathwaysMode.update(dt, app);
+  },
+
+  // while a result plays on the brain, its current step's part is named there, as in Pathways
+  lateUpdate(dt, app) {
+    if (sc.replaying && PathwaysMode.lateUpdate) PathwaysMode.lateUpdate(dt, app);
+    else rtagRemove();
   },
 
   onPick(id, app, pos) {
