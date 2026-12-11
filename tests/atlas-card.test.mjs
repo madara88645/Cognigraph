@@ -375,9 +375,12 @@ test('switching a part off moves the highlight to it, and a pick from the list t
 test('a deep part\'s Where page offers one quiet "Show what is around it" link; a surface part has none', () => {
   const s = scope();
   const deep = pages(s, 'hippocampus', '{ deep: true, around: false }');
-  assert.match(deep.html.where, /class="link-btn atlas-around"[^>]*aria-pressed="false"[^>]*>Show what is around it</);
+  // the label says what the button does next; no aria-pressed, which made a reader announce
+  // "Hide what is around it, pressed"
+  assert.match(deep.html.where, /class="link-btn atlas-around" type="button">Show what is around it</);
   const open = pages(s, 'hippocampus', '{ deep: true, around: true }');
-  assert.match(open.html.where, /aria-pressed="true"[^>]*>Hide what is around it</);
+  assert.match(open.html.where, /class="link-btn atlas-around" type="button">Hide what is around it</);
+  assert.ok(!/aria-pressed/.test(open.html.where), 'a changing label and aria-pressed contradict each other');
   assert.ok(!/atlas-around/.test(pages(s, 'broca', '{ deep: false }').html.where), 'a surface part has no neighbours to show');
 });
 

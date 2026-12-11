@@ -289,7 +289,7 @@ export function atlasSections(r, ctx = {}) {
     // always there (hidden when empty), so the line can be filled in once the camera has landed
     `<p class="atlas-view" aria-live="off"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
     // a deep part is shown alone; this quiet link brings the parts round it back (and hides them again)
-    ctx.deep ? `<p class="atlas-tab-act"><button class="link-btn atlas-around" type="button" aria-pressed="${ctx.around ? 'true' : 'false'}">${ctx.around ? i18nT('Hide what is around it') : i18nT('Show what is around it')}</button></p>` : '',
+    ctx.deep ? `<p class="atlas-tab-act"><button class="link-btn atlas-around" type="button">${ctx.around ? i18nT('Hide what is around it') : i18nT('Show what is around it')}</button></p>` : '',
     atlasWorksWith(r),
   ].join('') });
   if (r.lesion_plain && ctx.lesioned) {
@@ -594,7 +594,7 @@ function atlasToggleAround(app) {
   atlasAround = !atlasAround;
   if (app.scene.setFocusStyle) app.scene.setFocusStyle(atlasAround ? 'context' : 'only');
   const b = document.querySelector('#explain-body .atlas-around');
-  if (b) { b.textContent = atlasAround ? i18nT('Hide what is around it') : i18nT('Show what is around it'); b.setAttribute('aria-pressed', atlasAround ? 'true' : 'false'); }
+  if (b) { b.textContent = atlasAround ? i18nT('Hide what is around it') : i18nT('Show what is around it'); }
 }
 
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
@@ -847,7 +847,7 @@ export const AtlasMode = {
 export function atlasRegisterRenderingTab(anatomy) {
   registerDrawerTab('rendering', i18nT('Rendering'), anatomy === 'atlas' ? [
     '<ul>',
-    `<li>${i18nT("<strong>The shape comes from real brains.</strong> The outer layer, the cerebellum and most deep parts are copied from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.")}</li>`,
+    `<li>${i18nT("<strong>The shape comes from real brains.</strong> The folds of the outer layer are taken from the MNI ICBM 2009b template, an average of many MRI scans. Which part is which, the cerebellum and the deep parts come from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.")}</li>`,
     `<li>${i18nT("<strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.")}</li>`,
     `<li>${i18nT("<strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas's many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.")}</li>`,
     `<li>${i18nT("<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.")}</li>`,
