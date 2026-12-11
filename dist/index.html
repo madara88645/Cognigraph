@@ -119,6 +119,9 @@ strong, b { font-weight: 600; }
 .mode-pill:first-child { margin-left: 0; }
 .mode-pill:hover { color: var(--ink); }
 .mode-pill.active { background: var(--ink); color: #0c0e0d; box-shadow: inset 0 -2px 0 var(--accent); }
+/* the switcher scrolls (clips), so the ring sits inside each segment and above its neighbour */
+.mode-pill:focus-visible { outline-offset: -3px; position: relative; z-index: 1; }
+.mode-pill.active:focus-visible { outline-color: #0c0e0d; }
 .pill-desc { display: none; }
 .mode-sep { flex: none; width: 10px; align-self: stretch; margin: 0; background: none; }
 .mode-pill--quiet { margin-left: 0; }
@@ -274,7 +277,8 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 #app[data-mode="neurons"] #explain-panel { max-height: 36vh; }
 
 /* ---- drawer (How it works / Settings) ---- */
-#how-drawer { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 440px; max-width: calc(100vw - 24px); z-index: 30; display: flex; flex-direction: column; }
+#how-drawer { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 440px; max-width: calc(100vw - 24px); z-index: 30; display: flex; flex-direction: column;
+  background: #0e100f; }  /* opaque: the bone card behind must not show through */
 .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 10px; }
 .drawer-head h2 { font: 400 30px/1 var(--display); letter-spacing: 0.01em; text-transform: uppercase; }
 #how-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
@@ -344,7 +348,8 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 @keyframes ui-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
 
 /* ---- medium widths ---- */
-@media (max-width: 1200px) {
+/* the segmented switch is wide: below 1440 the tagline would be cut and touch it */
+@media (max-width: 1439px) {
   .brand-sub { display: none; }
 }
 @media (max-width: 1000px) {
