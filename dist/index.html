@@ -12443,6 +12443,13 @@ const BRAIN_FILL_FROM = 0.12;
 // Fill strength of a part below BRAIN_FILL_FROM (Pathways' earlier steps): a faint accent, no outline.
 const BRAIN_TRACE_FILL = 0.18;
 const BRAIN_FILL_FULL = 0.85;
+// The occipital notch (brainNotch): the near-midline, posterior box it is measured in, the sideways
+// reach of its neighbourhood, and the recess past which a fill there is hidden (poles <= 0.03, the
+// floor between them >= 0.08 on the shipped mesh).
+const BRAIN_NOTCH_X = 0.2;
+const BRAIN_NOTCH_Z = -0.7;
+const BRAIN_NOTCH_DX = 0.1;
+const BRAIN_NOTCH_CUT = 0.055;
 // Deep structures at rest: one quiet neutral, a step lighter or darker per structure so neighbours
 // still separate; colour is for whatever is selected (the same accent as a selected surface part).
 const BRAIN_DEEP_NEUTRAL = DEEP_REST_COLOR;
@@ -12531,6 +12538,36 @@ function brainFoliaFrame(geo) {
   c.z = b.max.z - 0.18 * (b.max.z - b.min.z);
   c.y = b.min.y + 0.55 * (b.max.y - b.min.y);
   return { centre: c };
+}
+
+/**
+ * The occipital notch field (see its use in createScene): for each vertex within BRAIN_NOTCH_X of the
+ * midline and behind BRAIN_NOTCH_Z (hemisphere frame: +x lateral, -z back), how far in front (+z) of
+ * the back-most vertex in its neighbourhood (same height +-0.04, sideways +-BRAIN_NOTCH_DX) it sits.
+ * 0 everywhere else. Cells of 0.02, so it costs two passes over the vertices.
+ */
+function brainNotch(P) {
+  const n = P.length / 3, C = 0.02, WX = Math.round(BRAIN_NOTCH_DX / C), WY = 2;
+  const out = new Float32Array(n);
+  const zmin = new Map();
+  const key = (i, j) => i * 100003 + j;
+  for (let v = 0; v < n; v++) {
+    const k = key(Math.floor(P[3 * v] / C), Math.floor(P[3 * v + 1] / C));
+    const o = zmin.get(k);
+    if (o === undefined || P[3 * v + 2] < o) zmin.set(k, P[3 * v + 2]);
+  }
+  for (let v = 0; v < n; v++) {
+    const x = P[3 * v], z = P[3 * v + 2];
+    if (x > BRAIN_NOTCH_X || z > BRAIN_NOTCH_Z) continue;
+    const i = Math.floor(x / C), j = Math.floor(P[3 * v + 1] / C);
+    let m = Infinity;
+    for (let a = -WX; a <= WX; a++) for (let b = -WY; b <= WY; b++) {
+      const q = zmin.get(key(i + a, j + b));
+      if (q !== undefined && q < m) m = q;
+    }
+    out[v] = Math.max(0, z - m);
+  }
+  return out;
 }
 
 /**
@@ -13216,6 +13253,21 @@ async function createScene(canvas, opts = {}) {
     }
   }
 
+  // The occipital notch: between the two occipital poles the back of the brain recedes towards the
+  // midline, and the V1 surface on that floor (back-facing, so not caught by the medial test) showed
+  // through the gap as a violet bridge joining the two V1 patches. `notch` is how far a posterior,
+  // near-midline vertex sits in front of the back-most surface around it (same height, within
+  // BRAIN_NOTCH_DX sideways): about 0 on the poles, 0.08-0.26 on that floor. The cortex shader hides a
+  // selection fill past BRAIN_NOTCH_CUT unless the medial cut or the glass is on. Atlas brain only.
+  {
+    const notchBy = new Map();
+    for (const h of brain.hemispheres) {
+      const key = h.geometry.attributes.position;
+      if (!notchBy.has(key)) notchBy.set(key, new THREE.BufferAttribute(anatomy === 'atlas' ? brainNotch(key.array) : new Float32Array(key.count), 1));
+      h.geometry.setAttribute('notch', notchBy.get(key));
+    }
+  }
+
   // Depth pre-pass for the glass shell: the shell's own nearest layer writes depth first, so
   // the blended pass draws ONE layer of glass instead of every fold stacked behind it. It is
   // flagged transparent only so that it sorts into the transparent list: after the opaque
@@ -13331,6 +13383,7 @@ async function createScene(canvas, opts = {}) {
         'attribute float depth;',
         'attribute float curv;',
         'attribute float cav;',
+        'attribute float notch;',
         'attribute vec3 hlColor;',
         'attribute vec4 tint;',
         'varying float vHi;',
@@ -13341,10 +13394,12 @@ async function createScene(canvas, opts = {}) {
         'varying float vCav;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
+        'varying float vNotch;',
       ].join('\n'))
       .replace('#include <begin_vertex>', [
         '#include <begin_vertex>',
         'vHi = highlight; vLes = lesion; vHlCol = hlColor; vTint = tint; vMed = medial; vDep = depth; vCurv = curv; vCav = cav;',
+        'vNotch = notch;',
       ].join('\n'));
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', [
@@ -13376,6 +13431,7 @@ async function createScene(canvas, opts = {}) {
         'uniform float uRestPx;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
+        'varying float vNotch;',
       ].join('\n'))
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
@@ -13404,8 +13460,15 @@ async function createScene(canvas, opts = {}) {
         'float bNv = abs(dot(normalize(normal), normalize(vViewPosition)));',
         'float bHi = bW * bFill * smoothstep(0.04, 0.22, bNv);',
         // the medial wall is lit only while the medial cut or the glass shows it: seen through the
-        // midline gap from behind, V1's two calcarine banks joined its two patches into a dog-bone
-        'bHi *= 1.0 - 0.9 * vMed * (1.0 - uCutOpen) * (1.0 - uGlass);',
+        // midline gap from behind, V1's two calcarine banks joined its two patches into a dog-bone.
+        // A crisp antialiased cut at vMed 0.5 (the old 90% fade along vMed read as a soft, smeared
+        // edge on V1's inner side), plus the floor of the occipital notch, which faces back, not
+        // medially, and was the violet bridge left across the gap.
+        'float bMedW = max(fwidth(vMed), 1e-4);',
+        'float bHide = smoothstep(0.5 - bMedW, 0.5 + bMedW, vMed);',
+        'float bNoW = max(fwidth(vNotch), 1e-5);',
+        'bHide = max(bHide, uSeam * smoothstep(' + BRAIN_NOTCH_CUT.toFixed(3) + ' - bNoW, ' + BRAIN_NOTCH_CUT.toFixed(3) + ' + bNoW, vNotch));',
+        'bHi *= 1.0 - bHide * (1.0 - uCutOpen) * (1.0 - uGlass);',
         'float bLw = clamp(vLes * 1.8, 0.0, 1.0);',
         'float bLes = bLw * bFill;',
         // --- resting tint: the patch hue at the TISSUE's own lightness, chroma lifted ------
