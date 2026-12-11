@@ -371,3 +371,21 @@ test('switching a part off moves the highlight to it, and a pick from the list t
   s.run(`__log.length = 0; atlasToggleLesion('wernicke', __app)`);
   assert.deepEqual([...s.run('__log.slice()')], ['lesion:wernicke:true', 'clear', 'hi:wernicke']);
 });
+
+test('a deep part\'s Where page offers one quiet "Show what is around it" link; a surface part has none', () => {
+  const s = scope();
+  const deep = pages(s, 'hippocampus', '{ deep: true, around: false }');
+  assert.match(deep.html.where, /class="link-btn atlas-around"[^>]*aria-pressed="false"[^>]*>Show what is around it</);
+  const open = pages(s, 'hippocampus', '{ deep: true, around: true }');
+  assert.match(open.html.where, /aria-pressed="true"[^>]*>Hide what is around it</);
+  assert.ok(!/atlas-around/.test(pages(s, 'broca', '{ deep: false }').html.where), 'a surface part has no neighbours to show');
+});
+
+test('"Show it again" is not on the card until the chosen part is turned away, then it joins the state line', () => {
+  const s = scope();
+  const c = s.card('v1');
+  assert.ok(!/Show it again/.test(c.body));
+  const away = s.card('v1', 'atlasTagAway = true');
+  assert.match(away.body, /<div class="atlas-state">.*atlas-show-again[^>]*>Show it again</);
+  s.run('atlasTagAway = false');
+});

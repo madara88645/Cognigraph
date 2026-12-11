@@ -32,6 +32,63 @@ let uiKickerDefault = '';
 /** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
 let uiExplainClose = null;
 
+/**
+ * Modes whose brain is framed in the free area (scene.setViewInset): the space the top bar, the open
+ * side panel and the card leave. The others (Neurons' disc, Plasticity's own stage, Quiz) keep the
+ * whole canvas.
+ */
+export const UI_FRAME_FREE = { atlas: true, pathways: true, scenario: true };
+
+/**
+ * The free area as insets from the canvas edges, in CSS px. m: {vw, vh, narrow, bar, card, panel, timeline},
+ * where bar is {bottom}, card {left, top, width}, panel {right} and timeline {top}; null when hidden.
+ * On a desktop the card is a column on the right and the open panel a column on the left; on a phone
+ * the card is a bottom sheet and the panel an overlay (ignored). At least 40% of the width and 25% of
+ * the height always stay free. Pure: node-tested.
+ */
+export function uiFreeInset(m) {
+  const vw = Math.max(1, m.vw || 0), vh = Math.max(1, m.vh || 0);
+  let top = m.bar ? m.bar.bottom + 10 : 0;
+  let left = 0, right = 0, bottom = m.narrow ? 8 : 30;
+  if (!m.narrow && m.panel) left = m.panel.right + 12;
+  if (m.card) {
+    if (!m.narrow && m.card.width < 0.5 * vw) right = Math.max(0, vw - m.card.left + 12);
+    else bottom = Math.max(bottom, vh - m.card.top + 10);
+  }
+  if (m.timeline) bottom = Math.max(bottom, vh - m.timeline.top + 10);
+  if (vw - left - right < 0.4 * vw) { const s = (0.6 * vw) / (left + right); left *= s; right *= s; }
+  if (vh - top - bottom < 0.25 * vh) { const s = (0.75 * vh) / (top + bottom); top *= s; bottom *= s; }
+  return { top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom), left: Math.round(left) };
+}
+
+/** An element's layout box (transforms ignored, so a sliding panel reads where it will rest), or null when hidden. */
+function uiBox(el) {
+  if (!el || el.hidden || !el.offsetWidth || !el.offsetHeight) return null;
+  return { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+}
+
+let uiFrameQueued = false;
+let uiFrameFirst = true;
+/** Measure the chrome and tell the scene where the free area is (next frame, once per frame). */
+export function uiFrameSync() {
+  if (uiFrameQueued || !appRef || !appRef.scene || !appRef.scene.setViewInset) return;
+  uiFrameQueued = true;
+  const run = () => {
+    uiFrameQueued = false;
+    const id = uiModeId();
+    const side = $('side-panel');
+    const inset = UI_FRAME_FREE[id] ? uiFreeInset({
+      vw: window.innerWidth, vh: window.innerHeight, narrow: uiNarrow(),
+      bar: uiBox($('topbar')), card: uiBox($('explain-panel')),
+      panel: side && !side.classList.contains('collapsed') ? uiBox(side) : null,
+      timeline: uiBox($('timeline')),
+    }) : null;
+    appRef.scene.setViewInset(inset, { instant: uiFrameFirst });
+    uiFrameFirst = false;
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
+}
+
 export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
 export function initUI(app, switchMode) {
@@ -81,8 +138,13 @@ export function initUI(app, switchMode) {
     if (typeof ResizeObserver === 'function') {
       const ex = $('explain-panel');
       new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
+      // the free area the brain is framed in follows the chrome round it
+      const ro = new ResizeObserver(() => uiFrameSync());
+      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline']) if ($(k)) ro.observe($(k));
     }
   } catch (err) { /* old browser: the CSS fallback height is used */ }
+  window.addEventListener('resize', () => uiFrameSync());
+  uiFrameSync();
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
   } catch (err) { /* old browser */ }
@@ -152,6 +214,7 @@ export function setModeChrome(id, mode) {
   if (opener) { const l = UI_PANEL_LABEL[id] ? i18nTK(UI_PANEL_LABEL[id]) : i18nT('Show controls'); opener.setAttribute('aria-label', l); opener.title = l; }
   uiPanelAppliedFor = null;   // the new mode's first setSidePanel() decides folded or open
   showTimeline(false); showNeuronPlots(false);
+  uiFrameSync();
   // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
   const app = $('app');
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
@@ -268,12 +331,13 @@ export function setPanelCollapsed(on) {
   $('app').classList.toggle('panel-collapsed', on);
   // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
   if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();
+  uiFrameSync();
 }
 
 /** After a choice made in the side panel: on phones close the overlay so the result is visible. */
 export function uiPanelDone() { if (uiNarrow()) setPanelCollapsed(true); }
 
-export function showTimeline(on) { $('timeline').hidden = !on; $('app').classList.toggle('tl-on', !!on); }
+export function showTimeline(on) { $('timeline').hidden = !on; $('app').classList.toggle('tl-on', !!on); uiFrameSync(); }
 export function showNeuronPlots(on) { $('neuron-plots').hidden = !on; }
 
 export function toast(msg, ms = 2200) {

@@ -4,6 +4,7 @@
 
 import { explain, setSidePanel, hoverLabel, registerDrawerTab, toast, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow, uiTabs, openDrawer } from '../ui/panels.js';
 import { askTogglePanel } from '../ui/ask.js';
+import { rtagUpdate, rtagRemove, rtagBox } from '../ui/region-tag.js';
 import { llmStoredKey } from '../llm/openrouter.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
@@ -140,6 +141,8 @@ let atlasHovered = null;      // region id currently under the cursor (3D hover 
 let atlasOpen = false;        // "Tell me more" is open; kept from part to part, reset by the ✕
 let atlasTab = null;          // the last tab chosen behind "Tell me more"; reset by the ✕
 let atlasViewShown = null;    // the view line last written into the card (null: redraw it)
+let atlasAround = false;      // "Show what is around it": a deep part's neighbours shown again; reset per part
+let atlasTagAway = false;     // the chosen part is turned away (the card offers "Show it again")
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -285,6 +288,8 @@ export function atlasSections(r, ctx = {}) {
     place ? `<p>${atlasEsc(place)}</p>` : '',
     // always there (hidden when empty), so the line can be filled in once the camera has landed
     `<p class="atlas-view" aria-live="off"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
+    // a deep part is shown alone; this quiet link brings the parts round it back (and hides them again)
+    ctx.deep ? `<p class="atlas-tab-act"><button class="link-btn atlas-around" type="button" aria-pressed="${ctx.around ? 'true' : 'false'}">${ctx.around ? i18nT('Hide what is around it') : i18nT('Show what is around it')}</button></p>` : '',
     atlasWorksWith(r),
   ].join('') });
   if (r.lesion_plain && ctx.lesioned) {
@@ -326,7 +331,9 @@ function atlasKeyed() {
   try { return typeof llmStoredKey === 'function' && !!llmStoredKey(); } catch (err) { return false; }
 }
 function atlasCtx(r, app) {
-  return { view: atlasViewState(app), lesioned: !!(app && app.lesions && app.lesions.has(r.id)), keyed: atlasKeyed(), anatomy: app && app.scene && app.scene.anatomy };
+  const sc = app && app.scene;
+  return { view: atlasViewState(app), lesioned: !!(app && app.lesions && app.lesions.has(r.id)), keyed: atlasKeyed(), anatomy: sc && sc.anatomy,
+    deep: !!(sc && sc.isDeep && sc.isDeep(r.id)), around: atlasAround };
 }
 
 /** Draw the tabs into the open card. Each page is built when it is shown, so it reads the scene as it is then. */
@@ -385,10 +392,36 @@ function atlasMoreBtn(open, quiet) {
     + '<svg class="atlas-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>';
 }
 
-/** The state the reader created (switching off is on, N parts off), under a hairline, only while it applies. */
+/**
+ * The state the reader created (switching off is on, N parts off), under a hairline, only while it applies;
+ * and "Show it again" while the chosen part is turned out of view (filled in by lateUpdate).
+ */
 function atlasStateHtml(app) {
   const lines = atlasLesionLine(app);
-  return lines ? `<div class="atlas-state">${lines}</div>` : '';
+  const again = atlasTagAway ? atlasAgainHtml() : '';
+  return lines || again ? `<div class="atlas-state">${lines}${again}</div>` : '';
+}
+function atlasAgainHtml() {
+  return `<p class="atlas-lesion-line atlas-again"><button class="link-btn atlas-show-again" type="button">${i18nT('Show it again')}</button></p>`;
+}
+/** Add or remove "Show it again" in place, without redrawing the card (focus and tabs stay put). */
+function atlasPaintAway(away) {
+  if (away === atlasTagAway) return;
+  atlasTagAway = away;
+  const body = document.getElementById('explain-body');
+  if (!body || !body.querySelector) return;
+  const p = body.querySelector('.atlas-again');
+  if (!away) {
+    if (!p) return;
+    const box = p.parentElement;
+    p.remove();
+    if (box && box.classList.contains('atlas-state') && !box.children.length) box.remove();
+    return;
+  }
+  if (p) return;
+  let box = body.querySelector('.atlas-state');
+  if (!box) { box = document.createElement('div'); box.className = 'atlas-state'; body.appendChild(box); }
+  box.insertAdjacentHTML('beforeend', atlasAgainHtml());
 }
 
 /** True when keyboard focus is inside the card, so a redraw can put it back on the same control. */
@@ -556,12 +589,23 @@ function atlasResetLesions(app) {
 
 /* ------------------------------------------------------------------ selection */
 
+/** "Show what is around it" / "Hide what is around it" for a deep part: the neighbours come back as quiet ghosts. */
+function atlasToggleAround(app) {
+  atlasAround = !atlasAround;
+  if (app.scene.setFocusStyle) app.scene.setFocusStyle(atlasAround ? 'context' : 'only');
+  const b = document.querySelector('#explain-body .atlas-around');
+  if (b) { b.textContent = atlasAround ? i18nT('Hide what is around it') : i18nT('Show what is around it'); b.setAttribute('aria-pressed', atlasAround ? 'true' : 'false'); }
+}
+
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
 function atlasWholeBrain(app) {
   const refocus = atlasCardHasFocus();   // the ✕ or a tab had focus, and is about to go
   app.selection = null;
   atlasOpen = false;
   atlasTab = null;
+  atlasAround = false;
+  atlasTagAway = false;
+  if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
   app.scene.clearHighlights();
   atlasHovered = null;
   app.scene.resetView({ ifMoved: true });
@@ -572,20 +616,29 @@ function atlasWholeBrain(app) {
   if (refocus) atlasFocusCard('.atlas-all-parts');
 }
 
+/** Turn the camera to the part: the view that shows it (V1 at the back, the ACC on the cut), or a flight to it. */
+function atlasFly(id, app) {
+  // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
+  const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
+  if (view) { app.scene.flyToPose(view.pos, view.target, { duration: 0.85 }); if (app.scene.setCut) app.scene.setCut(view.cut || null); }
+  else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
+  hoverLabel(null);   // the name under the pointer goes stale as the view moves
+}
+
 function atlasSelect(id, app, { fly = true } = {}) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r) return;
+  if (id !== app.selection) {
+    // a new part starts alone again (a deep part's neighbours hidden), and is in view until shown otherwise
+    atlasAround = false;
+    atlasTagAway = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
+  }
   app.selection = id;
   app.scene.clearHighlights();   // also wipes the hover glow, so forget it
   atlasHovered = null;
   app.scene.highlight(id, 1, AtlasMode.accent);
-  if (fly) {
-    // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
-    const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
-    if (view) { app.scene.flyToPose(view.pos, view.target, { duration: 0.85 }); if (app.scene.setCut) app.scene.setCut(view.cut || null); }
-    else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
-    hoverLabel(null);
-  }   // the name under the pointer goes stale as the view moves
+  if (fly) atlasFly(id, app);
   if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
@@ -680,6 +733,8 @@ export const AtlasMode = {
       if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
       if (e.target.closest('.atlas-about')) { e.preventDefault(); openDrawer('rendering'); return; }
       if (e.target.closest('.atlas-ask')) { e.preventDefault(); askTogglePanel(true); return; }
+      if (e.target.closest('.atlas-show-again')) { e.preventDefault(); if (app.selection) atlasFly(app.selection, app); return; }
+      if (e.target.closest('.atlas-around')) { e.preventDefault(); atlasToggleAround(app); return; }
       const t = e.target.closest('.atlas-lesion-toggle[data-region]');
       if (t) { e.preventDefault(); atlasToggleLesion(t.dataset.region, app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
@@ -689,6 +744,9 @@ export const AtlasMode = {
     };
     document.getElementById('explain-body').addEventListener('click', atlasChipHandler);
 
+    // a chosen deep part is shown alone (the other deep parts hidden, the outer layer a faint outline)
+    atlasAround = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
     // re-apply whatever was lesioned last time we were in this mode
     for (const id of app.lesions) app.scene.setLesion(id, true);
     atlasRenderList(app, '');
@@ -702,6 +760,9 @@ export const AtlasMode = {
 
   exit(app) {
     hoverLabel(null);
+    rtagRemove();
+    atlasTagAway = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('context');
     app.scene.clearHighlights();
     app.scene.clearLesions();          // visual only — app.lesions keeps the state
     if (atlasChipHandler) {
@@ -714,6 +775,13 @@ export const AtlasMode = {
   },
 
   update(dt, app) { atlasPaintView(app); },
+
+  // after the camera moved: the chosen part's name on the brain, and "Show it again" when it is turned away
+  lateUpdate(dt, app) {
+    const r = app.selection ? REGIONS.find((x) => x.id === app.selection) : null;
+    const state = rtagUpdate(dt, app, r ? r.id : null, r ? atlasPlain(r) : '');
+    if (state !== 'moving') atlasPaintAway(state === 'away');
+  },
 
   onPick(id, app) {
     if (!id) return;
@@ -732,7 +800,13 @@ export const AtlasMode = {
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
     // Plain name only; the science name waits on the card.
-    hoverLabel(r ? (app.lesions.has(r.id) ? i18nT('{name} (switched off)', { name: atlasPlain(r) }) : atlasPlain(r)) : null, pos);
+    // the chosen part is already named on the brain (and on the card): the pointer label only names others,
+    // and steps below the tag when the two would meet
+    const show = r && r.id !== app.selection;
+    const box = show ? rtagBox() : null;
+    const at = box && pos.x > box.left - 16 && pos.x < box.right + 16 && pos.y > box.top - 14 && pos.y < box.bottom + 14
+      ? { x: pos.x, y: box.bottom + 18 } : pos;
+    hoverLabel(show ? (app.lesions.has(r.id) ? i18nT('{name} (switched off)', { name: atlasPlain(r) }) : atlasPlain(r)) : null, at);
   },
 
   onKey(e, app) {

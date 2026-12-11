@@ -38,3 +38,20 @@
 .brain-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; color: var(--ink-3);
   font-size: 13px; letter-spacing: 0.02em; animation: brain-loading-pulse 1.4s ease-in-out infinite; }
 @keyframes brain-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* The chosen part's name on the brain (src/ui/region-tag.js): an 8 px dot on the part's top edge, a
+   hairline 22 px stem, the everyday name unboxed with a dark halo. Positioned by custom properties
+   (--rt-x/--rt-y: the dot's centre; --rt-lx/--rt-ly: the name's top-left), all in viewport px. It fades
+   out while the camera moves and back in once it is still. */
+.region-tag { position: fixed; inset: 0; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; }
+.region-tag.on { opacity: 1; transition-duration: .22s; }
+.region-tag .rt-dot { position: absolute; left: var(--rt-x); top: var(--rt-y); width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box;
+  border-radius: 50%; background: #fff; border: 1.5px solid rgba(8, 9, 13, 0.85); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.region-tag .rt-stem { position: absolute; left: var(--rt-x); top: calc(var(--rt-y) - 26px); width: 1px; height: 22px; margin-left: -0.5px;
+  background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(8, 9, 13, 0.9); }
+.region-tag.below .rt-stem { top: calc(var(--rt-y) + 4px); }
+.region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #fff;
+  font: 500 14px/1.2 var(--font); letter-spacing: 0.005em;
+  text-shadow: 0 0 2px rgba(6, 7, 11, 0.95), 0 0 4px rgba(6, 7, 11, 0.85), 0 1px 6px rgba(6, 7, 11, 0.7); }
+#app.reduced-motion .region-tag { transition: none; }
+@media (prefers-reduced-motion: reduce) { .region-tag { transition: none; } }

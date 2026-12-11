@@ -437,6 +437,23 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   font-size: 13px; letter-spacing: 0.02em; animation: brain-loading-pulse 1.4s ease-in-out infinite; }
 @keyframes brain-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
+/* The chosen part's name on the brain (src/ui/region-tag.js): an 8 px dot on the part's top edge, a
+   hairline 22 px stem, the everyday name unboxed with a dark halo. Positioned by custom properties
+   (--rt-x/--rt-y: the dot's centre; --rt-lx/--rt-ly: the name's top-left), all in viewport px. It fades
+   out while the camera moves and back in once it is still. */
+.region-tag { position: fixed; inset: 0; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; }
+.region-tag.on { opacity: 1; transition-duration: .22s; }
+.region-tag .rt-dot { position: absolute; left: var(--rt-x); top: var(--rt-y); width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box;
+  border-radius: 50%; background: #fff; border: 1.5px solid rgba(8, 9, 13, 0.85); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.region-tag .rt-stem { position: absolute; left: var(--rt-x); top: calc(var(--rt-y) - 26px); width: 1px; height: 22px; margin-left: -0.5px;
+  background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(8, 9, 13, 0.9); }
+.region-tag.below .rt-stem { top: calc(var(--rt-y) + 4px); }
+.region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #fff;
+  font: 500 14px/1.2 var(--font); letter-spacing: 0.005em;
+  text-shadow: 0 0 2px rgba(6, 7, 11, 0.95), 0 0 4px rgba(6, 7, 11, 0.85), 0 1px 6px rgba(6, 7, 11, 0.7); }
+#app.reduced-motion .region-tag { transition: none; }
+@media (prefers-reduced-motion: reduce) { .region-tag { transition: none; } }
+
 
 /* ==== 11-atlas.css ==== */
 /* 11-atlas.css — Atlas mode only. Everything generic lives in 00-base.css. */
@@ -2059,6 +2076,10 @@ const I18N_TR_ATLAS = {
   'Deep in the middle, joining the left and right halves.': 'Derinde ve ortada; beynin sol ve sağ yarısını birbirine bağlar.',
   'Hidden inside a deep fold at the side of the brain.': 'Beynin yan tarafında, derin bir kıvrımın içinde saklı.',
   'Usually only on the left side.': 'Çoğu insanda yalnızca sol tarafta.',
+  // the name on the brain and the deep-part focus (spec steps 7 and 9)
+  'Show it again': 'Yeniden göster',
+  'Show what is around it': 'Çevresindekileri göster',
+  'Hide what is around it': 'Çevresindekileri gizle',
   // ==== end of the region-card block
 };
 
@@ -12385,6 +12406,18 @@ const BRAIN_FILL_FULL = 0.85;
 // still separate; colour is for whatever is selected (the same accent as a selected surface part).
 const BRAIN_DEEP_NEUTRAL = DEEP_REST_COLOR;
 const BRAIN_DEEP_SHADES = [1.0, 0.90, 1.08, 0.95, 1.04, 0.86];
+// Deep-part focus (scene.setFocusStyle('only'), the Atlas while a deep part is chosen): the chosen part is
+// the only solid thing; every other deep structure is hidden (this opacity), the cerebellum and the
+// brainstem drop to a faint shape for orientation, and the glass shell keeps this share of its alpha, so
+// it reads as a clean see-through outline. 'context' (the default) keeps today's ghosts.
+const BRAIN_FOCUS_OTHER_DEEP = 0.0;
+const BRAIN_FOCUS_HINDBRAIN = 0.16;
+const BRAIN_FOCUS_SHELL = 0.55;
+// The free-area framing (scene.setViewInset) eases this fast (1/s): about half a second.
+const BRAIN_INSET_RATE = 7.0;
+// Name-tag anchor candidates per side of a cortical part, and how squarely a point must face the camera.
+const BRAIN_TAG_SAMPLES = 160;
+const BRAIN_TAG_FACING = 0.12;
 // Crease line (fold-scale cavity): how strongly, and towards what, a crease floor goes.
 const BRAIN_CREASE = 1.0;
 // The key: brighter and further round to the side than before, so every gyrus has a lit
@@ -12908,7 +12941,7 @@ async function createScene(canvas, opts = {}) {
   const ghostVeil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
     map: backdrop, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
   }));
-  ghostVeil.renderOrder = 900; ghostVeil.visible = false; ghostVeil.frustumCulled = false; ghostVeil.position.z = -0.1;
+  ghostVeil.renderOrder = 900; ghostVeil.visible = false; ghostVeil.frustumCulled = false; ghostVeil.position.z = -0.1;   // placed every frame (update)
   camera.add(ghostVeil);
   const hemiMeshes = brain.hemispheres.map((h) => h.mesh);
   {
@@ -13563,6 +13596,8 @@ async function createScene(canvas, opts = {}) {
   const tmpColor = new THREE.Color();
   const hlFill = new THREE.Color();
   let focusAmt = 0;            // smoothed: 1 while some region is selected (weight >= 0.9)
+  let focusStyle = 'context';  // scene.setFocusStyle(): 'only' hides the other deep parts round a chosen deep part
+  let onlyAmt = 0;             // smoothed: 1 while that is happening
 
   function stateFor(map, id, make) {
     let s = map.get(id);
@@ -13614,8 +13649,18 @@ async function createScene(canvas, opts = {}) {
     mat.color.lerp(lesGrey, lw);
     const glassNow = brainGlassLevel();
     const ghost = id === 'cerebellum' ? back * glassNow * 0.55 : back * glassNow * 0.78;
-    const wantClear = ghost > 0.01;
-    mat.opacity = 1 - ghost;
+    // Deep-part focus ('only'): every other deep part goes, the cerebellum keeps a faint shape.
+    // A switched-off part stays: it is state the reader made.
+    let hide = 0;
+    if (onlyAmt > 0.001) {
+      const other = (1 - Math.min(1, w * 1.5)) * (1 - lw);
+      if (deepIds.has(id)) hide = onlyAmt * other * (1 - BRAIN_FOCUS_OTHER_DEEP);
+      else if (id === 'cerebellum') hide = onlyAmt * other * (1 - BRAIN_FOCUS_HINDBRAIN / Math.max(0.05, 1 - ghost));
+    }
+    hide = brainClamp01(hide);
+    const wantClear = ghost > 0.01 || hide > 0.01;
+    mat.opacity = (1 - ghost) * (1 - hide);
+    mat.visible = hide < 0.995;
     if (mat.transparent !== wantClear) { mat.transparent = wantClear; mat.depthWrite = !wantClear; mat.needsUpdate = true; }
     // On the opaque surface a deep structure is only ever seen through the 0.75 mm midline
     // fissure (and from below). Lit, it read as a bright ivory/green stripe down the fissure;
@@ -13686,7 +13731,7 @@ async function createScene(canvas, opts = {}) {
     const g = brainGlassLevel();
     const fade = cortexOpacity >= 0.4 ? 1 : cortexOpacity / 0.4;
     cortexUniforms.uGlass.value = g;
-    cortexUniforms.uFade.value = fade;
+    cortexUniforms.uFade.value = fade * (1 - (1 - BRAIN_FOCUS_SHELL) * onlyAmt);
     cortexUniforms.uMedialFade.value = 0.6 * g;
     const transparent = g > 0.003 || fade < 0.999;
     const m = brain.cortexMaterial;
@@ -13704,8 +13749,8 @@ async function createScene(canvas, opts = {}) {
     for (const x of patchXrays) x.visible = hiddenLit && g > 0.05 && fade > 0.5;
     // The brainstem goes see-through with the shell, so VTA, SN, LC and raphe inside it show.
     const sm = brain.brainstemMesh.material;
-    const stemClear = g > 0.003;
-    sm.opacity = 1 - 0.72 * g;
+    const stemClear = g > 0.003 || onlyAmt > 0.003;
+    sm.opacity = (1 - 0.72 * g) + (BRAIN_FOCUS_HINDBRAIN - (1 - 0.72 * g)) * onlyAmt;
     if (sm.transparent !== stemClear) { sm.transparent = stemClear; sm.depthWrite = !stemClear; sm.needsUpdate = true; }
   }
 
@@ -13730,7 +13775,8 @@ async function createScene(canvas, opts = {}) {
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     // three r170's Raycaster does not skip invisible objects: the medial cut hides some
-    const hits = raycaster.intersectObjects(brain.pickables.filter((o) => o.visible), false);
+    // a part hidden by the deep-part focus (material.visible false) is not there to be picked either
+    const hits = raycaster.intersectObjects(brain.pickables.filter((o) => o.visible && !(o.material && o.material.visible === false)), false);
     const shellOn = brain.cortexMaterial.opacity >= 0.03 && hemiMeshes.some((m) => m.visible);
     const hh = shellOn ? raycaster.intersectObjects(hemiMeshes.filter((m) => m.visible), false) : [];
     const cortexHit = hh.length && hh[0].face ? hh[0] : null;
@@ -13782,11 +13828,13 @@ async function createScene(canvas, opts = {}) {
   function brainHomePose(aspect) {
     const pos = new THREE.Vector3(BRAIN_HOME_POS[0], BRAIN_HOME_POS[1], BRAIN_HOME_POS[2]);
     const target = new THREE.Vector3(BRAIN_HOME_TARGET[0], BRAIN_HOME_TARGET[1], BRAIN_HOME_TARGET[2]);
-    if (!(aspect < 1.15)) return { pos, target };
     const fwd = target.clone().sub(pos).normalize();
     const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
     const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
     const shift = right.clone().multiplyScalar(-BRAIN_HOME_PAN);       // undo the desktop pan
+    // With a view inset the projection already centres the brain in the free area: no pan.
+    if (!(aspect < 1.15) && insetOn) return { pos: pos.add(shift), target: target.add(shift) };
+    if (!(aspect < 1.15)) return { pos, target };
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const tanH = tanV * Math.max(0.2, aspect);
     const d0 = pos.distanceTo(target);
@@ -13794,11 +13842,12 @@ async function createScene(canvas, opts = {}) {
     // column on the left, not a bottom sheet, so fit the brain into the strip to its right
     // and centre it there instead of hiding the frontal lobe under the list.
     const cssW = canvas.clientWidth || window.innerWidth || 0;
-    const blocked = cssW > BRAIN_SHEET_MAX_W ? brainPanelClearPx(cssW) : 0;
+    // (the view inset, when there is one, already keeps the panel and the bottom sheet clear)
+    const blocked = cssW > BRAIN_SHEET_MAX_W && !insetOn ? brainPanelClearPx(cssW) : 0;
     const free = blocked > 0 ? Math.max(0.4, (cssW - blocked) / cssW) : 1;
     const d = Math.min(controls.maxDistance - 0.5, Math.max(d0, 1.42 / (tanH * free)));
     if (blocked > 0) shift.addScaledVector(right, -(blocked / cssW) * d * tanH);  // brain right by half the panel
-    if (aspect < 0.8) shift.addScaledVector(up, -0.33 * d * tanV);     // brain into the top half
+    if (aspect < 0.8 && !insetOn) shift.addScaledVector(up, -0.33 * d * tanV);     // brain into the top half
     target.add(shift);
     pos.copy(target).addScaledVector(fwd, -d);
     return { pos, target };
@@ -13866,30 +13915,70 @@ async function createScene(canvas, opts = {}) {
   let tier = 'high';
   let measure = null;
 
+  function brainTierPixelRatio() {
+    const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
+    return Math.min(window.devicePixelRatio || 1, cap);
+  }
   function brainApplyQuality(nextTier) {
     tier = nextTier;
-    const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+    renderer.setPixelRatio(brainTierPixelRatio());
     brainResize();
+  }
+  // The pixel ratio changes when the window moves to another screen or the page is zoomed, often
+  // without a resize event: watch it, and re-read it on every resize too (brainResize).
+  function brainWatchPixelRatio() {
+    if (typeof window.matchMedia !== 'function') return;
+    try {
+      const q = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+      const on = () => { q.removeEventListener('change', on); brainResize(); brainWatchPixelRatio(); };
+      q.addEventListener('change', on);
+    } catch (err) { /* old browser: resize events still re-read it */ }
+  }
+
+  /* ------------------------------------------------------- free-area framing */
+  // scene.setViewInset(): the top bar, the side panel and the card cover parts of the canvas. The
+  // projection's centre moves to the middle of what is left (camera.setViewOffset) and the picture
+  // shrinks a little where that space is too small (camera.zoom), so the home pose and every flight
+  // land in the free area. Poses and the orbit target are unchanged; the inset eases, so nothing jumps.
+  let insetTarget = bvfInset(null);
+  let insetCur = bvfInset(null);
+  let insetOn = false;
+  function brainApplyView() {
+    const W = Math.max(1, canvas.clientWidth || window.innerWidth);
+    const H = Math.max(1, canvas.clientHeight || window.innerHeight);
+    const f = bvfFit(W, H, insetCur);
+    camera.zoom = f.zoom;
+    if (Math.abs(f.ox) < 0.25 && Math.abs(f.oy) < 0.25) {
+      if (camera.view && camera.view.enabled) camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+    } else camera.setViewOffset(W, H, f.ox, f.oy, W, H);   // updates the projection
+  }
+  /** The free rectangle the picture is framed in now, in canvas CSS px. */
+  function brainFreeRect() {
+    const W = Math.max(1, canvas.clientWidth || window.innerWidth);
+    const H = Math.max(1, canvas.clientHeight || window.innerHeight);
+    const i = insetTarget;
+    return { left: i.left, top: i.top, right: W - i.right, bottom: H - i.bottom, width: W, height: H };
   }
 
   /* --------------------------------------------------------------- resize */
   let lastAspectWide = null;
   /** Which home framing applies: the window shape, plus whether a tablet's side panel takes the left strip. */
   function brainFrameKey(w) {
-    return (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
+    return (insetOn ? 'inset:' : '') + (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
       + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W && brainPanelClearPx(w) > 0 ? '+panel' : '');
   }
   function brainResize() {
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
+    if (renderer.getPixelRatio() !== brainTierPixelRatio()) renderer.setPixelRatio(brainTierPixelRatio());
     renderer.setSize(w, h, false);
     hatchPx.value = BRAIN_HATCH_PX * renderer.getPixelRatio();
     linePx.value = BRAIN_LINE_PX * renderer.getPixelRatio();
     restLinePx.value = BRAIN_REST_LINE_PX * renderer.getPixelRatio();
     renderer.getDrawingBufferSize(hullRes.value);
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    brainApplyView();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
     const wide = brainFrameKey(w);
     if (atHome && !fly && wide !== lastAspectWide) {
@@ -13899,6 +13988,7 @@ async function createScene(canvas, opts = {}) {
     lastAspectWide = wide;
   }
   window.addEventListener('resize', brainResize);
+  brainWatchPixelRatio();
   if (typeof ResizeObserver === 'function') { try { new ResizeObserver(brainResize).observe(canvas); } catch (e) { /* ignore */ } }
   brainResize();
 
@@ -13983,6 +14073,114 @@ async function createScene(canvas, opts = {}) {
     return out.map((p) => p.clone());
   }
 
+  /* ------------------------------------------------------------- name-tag anchor */
+  // Where a chosen part's name hangs from (scene.labelPoint): the highest point of the part on screen
+  // that the camera actually sees, so the name sits above the part and never covers it. Candidates are
+  // a fixed sample of the part's vertices; the ray tests run only when the camera pose changed, and
+  // the chosen world point is projected again on every call (cheap), so the tag rides an easing inset.
+  const tagSamples = new Map();   // id -> [{ mesh, p: [world], n: [world normals] | null }]
+  function brainTagSamples(id) {
+    if (tagSamples.has(id)) return tagSamples.get(id);
+    const out = [];
+    const v = new THREE.Vector3();
+    if (brain.structures.has(id)) {
+      for (const m of brain.structures.get(id).meshes) {
+        const pos = m.geometry.attributes.position;
+        const step = Math.max(1, Math.floor(pos.count / BRAIN_TAG_SAMPLES));
+        const g = { mesh: m, p: [], n: null };
+        for (let k = 0; k < pos.count; k += step) g.p.push(m.localToWorld(v.fromBufferAttribute(pos, k).clone()));
+        out.push(g);
+      }
+    } else {
+      for (const h of brain.hemispheres) {
+        const list = h.patchVerts.get(id);
+        const pos = h.geometry.attributes.position, nrm = h.geometry.attributes.normal;
+        if (!list || !list.length || !nrm) continue;
+        const step = Math.max(1, Math.floor(list.length / BRAIN_TAG_SAMPLES));
+        const g = { mesh: h.mesh, p: [], n: [] };
+        for (let k = 0; k < list.length; k += step) {
+          g.p.push(h.mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, list[k])));
+          g.n.push(new THREE.Vector3().fromBufferAttribute(nrm, list[k]).transformDirection(h.mesh.matrixWorld));
+        }
+        out.push(g);
+      }
+    }
+    tagSamples.set(id, out);
+    return out;
+  }
+  /** Can the camera see world point p? Blocked by any visible surface in between (not by the glass shell). */
+  function brainPointSeen(camPos, p, skipHemis) {
+    visDir.copy(camPos).sub(p);
+    const d = visDir.length();
+    visDir.multiplyScalar(1 / d);
+    visRay.set(camPos, visDir.negate());
+    visRay.near = 0; visRay.far = d - BRAIN_VIS_EPS;
+    visHits.length = 0;
+    for (const o of visOccluders) {
+      if (o.isMesh) { if (o.visible && !skipHemis) o.raycast(visRay, visHits); }
+      else if (o.mesh.visible && o.mesh.material.visible !== false && o.mesh.material.opacity > 0.5) brainGridRaycast(o.mesh, o.grid, visRay, visHits);
+      if (visHits.length) return false;
+    }
+    return true;
+  }
+  let tagCache = null;   // { id, key, p: Vector3 | null, deep }
+  const tagProj = new THREE.Vector3();
+  function brainLabelAnchor(id) {
+    const glassy = brainGlassLevel() > 0.5;
+    const key = [camera.position.x, camera.position.y, camera.position.z, controls.target.x, controls.target.y, controls.target.z]
+      .map((x) => x.toFixed(3)).join(',') + '|' + cutSide + '|' + glassy + '|' + onlyAmt.toFixed(1);
+    if (tagCache && tagCache.id === id && tagCache.key === key) return tagCache;
+    const isStruct = brain.structures.has(id);
+    const deep = isStruct && deepIds.has(id);
+    const cam = camera.position;
+    const toCam = new THREE.Vector3();
+    let groups = brainTagSamples(id).filter((g) => g.mesh.visible && g.mesh.material.visible !== false);
+    // a paired deep part: the copy nearer the camera
+    if (isStruct && groups.length > 1) {
+      let best = null, bd = Infinity;
+      for (const g of groups) {
+        const c = g.p.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, g.p.length));
+        const d = c.distanceToSquared(cam);
+        if (d < bd) { bd = d; best = g; }
+      }
+      groups = [best];
+    }
+    let pick = null, pickSeen = -1;
+    const cw = Math.max(1, canvas.clientWidth || window.innerWidth), ch = Math.max(1, canvas.clientHeight || window.innerHeight);
+    for (const g of groups) {
+      const pts = [];
+      let cx = 0, seenN = 0;
+      for (let k = 0; k < g.p.length; k++) {
+        const p = g.p[k];
+        tagProj.copy(p).project(camera);
+        const onScreen = tagProj.z < 1 && Math.abs(tagProj.x) <= 1 && Math.abs(tagProj.y) <= 1;
+        let seen = onScreen;
+        if (seen && g.n) seen = toCam.copy(cam).sub(p).normalize().dot(g.n[k]) > BRAIN_TAG_FACING;
+        // a deep part is seen through the glass; a surface part (or the cerebellum) only where nothing covers it
+        if (seen && !deep) seen = brainPointSeen(cam, p, glassy);
+        // in canvas px (y down), so the anchor rule's pixel tolerance means what it says
+        const px = (tagProj.x + 1) / 2 * cw, py = (1 - tagProj.y) / 2 * ch;
+        pts.push({ x: px, y: py, seen });
+        cx += px;
+        if (seen) seenN++;
+      }
+      if (!pts.length) continue;
+      const k = bvfAnchorIndex(pts, cx / pts.length);
+      if (k >= 0 && seenN > pickSeen) { pickSeen = seenN; pick = g.p[k]; }
+    }
+    tagCache = { id, key, p: pick ? pick.clone() : null, deep };
+    return tagCache;
+  }
+  /** The tag anchor of a part in client CSS px: { x, y, seen, deep }; seen false when no point of it is in view. */
+  function brainLabelPoint(id) {
+    if (!centroids.has(id)) return null;
+    const a = brainLabelAnchor(id);
+    const r = canvas.getBoundingClientRect();
+    const W = r.width || canvas.clientWidth || 1, H = r.height || canvas.clientHeight || 1;
+    tagProj.copy(a.p || brainCentroid(id, 'near')).project(camera);
+    return { x: r.left + (tagProj.x + 1) / 2 * W, y: r.top + (1 - tagProj.y) / 2 * H, seen: !!a.p && tagProj.z < 1, deep: a.deep };
+  }
+
   /* ------------------------------------------------------------------- API */
   const api = {
     THREE, renderer, camera, scene, controls,
@@ -14019,6 +14217,43 @@ async function createScene(canvas, opts = {}) {
 
     /** World-space bounding box of the whole brain (a copy). */
     brainBox() { return brainBounds.clone(); },
+
+    /**
+     * Frame the picture in the part of the canvas that chrome leaves free: {top, right, bottom, left}
+     * in CSS px (panels.js measures the top bar, the side panel and the card). The view eases there
+     * (options.instant snaps); the home pose re-fits when the inset turns on or off and the camera is home.
+     */
+    setViewInset(inset, options = {}) {
+      insetTarget = bvfInset(inset);
+      if (options.instant) { insetCur = Object.assign({}, insetTarget); brainApplyView(); }
+      const on = bvfInsetOn(insetTarget);
+      if (on !== insetOn) {
+        insetOn = on;
+        api.refit();
+      }
+      return insetTarget;
+    },
+    /** The inset asked for last (a copy), and the free rectangle it leaves in canvas CSS px. */
+    get viewInset() { return Object.assign({}, insetTarget); },
+    freeRect() { return brainFreeRect(); },
+
+    /**
+     * Where a part's name tag hangs from, in client CSS px: { x, y, seen, deep } (null for an unknown id).
+     * The highest point of the part on screen that the camera sees (a deep part: through the glass);
+     * seen is false when the part is turned away or off screen. Read-only; the ray tests are cached per
+     * camera pose, so calling it every frame costs a projection while the camera is still.
+     */
+    labelPoint(id) { return brainLabelPoint(id); },
+    /** True for a deep structure (one the glass shows): the hippocampus, the thalamus, … */
+    isDeep(id) { return deepIds.has(id) && brain.structures.has(id); },
+
+    /**
+     * 'only': while a deep part is chosen (highlighted at 0.9 or more), it is the only solid deep thing;
+     * the other deep parts are hidden, the cerebellum and brainstem faint, and the glass shell a faint
+     * outline. 'context' (default): the other parts stay as quiet ghosts round it.
+     */
+    setFocusStyle(style) { focusStyle = style === 'only' ? 'only' : 'context'; return focusStyle; },
+    get focusStyle() { return focusStyle; },
 
     highlight(id, weight = 1, colorHex = 0xa98ef2) {
       if (!centroids.has(id)) return;
@@ -14067,7 +14302,7 @@ async function createScene(canvas, opts = {}) {
       // region: it then lands in the top half, where the home pose puts the brain too.
       // Where the side panel is still a left column on a narrow window (portrait tablet), aim
       // left of the region too, so it lands in the middle of the strip the panel leaves free.
-      if (camera.aspect < 1.15) {
+      if (camera.aspect < 1.15 && !insetOn) {
         const fwd = camDir.clone().negate();
         const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
         const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
@@ -14265,6 +14500,12 @@ async function createScene(canvas, opts = {}) {
       const focusMoving = Math.abs(focusAmt - wantFocus) > 0.002;
       focusAmt = focusMoving ? focusAmt + (wantFocus - focusAmt) * kf : wantFocus;
       cortexUniforms.uFocus.value = focusAmt;
+      let wantOnly = 0;
+      if (focusStyle === 'only') {
+        for (const id of deepIds) { const h = hlState.get(id); if (h && h.target >= 0.9 && brain.structures.has(id)) { wantOnly = 1; break; } }
+      }
+      const onlyMoving = Math.abs(onlyAmt - wantOnly) > 0.002;
+      onlyAmt = onlyMoving ? onlyAmt + (wantOnly - onlyAmt) * kf : wantOnly;
       if (brainWantsGlass()) glassHold = BRAIN_GLASS_HOLD; else glassHold = Math.max(0, glassHold - dt);
       const glassTarget = glassHold > 0 ? 1 : 0;
       const glassBefore = brainGlassLevel();
@@ -14284,7 +14525,7 @@ async function createScene(canvas, opts = {}) {
         if (touched.has(id)) continue;
         const hl = hlState.get(id), les = lesState.get(id);
         const w = hl ? hl.cur : 0;
-        if (depthMoved || focusMoving || glassMoving || w > 0.005 || (les && les.cur > 0.005)) brainWriteStructure(id);
+        if (depthMoved || focusMoving || onlyMoving || glassMoving || w > 0.005 || (les && les.cur > 0.005)) brainWriteStructure(id);
       }
       if (dirtyGeos.size) {
         for (const g of dirtyGeos) {
@@ -14315,10 +14556,14 @@ async function createScene(canvas, opts = {}) {
       } else if (idleRamp) {
         idleRamp = 0;
       }
+      const ins = bvfEase(insetCur, insetTarget, 1 - Math.exp(-dt * BRAIN_INSET_RATE));
+      if (ins.moving || ins.inset.top !== insetCur.top || ins.inset.right !== insetCur.right
+        || ins.inset.bottom !== insetCur.bottom || ins.inset.left !== insetCur.left) { insetCur = ins.inset; brainApplyView(); }
       controls.update();
-      if (ghostVeil.visible) {   // fill the view exactly, so the backdrop lines up with scene.background
-        const vh = 2 * 0.1 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02;
-        ghostVeil.scale.set(vh * camera.aspect, vh, 1);
+      if (ghostVeil.visible) {   // fill the view exactly (an offset view too), so the backdrop lines up with scene.background
+        const e = camera.projectionMatrix.elements, D = 0.1;
+        ghostVeil.scale.set(2 * D / e[0] * 1.02, 2 * D / e[5] * 1.02, 1);
+        ghostVeil.position.set(e[8] * D / e[0], e[9] * D / e[5], -D);
       }
 
       // pulses
@@ -14369,6 +14614,78 @@ async function createScene(canvas, opts = {}) {
     camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
   }
   return api;
+}
+
+// ===================== brain/viewfit.js =====================
+// brain/viewfit.js — pure maths for framing the brain in the free part of the screen (scene.setViewInset)
+// and for the name tag's anchor. No DOM, no THREE: node-tested in tests/view-inset.test.mjs.
+
+/**
+ * How much of the canvas a framing designed for the whole canvas really needs, as a share of its width
+ * and height. A wide window's home pose fills about half the width and two thirds of the height; a
+ * portrait phone's fills the whole width and about two fifths of the height.
+ */
+const BVF_NEED_WIDE = { w: 0.56, h: 0.74 };
+const BVF_NEED_TALL = { w: 1.0, h: 0.42 };
+/** Never shrink the picture below this to make it fit (a tiny brain is worse than a cropped one). */
+const BVF_MIN_ZOOM = 0.5;
+
+/** A clean inset in CSS px: four finite numbers, none below 0. */
+function bvfInset(v) {
+  const o = v || {};
+  const n = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);
+  return { top: n(o.top), right: n(o.right), bottom: n(o.bottom), left: n(o.left) };
+}
+
+/** True when the inset moves the picture at all. */
+function bvfInsetOn(v) {
+  const i = bvfInset(v);
+  return i.top + i.right + i.bottom + i.left > 0.5;
+}
+
+/**
+ * The camera's view offset and zoom for a canvas of W x H CSS px with these insets. The picture's
+ * centre (the orbit target) moves to the centre of the free rectangle (ox, oy: the setViewOffset
+ * offsets) and, where the free rectangle is smaller than what the framing needs, the picture shrinks
+ * about that centre (zoom), never below BVF_MIN_ZOOM. The pixel scale is otherwise unchanged.
+ */
+function bvfFit(W, H, inset) {
+  const i = bvfInset(inset);
+  const w = Math.max(1, W), h = Math.max(1, H);
+  const fw = Math.max(1, w - i.left - i.right), fh = Math.max(1, h - i.top - i.bottom);
+  const need = w / h >= 1.15 ? BVF_NEED_WIDE : BVF_NEED_TALL;
+  const zoom = Math.max(BVF_MIN_ZOOM, Math.min(1, (fw / w) / need.w, (fh / h) / need.h));
+  return { ox: (i.right - i.left) / 2, oy: (i.bottom - i.top) / 2, zoom, free: { x: i.left, y: i.top, w: fw, h: fh } };
+}
+
+/** One eased step of the inset towards its target (k: 0..1 this frame); snaps within half a pixel. */
+function bvfEase(cur, target, k) {
+  const out = {};
+  let moving = false;
+  for (const s of ['top', 'right', 'bottom', 'left']) {
+    const d = target[s] - cur[s];
+    if (Math.abs(d) <= 0.5) out[s] = target[s];
+    else { out[s] = cur[s] + d * k; moving = true; }
+  }
+  return { inset: out, moving };
+}
+
+/**
+ * Where the name tag hangs from: of the candidate points (screen px, y down, `seen` true when the
+ * camera sees that point of the part), the one highest on screen among the seen ones, so the name
+ * sits above the part and never covers it. Ties go to the point nearer the part's middle (cx).
+ * Returns the index, or -1 when no point is seen.
+ */
+function bvfAnchorIndex(pts, cx) {
+  let best = -1;
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k];
+    if (!p || !p.seen) continue;
+    if (best < 0) { best = k; continue; }
+    const b = pts[best];
+    if (p.y < b.y - 2 || (Math.abs(p.y - b.y) <= 2 && Math.abs(p.x - cx) < Math.abs(b.x - cx))) best = k;
+  }
+  return best;
 }
 
 // ===================== ui/ask.js =====================
@@ -15081,6 +15398,63 @@ let uiKickerDefault = '';
 /** What the Explain card's round close button (and Escape, when nothing else is open) does; null hides it. */
 let uiExplainClose = null;
 
+/**
+ * Modes whose brain is framed in the free area (scene.setViewInset): the space the top bar, the open
+ * side panel and the card leave. The others (Neurons' disc, Plasticity's own stage, Quiz) keep the
+ * whole canvas.
+ */
+const UI_FRAME_FREE = { atlas: true, pathways: true, scenario: true };
+
+/**
+ * The free area as insets from the canvas edges, in CSS px. m: {vw, vh, narrow, bar, card, panel, timeline},
+ * where bar is {bottom}, card {left, top, width}, panel {right} and timeline {top}; null when hidden.
+ * On a desktop the card is a column on the right and the open panel a column on the left; on a phone
+ * the card is a bottom sheet and the panel an overlay (ignored). At least 40% of the width and 25% of
+ * the height always stay free. Pure: node-tested.
+ */
+function uiFreeInset(m) {
+  const vw = Math.max(1, m.vw || 0), vh = Math.max(1, m.vh || 0);
+  let top = m.bar ? m.bar.bottom + 10 : 0;
+  let left = 0, right = 0, bottom = m.narrow ? 8 : 30;
+  if (!m.narrow && m.panel) left = m.panel.right + 12;
+  if (m.card) {
+    if (!m.narrow && m.card.width < 0.5 * vw) right = Math.max(0, vw - m.card.left + 12);
+    else bottom = Math.max(bottom, vh - m.card.top + 10);
+  }
+  if (m.timeline) bottom = Math.max(bottom, vh - m.timeline.top + 10);
+  if (vw - left - right < 0.4 * vw) { const s = (0.6 * vw) / (left + right); left *= s; right *= s; }
+  if (vh - top - bottom < 0.25 * vh) { const s = (0.75 * vh) / (top + bottom); top *= s; bottom *= s; }
+  return { top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom), left: Math.round(left) };
+}
+
+/** An element's layout box (transforms ignored, so a sliding panel reads where it will rest), or null when hidden. */
+function uiBox(el) {
+  if (!el || el.hidden || !el.offsetWidth || !el.offsetHeight) return null;
+  return { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+}
+
+let uiFrameQueued = false;
+let uiFrameFirst = true;
+/** Measure the chrome and tell the scene where the free area is (next frame, once per frame). */
+function uiFrameSync() {
+  if (uiFrameQueued || !appRef || !appRef.scene || !appRef.scene.setViewInset) return;
+  uiFrameQueued = true;
+  const run = () => {
+    uiFrameQueued = false;
+    const id = uiModeId();
+    const side = $('side-panel');
+    const inset = UI_FRAME_FREE[id] ? uiFreeInset({
+      vw: window.innerWidth, vh: window.innerHeight, narrow: uiNarrow(),
+      bar: uiBox($('topbar')), card: uiBox($('explain-panel')),
+      panel: side && !side.classList.contains('collapsed') ? uiBox(side) : null,
+      timeline: uiBox($('timeline')),
+    }) : null;
+    appRef.scene.setViewInset(inset, { instant: uiFrameFirst });
+    uiFrameFirst = false;
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
+}
+
 function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
 function initUI(app, switchMode) {
@@ -15130,8 +15504,13 @@ function initUI(app, switchMode) {
     if (typeof ResizeObserver === 'function') {
       const ex = $('explain-panel');
       new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
+      // the free area the brain is framed in follows the chrome round it
+      const ro = new ResizeObserver(() => uiFrameSync());
+      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline']) if ($(k)) ro.observe($(k));
     }
   } catch (err) { /* old browser: the CSS fallback height is used */ }
+  window.addEventListener('resize', () => uiFrameSync());
+  uiFrameSync();
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
   } catch (err) { /* old browser */ }
@@ -15201,6 +15580,7 @@ function setModeChrome(id, mode) {
   if (opener) { const l = UI_PANEL_LABEL[id] ? i18nTK(UI_PANEL_LABEL[id]) : i18nT('Show controls'); opener.setAttribute('aria-label', l); opener.title = l; }
   uiPanelAppliedFor = null;   // the new mode's first setSidePanel() decides folded or open
   showTimeline(false); showNeuronPlots(false);
+  uiFrameSync();
   // a short fade so a mode switch reads as one change, not several panels popping (CSS honours reduced motion)
   const app = $('app');
   app.classList.remove('mode-enter'); void app.offsetWidth; app.classList.add('mode-enter');
@@ -15317,12 +15697,13 @@ function setPanelCollapsed(on) {
   $('app').classList.toggle('panel-collapsed', on);
   // a tablet-portrait home pose leaves room for the panel: re-frame when it folds or opens
   if (appRef && appRef.scene && appRef.scene.refit) appRef.scene.refit();
+  uiFrameSync();
 }
 
 /** After a choice made in the side panel: on phones close the overlay so the result is visible. */
 function uiPanelDone() { if (uiNarrow()) setPanelCollapsed(true); }
 
-function showTimeline(on) { $('timeline').hidden = !on; $('app').classList.toggle('tl-on', !!on); }
+function showTimeline(on) { $('timeline').hidden = !on; $('app').classList.toggle('tl-on', !!on); uiFrameSync(); }
 function showNeuronPlots(on) { $('neuron-plots').hidden = !on; }
 
 function toast(msg, ms = 2200) {
@@ -15534,6 +15915,124 @@ function uiTabs(host, sections, opts = {}) {
   select(cur, !!opts.focus);
   edge();
   return { select, get selected() { return cur; } };
+}
+
+// ===================== ui/region-tag.js =====================
+// ui/region-tag.js — the chosen part's everyday name, on the brain: an 8 px dot on the part, a thin
+// 22 px stem, the name unboxed with a dark halo. One tag at a time; aria-hidden (the card names the part).
+// It hides while the camera moves and comes back once the view has been still for a moment, and only
+// where the part is in view; it never leaves the free area (so never sits on the card, the top bar or
+// the side panel). Atlas, Pathways and Scenario drive it from lateUpdate. No top-level side effects.
+
+/** Dot size, stem length and the gap between the stem and the name, in CSS px (match 10-brain.css). */
+const RTAG_DOT = 8;
+const RTAG_STEM = 22;
+const RTAG_GAP = 3;
+/** Seconds the view must be still before the tag comes back. */
+const RTAG_SETTLE = 0.2;
+
+/**
+ * Where the tag goes. pt: the anchor {x, y} in CSS px; safe: the free rectangle {left, top, right, bottom};
+ * size: the name's {w, h}. The name sits above the dot on a stem; it flips below when it would cross the
+ * top of the free area, slides sideways to stay inside it, and is hidden when the dot is outside it or the
+ * name fits neither way. Returns {hidden} or {hidden:false, x, y, below, lx, ly}. Pure: node-tested.
+ */
+function rtagPlace(pt, safe, size) {
+  if (!pt || !safe || !size) return { hidden: true };
+  const m = RTAG_DOT / 2 + 2;
+  if (!(pt.x >= safe.left + m && pt.x <= safe.right - m && pt.y >= safe.top + m && pt.y <= safe.bottom - m)) return { hidden: true };
+  if (size.w > safe.right - safe.left) return { hidden: true };
+  const reach = RTAG_DOT / 2 + RTAG_STEM + RTAG_GAP;
+  let below = false;
+  let ly = pt.y - reach - size.h;
+  if (ly < safe.top) {
+    below = true;
+    ly = pt.y + reach;
+    if (ly + size.h > safe.bottom) return { hidden: true };
+  }
+  const lx = Math.min(Math.max(pt.x - size.w / 2, safe.left), safe.right - size.w);
+  return { hidden: false, x: pt.x, y: pt.y, below, lx, ly };
+}
+
+let rtagEl = null;
+let rtagName = '';
+let rtagSize = null;
+let rtagStill = 0;
+let rtagLastCam = null;
+let rtagShownBox = null;   // the name's box while it is on screen, for the hover label to avoid
+let rtagState = 'hidden';
+
+function rtagMake() {
+  if (rtagEl && rtagEl.isConnected) return rtagEl;
+  const host = document.getElementById('app') || document.body;
+  rtagEl = document.createElement('div');
+  rtagEl.id = 'region-tag';
+  rtagEl.className = 'region-tag';
+  rtagEl.setAttribute('aria-hidden', 'true');
+  rtagEl.innerHTML = '<span class="rt-stem"></span><span class="rt-dot"></span><span class="rt-name"></span>';
+  host.appendChild(rtagEl);
+  return rtagEl;
+}
+
+/** Remove the tag (a mode's exit). */
+function rtagRemove() {
+  if (rtagEl) rtagEl.remove();
+  rtagEl = null; rtagName = ''; rtagSize = null; rtagShownBox = null; rtagLastCam = null; rtagState = 'hidden';
+}
+
+function rtagHide() {
+  if (rtagEl) rtagEl.classList.remove('on');
+  rtagShownBox = null;
+}
+
+/** The name's box while the tag is showing ({left, top, right, bottom}), else null. */
+function rtagBox() { return rtagShownBox; }
+
+/**
+ * Once per frame, after the camera moved (lateUpdate). id: the part to name, or null for none; name: its
+ * everyday name in the page language. Returns 'shown' | 'moving' | 'away' (still, but the part is turned
+ * away or off screen) | 'hidden' (nothing chosen, or no room).
+ */
+function rtagUpdate(dt, app, id, name) {
+  const sc = app && app.scene;
+  if (!id || !sc || !sc.labelPoint) { rtagHide(); rtagState = 'hidden'; return rtagState; }
+  const el = rtagMake();
+  if (name !== rtagName) {
+    rtagName = name;
+    el.querySelector('.rt-name').textContent = name;
+    rtagSize = null;
+    rtagStill = 0;
+  }
+  // moving: the camera or its target changed since the last frame (a flight, a drag, the damping after it)
+  const c = sc.camera.position, t = sc.controls.target;
+  const now = [c.x, c.y, c.z, t.x, t.y, t.z];
+  const moved = !rtagLastCam || now.some((v, k) => Math.abs(v - rtagLastCam[k]) > 1e-4);
+  rtagLastCam = now;
+  if (moved) { rtagStill = 0; rtagHide(); rtagState = 'moving'; return rtagState; }
+  rtagStill += dt;
+  if (rtagStill < RTAG_SETTLE) return rtagState;
+  const lp = sc.labelPoint(id);
+  if (!lp || !lp.seen) { rtagHide(); rtagState = 'away'; return rtagState; }
+  if (!rtagSize) {
+    const n = el.querySelector('.rt-name');
+    rtagSize = { w: n.offsetWidth || 0, h: n.offsetHeight || 0 };
+    if (!rtagSize.w) { rtagSize = null; return rtagState; }
+  }
+  const fr = sc.freeRect ? sc.freeRect() : null;
+  const r = sc.renderer.domElement.getBoundingClientRect();
+  const safe = fr ? { left: r.left + fr.left, top: r.top + fr.top, right: r.left + fr.right, bottom: r.top + fr.bottom }
+    : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  const p = rtagPlace(lp, safe, rtagSize);
+  if (p.hidden) { rtagHide(); rtagState = 'hidden'; return rtagState; }
+  el.style.setProperty('--rt-x', p.x.toFixed(1) + 'px');
+  el.style.setProperty('--rt-y', p.y.toFixed(1) + 'px');
+  el.style.setProperty('--rt-lx', p.lx.toFixed(1) + 'px');
+  el.style.setProperty('--rt-ly', p.ly.toFixed(1) + 'px');
+  el.classList.toggle('below', p.below);
+  el.classList.add('on');
+  rtagShownBox = { left: p.lx, top: p.ly, right: p.lx + rtagSize.w, bottom: p.ly + rtagSize.h };
+  rtagState = 'shown';
+  return rtagState;
 }
 
 // ===================== ui/welcome.js =====================
@@ -15750,6 +16249,8 @@ let atlasHovered = null;      // region id currently under the cursor (3D hover 
 let atlasOpen = false;        // "Tell me more" is open; kept from part to part, reset by the ✕
 let atlasTab = null;          // the last tab chosen behind "Tell me more"; reset by the ✕
 let atlasViewShown = null;    // the view line last written into the card (null: redraw it)
+let atlasAround = false;      // "Show what is around it": a deep part's neighbours shown again; reset per part
+let atlasTagAway = false;     // the chosen part is turned away (the card offers "Show it again")
 
 /* ------------------------------------------------------------------ rendering */
 
@@ -15895,6 +16396,8 @@ function atlasSections(r, ctx = {}) {
     place ? `<p>${atlasEsc(place)}</p>` : '',
     // always there (hidden when empty), so the line can be filled in once the camera has landed
     `<p class="atlas-view" aria-live="off"${view ? '' : ' hidden'}>${atlasEsc(view)}</p>`,
+    // a deep part is shown alone; this quiet link brings the parts round it back (and hides them again)
+    ctx.deep ? `<p class="atlas-tab-act"><button class="link-btn atlas-around" type="button" aria-pressed="${ctx.around ? 'true' : 'false'}">${ctx.around ? i18nT('Hide what is around it') : i18nT('Show what is around it')}</button></p>` : '',
     atlasWorksWith(r),
   ].join('') });
   if (r.lesion_plain && ctx.lesioned) {
@@ -15936,7 +16439,9 @@ function atlasKeyed() {
   try { return typeof llmStoredKey === 'function' && !!llmStoredKey(); } catch (err) { return false; }
 }
 function atlasCtx(r, app) {
-  return { view: atlasViewState(app), lesioned: !!(app && app.lesions && app.lesions.has(r.id)), keyed: atlasKeyed(), anatomy: app && app.scene && app.scene.anatomy };
+  const sc = app && app.scene;
+  return { view: atlasViewState(app), lesioned: !!(app && app.lesions && app.lesions.has(r.id)), keyed: atlasKeyed(), anatomy: sc && sc.anatomy,
+    deep: !!(sc && sc.isDeep && sc.isDeep(r.id)), around: atlasAround };
 }
 
 /** Draw the tabs into the open card. Each page is built when it is shown, so it reads the scene as it is then. */
@@ -15995,10 +16500,36 @@ function atlasMoreBtn(open, quiet) {
     + '<svg class="atlas-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>';
 }
 
-/** The state the reader created (switching off is on, N parts off), under a hairline, only while it applies. */
+/**
+ * The state the reader created (switching off is on, N parts off), under a hairline, only while it applies;
+ * and "Show it again" while the chosen part is turned out of view (filled in by lateUpdate).
+ */
 function atlasStateHtml(app) {
   const lines = atlasLesionLine(app);
-  return lines ? `<div class="atlas-state">${lines}</div>` : '';
+  const again = atlasTagAway ? atlasAgainHtml() : '';
+  return lines || again ? `<div class="atlas-state">${lines}${again}</div>` : '';
+}
+function atlasAgainHtml() {
+  return `<p class="atlas-lesion-line atlas-again"><button class="link-btn atlas-show-again" type="button">${i18nT('Show it again')}</button></p>`;
+}
+/** Add or remove "Show it again" in place, without redrawing the card (focus and tabs stay put). */
+function atlasPaintAway(away) {
+  if (away === atlasTagAway) return;
+  atlasTagAway = away;
+  const body = document.getElementById('explain-body');
+  if (!body || !body.querySelector) return;
+  const p = body.querySelector('.atlas-again');
+  if (!away) {
+    if (!p) return;
+    const box = p.parentElement;
+    p.remove();
+    if (box && box.classList.contains('atlas-state') && !box.children.length) box.remove();
+    return;
+  }
+  if (p) return;
+  let box = body.querySelector('.atlas-state');
+  if (!box) { box = document.createElement('div'); box.className = 'atlas-state'; body.appendChild(box); }
+  box.insertAdjacentHTML('beforeend', atlasAgainHtml());
 }
 
 /** True when keyboard focus is inside the card, so a redraw can put it back on the same control. */
@@ -16166,12 +16697,23 @@ function atlasResetLesions(app) {
 
 /* ------------------------------------------------------------------ selection */
 
+/** "Show what is around it" / "Hide what is around it" for a deep part: the neighbours come back as quiet ghosts. */
+function atlasToggleAround(app) {
+  atlasAround = !atlasAround;
+  if (app.scene.setFocusStyle) app.scene.setFocusStyle(atlasAround ? 'context' : 'only');
+  const b = document.querySelector('#explain-body .atlas-around');
+  if (b) { b.textContent = atlasAround ? i18nT('Hide what is around it') : i18nT('Show what is around it'); b.setAttribute('aria-pressed', atlasAround ? 'true' : 'false'); }
+}
+
 /** Back to the opening card: nothing chosen, every part coloured again, the home view. Switched-off parts stay off. */
 function atlasWholeBrain(app) {
   const refocus = atlasCardHasFocus();   // the ✕ or a tab had focus, and is about to go
   app.selection = null;
   atlasOpen = false;
   atlasTab = null;
+  atlasAround = false;
+  atlasTagAway = false;
+  if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
   app.scene.clearHighlights();
   atlasHovered = null;
   app.scene.resetView({ ifMoved: true });
@@ -16182,20 +16724,29 @@ function atlasWholeBrain(app) {
   if (refocus) atlasFocusCard('.atlas-all-parts');
 }
 
+/** Turn the camera to the part: the view that shows it (V1 at the back, the ACC on the cut), or a flight to it. */
+function atlasFly(id, app) {
+  // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
+  const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
+  if (view) { app.scene.flyToPose(view.pos, view.target, { duration: 0.85 }); if (app.scene.setCut) app.scene.setCut(view.cut || null); }
+  else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
+  hoverLabel(null);   // the name under the pointer goes stale as the view moves
+}
+
 function atlasSelect(id, app, { fly = true } = {}) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r) return;
+  if (id !== app.selection) {
+    // a new part starts alone again (a deep part's neighbours hidden), and is in view until shown otherwise
+    atlasAround = false;
+    atlasTagAway = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
+  }
   app.selection = id;
   app.scene.clearHighlights();   // also wipes the hover glow, so forget it
   atlasHovered = null;
   app.scene.highlight(id, 1, AtlasMode.accent);
-  if (fly) {
-    // a part hidden from the usual angles (V1 at the back, FFA and V4 underneath) gets the view that shows it on the solid brain
-    const view = app.scene.viewFor ? app.scene.viewFor([id], { distance: 3.5, focus: 0.8 }) : null;
-    if (view) { app.scene.flyToPose(view.pos, view.target, { duration: 0.85 }); if (app.scene.setCut) app.scene.setCut(view.cut || null); }
-    else app.scene.flyTo(id, { distance: 3.5, duration: 0.85 });
-    hoverLabel(null);
-  }   // the name under the pointer goes stale as the view moves
+  if (fly) atlasFly(id, app);
   if (app.lesions.has(id)) atlasLesionCard(r, app); else atlasRegionCard(r, app);
   atlasSyncActive(app);
   const i = atlasVisible.indexOf(id);
@@ -16290,6 +16841,8 @@ const AtlasMode = {
       if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
       if (e.target.closest('.atlas-about')) { e.preventDefault(); openDrawer('rendering'); return; }
       if (e.target.closest('.atlas-ask')) { e.preventDefault(); askTogglePanel(true); return; }
+      if (e.target.closest('.atlas-show-again')) { e.preventDefault(); if (app.selection) atlasFly(app.selection, app); return; }
+      if (e.target.closest('.atlas-around')) { e.preventDefault(); atlasToggleAround(app); return; }
       const t = e.target.closest('.atlas-lesion-toggle[data-region]');
       if (t) { e.preventDefault(); atlasToggleLesion(t.dataset.region, app); return; }
       const b = e.target.closest('.atlas-chip[data-region]');
@@ -16299,6 +16852,9 @@ const AtlasMode = {
     };
     document.getElementById('explain-body').addEventListener('click', atlasChipHandler);
 
+    // a chosen deep part is shown alone (the other deep parts hidden, the outer layer a faint outline)
+    atlasAround = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('only');
     // re-apply whatever was lesioned last time we were in this mode
     for (const id of app.lesions) app.scene.setLesion(id, true);
     atlasRenderList(app, '');
@@ -16312,6 +16868,9 @@ const AtlasMode = {
 
   exit(app) {
     hoverLabel(null);
+    rtagRemove();
+    atlasTagAway = false;
+    if (app.scene.setFocusStyle) app.scene.setFocusStyle('context');
     app.scene.clearHighlights();
     app.scene.clearLesions();          // visual only — app.lesions keeps the state
     if (atlasChipHandler) {
@@ -16324,6 +16883,13 @@ const AtlasMode = {
   },
 
   update(dt, app) { atlasPaintView(app); },
+
+  // after the camera moved: the chosen part's name on the brain, and "Show it again" when it is turned away
+  lateUpdate(dt, app) {
+    const r = app.selection ? REGIONS.find((x) => x.id === app.selection) : null;
+    const state = rtagUpdate(dt, app, r ? r.id : null, r ? atlasPlain(r) : '');
+    if (state !== 'moving') atlasPaintAway(state === 'away');
+  },
 
   onPick(id, app) {
     if (!id) return;
@@ -16342,7 +16908,13 @@ const AtlasMode = {
     }
     // A lesioned region still answers with its name — that is how you find out what you broke.
     // Plain name only; the science name waits on the card.
-    hoverLabel(r ? (app.lesions.has(r.id) ? i18nT('{name} (switched off)', { name: atlasPlain(r) }) : atlasPlain(r)) : null, pos);
+    // the chosen part is already named on the brain (and on the card): the pointer label only names others,
+    // and steps below the tag when the two would meet
+    const show = r && r.id !== app.selection;
+    const box = show ? rtagBox() : null;
+    const at = box && pos.x > box.left - 16 && pos.x < box.right + 16 && pos.y > box.top - 14 && pos.y < box.bottom + 14
+      ? { x: pos.x, y: box.bottom + 18 } : pos;
+    hoverLabel(show ? (app.lesions.has(r.id) ? i18nT('{name} (switched off)', { name: atlasPlain(r) }) : atlasPlain(r)) : null, at);
   },
 
   onKey(e, app) {

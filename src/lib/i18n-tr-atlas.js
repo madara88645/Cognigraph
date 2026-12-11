@@ -131,5 +131,9 @@ export const I18N_TR_ATLAS = {
   'Deep in the middle, joining the left and right halves.': 'Derinde ve ortada; beynin sol ve sağ yarısını birbirine bağlar.',
   'Hidden inside a deep fold at the side of the brain.': 'Beynin yan tarafında, derin bir kıvrımın içinde saklı.',
   'Usually only on the left side.': 'Çoğu insanda yalnızca sol tarafta.',
+  // the name on the brain and the deep-part focus (spec steps 7 and 9)
+  'Show it again': 'Yeniden göster',
+  'Show what is around it': 'Çevresindekileri göster',
+  'Hide what is around it': 'Çevresindekileri gizle',
   // ==== end of the region-card block
 };
