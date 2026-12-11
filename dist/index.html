@@ -12090,7 +12090,10 @@ const BRAIN_LESION_INK = 0xc2475a;
 // Every structure except the cerebellum lies under the cortex and needs glass to be seen.
 const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
 // Mean medial-wall weight above which a cortical patch counts as hidden (needs glass to be seen).
-const BRAIN_MEDIAL_PATCH = 0.5;
+// The T1 cortex folds the cingulate gyrus, so the ACC's normals point medially less often than on
+// the old label mesh: its mean is ~0.42 (0.78 before), the next patch (V1) ~0.23. At 0.5 the ACC
+// stopped counting as medial and the medial cut never opened.
+const BRAIN_MEDIAL_PATCH = 0.32;
 // Mean downward normal above which a patch over the cerebellum counts as hidden too.
 const BRAIN_VENTRAL_PATCH = 0.45;
 // Mean backward-facing normal above which a patch counts as hidden too (see the loop below).

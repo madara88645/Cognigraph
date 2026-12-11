@@ -297,6 +297,41 @@ test('bmcMedialWeight is 1 on the flat midline face and 0 on the lateral convexi
   assert.equal(w[1], 0);
 });
 
+test('the ACC (and only the ACC) counts as a medial-wall patch, so the medial cut opens for it', () => {
+  // scene.js treats a patch as medial when its mean bmcMedialWeight is above BRAIN_MEDIAL_PATCH;
+  // the T1 cortex once dropped the ACC below the old 0.5 and the cut silently stopped opening.
+  const thr = +(readFileSync(path.join(root, 'src/brain/scene.js'), 'utf8').match(/const BRAIN_MEDIAL_PATCH = ([0-9.]+);/) || [])[1];
+  assert.ok(thr > 0 && thr < 1, 'BRAIN_MEDIAL_PATCH not found');
+  const { header } = asset();
+  const c = cortex();
+  const P = c.positions, I = c.indices, n = c.nv;
+  const N = new Float32Array(3 * n);   // area-weighted vertex normals, as three's computeVertexNormals
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], e = I[t + 2];
+    const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+    const vx = P[3 * e] - P[3 * a], vy = P[3 * e + 1] - P[3 * a + 1], vz = P[3 * e + 2] - P[3 * a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const k of [a, b, e]) { N[3 * k] += nx; N[3 * k + 1] += ny; N[3 * k + 2] += nz; }
+  }
+  for (let i = 0; i < n; i++) {
+    const l = Math.hypot(N[3 * i], N[3 * i + 1], N[3 * i + 2]) || 1;
+    N[3 * i] /= l; N[3 * i + 1] /= l; N[3 * i + 2] /= l;
+  }
+  const w = bmcMedialWeight(P, N);
+  const sum = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = c.attrs.label[i];
+    if (!k) continue;
+    const id = header.cortical[k - 1];
+    const s = sum.get(id) || [0, 0]; s[0] += w[i]; s[1]++; sum.set(id, s);
+  }
+  for (const [id, [s, k]] of sum) {
+    const m = s / k;
+    if (id === 'acc') assert.ok(m > thr + 0.05, `acc medial weight ${m.toFixed(2)} is not clearly above ${thr}`);
+    else assert.ok(m < thr - 0.05, `${id} medial weight ${m.toFixed(2)} is not clearly below ${thr}`);
+  }
+});
+
 /* ------------------------------------------------------------------ fallback path */
 
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
