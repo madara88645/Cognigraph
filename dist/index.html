@@ -12096,8 +12096,14 @@ const BRAIN_SURFACE_STRUCTURES = ['cerebellum'];
 const BRAIN_MEDIAL_PATCH = 0.32;
 // Mean downward normal above which a patch over the cerebellum counts as hidden too.
 const BRAIN_VENTRAL_PATCH = 0.45;
-// Mean backward-facing normal above which a patch counts as hidden too (see the loop below).
-const BRAIN_POSTERIOR_PATCH = 0.35;
+// The same two tests on the atlas brain use AREA-WEIGHTED mean normals, and lower bars: the T1
+// cortex is folded, so a patch's normals spread over its gyri and its mean shrinks. Shipped mesh:
+// back V1 0.22 (next V4 0.15, FFA 0.12, every lateral patch <= 0.05); down V4 0.47, FFA 0.34,
+// vmPFC/OFC 0.30 (in front of the cerebellum, so left out), every other patch <= 0.03. At the old
+// bars (0.35 / 0.45 on vertex means) V1, FFA and V4 never counted and Pathways never turned to them.
+const BRAIN_VENTRAL_PATCH_ATLAS = 0.20;
+// Mean backward-facing normal above which a patch counts as hidden too (atlas only; see the loop below).
+const BRAIN_POSTERIOR_PATCH = 0.15;
 // View-dependent patches (atlas): how many vertices per side are ray-tested, how far short of the
 // vertex a ray stops (so its own triangle never blocks it), and the visible share below which the
 // patch counts as hidden (and the glass comes on).
@@ -12598,6 +12604,31 @@ async function createScene(canvas, opts = {}) {
   // A patch on the UNDERSIDE behind the temporal pole (FFA, V4 on the fusiform/lingual gyri)
   // is covered by the cerebellum from below and by the temporal lobe from the side, so it is
   // treated the same way.
+  /**
+   * Area-weighted mean backward (-z) and downward (-y) normal of each cortical patch of one
+   * hemisphere, from the triangles whose three corners lie in that patch: id -> { back, down }.
+   * Vertex means under-count a folded patch where the decimated mesh is dense in its sulci.
+   */
+  function brainPatchFacing(h) {
+    const out = new Map();
+    const idx = h.geometry.index, pos = h.geometry.attributes.position;
+    if (!idx || !pos) return out;
+    const owner = new Int32Array(pos.count).fill(-1);
+    const ids = [];
+    for (const [id, list] of h.patchVerts) { const k = ids.push(id) - 1; for (let j = 0; j < list.length; j++) owner[list[j]] = k; }
+    const acc = new Float64Array(ids.length * 3);
+    const I = idx.array, P = pos.array;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t], b = I[t + 1], e = I[t + 2], k = owner[a];
+      if (k < 0 || owner[b] !== k || owner[e] !== k) continue;
+      const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+      const vx = P[3 * e] - P[3 * a], vy = P[3 * e + 1] - P[3 * a + 1], vz = P[3 * e + 2] - P[3 * a + 2];
+      const ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nx = uy * vz - uz * vy;
+      acc[3 * k] -= nz; acc[3 * k + 1] -= ny; acc[3 * k + 2] += Math.hypot(nx, ny, nz);
+    }
+    ids.forEach((id, k) => { const A = acc[3 * k + 2]; if (A > 0) out.set(id, { back: acc[3 * k] / A, down: acc[3 * k + 1] / A }); });
+    return out;
+  }
   brain.group.updateMatrixWorld(true);
   const medialIds = new Set();      // atlas medial-wall patches (shown by the medial cut)
   const backPatches = new Map();   // id -> [{ n: mean world normal, c: world centre }] per side, atlas only
@@ -12605,6 +12636,7 @@ async function createScene(canvas, opts = {}) {
   for (const h of brain.hemispheres) {
     const med = h.geometry.attributes.medial;
     const nrm = h.geometry.attributes.normal;
+    const facing = anatomy === 'atlas' ? brainPatchFacing(h) : null;
     for (const [id, list] of h.patchVerts) {
       if (!list.length) continue;
       let sum = 0, down = 0, back = 0;
@@ -12612,6 +12644,9 @@ async function createScene(canvas, opts = {}) {
         if (med) sum += med.getX(list[k]);
         if (nrm) { down -= nrm.getY(list[k]); back -= nrm.getZ(list[k]); }
       }
+      const fw = facing && facing.get(id);
+      const backM = fw ? fw.back : back / list.length;
+      const downM = fw ? fw.down : down / list.length;
       // On the atlas brain a medial-wall patch (the ACC) is view-dependent too: hidden from every
       // outside view, in plain view once the near hemisphere is cut away (scene.setCut).
       if (med && sum / list.length > BRAIN_MEDIAL_PATCH) {
@@ -12623,7 +12658,7 @@ async function createScene(canvas, opts = {}) {
       // but it is in plain view once the camera goes round the back (Atlas flies there). So it is
       // only hidden while it faces away from the camera: see brainBackFacing(). The fallback brain
       // shows its back patches on the lateral surface and never needed this.
-      if (anatomy === 'atlas' && nrm && back / list.length > BRAIN_POSTERIOR_PATCH) {
+      if (anatomy === 'atlas' && nrm && backM > BRAIN_POSTERIOR_PATCH) {
         const n = new THREE.Vector3();
         for (let k = 0; k < list.length; k++) { n.x += nrm.getX(list[k]); n.y += nrm.getY(list[k]); n.z += nrm.getZ(list[k]); }
         n.transformDirection(h.mesh.matrixWorld);
@@ -12632,7 +12667,7 @@ async function createScene(canvas, opts = {}) {
         backPatches.get(id).push({ n, c });
       }
       const c = h.patchCentroid.get(id);
-      if (cerebBox && c && down / list.length > BRAIN_VENTRAL_PATCH) {
+      if (cerebBox && c && downM > (anatomy === 'atlas' ? BRAIN_VENTRAL_PATCH_ATLAS : BRAIN_VENTRAL_PATCH)) {
         const w = h.mesh.localToWorld(c.clone());
         // On the atlas brain an underside patch is view-dependent like a back patch: hidden from
         // the side, in plain view from below (brainBackFacing tests what the camera can see).

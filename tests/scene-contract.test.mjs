@@ -406,7 +406,7 @@ test('switching mode returns the camera to the home framing (a close-up must not
 
 test('a back-of-the-head patch is hidden only while it faces away (atlas brain only)', () => {
   const scn = read('src/brain/scene.js');
-  assert.ok(/if \(anatomy === 'atlas' && nrm && back \/ list\.length > BRAIN_POSTERIOR_PATCH\)/.test(scn),
+  assert.ok(/if \(anatomy === 'atlas' && nrm && backM > BRAIN_POSTERIOR_PATCH\)/.test(scn),
     'the posterior rule must be limited to the atlas brain');
   assert.ok(!/BRAIN_POSTERIOR_PATCH\) deepIds\.add/.test(scn), 'a back patch must not be a fixed deep id (Atlas flies round to V1)');
   const want = scn.slice(scn.indexOf('function brainWantsGlass'), scn.indexOf('function brainGlassLevel'));

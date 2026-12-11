@@ -332,6 +332,39 @@ test('the ACC (and only the ACC) counts as a medial-wall patch, so the medial cu
   }
 });
 
+test('V1 counts as a back patch and FFA/V4 as underside patches, so Pathways turns to them', () => {
+  // scene.js (brainPatchFacing) takes the area-weighted mean -z / -y normal of each patch's own
+  // triangles and compares it with BRAIN_POSTERIOR_PATCH / BRAIN_VENTRAL_PATCH_ATLAS. On the folded
+  // T1 cortex the old bars were never reached and step 1 of "Recognizing a Face" stayed side-on.
+  const scn = readFileSync(path.join(root, 'src/brain/scene.js'), 'utf8');
+  const back = +(scn.match(/const BRAIN_POSTERIOR_PATCH = ([0-9.]+);/) || [])[1];
+  const down = +(scn.match(/const BRAIN_VENTRAL_PATCH_ATLAS = ([0-9.]+);/) || [])[1];
+  assert.ok(back > 0 && down > 0, 'thresholds not found');
+  const { header } = asset();
+  const c = cortex();
+  const P = c.positions, I = c.indices, L = c.attrs.label;
+  const acc = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], e = I[t + 2];
+    if (!L[a] || L[a] !== L[b] || L[a] !== L[e]) continue;
+    const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+    const vx = P[3 * e] - P[3 * a], vy = P[3 * e + 1] - P[3 * a + 1], vz = P[3 * e + 2] - P[3 * a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const id = header.cortical[L[a] - 1];
+    const s = acc.get(id) || [0, 0, 0];
+    s[0] -= nz; s[1] -= ny; s[2] += Math.hypot(nx, ny, nz);
+    acc.set(id, s);
+  }
+  const m = (id) => { const s = acc.get(id); return { back: s[0] / s[2], down: s[1] / s[2] }; };
+  assert.ok(m('v1').back > back + 0.04, `v1 back ${m('v1').back.toFixed(2)} is not clearly above ${back}`);
+  for (const id of ['ffa', 'v4']) assert.ok(m(id).down > down + 0.08, `${id} down ${m(id).down.toFixed(2)} is not clearly above ${down}`);
+  // lateral patches must stay below both bars (else they would be x-rayed and flown to for nothing)
+  for (const id of ['broca', 'wernicke', 'a1', 'm1', 's1', 'ppc', 'mt_v5', 'dlpfc']) {
+    assert.ok(m(id).back < back - 0.05, `${id} back ${m(id).back.toFixed(2)} is not clearly below ${back}`);
+    assert.ok(m(id).down < down - 0.08, `${id} down ${m(id).down.toFixed(2)} is not clearly below ${down}`);
+  }
+});
+
 /* ------------------------------------------------------------------ fallback path */
 
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
