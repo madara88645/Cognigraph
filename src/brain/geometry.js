@@ -107,6 +107,14 @@ export function regionColor(id) {
   return Object.prototype.hasOwnProperty.call(REGION_COLORS, id) ? REGION_COLORS[id] : 0x8892b0;
 }
 
+// What a part looks like at rest in the 3D view: the thirteen cortical patches (and the cerebellum)
+// keep their colour; the deep structures rest as one quiet neutral (scene.js shades each a step
+// lighter or darker) and take the mode's accent only when selected. The Atlas list dot follows it.
+export const DEEP_REST_COLOR = 0x938f9d;
+export function regionRestColor(id) {
+  return CORTICAL_IDS.includes(id) || id === 'cerebellum' ? regionColor(id) : DEEP_REST_COLOR;
+}
+
 /* ---------------------------------------------------- discrete structure declarations */
 // Every entry becomes one or more THREE.Mesh sharing a single regionId and material.
 // `space: 'brainstem'` positions are children of the (tilted) brainstem group.

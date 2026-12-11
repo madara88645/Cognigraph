@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE } from './geometry.js';
+import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE, DEEP_REST_COLOR } from './geometry.js';
 import { brainLoadAnatomy } from './anatomy.js';
+import { bmcLerpAttr } from './meshcodec.js';
 import { CORTICAL_IDS } from './parcellation.js';
 
 // Default pose: a lateral three-quarter of the LEFT hemisphere, 15 degrees above the
@@ -40,7 +41,7 @@ function brainPanelClearPx(cssW) {
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
 // the rest, so nothing has to glow into a bloom halo to be readable.
 const BRAIN_EMISSIVE_REST = STRUCTURE_REST_EMISSIVE;   // 0.04
-const BRAIN_EMISSIVE_GAIN = 0.55;                      // added at highlight weight 1
+const BRAIN_EMISSIVE_GAIN = 0.08;                      // added at full fill: the cortex fill's own glow
 
 /* ------------------------------------------------------------- image pipeline */
 // Neutral (Khronos PBR Neutral) rather than AgX: it keeps the region and family hues where
@@ -105,6 +106,19 @@ const BRAIN_TINT_ATLAS = 0.55;
 // Chroma gain of the resting tint about the tissue's own lightness.
 const BRAIN_TINT_CHROMA = 1.3;
 const BRAIN_HATCH_PX = 9;
+// Outlines, in CSS px (times the pixel ratio in the shaders): a selected part's line, just inside its
+// border, and the hairline where two resting regions meet in the Atlas. Even width at any zoom.
+const BRAIN_LINE_PX = 1.5;
+const BRAIN_REST_LINE_PX = 0.7;
+// Highlight weight -> look. The fill comes in between these two weights; below the first only the
+// outline shows (Atlas hover at 0.35 is an outline and a hint of fill; Pathways' earlier steps a faint
+// trace of outline, no fill), so whatever is at weight 1 is the only strong colour on screen.
+const BRAIN_FILL_FROM = 0.12;
+const BRAIN_FILL_FULL = 0.85;
+// Deep structures at rest: one quiet neutral, a step lighter or darker per structure so neighbours
+// still separate; colour is for whatever is selected (the same accent as a selected surface part).
+const BRAIN_DEEP_NEUTRAL = DEEP_REST_COLOR;
+const BRAIN_DEEP_SHADES = [1.0, 0.90, 1.08, 0.95, 1.04, 0.86];
 // Crease line (fold-scale cavity): how strongly, and towards what, a crease floor goes.
 const BRAIN_CREASE = 1.0;
 // The key: brighter and further round to the side than before, so every gyrus has a lit
@@ -327,35 +341,41 @@ function brainMakeGlowTexture(size = 256) {
 
 /**
  * Outline for a deep structure: the mesh's own geometry pushed out along its normals and
- * drawn back faces only (an inverted hull). Crisp at any zoom, no post-processing pass.
+ * drawn back faces only (an inverted hull), pushed out a fixed number of pixels on screen, so the
+ * line is as thin and even as a selected surface part's outline. No post-processing pass.
  */
-function brainHullMaterial() {
+function brainHullMaterial(px, res) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uThick: { value: 0.012 } },
+    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uAlpha: { value: 1 }, uPx: px, uRes: res },
     vertexShader: [
-      'uniform float uThick;',
+      'uniform float uPx; uniform vec2 uRes;',
       'void main() {',
-      '  vec3 p = position + normalize(normal) * uThick;',
-      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
+      '  vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      // push the back faces out by uPx device pixels on screen: an even line at any distance
+      '  vec2 nd = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy;',
+      '  c.xy += normalize(nd + vec2(1e-6)) * (2.0 * uPx / max(uRes, vec2(1.0))) * c.w;',
+      '  gl_Position = c;',
       '}',
     ].join('\n'),
     fragmentShader: [
-      'uniform vec3 uColor;',
+      'uniform vec3 uColor; uniform float uAlpha;',
       'void main() {',
-      '  gl_FragColor = vec4(uColor, 1.0);',
+      '  gl_FragColor = vec4(uColor, uAlpha);',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
     ].join('\n'),
-    side: THREE.BackSide,
+    side: THREE.BackSide, transparent: true, depthWrite: false,
   });
 }
 
 /**
- * "Seen-through" pass for a selected deep structure: a fresnel silhouette drawn where it is
- * hidden, so a thalamus behind the striatum (or under the opaque surface) is still traceable.
- * renderOrder 0.5 puts it in the transparent list BEFORE the glass shell's depth pre-pass, so
- * it is tested against the opaque scene only.
+ * "Seen-through" pass for a selected deep structure: wherever something nearer covers it (the glass
+ * shell's nearest layer, the striatum in front of the thalamus, the opaque surface), the structure is
+ * drawn again OVER that cover, softly shaded in its selection colour with a light rim, so the part
+ * reads through the glass as a solid shape instead of a veiled one. renderOrder 3 puts it after the
+ * shell (renderOrder 2), and GreaterDepth against the shell's depth pre-pass keeps it to the covered
+ * part; a stencil mark lets one fragment per pixel through, so its own folds do not stack.
  */
 function brainXrayMaterial() {
   return new THREE.ShaderMaterial({
@@ -372,15 +392,19 @@ function brainXrayMaterial() {
       'uniform vec3 uColor; uniform float uAlpha;',
       'varying vec3 vN; varying vec3 vV;',
       'void main() {',
-      '  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6);',
-      '  gl_FragColor = vec4(uColor, uAlpha * (0.18 + 0.82 * f));',
+      '  vec3 n = normalize(vN);',
+      '  float nv = abs(dot(n, normalize(vV)));',
+      '  float key = clamp(dot(n, normalize(vec3(0.45, 0.65, 0.6))), 0.0, 1.0);',
+      '  float rim = pow(1.0 - nv, 2.0);',
+      '  vec3 c = uColor * (0.50 + 0.30 * nv + 0.25 * key) + vec3(0.22) * rim;',
+      '  gl_FragColor = vec4(c, uAlpha * (0.62 + 0.30 * rim));',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
     ].join('\n'),
-    // GreaterDepth: drawn only where something nearer already covers the structure, so the
-    // visible part keeps its own clean colour and only the hidden part shows as a silhouette.
     transparent: true, depthTest: true, depthFunc: THREE.GreaterDepth, depthWrite: false,
+    stencilWrite: true, stencilRef: 2, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp,
   });
 }
 
@@ -836,7 +860,15 @@ export async function createScene(canvas, opts = {}) {
     const cavBy = new Map();
     for (const h of brain.hemispheres) {
       const key = h.geometry.attributes.position;
-      if (!cavBy.has(key)) cavBy.set(key, new THREE.BufferAttribute(brainCavity(h.geometry), 1));
+      if (!cavBy.has(key)) {
+        // The atlas cortex is cut along its region borders (anatomy.js): measure on the uncut surface,
+        // where every vertex has its whole ring, and carry the values onto the cut.
+        const u = h.geometry.userData.cgUncut;
+        const cav = u
+          ? bmcLerpAttr(brainCavity({ attributes: { position: { array: u.positions }, normal: { array: u.normals } }, getIndex: () => ({ array: u.indices }) }), 1, u.nv, u.split)
+          : brainCavity(h.geometry);
+        cavBy.set(key, new THREE.BufferAttribute(cav, 1));
+      }
       h.geometry.setAttribute('cav', cavBy.get(key));
     }
   }
@@ -864,8 +896,12 @@ export async function createScene(canvas, opts = {}) {
   // depth test fails cleanly instead of flickering against the pre-pass (self z-fighting); and
   // a stencil mark lets only the first x-ray fragment per pixel through, so folds behind folds
   // do not pile up into streaks. Off on the surface style (uAlpha follows the glass).
+  // Both outline widths follow the pixel ratio (set again whenever the quality tier changes it).
+  const linePx = { value: BRAIN_LINE_PX * renderer.getPixelRatio() };
+  const restLinePx = { value: BRAIN_REST_LINE_PX * renderer.getPixelRatio() };
+  const seamU = { value: anatomy === 'atlas' ? 1 : 0 };   // 1: tint.a is the distance in from a true border (anatomy.js)
   const brainPatchXrayMat = new THREE.ShaderMaterial({
-    uniforms: { uAlpha: { value: 0 } },
+    uniforms: { uAlpha: { value: 0 }, uLinePx: linePx, uSeam: seamU },
     vertexShader: [
       'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint; attribute float xray;',
       'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
@@ -875,12 +911,17 @@ export async function createScene(canvas, opts = {}) {
       '}',
     ].join('\n'),
     fragmentShader: [
-      'uniform float uAlpha;',
+      'uniform float uAlpha; uniform float uLinePx; uniform float uSeam;',
       'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
       'void main() {',
-      '  if (vXr < 0.5 || vHi < 0.02 || vIn < 0.10) discard;',
-      '  vec3 c = vHlCol / max(vHi, 1e-4);',
-      '  gl_FragColor = vec4(c, uAlpha * 0.62 * clamp(vHi * 1.8, 0.0, 1.0));',
+      // a quiet see-through fill with the same thin, antialiased outline as the solid selection
+      '  float fw = max(fwidth(vIn), 1e-5);',
+      '  float inside = mix(clamp((vIn - 0.10) / fw + 0.5, 0.0, 1.0), 1.0, uSeam);',
+      '  float line = uSeam * (1.0 - smoothstep(uLinePx - 0.75, uLinePx + 0.75, vIn / fw));',
+      '  float a = inside * (0.26 + 0.50 * line) * clamp(vHi * 2.2, 0.0, 1.0);',
+      '  if (vXr < 0.5 || vHi < 0.02 || a < 0.004) discard;',
+      '  vec3 c = mix(vHlCol / max(vHi, 1e-4), vec3(1.0), 0.40 * line);',
+      '  gl_FragColor = vec4(c, uAlpha * a);',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
@@ -920,6 +961,9 @@ export async function createScene(canvas, opts = {}) {
     uHatch: hatchPx,
     uCrease: { value: BRAIN_CREASE },
     uCreaseCol: { value: new THREE.Color(BRAIN_CREASE_COLOR) },
+    uSeam: seamU,
+    uLinePx: linePx,
+    uRestPx: restLinePx,
   };
   brain.cortexMaterial.roughness = BRAIN_CORTEX_ROUGHNESS;
   if (anatomy === 'atlas') {
@@ -979,35 +1023,43 @@ export async function createScene(canvas, opts = {}) {
         'varying float vCav;',
         'uniform float uCrease;',
         'uniform vec3 uCreaseCol;',
+        'uniform float uSeam;',
+        'uniform float uLinePx;',
+        'uniform float uRestPx;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
       ].join('\n'))
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
-        // --- patch geometry: a crisp, antialiased boundary --------------------------------
-        // vTint.a is the patch-interior field (0 at the cone edge, 1 a third of the way in).
-        // Thresholding it with its own screen-space derivative gives an edge one pixel wide
-        // at any zoom, instead of a feathered blob that stair-steps along triangle edges.
-        'float bFw = max(fwidth(vTint.a), 1e-4);',
+        // --- patch geometry: the true border, an even outline ------------------------------
+        // Atlas (uSeam 1): anatomy.js cuts every triangle that straddles a border, so each triangle
+        // belongs to one region and vTint.a is the distance in from the region's true border (0 on
+        // it). A selection fills right up to the border; bPx, that distance over its own screen-space
+        // derivative, is in device pixels, so the outline is the same width at any zoom or angle.
+        // Procedural brain: vTint.a is a cone weight, cut at 0.10 with the same derivative trick.
+        'float bFw = max(fwidth(vTint.a), 1e-5);',
+        'float bPx = vTint.a / bFw;',
         'float bD = (vTint.a - 0.10) / bFw;',
-        'float bFill = clamp(bD + 0.5, 0.0, 1.0);',
-        'float bEdge = 1.0 - clamp(abs(bD) - 0.6, 0.0, 1.0);',
-        // highlight weight; hlColor is written premultiplied by it, so this division gives
-        // the exact colour even across the triangles that straddle the patch edge
-        'float bW = clamp(vHi * 1.8, 0.0, 1.0);',
+        'float bFill = mix(clamp(bD + 0.5, 0.0, 1.0), 1.0, uSeam);',
+        'float bEdge = mix(1.0 - clamp(abs(bD) - 0.6, 0.0, 1.0), 1.0 - smoothstep(uLinePx - 0.75, uLinePx + 0.75, bPx), uSeam);',
+        // highlight weight; hlColor is written premultiplied by it, so this division gives the exact colour
+        'float bW = smoothstep(' + BRAIN_FILL_FROM.toFixed(2) + ', ' + BRAIN_FILL_FULL.toFixed(2) + ', vHi);',
+        'float bL = clamp(vHi * 2.2, 0.0, 1.0);',
         'vec3 bHlCol = vHlCol / max(vHi, 1e-4);',
         'float bHi = bW * bFill;',
         'float bLw = clamp(vLes * 1.8, 0.0, 1.0);',
         'float bLes = bLw * bFill;',
-        // --- resting tint: a hint, gone while something else is in focus ------------------
-        // The patch hue at the TISSUE's own lightness: a region reads as coloured tissue, not
-        // as a pastel coat of paint over it (a light tint used to lift the whole patch).
+        // --- resting tint: the patch hue at the TISSUE's own lightness, chroma lifted ------
+        // (a 55% mix into grey tissue went olive and dusty). On the atlas brain it reaches the
+        // border, where a hairline separates it from its neighbour: a clean map, not feathered blots.
         'float tL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
         'vec3 tCol = vTint.rgb * (tL / max(dot(vTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));',
-        // ...with its chroma lifted, or a 55% mix into grey tissue went olive and dusty; and
-        // with a short edge (about 1 mm), not the 3 mm feather that blotched the borders
         'tCol = max(vec3(tL) + (tCol - vec3(tL)) * ' + BRAIN_TINT_CHROMA.toFixed(2) + ', vec3(0.0));',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, uTintMix * smoothstep(0.04, 0.30, vTint.a) * (1.0 - uFocus));',
+        'float tIn = mix(smoothstep(0.04, 0.30, vTint.a), 1.0, uSeam) * step(1e-3, vTint.r + vTint.g + vTint.b);',
+        'float tRest = uTintMix * (1.0 - uFocus);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, tRest * tIn);',
+        'float tLine = uSeam * tIn * (1.0 - smoothstep(uRestPx - 0.6, uRestPx + 0.6, bPx));',
+        'diffuseColor.rgb *= 1.0 - 0.42 * tLine * clamp(tRest / 0.5, 0.0, 1.0);',
         // --- baked fold shading ------------------------------------------------------------
         // Groove floors dark and cool, crowns lifted and warm, convex ridges a touch brighter.
         // bSul: 1 on a sulcal floor, 0 on a crown, from the depth baked off the final mesh
@@ -1028,17 +1080,21 @@ export async function createScene(canvas, opts = {}) {
         'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bLum) * 0.82, uFocus * (1.0 - bHi) * ' + BRAIN_FOCUS_GREY.toFixed(2) + ');',
         // --- selection: a clean coloured fill that still shows the folds -------------------
         'float bPulse = 1.0 + uHiPulse * smoothstep(0.55, 1.0, bHi);',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, bHlCol * mix(1.0, 0.45, bSul), bHi * 0.90);',
-        'totalEmissiveRadiance += bHlCol * (bHi * 0.10 * bPulse);',
-        'totalEmissiveRadiance += mix(bHlCol, vec3(1.0), 0.55) * (bEdge * bW * 0.85);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, bHlCol * mix(0.80, 0.42, bSul), bHi * 0.90);',
+        'totalEmissiveRadiance += bHlCol * (bHi * 0.08 * bPulse);',
         // --- lesion: grey + diagonal screen-space hatching + an ink outline ----------------
         // colour-blind safe: it reads by luminance and texture, not by hue
         'float bHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
         'vec3 bLesCol = mix(uLesGrey * mix(1.0, 0.55, bSul), uLesInk, bHatch * 0.85);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, bLesCol, bLes);',
-        // crease line last, so a selected or lesioned patch keeps its folds instead of a flat fill
-        'diffuseColor.rgb *= mix(vec3(1.0), uCreaseCol, cCr * (1.0 - 0.35 * bHi)) * (1.0 + 0.12 * cCw);',
-        'totalEmissiveRadiance += uLesInk * (bEdge * bLw * 0.9 * (1.0 - bW));',
+        // crease line after the fill, so a selected or lesioned patch keeps its folds
+        'diffuseColor.rgb *= mix(vec3(1.0), uCreaseCol, cCr * (1.0 - 0.10 * bHi)) * (1.0 + 0.12 * cCw);',
+        // --- outline: one thin line just inside the border, the accent lifted towards white;
+        // a switched-off part's line is the lesion ink instead, so the two never read alike
+        'float bLn = bEdge * max(bL, bLw);',
+        'vec3 bLnCol = mix(mix(bHlCol, vec3(1.0), 0.62), uLesInk, step(bL, bLw));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, bLnCol * 0.80, bLn * 0.90);',
+        'totalEmissiveRadiance += bLnCol * (bLn * 0.55);',
         // --- fresnel rim: a cool edge that separates the silhouette from the page ----------
         'float bFres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
         'totalEmissiveRadiance += uRimColor * (uRim * bFres) * (1.0 - 0.8 * bSul) * (1.0 - bLes);',
@@ -1059,24 +1115,36 @@ export async function createScene(canvas, opts = {}) {
         'float gA = 0.035 + 0.80 * gF + 0.18 * bSul;',
         'gA *= 1.0 - uMedialFade * vMed;',
         'vec3 gCol = uGlassColor * (0.42 + 0.95 * gF);',
-        'gCol = mix(gCol, bHlCol, bHi * 0.9); gA = max(gA, bHi * 0.72);',
-        'gCol = mix(gCol, bLesCol, bLes); gA = max(gA, bLes * 0.6);',
-        'gl_FragColor.rgb = mix(gl_FragColor.rgb, gCol, uGlass);',
-        'gl_FragColor.a = clamp(mix(1.0, gA, uGlass) * uFade, 0.0, 1.0);',
+        // a lit or switched-off part stays a shaded, solid piece of tissue (folds and outline
+        // included) while the rest of the cortex turns to glass round it
+        'float gK = uGlass * (1.0 - max(max(bHi, bLes), bLn));',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, gCol, gK);',
+        'gl_FragColor.a = clamp(mix(1.0, gA, gK) * uFade, 0.0, 1.0);',
       ].join('\n'));
     cortexShader = shader;
   };
 
   /* ----------------------------------------- deep-structure outline, x-ray and hatching */
   const structFx = new Map();   // id -> { hullMat, xrayMat, hulls[], xrays[], les }
+  const hullRes = { value: new THREE.Vector2(1, 1) };   // drawing-buffer size, for the hull's pixel width
+  // Deep structures rest as quiet neutral shapes (see BRAIN_DEEP_NEUTRAL); the cerebellum keeps its tissue tone.
+  {
+    let k = 0;
+    const c = new THREE.Color();
+    for (const [id, s] of brain.structures) {
+      if (!deepIds.has(id)) continue;
+      c.setHex(BRAIN_DEEP_NEUTRAL).multiplyScalar(BRAIN_DEEP_SHADES[k++ % BRAIN_DEEP_SHADES.length]);
+      s.baseColor = c.getHex();
+    }
+  }
   for (const [id, s] of brain.structures) {
-    const fx = { hullMat: brainHullMaterial(), xrayMat: brainXrayMaterial(), hulls: [], xrays: [], les: { value: 0 } };
+    const fx = { hullMat: brainHullMaterial(linePx, hullRes), xrayMat: brainXrayMaterial(), hulls: [], xrays: [], les: { value: 0 } };
     for (const m of s.meshes) {
       const hull = new THREE.Mesh(m.geometry, fx.hullMat);
       hull.name = m.name + '-outline'; hull.visible = false; hull.raycast = () => {};
       m.add(hull); fx.hulls.push(hull);
       const xr = new THREE.Mesh(m.geometry, fx.xrayMat);
-      xr.name = m.name + '-xray'; xr.visible = false; xr.renderOrder = 0.5; xr.raycast = () => {};
+      xr.name = m.name + '-xray'; xr.visible = false; xr.renderOrder = 3; xr.raycast = () => {};
       m.add(xr); fx.xrays.push(xr);
     }
     const les = fx.les;
@@ -1227,6 +1295,7 @@ export async function createScene(canvas, opts = {}) {
   const brainCutColor = new THREE.Color(0x868b98);   // midline structures at the medial cut: quiet, never a black hole
   const white = new THREE.Color(0xffffff);
   const tmpColor = new THREE.Color();
+  const hlFill = new THREE.Color();
   let focusAmt = 0;            // smoothed: 1 while some region is selected (weight >= 0.9)
 
   function stateFor(map, id, make) {
@@ -1265,8 +1334,11 @@ export async function createScene(canvas, opts = {}) {
     const base = tmpColor.setHex(s.baseColor);
     const mat = s.material;
     mat.color.copy(base);
-    // selection keeps the structure's own identity and leans it towards the highlight colour
-    if (hl) mat.color.lerp(hl.color, 0.6 * Math.min(1, w));
+    // Selection speaks the same accent as a selected surface part: the fill comes in with the same
+    // weight curve and strength (the cortex shader's bW), the outline below is the same thin line.
+    const fillW = brainStep01(BRAIN_FILL_FROM, BRAIN_FILL_FULL, w);
+    const lineW = Math.min(1, w * 2.2);
+    if (hl) mat.color.lerp(hlFill.copy(hl.color).multiplyScalar(0.82), 0.90 * fillW);   // the cortex fill: accent x 0.80 on a crown
     // Others step back while one region is in focus: greyed, and through the glass also faded
     // to a ghost that no longer writes depth, so the focus structure draws solid and saturated
     // even where the striatum or the callosum sits in front of it. A lesion keeps its look.
@@ -1286,7 +1358,7 @@ export async function createScene(canvas, opts = {}) {
     const cave = deepIds.has(id) ? (1 - glassNow) * (1 - Math.min(1, w * 2)) : 0;
     if (cave > 0.001) mat.color.lerp(cutSide ? brainCutColor : brainCaveColor, (cutSide ? 0.75 : 0.9) * cave);
     mat.emissive.copy(base);
-    if (hl) mat.emissive.lerp(hl.color, Math.min(1, w));
+    if (hl) mat.emissive.lerp(hl.color, fillW);
     // Depth cue (glass view): a structure on the far side recedes towards the backdrop navy.
     // Off for whatever is selected, as the cortex slider opens, and under a lesion.
     const veil = Math.min(1, brain.cortexMaterial.opacity / 0.5);
@@ -1294,15 +1366,16 @@ export async function createScene(canvas, opts = {}) {
     if (cue > 0.001) mat.color.lerp(brainDepthTint, cue);
     const pulse = 1 + pulsePhase * brainStep01(0.55, 1.0, w);
     const caveDark = cutSide ? 0 : cave;
-    mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * w)
+    mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * fillW)
       * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue) * (1 - caveDark);
     if (fx) {
       fx.les.value = lw;
-      const showHull = w > 0.02 || lw > 0.02;
+      const showHull = lineW > 0.02 || lw > 0.02;
       if (lw > w) fx.hullMat.uniforms.uColor.value.copy(lesInk);
-      else if (hl) fx.hullMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.55);
+      else if (hl) fx.hullMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.62);
+      fx.hullMat.uniforms.uAlpha.value = Math.max(lineW, Math.min(1, lw * 1.8)) * 0.9;
       for (const h of fx.hulls) h.visible = showHull;
-      const xa = 0.75 * brainStep01(0.3, 1.0, w) * (1 - lw);
+      const xa = 0.85 * brainStep01(0.3, 1.0, w) * (1 - lw);
       if (hl) fx.xrayMat.uniforms.uColor.value.copy(hl.color);   // saturated: it is the focus
       fx.xrayMat.uniforms.uAlpha.value = xa;
       for (const x of fx.xrays) x.visible = xa > 0.01;
@@ -1546,6 +1619,9 @@ export async function createScene(canvas, opts = {}) {
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
     renderer.setSize(w, h, false);
     hatchPx.value = BRAIN_HATCH_PX * renderer.getPixelRatio();
+    linePx.value = BRAIN_LINE_PX * renderer.getPixelRatio();
+    restLinePx.value = BRAIN_REST_LINE_PX * renderer.getPixelRatio();
+    renderer.getDrawingBufferSize(hullRes.value);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.

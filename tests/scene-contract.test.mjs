@@ -143,11 +143,20 @@ test('deep structures are lit, not self-lit, at rest — and still pop when sele
   // outline hull and an x-ray silhouette through whatever covers it — not by glowing. Under
   // tone mapping + bloom a 1.85 emissive ramp blew the selection out into a featureless blob,
   // so the ramp is now a modest lift on top of the colour change.
+  // Highlight round: the selection is the accent COLOUR on a lit surface, the same as a selected
+  // cortical patch (fill on the same weight curve, glow equal to the cortex fill's 0.08), so the
+  // emissive ramp is now a small lift on top of the colour; the old 0.55 made deep parts glow
+  // in a different light from surface parts.
   const gain = +(scn.match(/BRAIN_EMISSIVE_GAIN\s*=\s*([0-9.]+)/) || [])[1];
-  assert.ok(gain >= 0.3 && gain <= 1.0, `selection emissive ramp ${gain}: below 0.3 it does not lift, above 1.0 it blooms out`);
-  assert.ok(/BRAIN_EMISSIVE_REST \+ BRAIN_EMISSIVE_GAIN \* w/.test(scn), 'the ramp is not wired to the highlight weight');
-  assert.ok(/mat\.color\.lerp\(hl\.color, 0\.[4-9][0-9]* \* Math\.min\(1, w\)\)/.test(scn),
-    'a selected structure must take on the highlight colour');
+  assert.ok(gain >= 0.04 && gain <= 0.3, `selection emissive ramp ${gain}: the fill colour carries the selection, the glow only lifts it`);
+  assert.ok(/BRAIN_EMISSIVE_REST \+ BRAIN_EMISSIVE_GAIN \* fillW/.test(scn), 'the ramp is not wired to the fill weight');
+  assert.ok(/const fillW = brainStep01\(BRAIN_FILL_FROM, BRAIN_FILL_FULL, w\)/.test(scn)
+    && /smoothstep\(' \+ BRAIN_FILL_FROM\.toFixed\(2\) \+ ', ' \+ BRAIN_FILL_FULL\.toFixed\(2\) \+ ', vHi\)/.test(scn),
+    'deep and surface selections must share one weight curve');
+  assert.ok(/mat\.color\.lerp\(hlFill\.copy\(hl\.color\)\.multiplyScalar\(0\.[78][0-9]*\), 0\.(8[5-9]|9[0-9]*) \* fillW\)/.test(scn),
+    'a selected structure must take on the highlight colour as fully as a surface part does');
+  // unselected deep parts are quiet neutral shapes, not competing colours
+  assert.ok(/BRAIN_DEEP_NEUTRAL/.test(scn) && /s\.baseColor = c\.getHex\(\)/.test(scn), 'deep structures must rest in the neutral tone');
   assert.ok(/function brainHullMaterial/.test(scn) && /function brainXrayMaterial/.test(scn),
     'a selected deep structure needs its outline hull and its x-ray silhouette');
 });
@@ -331,8 +340,10 @@ test('the selected region breathes, and only the selected one', () => {
   // Stage 1: the patch is now cut at a fixed level of the feathered tint field with a
   // screen-space (fwidth) ramp — one pixel of anti-aliasing, so the fill has a crisp edge
   // instead of the old soft halo — and a thin light outline is drawn along that cut.
-  assert.ok(/float bFill = clamp\(bD \+ 0\.5, 0\.0, 1\.0\);/.test(src) && /fwidth\(vTint\.a\)/.test(src),
-    'the selection fill must be cut with a screen-space anti-aliased edge');
+  // Highlight round: on the atlas brain (uSeam 1) every triangle belongs to one region (anatomy.js cuts
+  // the border), so the fill reaches the true border; the procedural brain keeps the fwidth cut.
+  assert.ok(/float bFill = mix\(clamp\(bD \+ 0\.5, 0\.0, 1\.0\), 1\.0, uSeam\);/.test(src) && /fwidth\(vTint\.a\)/.test(src),
+    'the selection fill must be cut with a screen-space anti-aliased edge (procedural) and reach the border (atlas)');
   assert.ok(/float bHi = bW \* bFill;/.test(src), 'the selection weight is not gated by the patch fill');
   assert.ok(/pulsePhase \* brainStep01\(0\.55, 1\.0, w\)/.test(src), 'deep structures do not share the breath');
 });

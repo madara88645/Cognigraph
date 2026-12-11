@@ -2001,10 +2001,10 @@ const I18N_TR_ATLAS = {
     '<strong>Renkli alanlar öğretim bölgeleridir</strong>, kesin sınırlar değil: atlasın birçok küçük etiketi yirmi sekiz bölgede toplandı. V4, MT/V5 ve yüz alanı yaklaşık alanlardır; locus coeruleus ise elle yerleştirilmiş, kalınlaştırılmış bir işarettir.',
   '<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.':
     'Derindeki bir bölge önemli olduğunda <strong>dış katman kendiliğinden saydamlaşır</strong>, böylece içeri bakabilirsin. Göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı bunu elle yapar.',
-  '<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.':
-    '<strong>Uzaktaki şeyler daha soluk ve daha mavidir</strong>; böylece derin bölgeler camın üstünde değil, bir başın içinde durur. Seçtiğin her şey tam rengine döner.',
-  '<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.':
-    '<strong>Renkler bizim seçimimiz.</strong> Gerçek doku çoğunlukla pembemsi gri ve beyazdır, birkaç koyu noktası vardır; bu yirmi sekiz renk yalnızca bölgeleri ayırt edebilesin diye var.',
+  '<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode\'s colour, with a thin outline.':
+    '<strong>Uzaktaki şeyler daha soluk ve daha mavidir</strong>; böylece derin bölgeler camın üstünde değil, bir başın içinde durur. Seçtiğin her şey modun renginde, katı ve ince bir çizgiyle çevrili çizilir.',
+  '<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.':
+    '<strong>Renkler bizim seçimimiz.</strong> Gerçek doku çoğunlukla pembemsi gri ve beyazdır, birkaç koyu noktası vardır. Dış katmandaki on üç alan yalnızca onları ayırt edebilesin diye renkli; derindeki bölgeler sen birini seçene kadar sakin bir gri kalır.',
   '<strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.':
     '<strong>Dışarıda kalanlar:</strong> beyin boşlukları (ventriküller), sinirler ve bağlantıların çoğu hiç çizilmedi.',
   'If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.':
@@ -10724,6 +10724,10 @@ const BANA_ASSET_FILE = 'brain-mesh.js';
 const BANA_GLOBAL = 'CG_BRAIN_MESH';
 // The UI waits for this (with a loading note), so give up sooner than a stalled network would.
 const BANA_TIMEOUT_MS = 12000;
+// Scene units per millimetre (the 170 mm long template spans 2.30 units) and how far in from a
+// region border the border field reaches its 1 (the same 3 mm the baked field used).
+const BANA_UNITS_PER_MM = 2.30 / 170;
+const BANA_BORDER_MM = 3;
 
 /** Load the asset script once; resolves to the base64 string or null (never rejects). */
 function banaLoadScript(timeoutMs) {
@@ -10761,17 +10765,39 @@ function banaGeometry(m) {
   return g;
 }
 
-/** Two hemisphere geometries sharing position/normal/index/shading, each with its own labels and state. */
+/**
+ * Two hemisphere geometries sharing position/normal/index/shading, each with its own labels and state.
+ * The region borders are made crisp first (bmcCrispBorders): every triangle belongs to one region,
+ * and `tint.a` is the distance in from the region's true border (0 on it, 1 = 3 mm in), so the
+ * shader fills a selection right up to the border and draws its outline at an even pixel width.
+ */
 function banaHemispheres(m, header, material) {
+  const n0 = m.nv;
   const base = banaGeometry(m);
-  const pos = base.attributes.position, nrm = base.attributes.normal, index = base.index;
-  const n = m.nv;
-  const f01 = (a) => { const o = new Float32Array(n); if (a) for (let i = 0; i < n; i++) o[i] = a[i] / 255; return o; };
-  const depth = new THREE.BufferAttribute(f01(m.attrs.depth), 1);
+  const nrm0 = base.attributes.normal.array;
+  const leftLab = bmcSideRegionIndex(m.attrs.label || new Uint8Array(n0), header.cortical || [], header.leftOnly || [], 'left', CORTICAL_IDS);
+  const crisp = bmcCrispBorders(leftLab, m.indices, m.positions, n0, { limit: BANA_BORDER_MM * BANA_UNITS_PER_MM });
+  const sp = crisp.split, n = sp.nv;
+  const nrmA = bmcLerpAttr(nrm0, 3, n0, sp);
+  for (let i = n0; i < n; i++) {
+    const l = Math.hypot(nrmA[3 * i], nrmA[3 * i + 1], nrmA[3 * i + 2]) || 1;
+    nrmA[3 * i] /= l; nrmA[3 * i + 1] /= l; nrmA[3 * i + 2] /= l;
+  }
+  const pos = new THREE.BufferAttribute(crisp.positions, 3), nrm = new THREE.BufferAttribute(nrmA, 3);
+  const index = new THREE.BufferAttribute(sp.indices, 1);
+  const f01 = (a) => { const o = new Float32Array(n0); if (a) for (let i = 0; i < n0; i++) o[i] = a[i] / 255; return bmcLerpAttr(o, 1, n0, sp); };
+  const depthA = f01(m.attrs.depth);
+  const depth = new THREE.BufferAttribute(depthA, 1);
   const curv = new THREE.BufferAttribute(f01(m.attrs.curv), 1);
-  const border = f01(m.attrs.border);
-  const medial = new THREE.BufferAttribute(bmcMedialWeight(pos.array, nrm.array), 1);
-  const label = m.attrs.label || new Uint8Array(n);
+  const border = crisp.border;
+  const medial = new THREE.BufferAttribute(bmcLerpAttr(bmcMedialWeight(m.positions, nrm0), 1, n0, sp), 1);
+  // the shared, uncut surface: scene.js measures fold curvature on it (a cut seam has half a ring)
+  const uncut = { positions: m.positions, normals: nrm0, indices: m.indices, nv: n0, split: sp };
+  const crownU8 = Uint8Array.from(depthA, (x) => Math.round(x * 255));
+  const borderU8 = Uint8Array.from(border, (x) => Math.round(x * 255));
+  // the cleaned labels, back in the asset's own coding (0 = none, k = header.cortical[k-1])
+  const assetLab = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const r = crisp.labels[i]; assetLab[i] = r < 0 ? 0 : (header.cortical || []).indexOf(CORTICAL_IDS[r]) + 1; }
   const col = new THREE.Color();
   const out = [];
   for (const side of ['right', 'left']) {
@@ -10782,7 +10808,8 @@ function banaHemispheres(m, header, material) {
     geo.setAttribute('depth', depth);
     geo.setAttribute('curv', curv);
     geo.setAttribute('medial', medial);
-    const ridx = bmcSideRegionIndex(label, header.cortical || [], header.leftOnly || [], side, CORTICAL_IDS);
+    geo.userData.cgUncut = uncut;
+    const ridx = bmcSideRegionIndex(assetLab, header.cortical || [], header.leftOnly || [], side, CORTICAL_IDS);
     const regionId = new Float32Array(n);
     const tint = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
@@ -10791,7 +10818,6 @@ function banaHemispheres(m, header, material) {
       if (r >= 0) {
         col.setHex(regionColor(CORTICAL_IDS[r]));
         tint[i * 4] = col.r; tint[i * 4 + 1] = col.g; tint[i * 4 + 2] = col.b;
-        // distance to the region border (baked, 1 = 3 mm in); the shader cuts the edge at 0.10
         tint[i * 4 + 3] = border[i];
       }
     }
@@ -10801,7 +10827,7 @@ function banaHemispheres(m, header, material) {
     geo.setAttribute('lesion', new THREE.BufferAttribute(new Float32Array(n), 1));
     geo.setAttribute('hlColor', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.boundingSphere = base.boundingSphere.clone();
-    const patches = bmcPatches(ridx, pos.array, CORTICAL_IDS, m.attrs.depth, m.attrs.border);
+    const patches = bmcPatches(ridx, crisp.positions, CORTICAL_IDS, crownU8, borderU8);
     const patchVerts = new Map(), patchCentroid = new Map();
     for (const [id, p] of patches) {
       patchVerts.set(id, p.verts);
@@ -11019,6 +11045,14 @@ const REGION_COLORS = {
 /** Base colour of a region in the 3D scene (hex number). Used by the Atlas list dots too. */
 function regionColor(id) {
   return Object.prototype.hasOwnProperty.call(REGION_COLORS, id) ? REGION_COLORS[id] : 0x8892b0;
+}
+
+// What a part looks like at rest in the 3D view: the thirteen cortical patches (and the cerebellum)
+// keep their colour; the deep structures rest as one quiet neutral (scene.js shades each a step
+// lighter or darker) and take the mode's accent only when selected. The Atlas list dot follows it.
+const DEEP_REST_COLOR = 0x938f9d;
+function regionRestColor(id) {
+  return CORTICAL_IDS.includes(id) || id === 'cerebellum' ? regionColor(id) : DEEP_REST_COLOR;
 }
 
 /* ---------------------------------------------------- discrete structure declarations */
@@ -11887,6 +11921,272 @@ function bmcMedialWeight(positions, normals) {
   return out;
 }
 
+/* ------------------------------------------- crisp region borders (load time, atlas cortex) */
+// The asset labels VERTICES, so a region border runs through the triangles that straddle it: any
+// per-vertex colour or weight blends across them, and a threshold on the baked border distance cuts
+// the fill one vertex ring short of the real edge (a jagged, stepped rim). At load the labels are
+// cleaned (stray pieces folded into their neighbour), smoothed, and every straddling triangle is
+// cut along the smoothed border, with the new border vertices duplicated per side. Each triangle
+// then belongs to exactly one region, a selection fills right up to the true border, and
+// `bmcSeamDistance` gives the shader a field that is 0 exactly on it (for a thin, even outline).
+
+/** Vertex adjacency (CSR): the one-ring neighbours of every vertex, each listed once. */
+function bmcAdjacency(indices, nv) {
+  const start = new Uint32Array(nv + 1);
+  for (let t = 0; t < indices.length; t++) start[indices[t] + 1] += 2;
+  for (let i = 0; i < nv; i++) start[i + 1] += start[i];
+  const adj = new Uint32Array(start[nv]);
+  const fill = start.slice(0, nv);
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    adj[fill[a]++] = b; adj[fill[a]++] = c; adj[fill[b]++] = a;
+    adj[fill[b]++] = c; adj[fill[c]++] = a; adj[fill[c]++] = b;
+  }
+  // each neighbour once (an interior edge is listed by both of its triangles)
+  const ustart = new Uint32Array(nv + 1), uadj = new Uint32Array(adj.length);
+  let w = 0;
+  for (let v = 0; v < nv; v++) {
+    ustart[v] = w;
+    const s = start[v], e = start[v + 1];
+    for (let k = s; k < e; k++) {
+      const u = adj[k];
+      let dup = false;
+      for (let j = ustart[v]; j < w; j++) if (uadj[j] === u) { dup = true; break; }
+      if (!dup) uadj[w++] = u;
+    }
+  }
+  ustart[nv] = w;
+  return { start: ustart, adj: uadj.subarray(0, w) };
+}
+
+/**
+ * Fold stray label pieces into their neighbours. A region piece smaller than `minShare` of the
+ * region's largest piece, and an unlabelled hole of fewer than `holeMax` vertices, takes the label
+ * most of its outside neighbours carry. `labels`: Int16Array, -1 = no region. Returns a new array.
+ */
+function bmcCleanLabels(labels, indices, nv, { minShare = 0.2, holeMax = 400, adjacency } = {}) {
+  const { start, adj } = adjacency || bmcAdjacency(indices, nv);
+  const lab = Int16Array.from(labels);
+  const comp = new Int32Array(nv);
+  const stack = new Int32Array(nv);
+  for (let pass = 0; pass < 4; pass++) {
+    comp.fill(-1);
+    const sizes = [], labOf = [];
+    for (let s = 0; s < nv; s++) {
+      if (comp[s] >= 0) continue;
+      const k = sizes.length, L = lab[s];
+      let top = 0, n = 0; stack[top++] = s; comp[s] = k;
+      while (top) {
+        const v = stack[--top]; n++;
+        for (let e = start[v]; e < start[v + 1]; e++) { const u = adj[e]; if (comp[u] < 0 && lab[u] === L) { comp[u] = k; stack[top++] = u; } }
+      }
+      sizes.push(n); labOf.push(L);
+    }
+    const biggest = new Map();
+    for (let k = 0; k < sizes.length; k++) biggest.set(labOf[k], Math.max(biggest.get(labOf[k]) || 0, sizes[k]));
+    const small = sizes.map((n, k) => (labOf[k] < 0 ? n < holeMax && n < biggest.get(-1) : n < minShare * biggest.get(labOf[k])));
+    if (!small.some(Boolean)) break;
+    const votes = new Map();   // component -> Map(label -> count)
+    for (let v = 0; v < nv; v++) {
+      const k = comp[v]; if (!small[k]) continue;
+      for (let e = start[v]; e < start[v + 1]; e++) {
+        const u = adj[e]; if (comp[u] === k) continue;
+        let m = votes.get(k); if (!m) votes.set(k, m = new Map());
+        m.set(lab[u], (m.get(lab[u]) || 0) + 1);
+      }
+    }
+    const to = new Map();
+    for (const [k, m] of votes) { let best = null, bn = -1; for (const [L, n] of m) if (n > bn) { bn = n; best = L; } to.set(k, best); }
+    let changed = 0;
+    for (let v = 0; v < nv; v++) { const k = comp[v]; if (small[k] && to.has(k)) { lab[v] = to.get(k); changed++; } }
+    if (!changed) break;
+  }
+  return lab;
+}
+
+/**
+ * Smoothed one-hot label field near the borders: `iters` Jacobi passes of a half-weighted
+ * neighbour mean, run only where a pass can change anything (within iters+1 rings of a border).
+ * Returns { labels: argmax (Int16Array), S: Float32Array nv*K, K } with channel = label + 1.
+ */
+function bmcSmoothLabels(labels, indices, nv, { iters = 6, adjacency } = {}) {
+  const { start, adj } = adjacency || bmcAdjacency(indices, nv);
+  let K = 1;
+  for (let i = 0; i < nv; i++) if (labels[i] + 2 > K) K = labels[i] + 2;
+  let S = new Float32Array(nv * K), T = new Float32Array(nv * K);
+  for (let i = 0; i < nv; i++) S[i * K + labels[i] + 1] = 1;
+  // rings from the border (BFS), capped
+  const ring = new Uint8Array(nv).fill(255);
+  let front = [];
+  for (let v = 0; v < nv; v++) for (let e = start[v]; e < start[v + 1]; e++) if (labels[adj[e]] !== labels[v]) { ring[v] = 0; front.push(v); break; }
+  for (let r = 1; r <= iters + 1 && front.length; r++) {
+    const next = [];
+    for (const v of front) for (let e = start[v]; e < start[v + 1]; e++) { const u = adj[e]; if (ring[u] === 255) { ring[u] = r; next.push(u); } }
+    front = next;
+  }
+  const active = [];
+  for (let v = 0; v < nv; v++) if (ring[v] <= iters) active.push(v);
+  // the labels within `iters` rings of each active vertex: the only channels a pass can make non-zero there
+  let mask = new Uint32Array(nv), m2 = new Uint32Array(nv);
+  for (let v = 0; v < nv; v++) mask[v] = 1 << ((labels[v] + 1) & 31);
+  for (let it = 0; it < iters; it++) {
+    m2.set(mask);
+    for (const v of active) { let m = mask[v]; for (let e = start[v]; e < start[v + 1]; e++) m |= mask[adj[e]]; m2[v] = m; }
+    const t = mask; mask = m2; m2 = t;
+  }
+  const chans = active.map((v) => { const l = []; for (let c = 0; c < K; c++) if (mask[v] & (1 << c)) l.push(c); return l; });
+  T.set(S);
+  for (let it = 0; it < iters; it++) {
+    for (let a = 0; a < active.length; a++) {
+      const v = active[a], cs = chans[a];
+      const s = start[v], e1 = start[v + 1], inv = 0.5 / Math.max(1, e1 - s), o = v * K;
+      for (let j = 0; j < cs.length; j++) {
+        const c = cs[j];
+        let x = 0.5 * S[o + c];
+        for (let e = s; e < e1; e++) x += inv * S[adj[e] * K + c];
+        T[o + c] = x;
+      }
+    }
+    for (let a = 0; a < active.length; a++) { const o = active[a] * K, cs = chans[a]; for (let j = 0; j < cs.length; j++) S[o + cs[j]] = T[o + cs[j]]; }
+  }
+  const out = Int16Array.from(labels);
+  for (let a = 0; a < active.length; a++) {
+    const v = active[a], o = v * K, cs = chans[a]; let best = labels[v] + 1;
+    for (let j = 0; j < cs.length; j++) if (S[o + cs[j]] > S[o + best] + 1e-6) best = cs[j];
+    out[v] = best - 1;
+  }
+  return { labels: out, S, K };
+}
+
+/**
+ * Cut every triangle whose corners carry different labels along the border, where the smoothed
+ * field S (from bmcSmoothLabels) of the two labels is equal (the edge midpoint where S disagrees
+ * with the labels). Border vertices are duplicated per label, so nothing blends across.
+ * Returns { indices, nv, labels, parents: Uint32Array(3 per new vertex), weights: Float32Array(3
+ * per new vertex), seam: Uint8Array(nv) (1 on the border) }. Vertex i < nvIn keeps its index.
+ */
+function bmcSplitByLabel(indices, labels, nvIn, S, K) {
+  const par = [], wts = [], labOut = Array.from(labels);
+  const edgeKey = new Map();
+  let nv = nvIn;
+  const g = (v, A, B) => (S ? S[v * K + A + 1] - S[v * K + B + 1] : (labels[v] === A ? 1 : -1));
+  /** t along u->v of the border between labels[u] and labels[v] */
+  const cross = (u, v) => {
+    const A = labels[u], B = labels[v];
+    const gu = g(u, A, B), gv = g(v, A, B);
+    let t = gu > 0 && gv < 0 ? gu / (gu - gv) : 0.5;
+    return Math.min(0.92, Math.max(0.08, t));
+  };
+  const add = (p, w, L) => { par.push(p[0], p[1], p[2]); wts.push(w[0], w[1], w[2]); labOut.push(L); return nv++; };
+  /** the border vertex on edge u-v carrying label L (shared by both triangles on that edge) */
+  const edgeVert = (u, v, L) => {
+    const a = Math.min(u, v), b = Math.max(u, v), key = a * 4194304 + b, k2 = key + ':' + L;
+    let r = edgeKey.get(k2);
+    if (r === undefined) { const t = cross(a, b); r = add([a, b, a], [1 - t, t, 0], L); edgeKey.set(k2, r); }
+    return r;
+  };
+  const tOf = (u, v) => { const a = Math.min(u, v), b = Math.max(u, v), t = cross(a, b); return u === a ? t : 1 - t; };
+  const out = [];
+  for (let f = 0; f < indices.length; f += 3) {
+    const a = indices[f], b = indices[f + 1], c = indices[f + 2];
+    const la = labels[a], lb = labels[b], lc = labels[c];
+    if (la === lb && lb === lc) { out.push(a, b, c); continue; }
+    if (la !== lb && lb !== lc && la !== lc) {
+      // three regions meet: each corner keeps the quad (corner, edge point, centre, edge point)
+      const tab = tOf(a, b), tbc = tOf(b, c), tca = tOf(c, a);
+      // centre: mean of the three edge points, in barycentric terms
+      const wa = ((1 - tab) + tca) / 3, wb = (tab + (1 - tbc)) / 3, wc = (tbc + (1 - tca)) / 3;
+      const m = {};
+      for (const L of [la, lb, lc]) m[L] = add([a, b, c], [wa, wb, wc], L);
+      const q = (p, l, e1, e2) => { out.push(p, e1, m[l], p, m[l], e2); };
+      q(a, la, edgeVert(a, b, la), edgeVert(c, a, la));
+      q(b, lb, edgeVert(b, c, lb), edgeVert(a, b, lb));
+      q(c, lc, edgeVert(c, a, lc), edgeVert(b, c, lc));
+      continue;
+    }
+    // two regions: rotate so `p` is the odd corner, (p, q, r) in the original winding
+    let p, qv, r;
+    if (lb === lc) { p = a; qv = b; r = c; } else if (la === lc) { p = b; qv = c; r = a; } else { p = c; qv = a; r = b; }
+    const lp = labels[p], lq = labels[qv];
+    out.push(p, edgeVert(p, qv, lp), edgeVert(r, p, lp));
+    const eq = edgeVert(p, qv, lq), er = edgeVert(r, p, lq);
+    out.push(eq, qv, r, eq, r, er);
+  }
+  const seam = new Uint8Array(nv);
+  for (let i = nvIn; i < nv; i++) seam[i] = 1;
+  return {
+    indices: Uint32Array.from(out), nv, labels: Int16Array.from(labOut),
+    parents: Uint32Array.from(par), weights: Float32Array.from(wts), seam,
+  };
+}
+
+/**
+ * Distance along mesh edges from each vertex to the nearest seam vertex, divided by `limit`
+ * and clamped to 1 (Dijkstra, stopped at `limit`). 0 exactly on a region border.
+ */
+function bmcSeamDistance(indices, positions, nv, seam, limit) {
+  const { start, adj } = bmcAdjacency(indices, nv);
+  const d = new Float32Array(nv).fill(limit);
+  // binary heap of (dist, vertex)
+  const hv = [], hd = [];
+  const push = (v, x) => {
+    let i = hv.length; hv.push(v); hd.push(x);
+    while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= x) break; hv[i] = hv[p]; hd[i] = hd[p]; i = p; }
+    hv[i] = v; hd[i] = x;
+  };
+  const pop = () => {
+    const v = hv[0], x = hd[0], lv = hv.pop(), lx = hd.pop();
+    if (hv.length) {
+      let i = 0; const n = hv.length;
+      for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hd[c + 1] < hd[c]) c++; if (hd[c] >= lx) break; hv[i] = hv[c]; hd[i] = hd[c]; i = c; }
+      hv[i] = lv; hd[i] = lx;
+    }
+    return [v, x];
+  };
+  for (let v = 0; v < nv; v++) if (seam[v]) { d[v] = 0; push(v, 0); }
+  while (hv.length) {
+    const [v, x] = pop();
+    if (x > d[v]) continue;
+    for (let e = start[v]; e < start[v + 1]; e++) {
+      const u = adj[e];
+      const dx = positions[3 * u] - positions[3 * v], dy = positions[3 * u + 1] - positions[3 * v + 1], dz = positions[3 * u + 2] - positions[3 * v + 2];
+      const y = x + Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (y < d[u]) { d[u] = y; push(u, y); }
+    }
+  }
+  for (let v = 0; v < nv; v++) d[v] = Math.min(1, d[v] / limit);
+  return d;
+}
+
+/** Interpolate a per-vertex array (itemSize per vertex) onto the vertices bmcSplitByLabel added. */
+function bmcLerpAttr(src, itemSize, nvIn, split) {
+  const out = new (src.constructor)(split.nv * itemSize);
+  out.set(src.subarray ? src.subarray(0, nvIn * itemSize) : src.slice(0, nvIn * itemSize));
+  const P = split.parents, W = split.weights;
+  for (let k = 0, v = nvIn; v < split.nv; v++, k++) {
+    for (let c = 0; c < itemSize; c++) {
+      out[v * itemSize + c] = W[3 * k] * src[P[3 * k] * itemSize + c] + W[3 * k + 1] * src[P[3 * k + 1] * itemSize + c] + W[3 * k + 2] * src[P[3 * k + 2] * itemSize + c];
+    }
+  }
+  return out;
+}
+
+/**
+ * The whole load-time border pass for one cortex: clean the (left hemisphere's) labels, smooth
+ * them, clean again, cut the straddling triangles and measure the seam distance (1 = `limit`).
+ * Returns { split, labels, positions, border } (see bmcSplitByLabel; labels are per output vertex).
+ */
+function bmcCrispBorders(labels, indices, positions, nv, { limit = 0.04, iters = 6 } = {}) {
+  const adjacency = bmcAdjacency(indices, nv);
+  const clean = bmcCleanLabels(labels, indices, nv, { adjacency });
+  const sm = bmcSmoothLabels(clean, indices, nv, { iters, adjacency });
+  const lab = bmcCleanLabels(sm.labels, indices, nv, { adjacency });
+  const split = bmcSplitByLabel(indices, lab, nv, sm.S, sm.K);
+  const pos = bmcLerpAttr(positions, 3, nv, split);
+  const border = bmcSeamDistance(split.indices, pos, split.nv, split.seam, limit);
+  return { split, labels: split.labels, positions: pos, border };
+}
+
 // ===================== brain/parcellation.js =====================
 // brain/parcellation.js — where the 13 cortical regions live on a hemisphere.
 // PURE: no THREE import, no DOM, no top-level side effects. Testable in node.
@@ -12007,7 +12307,7 @@ function brainPanelClearPx(cssW) {
 // self-light in the highlight colour; the crisp outline and the see-through pass (below) do
 // the rest, so nothing has to glow into a bloom halo to be readable.
 const BRAIN_EMISSIVE_REST = STRUCTURE_REST_EMISSIVE;   // 0.04
-const BRAIN_EMISSIVE_GAIN = 0.55;                      // added at highlight weight 1
+const BRAIN_EMISSIVE_GAIN = 0.08;                      // added at full fill: the cortex fill's own glow
 
 /* ------------------------------------------------------------- image pipeline */
 // Neutral (Khronos PBR Neutral) rather than AgX: it keeps the region and family hues where
@@ -12072,6 +12372,19 @@ const BRAIN_TINT_ATLAS = 0.55;
 // Chroma gain of the resting tint about the tissue's own lightness.
 const BRAIN_TINT_CHROMA = 1.3;
 const BRAIN_HATCH_PX = 9;
+// Outlines, in CSS px (times the pixel ratio in the shaders): a selected part's line, just inside its
+// border, and the hairline where two resting regions meet in the Atlas. Even width at any zoom.
+const BRAIN_LINE_PX = 1.5;
+const BRAIN_REST_LINE_PX = 0.7;
+// Highlight weight -> look. The fill comes in between these two weights; below the first only the
+// outline shows (Atlas hover at 0.35 is an outline and a hint of fill; Pathways' earlier steps a faint
+// trace of outline, no fill), so whatever is at weight 1 is the only strong colour on screen.
+const BRAIN_FILL_FROM = 0.12;
+const BRAIN_FILL_FULL = 0.85;
+// Deep structures at rest: one quiet neutral, a step lighter or darker per structure so neighbours
+// still separate; colour is for whatever is selected (the same accent as a selected surface part).
+const BRAIN_DEEP_NEUTRAL = DEEP_REST_COLOR;
+const BRAIN_DEEP_SHADES = [1.0, 0.90, 1.08, 0.95, 1.04, 0.86];
 // Crease line (fold-scale cavity): how strongly, and towards what, a crease floor goes.
 const BRAIN_CREASE = 1.0;
 // The key: brighter and further round to the side than before, so every gyrus has a lit
@@ -12294,35 +12607,41 @@ function brainMakeGlowTexture(size = 256) {
 
 /**
  * Outline for a deep structure: the mesh's own geometry pushed out along its normals and
- * drawn back faces only (an inverted hull). Crisp at any zoom, no post-processing pass.
+ * drawn back faces only (an inverted hull), pushed out a fixed number of pixels on screen, so the
+ * line is as thin and even as a selected surface part's outline. No post-processing pass.
  */
-function brainHullMaterial() {
+function brainHullMaterial(px, res) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uThick: { value: 0.012 } },
+    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uAlpha: { value: 1 }, uPx: px, uRes: res },
     vertexShader: [
-      'uniform float uThick;',
+      'uniform float uPx; uniform vec2 uRes;',
       'void main() {',
-      '  vec3 p = position + normalize(normal) * uThick;',
-      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
+      '  vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      // push the back faces out by uPx device pixels on screen: an even line at any distance
+      '  vec2 nd = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy;',
+      '  c.xy += normalize(nd + vec2(1e-6)) * (2.0 * uPx / max(uRes, vec2(1.0))) * c.w;',
+      '  gl_Position = c;',
       '}',
     ].join('\n'),
     fragmentShader: [
-      'uniform vec3 uColor;',
+      'uniform vec3 uColor; uniform float uAlpha;',
       'void main() {',
-      '  gl_FragColor = vec4(uColor, 1.0);',
+      '  gl_FragColor = vec4(uColor, uAlpha);',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
     ].join('\n'),
-    side: THREE.BackSide,
+    side: THREE.BackSide, transparent: true, depthWrite: false,
   });
 }
 
 /**
- * "Seen-through" pass for a selected deep structure: a fresnel silhouette drawn where it is
- * hidden, so a thalamus behind the striatum (or under the opaque surface) is still traceable.
- * renderOrder 0.5 puts it in the transparent list BEFORE the glass shell's depth pre-pass, so
- * it is tested against the opaque scene only.
+ * "Seen-through" pass for a selected deep structure: wherever something nearer covers it (the glass
+ * shell's nearest layer, the striatum in front of the thalamus, the opaque surface), the structure is
+ * drawn again OVER that cover, softly shaded in its selection colour with a light rim, so the part
+ * reads through the glass as a solid shape instead of a veiled one. renderOrder 3 puts it after the
+ * shell (renderOrder 2), and GreaterDepth against the shell's depth pre-pass keeps it to the covered
+ * part; a stencil mark lets one fragment per pixel through, so its own folds do not stack.
  */
 function brainXrayMaterial() {
   return new THREE.ShaderMaterial({
@@ -12339,15 +12658,19 @@ function brainXrayMaterial() {
       'uniform vec3 uColor; uniform float uAlpha;',
       'varying vec3 vN; varying vec3 vV;',
       'void main() {',
-      '  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6);',
-      '  gl_FragColor = vec4(uColor, uAlpha * (0.18 + 0.82 * f));',
+      '  vec3 n = normalize(vN);',
+      '  float nv = abs(dot(n, normalize(vV)));',
+      '  float key = clamp(dot(n, normalize(vec3(0.45, 0.65, 0.6))), 0.0, 1.0);',
+      '  float rim = pow(1.0 - nv, 2.0);',
+      '  vec3 c = uColor * (0.50 + 0.30 * nv + 0.25 * key) + vec3(0.22) * rim;',
+      '  gl_FragColor = vec4(c, uAlpha * (0.62 + 0.30 * rim));',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
     ].join('\n'),
-    // GreaterDepth: drawn only where something nearer already covers the structure, so the
-    // visible part keeps its own clean colour and only the hidden part shows as a silhouette.
     transparent: true, depthTest: true, depthFunc: THREE.GreaterDepth, depthWrite: false,
+    stencilWrite: true, stencilRef: 2, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp,
   });
 }
 
@@ -12803,7 +13126,15 @@ async function createScene(canvas, opts = {}) {
     const cavBy = new Map();
     for (const h of brain.hemispheres) {
       const key = h.geometry.attributes.position;
-      if (!cavBy.has(key)) cavBy.set(key, new THREE.BufferAttribute(brainCavity(h.geometry), 1));
+      if (!cavBy.has(key)) {
+        // The atlas cortex is cut along its region borders (anatomy.js): measure on the uncut surface,
+        // where every vertex has its whole ring, and carry the values onto the cut.
+        const u = h.geometry.userData.cgUncut;
+        const cav = u
+          ? bmcLerpAttr(brainCavity({ attributes: { position: { array: u.positions }, normal: { array: u.normals } }, getIndex: () => ({ array: u.indices }) }), 1, u.nv, u.split)
+          : brainCavity(h.geometry);
+        cavBy.set(key, new THREE.BufferAttribute(cav, 1));
+      }
       h.geometry.setAttribute('cav', cavBy.get(key));
     }
   }
@@ -12831,8 +13162,12 @@ async function createScene(canvas, opts = {}) {
   // depth test fails cleanly instead of flickering against the pre-pass (self z-fighting); and
   // a stencil mark lets only the first x-ray fragment per pixel through, so folds behind folds
   // do not pile up into streaks. Off on the surface style (uAlpha follows the glass).
+  // Both outline widths follow the pixel ratio (set again whenever the quality tier changes it).
+  const linePx = { value: BRAIN_LINE_PX * renderer.getPixelRatio() };
+  const restLinePx = { value: BRAIN_REST_LINE_PX * renderer.getPixelRatio() };
+  const seamU = { value: anatomy === 'atlas' ? 1 : 0 };   // 1: tint.a is the distance in from a true border (anatomy.js)
   const brainPatchXrayMat = new THREE.ShaderMaterial({
-    uniforms: { uAlpha: { value: 0 } },
+    uniforms: { uAlpha: { value: 0 }, uLinePx: linePx, uSeam: seamU },
     vertexShader: [
       'attribute float highlight; attribute vec3 hlColor; attribute vec4 tint; attribute float xray;',
       'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
@@ -12842,12 +13177,17 @@ async function createScene(canvas, opts = {}) {
       '}',
     ].join('\n'),
     fragmentShader: [
-      'uniform float uAlpha;',
+      'uniform float uAlpha; uniform float uLinePx; uniform float uSeam;',
       'varying float vHi; varying vec3 vHlCol; varying float vIn; varying float vXr;',
       'void main() {',
-      '  if (vXr < 0.5 || vHi < 0.02 || vIn < 0.10) discard;',
-      '  vec3 c = vHlCol / max(vHi, 1e-4);',
-      '  gl_FragColor = vec4(c, uAlpha * 0.62 * clamp(vHi * 1.8, 0.0, 1.0));',
+      // a quiet see-through fill with the same thin, antialiased outline as the solid selection
+      '  float fw = max(fwidth(vIn), 1e-5);',
+      '  float inside = mix(clamp((vIn - 0.10) / fw + 0.5, 0.0, 1.0), 1.0, uSeam);',
+      '  float line = uSeam * (1.0 - smoothstep(uLinePx - 0.75, uLinePx + 0.75, vIn / fw));',
+      '  float a = inside * (0.26 + 0.50 * line) * clamp(vHi * 2.2, 0.0, 1.0);',
+      '  if (vXr < 0.5 || vHi < 0.02 || a < 0.004) discard;',
+      '  vec3 c = mix(vHlCol / max(vHi, 1e-4), vec3(1.0), 0.40 * line);',
+      '  gl_FragColor = vec4(c, uAlpha * a);',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}',
@@ -12887,6 +13227,9 @@ async function createScene(canvas, opts = {}) {
     uHatch: hatchPx,
     uCrease: { value: BRAIN_CREASE },
     uCreaseCol: { value: new THREE.Color(BRAIN_CREASE_COLOR) },
+    uSeam: seamU,
+    uLinePx: linePx,
+    uRestPx: restLinePx,
   };
   brain.cortexMaterial.roughness = BRAIN_CORTEX_ROUGHNESS;
   if (anatomy === 'atlas') {
@@ -12946,35 +13289,43 @@ async function createScene(canvas, opts = {}) {
         'varying float vCav;',
         'uniform float uCrease;',
         'uniform vec3 uCreaseCol;',
+        'uniform float uSeam;',
+        'uniform float uLinePx;',
+        'uniform float uRestPx;',
         'varying vec3 vHlCol;',
         'varying vec4 vTint;',
       ].join('\n'))
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
-        // --- patch geometry: a crisp, antialiased boundary --------------------------------
-        // vTint.a is the patch-interior field (0 at the cone edge, 1 a third of the way in).
-        // Thresholding it with its own screen-space derivative gives an edge one pixel wide
-        // at any zoom, instead of a feathered blob that stair-steps along triangle edges.
-        'float bFw = max(fwidth(vTint.a), 1e-4);',
+        // --- patch geometry: the true border, an even outline ------------------------------
+        // Atlas (uSeam 1): anatomy.js cuts every triangle that straddles a border, so each triangle
+        // belongs to one region and vTint.a is the distance in from the region's true border (0 on
+        // it). A selection fills right up to the border; bPx, that distance over its own screen-space
+        // derivative, is in device pixels, so the outline is the same width at any zoom or angle.
+        // Procedural brain: vTint.a is a cone weight, cut at 0.10 with the same derivative trick.
+        'float bFw = max(fwidth(vTint.a), 1e-5);',
+        'float bPx = vTint.a / bFw;',
         'float bD = (vTint.a - 0.10) / bFw;',
-        'float bFill = clamp(bD + 0.5, 0.0, 1.0);',
-        'float bEdge = 1.0 - clamp(abs(bD) - 0.6, 0.0, 1.0);',
-        // highlight weight; hlColor is written premultiplied by it, so this division gives
-        // the exact colour even across the triangles that straddle the patch edge
-        'float bW = clamp(vHi * 1.8, 0.0, 1.0);',
+        'float bFill = mix(clamp(bD + 0.5, 0.0, 1.0), 1.0, uSeam);',
+        'float bEdge = mix(1.0 - clamp(abs(bD) - 0.6, 0.0, 1.0), 1.0 - smoothstep(uLinePx - 0.75, uLinePx + 0.75, bPx), uSeam);',
+        // highlight weight; hlColor is written premultiplied by it, so this division gives the exact colour
+        'float bW = smoothstep(' + BRAIN_FILL_FROM.toFixed(2) + ', ' + BRAIN_FILL_FULL.toFixed(2) + ', vHi);',
+        'float bL = clamp(vHi * 2.2, 0.0, 1.0);',
         'vec3 bHlCol = vHlCol / max(vHi, 1e-4);',
         'float bHi = bW * bFill;',
         'float bLw = clamp(vLes * 1.8, 0.0, 1.0);',
         'float bLes = bLw * bFill;',
-        // --- resting tint: a hint, gone while something else is in focus ------------------
-        // The patch hue at the TISSUE's own lightness: a region reads as coloured tissue, not
-        // as a pastel coat of paint over it (a light tint used to lift the whole patch).
+        // --- resting tint: the patch hue at the TISSUE's own lightness, chroma lifted ------
+        // (a 55% mix into grey tissue went olive and dusty). On the atlas brain it reaches the
+        // border, where a hairline separates it from its neighbour: a clean map, not feathered blots.
         'float tL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
         'vec3 tCol = vTint.rgb * (tL / max(dot(vTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));',
-        // ...with its chroma lifted, or a 55% mix into grey tissue went olive and dusty; and
-        // with a short edge (about 1 mm), not the 3 mm feather that blotched the borders
         'tCol = max(vec3(tL) + (tCol - vec3(tL)) * ' + BRAIN_TINT_CHROMA.toFixed(2) + ', vec3(0.0));',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, uTintMix * smoothstep(0.04, 0.30, vTint.a) * (1.0 - uFocus));',
+        'float tIn = mix(smoothstep(0.04, 0.30, vTint.a), 1.0, uSeam) * step(1e-3, vTint.r + vTint.g + vTint.b);',
+        'float tRest = uTintMix * (1.0 - uFocus);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, tRest * tIn);',
+        'float tLine = uSeam * tIn * (1.0 - smoothstep(uRestPx - 0.6, uRestPx + 0.6, bPx));',
+        'diffuseColor.rgb *= 1.0 - 0.42 * tLine * clamp(tRest / 0.5, 0.0, 1.0);',
         // --- baked fold shading ------------------------------------------------------------
         // Groove floors dark and cool, crowns lifted and warm, convex ridges a touch brighter.
         // bSul: 1 on a sulcal floor, 0 on a crown, from the depth baked off the final mesh
@@ -12995,17 +13346,21 @@ async function createScene(canvas, opts = {}) {
         'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(bLum) * 0.82, uFocus * (1.0 - bHi) * ' + BRAIN_FOCUS_GREY.toFixed(2) + ');',
         // --- selection: a clean coloured fill that still shows the folds -------------------
         'float bPulse = 1.0 + uHiPulse * smoothstep(0.55, 1.0, bHi);',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, bHlCol * mix(1.0, 0.45, bSul), bHi * 0.90);',
-        'totalEmissiveRadiance += bHlCol * (bHi * 0.10 * bPulse);',
-        'totalEmissiveRadiance += mix(bHlCol, vec3(1.0), 0.55) * (bEdge * bW * 0.85);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, bHlCol * mix(0.80, 0.42, bSul), bHi * 0.90);',
+        'totalEmissiveRadiance += bHlCol * (bHi * 0.08 * bPulse);',
         // --- lesion: grey + diagonal screen-space hatching + an ink outline ----------------
         // colour-blind safe: it reads by luminance and texture, not by hue
         'float bHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
         'vec3 bLesCol = mix(uLesGrey * mix(1.0, 0.55, bSul), uLesInk, bHatch * 0.85);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, bLesCol, bLes);',
-        // crease line last, so a selected or lesioned patch keeps its folds instead of a flat fill
-        'diffuseColor.rgb *= mix(vec3(1.0), uCreaseCol, cCr * (1.0 - 0.35 * bHi)) * (1.0 + 0.12 * cCw);',
-        'totalEmissiveRadiance += uLesInk * (bEdge * bLw * 0.9 * (1.0 - bW));',
+        // crease line after the fill, so a selected or lesioned patch keeps its folds
+        'diffuseColor.rgb *= mix(vec3(1.0), uCreaseCol, cCr * (1.0 - 0.10 * bHi)) * (1.0 + 0.12 * cCw);',
+        // --- outline: one thin line just inside the border, the accent lifted towards white;
+        // a switched-off part's line is the lesion ink instead, so the two never read alike
+        'float bLn = bEdge * max(bL, bLw);',
+        'vec3 bLnCol = mix(mix(bHlCol, vec3(1.0), 0.62), uLesInk, step(bL, bLw));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, bLnCol * 0.80, bLn * 0.90);',
+        'totalEmissiveRadiance += bLnCol * (bLn * 0.55);',
         // --- fresnel rim: a cool edge that separates the silhouette from the page ----------
         'float bFres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
         'totalEmissiveRadiance += uRimColor * (uRim * bFres) * (1.0 - 0.8 * bSul) * (1.0 - bLes);',
@@ -13026,24 +13381,36 @@ async function createScene(canvas, opts = {}) {
         'float gA = 0.035 + 0.80 * gF + 0.18 * bSul;',
         'gA *= 1.0 - uMedialFade * vMed;',
         'vec3 gCol = uGlassColor * (0.42 + 0.95 * gF);',
-        'gCol = mix(gCol, bHlCol, bHi * 0.9); gA = max(gA, bHi * 0.72);',
-        'gCol = mix(gCol, bLesCol, bLes); gA = max(gA, bLes * 0.6);',
-        'gl_FragColor.rgb = mix(gl_FragColor.rgb, gCol, uGlass);',
-        'gl_FragColor.a = clamp(mix(1.0, gA, uGlass) * uFade, 0.0, 1.0);',
+        // a lit or switched-off part stays a shaded, solid piece of tissue (folds and outline
+        // included) while the rest of the cortex turns to glass round it
+        'float gK = uGlass * (1.0 - max(max(bHi, bLes), bLn));',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, gCol, gK);',
+        'gl_FragColor.a = clamp(mix(1.0, gA, gK) * uFade, 0.0, 1.0);',
       ].join('\n'));
     cortexShader = shader;
   };
 
   /* ----------------------------------------- deep-structure outline, x-ray and hatching */
   const structFx = new Map();   // id -> { hullMat, xrayMat, hulls[], xrays[], les }
+  const hullRes = { value: new THREE.Vector2(1, 1) };   // drawing-buffer size, for the hull's pixel width
+  // Deep structures rest as quiet neutral shapes (see BRAIN_DEEP_NEUTRAL); the cerebellum keeps its tissue tone.
+  {
+    let k = 0;
+    const c = new THREE.Color();
+    for (const [id, s] of brain.structures) {
+      if (!deepIds.has(id)) continue;
+      c.setHex(BRAIN_DEEP_NEUTRAL).multiplyScalar(BRAIN_DEEP_SHADES[k++ % BRAIN_DEEP_SHADES.length]);
+      s.baseColor = c.getHex();
+    }
+  }
   for (const [id, s] of brain.structures) {
-    const fx = { hullMat: brainHullMaterial(), xrayMat: brainXrayMaterial(), hulls: [], xrays: [], les: { value: 0 } };
+    const fx = { hullMat: brainHullMaterial(linePx, hullRes), xrayMat: brainXrayMaterial(), hulls: [], xrays: [], les: { value: 0 } };
     for (const m of s.meshes) {
       const hull = new THREE.Mesh(m.geometry, fx.hullMat);
       hull.name = m.name + '-outline'; hull.visible = false; hull.raycast = () => {};
       m.add(hull); fx.hulls.push(hull);
       const xr = new THREE.Mesh(m.geometry, fx.xrayMat);
-      xr.name = m.name + '-xray'; xr.visible = false; xr.renderOrder = 0.5; xr.raycast = () => {};
+      xr.name = m.name + '-xray'; xr.visible = false; xr.renderOrder = 3; xr.raycast = () => {};
       m.add(xr); fx.xrays.push(xr);
     }
     const les = fx.les;
@@ -13194,6 +13561,7 @@ async function createScene(canvas, opts = {}) {
   const brainCutColor = new THREE.Color(0x868b98);   // midline structures at the medial cut: quiet, never a black hole
   const white = new THREE.Color(0xffffff);
   const tmpColor = new THREE.Color();
+  const hlFill = new THREE.Color();
   let focusAmt = 0;            // smoothed: 1 while some region is selected (weight >= 0.9)
 
   function stateFor(map, id, make) {
@@ -13232,8 +13600,11 @@ async function createScene(canvas, opts = {}) {
     const base = tmpColor.setHex(s.baseColor);
     const mat = s.material;
     mat.color.copy(base);
-    // selection keeps the structure's own identity and leans it towards the highlight colour
-    if (hl) mat.color.lerp(hl.color, 0.6 * Math.min(1, w));
+    // Selection speaks the same accent as a selected surface part: the fill comes in with the same
+    // weight curve and strength (the cortex shader's bW), the outline below is the same thin line.
+    const fillW = brainStep01(BRAIN_FILL_FROM, BRAIN_FILL_FULL, w);
+    const lineW = Math.min(1, w * 2.2);
+    if (hl) mat.color.lerp(hlFill.copy(hl.color).multiplyScalar(0.82), 0.90 * fillW);   // the cortex fill: accent x 0.80 on a crown
     // Others step back while one region is in focus: greyed, and through the glass also faded
     // to a ghost that no longer writes depth, so the focus structure draws solid and saturated
     // even where the striatum or the callosum sits in front of it. A lesion keeps its look.
@@ -13253,7 +13624,7 @@ async function createScene(canvas, opts = {}) {
     const cave = deepIds.has(id) ? (1 - glassNow) * (1 - Math.min(1, w * 2)) : 0;
     if (cave > 0.001) mat.color.lerp(cutSide ? brainCutColor : brainCaveColor, (cutSide ? 0.75 : 0.9) * cave);
     mat.emissive.copy(base);
-    if (hl) mat.emissive.lerp(hl.color, Math.min(1, w));
+    if (hl) mat.emissive.lerp(hl.color, fillW);
     // Depth cue (glass view): a structure on the far side recedes towards the backdrop navy.
     // Off for whatever is selected, as the cortex slider opens, and under a lesion.
     const veil = Math.min(1, brain.cortexMaterial.opacity / 0.5);
@@ -13261,15 +13632,16 @@ async function createScene(canvas, opts = {}) {
     if (cue > 0.001) mat.color.lerp(brainDepthTint, cue);
     const pulse = 1 + pulsePhase * brainStep01(0.55, 1.0, w);
     const caveDark = cutSide ? 0 : cave;
-    mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * w)
+    mat.emissiveIntensity = (BRAIN_EMISSIVE_REST + BRAIN_EMISSIVE_GAIN * fillW)
       * pulse * (1 - 0.92 * lw) * (1 - 0.5 * cue) * (1 - caveDark);
     if (fx) {
       fx.les.value = lw;
-      const showHull = w > 0.02 || lw > 0.02;
+      const showHull = lineW > 0.02 || lw > 0.02;
       if (lw > w) fx.hullMat.uniforms.uColor.value.copy(lesInk);
-      else if (hl) fx.hullMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.55);
+      else if (hl) fx.hullMat.uniforms.uColor.value.copy(hl.color).lerp(white, 0.62);
+      fx.hullMat.uniforms.uAlpha.value = Math.max(lineW, Math.min(1, lw * 1.8)) * 0.9;
       for (const h of fx.hulls) h.visible = showHull;
-      const xa = 0.75 * brainStep01(0.3, 1.0, w) * (1 - lw);
+      const xa = 0.85 * brainStep01(0.3, 1.0, w) * (1 - lw);
       if (hl) fx.xrayMat.uniforms.uColor.value.copy(hl.color);   // saturated: it is the focus
       fx.xrayMat.uniforms.uAlpha.value = xa;
       for (const x of fx.xrays) x.visible = xa > 0.01;
@@ -13513,6 +13885,9 @@ async function createScene(canvas, opts = {}) {
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
     renderer.setSize(w, h, false);
     hatchPx.value = BRAIN_HATCH_PX * renderer.getPixelRatio();
+    linePx.value = BRAIN_LINE_PX * renderer.getPixelRatio();
+    restLinePx.value = BRAIN_REST_LINE_PX * renderer.getPixelRatio();
+    renderer.getDrawingBufferSize(hullRes.value);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // Re-frame for the new shape, but only if the user has not moved the camera since.
@@ -15409,7 +15784,7 @@ function atlasRenderList(app, query) {
       // One name per row: the everyday one. Screen readers also get the full textbook name, and a search
       // that found the row only by its textbook name shows that name as a small grey second line.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
-        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}">`
+        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionRestColor(r.id))}">`
         + `<span class="dot"></span><span class="atlas-names"><span class="atlas-name">${atlasEsc(plain)}</span>`
         + (hit ? `<span class="atlas-hit" aria-hidden="true">${atlasEsc(hit)}</span>` : '') + '</span>'
         + `<span class="atlas-full">, ${atlasEsc(i18nRegionName(r))}</span>`
@@ -16007,8 +16382,8 @@ function atlasRegisterRenderingTab(anatomy) {
     `<li>${i18nT("<strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.")}</li>`,
     `<li>${i18nT("<strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas's many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.")}</li>`,
     `<li>${i18nT("<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.")}</li>`,
-    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
-    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode's colour, with a thin outline.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.")}</li>`,
     `<li>${i18nT("<strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.")}</li>`,
     '</ul>',
     `<p class="muted">${i18nT("If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.")}</p>`,
@@ -16018,8 +16393,8 @@ function atlasRegisterRenderingTab(anatomy) {
     `<li>${i18nT("<strong>Nothing here was scanned.</strong> Every surface is drawn by code when the page opens — about 108,000 triangles of spheres, tubes and one lathe-turned stem.")}</li>`,
     `<li>${i18nT("<strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.")}</li>`,
     `<li>${i18nT("<strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.")}</li>`,
-    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
-    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode's colour, with a thin outline.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.")}</li>`,
     `<li>${i18nT("<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.")}</li>`,
     '</ul>',
   ].join(''));
@@ -18705,7 +19080,7 @@ const NeuronsMode = {
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
-const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
+const PW_PAST_W = 0.08;        // earlier steps keep only a faint trace of outline (no fill): the current step is the one strong colour        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
 

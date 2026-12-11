@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   BMC_MAGIC, BMC_VERSION, bmcFromBase64, bmcDecode, bmcDecodeIndices, bmcWantAnatomy,
-  bmcSideRegionIndex, bmcPatches, bmcMedialWeight,
+  bmcSideRegionIndex, bmcPatches, bmcMedialWeight, bmcCrispBorders, bmcSplitByLabel,
 } from '../src/brain/meshcodec.js';
 import { CORTICAL_IDS } from '../src/brain/parcellation.js';
 import { REGIONS } from '../src/data/regions.js';
@@ -156,6 +156,117 @@ test('each cortical patch is (mostly) one connected piece of surface', () => {
     const tot = sizes.reduce((a, b) => a + b, 0);
     assert.ok(sizes[0] / tot >= 0.9, `${id}: largest piece is only ${(100 * sizes[0] / tot).toFixed(1)}% (${sizes.length} pieces)`);
   }
+});
+
+/* ---------------------------------------- crisp region borders (what anatomy.js builds at load) */
+
+let crispCached = null;
+function crisp() {
+  if (!crispCached) {
+    const { header } = asset();
+    const c = cortex();
+    const lab = bmcSideRegionIndex(c.attrs.label, header.cortical, header.leftOnly, 'left', CORTICAL_IDS);
+    crispCached = bmcCrispBorders(lab, c.indices, c.positions, c.nv, { limit: 3 * 2.30 / 170 });
+  }
+  return crispCached;
+}
+/** Connected pieces per label over the triangles of a mesh: Map label -> sizes (largest first). */
+function piecesByLabel(indices, labels, nv) {
+  const parent = new Int32Array(nv); for (let i = 0; i < nv; i++) parent[i] = i;
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const join = (a, b) => { if (labels[a] === labels[b]) { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; } };
+  for (let t = 0; t < indices.length; t += 3) { join(indices[t], indices[t + 1]); join(indices[t + 1], indices[t + 2]); join(indices[t + 2], indices[t]); }
+  const m = new Map();
+  for (let i = 0; i < nv; i++) {
+    let x = m.get(labels[i]); if (!x) m.set(labels[i], x = new Map());
+    const r = find(i); x.set(r, (x.get(r) || 0) + 1);
+  }
+  const out = new Map();
+  for (const [L, x] of m) out.set(L, [...x.values()].sort((a, b) => b - a));
+  return out;
+}
+
+test('load-time borders: every triangle belongs to one region, and every region is one clean piece', () => {
+  const { header } = asset();
+  const k = crisp();
+  const I = k.split.indices, L = k.labels;
+  let mixed = 0;
+  for (let t = 0; t < I.length; t += 3) if (L[I[t]] !== L[I[t + 1]] || L[I[t]] !== L[I[t + 2]]) mixed++;
+  assert.equal(mixed, 0, `${mixed} triangles still straddle a border`);
+  for (const side of ['left', 'right']) {
+    // the right hemisphere is the same cut surface with the left-only labels dropped
+    const asset01 = new Uint8Array(k.split.nv);
+    for (let i = 0; i < k.split.nv; i++) asset01[i] = L[i] < 0 ? 0 : header.cortical.indexOf(CORTICAL_IDS[L[i]]) + 1;
+    const ridx = bmcSideRegionIndex(asset01, header.cortical, header.leftOnly, side, CORTICAL_IDS);
+    const pieces = piecesByLabel(I, ridx, k.split.nv);
+    for (const id of CORTICAL_IDS) {
+      if (side === 'right' && LEFT_ONLY.includes(id)) { assert.ok(!pieces.has(CORTICAL_IDS.indexOf(id)), `${id} on the right`); continue; }
+      const sizes = pieces.get(CORTICAL_IDS.indexOf(id));
+      assert.ok(sizes, `${id} vanished (${side})`);
+      assert.equal(sizes.length, 1, `${id} (${side}) is ${sizes.length} pieces: ${sizes.slice(0, 5).join(', ')}`);
+    }
+  }
+});
+
+test('load-time borders keep every region where the atlas put it (only stray bits change hands)', () => {
+  const { header } = asset();
+  const c = cortex(), k = crisp();
+  const raw = bmcSideRegionIndex(c.attrs.label, header.cortical, header.leftOnly, 'left', CORTICAL_IDS);
+  let moved = 0;
+  for (let i = 0; i < c.nv; i++) if (raw[i] !== k.labels[i]) moved++;
+  assert.ok(moved / c.nv < 0.02, `${moved} of ${c.nv} vertices changed region`);
+  for (let r = 0; r < CORTICAL_IDS.length; r++) {
+    let a = 0, b = 0;
+    for (let i = 0; i < c.nv; i++) { if (raw[i] === r) a++; if (k.labels[i] === r) b++; }
+    assert.ok(Math.abs(b - a) / a < 0.25, `${CORTICAL_IDS[r]}: ${a} -> ${b} vertices`);
+  }
+});
+
+test('load-time borders: no cracks, and the border field is 0 exactly on the cut', () => {
+  const c = cortex(), k = crisp();
+  // weld by position: the cut adds no open edge (both sides share every border point)
+  const key = (P, i) => P[3 * i].toFixed(5) + ',' + P[3 * i + 1].toFixed(5) + ',' + P[3 * i + 2].toFixed(5);
+  const openEdges = (I, P, nv) => {
+    const id = new Map(), w = new Int32Array(nv);
+    for (let i = 0; i < nv; i++) { const q = key(P, i); if (!id.has(q)) id.set(q, id.size); w[i] = id.get(q); }
+    const e = new Map();
+    for (let t = 0; t < I.length; t += 3) for (let j = 0; j < 3; j++) {
+      const a = w[I[t + j]], b = w[I[t + (j + 1) % 3]], q = a < b ? a + ':' + b : b + ':' + a;
+      e.set(q, (e.get(q) || 0) + 1);
+    }
+    let open = 0; for (const n of e.values()) if (n === 1) open++;
+    return open;
+  };
+  assert.equal(openEdges(k.split.indices, k.positions, k.split.nv), openEdges(c.indices, c.positions, c.nv));
+  for (let i = 0; i < k.split.nv; i++) {
+    if (k.split.seam[i]) assert.equal(k.border[i], 0);
+    else assert.ok(k.border[i] > 0, `vertex ${i} off the cut has border 0`);
+  }
+  // the original vertices keep their numbers and places
+  for (let i = 0; i < 3 * c.nv; i++) assert.equal(k.positions[i], c.positions[i]);
+});
+
+test('bmcSplitByLabel cuts a two- and a three-region triangle along the border, winding kept', () => {
+  // one triangle per case; labels 0/1(/2); no smoothed field, so the cut is at the edge midpoints
+  const two = bmcSplitByLabel(new Uint32Array([0, 1, 2]), new Int16Array([0, 1, 1]), 3, null, 0);
+  assert.equal(two.indices.length / 3, 3);
+  assert.equal(two.nv, 3 + 4);   // two border points, each once per side
+  const three = bmcSplitByLabel(new Uint32Array([0, 1, 2]), new Int16Array([0, 1, 2]), 3, null, 0);
+  assert.equal(three.indices.length / 3, 6);
+  // every output triangle is single-label
+  for (const s of [two, three]) for (let t = 0; t < s.indices.length; t += 3) {
+    const a = s.labels[s.indices[t]];
+    assert.ok(a === s.labels[s.indices[t + 1]] && a === s.labels[s.indices[t + 2]]);
+  }
+  // positions of the parents' weights: a border point on edge 0-1 sits at its midpoint
+  const P = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+  const at = (s, v) => { const k = v - 3; let x = 0, y = 0; for (let j = 0; j < 3; j++) { x += s.weights[3 * k + j] * P[3 * s.parents[3 * k + j]]; y += s.weights[3 * k + j] * P[3 * s.parents[3 * k + j] + 1]; } return [x, y]; };
+  const pts = []; for (let v = 3; v < two.nv; v++) pts.push(at(two, v).map((q) => +q.toFixed(3)).join(','));
+  assert.ok(pts.includes('0.5,0') && pts.includes('0,0.5'), pts.join(' '));
+  // the corner's piece keeps the input's (counter-clockwise) winding
+  const [a, b, cc] = [two.indices[0], two.indices[1], two.indices[2]];
+  const pa = a < 3 ? [P[3 * a], P[3 * a + 1]] : at(two, a), pb = b < 3 ? [P[3 * b], P[3 * b + 1]] : at(two, b), pc = cc < 3 ? [P[3 * cc], P[3 * cc + 1]] : at(two, cc);
+  assert.ok((pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]) > 0);
 });
 
 test('Broca and Wernicke exist on the left hemisphere only', () => {

@@ -8,12 +8,16 @@
 import * as THREE from 'three';
 import { regionColor, brainStructureMaterial } from './geometry.js';
 import { CORTICAL_IDS, CORTICAL_PATCHES } from './parcellation.js';
-import { bmcFromBase64, bmcDecode, bmcWantAnatomy, bmcSideRegionIndex, bmcPatches, bmcMedialWeight } from './meshcodec.js';
+import { bmcFromBase64, bmcDecode, bmcWantAnatomy, bmcSideRegionIndex, bmcPatches, bmcMedialWeight, bmcCrispBorders, bmcLerpAttr } from './meshcodec.js';
 
 const BANA_ASSET_FILE = 'brain-mesh.js';
 const BANA_GLOBAL = 'CG_BRAIN_MESH';
 // The UI waits for this (with a loading note), so give up sooner than a stalled network would.
 const BANA_TIMEOUT_MS = 12000;
+// Scene units per millimetre (the 170 mm long template spans 2.30 units) and how far in from a
+// region border the border field reaches its 1 (the same 3 mm the baked field used).
+const BANA_UNITS_PER_MM = 2.30 / 170;
+const BANA_BORDER_MM = 3;
 
 /** Load the asset script once; resolves to the base64 string or null (never rejects). */
 function banaLoadScript(timeoutMs) {
@@ -51,17 +55,39 @@ function banaGeometry(m) {
   return g;
 }
 
-/** Two hemisphere geometries sharing position/normal/index/shading, each with its own labels and state. */
+/**
+ * Two hemisphere geometries sharing position/normal/index/shading, each with its own labels and state.
+ * The region borders are made crisp first (bmcCrispBorders): every triangle belongs to one region,
+ * and `tint.a` is the distance in from the region's true border (0 on it, 1 = 3 mm in), so the
+ * shader fills a selection right up to the border and draws its outline at an even pixel width.
+ */
 function banaHemispheres(m, header, material) {
+  const n0 = m.nv;
   const base = banaGeometry(m);
-  const pos = base.attributes.position, nrm = base.attributes.normal, index = base.index;
-  const n = m.nv;
-  const f01 = (a) => { const o = new Float32Array(n); if (a) for (let i = 0; i < n; i++) o[i] = a[i] / 255; return o; };
-  const depth = new THREE.BufferAttribute(f01(m.attrs.depth), 1);
+  const nrm0 = base.attributes.normal.array;
+  const leftLab = bmcSideRegionIndex(m.attrs.label || new Uint8Array(n0), header.cortical || [], header.leftOnly || [], 'left', CORTICAL_IDS);
+  const crisp = bmcCrispBorders(leftLab, m.indices, m.positions, n0, { limit: BANA_BORDER_MM * BANA_UNITS_PER_MM });
+  const sp = crisp.split, n = sp.nv;
+  const nrmA = bmcLerpAttr(nrm0, 3, n0, sp);
+  for (let i = n0; i < n; i++) {
+    const l = Math.hypot(nrmA[3 * i], nrmA[3 * i + 1], nrmA[3 * i + 2]) || 1;
+    nrmA[3 * i] /= l; nrmA[3 * i + 1] /= l; nrmA[3 * i + 2] /= l;
+  }
+  const pos = new THREE.BufferAttribute(crisp.positions, 3), nrm = new THREE.BufferAttribute(nrmA, 3);
+  const index = new THREE.BufferAttribute(sp.indices, 1);
+  const f01 = (a) => { const o = new Float32Array(n0); if (a) for (let i = 0; i < n0; i++) o[i] = a[i] / 255; return bmcLerpAttr(o, 1, n0, sp); };
+  const depthA = f01(m.attrs.depth);
+  const depth = new THREE.BufferAttribute(depthA, 1);
   const curv = new THREE.BufferAttribute(f01(m.attrs.curv), 1);
-  const border = f01(m.attrs.border);
-  const medial = new THREE.BufferAttribute(bmcMedialWeight(pos.array, nrm.array), 1);
-  const label = m.attrs.label || new Uint8Array(n);
+  const border = crisp.border;
+  const medial = new THREE.BufferAttribute(bmcLerpAttr(bmcMedialWeight(m.positions, nrm0), 1, n0, sp), 1);
+  // the shared, uncut surface: scene.js measures fold curvature on it (a cut seam has half a ring)
+  const uncut = { positions: m.positions, normals: nrm0, indices: m.indices, nv: n0, split: sp };
+  const crownU8 = Uint8Array.from(depthA, (x) => Math.round(x * 255));
+  const borderU8 = Uint8Array.from(border, (x) => Math.round(x * 255));
+  // the cleaned labels, back in the asset's own coding (0 = none, k = header.cortical[k-1])
+  const assetLab = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const r = crisp.labels[i]; assetLab[i] = r < 0 ? 0 : (header.cortical || []).indexOf(CORTICAL_IDS[r]) + 1; }
   const col = new THREE.Color();
   const out = [];
   for (const side of ['right', 'left']) {
@@ -72,7 +98,8 @@ function banaHemispheres(m, header, material) {
     geo.setAttribute('depth', depth);
     geo.setAttribute('curv', curv);
     geo.setAttribute('medial', medial);
-    const ridx = bmcSideRegionIndex(label, header.cortical || [], header.leftOnly || [], side, CORTICAL_IDS);
+    geo.userData.cgUncut = uncut;
+    const ridx = bmcSideRegionIndex(assetLab, header.cortical || [], header.leftOnly || [], side, CORTICAL_IDS);
     const regionId = new Float32Array(n);
     const tint = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
@@ -81,7 +108,6 @@ function banaHemispheres(m, header, material) {
       if (r >= 0) {
         col.setHex(regionColor(CORTICAL_IDS[r]));
         tint[i * 4] = col.r; tint[i * 4 + 1] = col.g; tint[i * 4 + 2] = col.b;
-        // distance to the region border (baked, 1 = 3 mm in); the shader cuts the edge at 0.10
         tint[i * 4 + 3] = border[i];
       }
     }
@@ -91,7 +117,7 @@ function banaHemispheres(m, header, material) {
     geo.setAttribute('lesion', new THREE.BufferAttribute(new Float32Array(n), 1));
     geo.setAttribute('hlColor', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.boundingSphere = base.boundingSphere.clone();
-    const patches = bmcPatches(ridx, pos.array, CORTICAL_IDS, m.attrs.depth, m.attrs.border);
+    const patches = bmcPatches(ridx, crisp.positions, CORTICAL_IDS, crownU8, borderU8);
     const patchVerts = new Map(), patchCentroid = new Map();
     for (const [id, p] of patches) {
       patchVerts.set(id, p.verts);

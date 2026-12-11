@@ -7,7 +7,7 @@ import { askTogglePanel } from '../ui/ask.js';
 import { llmStoredKey } from '../llm/openrouter.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { REGIONS } from '../data/regions.js';
-import { regionColor } from '../brain/geometry.js';
+import { regionRestColor } from '../brain/geometry.js';
 import { i18nT, i18nTC, i18nK, i18nTK, i18nLang } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName, i18nGroup, i18nConn, i18nRegionKeywords } from '../lib/i18n-data.js';
 
@@ -174,7 +174,7 @@ function atlasRenderList(app, query) {
       // One name per row: the everyday one. Screen readers also get the full textbook name, and a search
       // that found the row only by its textbook name shows that name as a small grey second line.
       html += `<div class="list-item${app.selection === r.id ? ' active' : ''}${les ? ' atlas-lesioned' : ''}"`
-        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionColor(r.id))}">`
+        + ` data-region="${atlasEsc(r.id)}" style="--dot:${atlasCss(regionRestColor(r.id))}">`
         + `<span class="dot"></span><span class="atlas-names"><span class="atlas-name">${atlasEsc(plain)}</span>`
         + (hit ? `<span class="atlas-hit" aria-hidden="true">${atlasEsc(hit)}</span>` : '') + '</span>'
         + `<span class="atlas-full">, ${atlasEsc(i18nRegionName(r))}</span>`
@@ -772,8 +772,8 @@ export function atlasRegisterRenderingTab(anatomy) {
     `<li>${i18nT("<strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.")}</li>`,
     `<li>${i18nT("<strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas's many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.")}</li>`,
     `<li>${i18nT("<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.")}</li>`,
-    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
-    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode's colour, with a thin outline.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.")}</li>`,
     `<li>${i18nT("<strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.")}</li>`,
     '</ul>',
     `<p class="muted">${i18nT("If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.")}</p>`,
@@ -783,8 +783,8 @@ export function atlasRegisterRenderingTab(anatomy) {
     `<li>${i18nT("<strong>Nothing here was scanned.</strong> Every surface is drawn by code when the page opens — about 108,000 triangles of spheres, tubes and one lathe-turned stem.")}</li>`,
     `<li>${i18nT("<strong>The folds are computer-generated</strong>, and smooth and shallow on purpose. What makes them readable is painted-in shade: grooves carry their own darkness, ridges catch a slightly warmer light.")}</li>`,
     `<li>${i18nT("<strong>The outer surface is see-through</strong> so you can look inside it. The <strong>See-through</strong> slider under the eye button decides how see-through.")}</li>`,
-    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.")}</li>`,
-    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.")}</li>`,
+    `<li>${i18nT("<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode's colour, with a thin outline.")}</li>`,
+    `<li>${i18nT("<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.")}</li>`,
     `<li>${i18nT("<strong>Simplified on purpose:</strong> positions are proportional, not measured; a real cortex folds far more; the insula is really buried inside a fold; ventricles, nerves and most wiring are not drawn at all.")}</li>`,
     '</ul>',
   ].join(''));

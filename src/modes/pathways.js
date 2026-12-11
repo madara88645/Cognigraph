@@ -14,7 +14,7 @@ import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
 const PW_ACCENT = 0x5ee1d6;
 const PW_PULSE_S = 1.4;
-const PW_PAST_W = 0.1;         // earlier steps stay faintly lit; the current step must be the brightest thing        // one signal travelling into the new step: slow enough to follow with the eye
+const PW_PAST_W = 0.08;        // earlier steps keep only a faint trace of outline (no fill): the current step is the one strong colour        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
 const PW_LABEL_MIN_PX = 56;    // below this the markers stay bare dots rather than crowding labels
 

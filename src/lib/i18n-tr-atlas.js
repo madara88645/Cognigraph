@@ -73,10 +73,10 @@ export const I18N_TR_ATLAS = {
     '<strong>Renkli alanlar öğretim bölgeleridir</strong>, kesin sınırlar değil: atlasın birçok küçük etiketi yirmi sekiz bölgede toplandı. V4, MT/V5 ve yüz alanı yaklaşık alanlardır; locus coeruleus ise elle yerleştirilmiş, kalınlaştırılmış bir işarettir.',
   '<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.':
     'Derindeki bir bölge önemli olduğunda <strong>dış katman kendiliğinden saydamlaşır</strong>, böylece içeri bakabilirsin. Göz düğmesinin altındaki <strong>Saydam dış katman</strong> kaydırıcısı bunu elle yapar.',
-  '<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select comes back to full colour.':
-    '<strong>Uzaktaki şeyler daha soluk ve daha mavidir</strong>; böylece derin bölgeler camın üstünde değil, bir başın içinde durur. Seçtiğin her şey tam rengine döner.',
-  '<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots; these twenty-eight colours exist only so you can tell the parts apart.':
-    '<strong>Renkler bizim seçimimiz.</strong> Gerçek doku çoğunlukla pembemsi gri ve beyazdır, birkaç koyu noktası vardır; bu yirmi sekiz renk yalnızca bölgeleri ayırt edebilesin diye var.',
+  '<strong>Things further away are dimmer and bluer</strong>, so the deep parts sit inside a head instead of on the glass. Whatever you select is drawn solid, in the mode\'s colour, with a thin outline.':
+    '<strong>Uzaktaki şeyler daha soluk ve daha mavidir</strong>; böylece derin bölgeler camın üstünde değil, bir başın içinde durur. Seçtiğin her şey modun renginde, katı ve ince bir çizgiyle çevrili çizilir.',
+  '<strong>The colours are invented.</strong> Real tissue is mostly pinkish grey and white, with a few darker spots. The thirteen outer patches are coloured only so you can tell them apart; the deeper parts stay a quiet grey until you choose one.':
+    '<strong>Renkler bizim seçimimiz.</strong> Gerçek doku çoğunlukla pembemsi gri ve beyazdır, birkaç koyu noktası vardır. Dış katmandaki on üç alan yalnızca onları ayırt edebilesin diye renkli; derindeki bölgeler sen birini seçene kadar sakin bir gri kalır.',
   '<strong>Left out:</strong> ventricles, nerves and most of the wiring are not drawn at all.':
     '<strong>Dışarıda kalanlar:</strong> beyin boşlukları (ventriküller), sinirler ve bağlantıların çoğu hiç çizilmedi.',
   'If the brain model cannot load, the app shows a simpler brain drawn by code instead, and this tab says so.':
