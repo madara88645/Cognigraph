@@ -9,7 +9,7 @@ import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE, DEEP_REST_COLOR } fro
 import { brainLoadAnatomy } from './anatomy.js';
 import { bmcLerpAttr } from './meshcodec.js';
 import { CORTICAL_IDS } from './parcellation.js';
-import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex } from './viewfit.js';
+import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex, bvfFrameAdjust } from './viewfit.js';
 
 // Default pose: a lateral three-quarter of the LEFT hemisphere, 15 degrees above the
 // horizontal, 22 degrees round towards the front. The left hemisphere is world +x (see the
@@ -1553,12 +1553,30 @@ export async function createScene(canvas, opts = {}) {
   // itself, so listening to it would let the idle drift keep resetting its own timer.
   controls.addEventListener('start', () => { fly = null; brainNoteInteraction(); atHome = false; });
 
-  function brainStartFly(toPos, toTarget, duration, ease) {
+  function brainStartFly(toPos, toTarget, duration, ease, fit) {
     fly = {
       t: 0, duration: Math.max(0.05, duration), ease: ease === 'inOutCubic' ? 'inOutCubic' : 'outCubic',
       fromPos: camera.position.clone(), toPos,
       fromTgt: controls.target.clone(), toTgt: toTarget,
+      // narrow screens: the end pose is fitted to the free area once the frame is known (brainFlyFit)
+      fit: !!fit && camera.aspect < 1.15, rawPos: toPos.clone(), rawTgt: toTarget.clone(), fitKey: '',
     };
+  }
+  /**
+   * Fit the flight's end pose so the whole brain is inside the free area (brainFitWhole). Run every
+   * frame of the first half of the flight, and again only when what it depends on changes: the card
+   * that opens with a selection resizes the free area a frame or two after the flight starts, and a
+   * medial cut is applied just after it. Starts from the pose asked for, so refits never compound.
+   */
+  function brainFlyFit() {
+    if (!fly || !fly.fit || fly.t > 0.5 * fly.duration) return;
+    const i = insetTarget;
+    const key = [i.top, i.right, i.bottom, i.left, cutSide, canvas.clientWidth, canvas.clientHeight].join(',');
+    if (key === fly.fitKey) return;
+    fly.fitKey = key;
+    const pos = fly.rawPos.clone(), tgt = fly.rawTgt.clone();
+    brainFitWhole(pos, tgt);
+    fly.toPos.copy(pos); fly.toTgt.copy(tgt);
   }
 
   /**
@@ -1701,6 +1719,73 @@ export async function createScene(canvas, opts = {}) {
     const H = Math.max(1, canvas.clientHeight || window.innerHeight);
     const i = insetTarget;
     return { left: i.left, top: i.top, right: W - i.right, bottom: H - i.bottom, width: W, height: H };
+  }
+
+  /* ---------------------------------------------- whole brain in the free area (narrow screens) */
+  // A flight towards a part (Atlas's 3.5 away, the back and underside views) aims at the part, so on
+  // a portrait phone the far end of the brain ran past the screen edge (the cerebellum cut off after
+  // Broca, the frontal pole after V1). On a narrow screen every flight's end pose is checked against
+  // the free area and, where the brain would cross its edge, the camera slides (and, only if it must,
+  // backs off) until the whole brain is inside with BVF_FIT_MARGIN to spare.
+  let fitPts = null;   // [{ p: world point, side: 'left'|'right'|null }], a thinned sample of the outer meshes
+  function brainFitPoints() {
+    if (fitPts) return fitPts;
+    fitPts = [];
+    const add = (mesh, side, want) => {
+      const P = mesh.geometry && mesh.geometry.attributes.position;
+      if (!P) return;
+      mesh.updateMatrixWorld(true);
+      const step = Math.max(1, Math.floor(P.count / want));
+      for (let i = 0; i < P.count; i += step) fitPts.push({ p: new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), side });
+    };
+    for (const h of brain.hemispheres) add(h.mesh, h.side, 1500);
+    const cb = brain.structures.get('cerebellum');
+    if (cb) for (const m of cb.meshes) add(m, null, 600);
+    if (brain.brainstemMesh) add(brain.brainstemMesh, null, 300);
+    return fitPts;
+  }
+  /** The brain's bounds on screen (canvas CSS px) for a camera at pos looking at tgt, framed by the target inset. */
+  function brainProjectedBox(pos, tgt, side) {
+    const W = Math.max(1, canvas.clientWidth || window.innerWidth);
+    const H = Math.max(1, canvas.clientHeight || window.innerHeight);
+    const f = bvfFit(W, H, insetTarget);
+    const fwd = tgt.clone().sub(pos).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
+    const cx = W / 2 - f.ox, cy = H / 2 - f.oy;
+    const rel = new THREE.Vector3();
+    const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    for (const q of brainFitPoints()) {
+      if (side && q.side === side) continue;
+      rel.copy(q.p).sub(pos);
+      const z = rel.dot(fwd);
+      if (z < 0.05) continue;
+      const x = cx + rel.dot(right) / (z * tanH) * f.zoom * W / 2;
+      const y = cy - rel.dot(up) / (z * tanV) * f.zoom * H / 2;
+      if (x < box.left) box.left = x; if (x > box.right) box.right = x;
+      if (y < box.top) box.top = y; if (y > box.bottom) box.bottom = y;
+    }
+    return { box, zoom: f.zoom, H };
+  }
+  /** Move the pose (pos, tgt: Vector3, changed in place) so the whole brain is inside the free area. */
+  function brainFitWhole(pos, tgt) {
+    const fr = brainFreeRect();
+    for (let k = 0; k < 4; k++) {
+      const { box, zoom, H } = brainProjectedBox(pos, tgt, cutSide);
+      if (!(box.right > box.left)) return;
+      const a = bvfFrameAdjust(box, fr);
+      if (a.scale <= 1.002 && Math.abs(a.dx) < 0.5 && Math.abs(a.dy) < 0.5) return;
+      const off = pos.clone().sub(tgt);
+      const d = Math.min(controls.maxDistance, off.length() * a.scale);
+      pos.copy(tgt).addScaledVector(off.normalize(), d);
+      const fwd = off.negate();
+      const right = new THREE.Vector3().crossVectors(fwd, brainUpAxis).normalize();
+      const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+      const wpp = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (zoom * H);   // world per px at the target
+      const shift = right.multiplyScalar(-a.dx * wpp).addScaledVector(up, a.dy * wpp);
+      pos.add(shift); tgt.add(shift);
+    }
   }
 
   /* --------------------------------------------------------------- resize */
@@ -2076,12 +2161,14 @@ export async function createScene(canvas, opts = {}) {
       const centre = brainHomePose(camera.aspect).target;
       const along = centre.clone().sub(pos).dot(camDir.clone().negate());
       const pivot = pos.clone().addScaledVector(camDir, -Math.min(d + 1.2, Math.max(d, along)));
-      brainStartFly(pos, pivot, duration, options.ease);
+      brainStartFly(pos, pivot, duration, options.ease, true);
     },
 
     /**
      * Fly to an exact camera position and orbit target (both Vector3). For modes that choreograph the
      * camera and need to return to a stored pose; flyTo() re-aims toward the surface and cannot do that.
+     * options.fit: on a narrow screen, slide the end pose so the whole brain stays in the free area
+     * (a viewFor() pose); off by default, so a choreographed close-up is flown exactly.
      */
     /**
      * The view that shows these regions best, or null when the home view already does (or when
@@ -2106,7 +2193,7 @@ export async function createScene(canvas, opts = {}) {
       const duration = options.duration != null ? options.duration : 0.85;
       brainNoteInteraction();
       atHome = false;
-      brainStartFly(pos.clone(), target.clone(), duration, options.ease);
+      brainStartFly(pos.clone(), target.clone(), duration, options.ease, options.fit === true);
     },
 
     /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
@@ -2301,6 +2388,7 @@ export async function createScene(canvas, opts = {}) {
 
       // camera
       if (fly) {
+        brainFlyFit();
         fly.t += dt;
         const ft = Math.min(1, fly.t / fly.duration);
         // ease-out (default) for clicks; in-out for choreographed moves that start from rest (Plasticity)

@@ -68,3 +68,32 @@ export function bvfAnchorIndex(pts, cx) {
   }
   return best;
 }
+
+/** Gap, in CSS px, kept between the whole brain and the edge of the free area on a narrow screen. */
+export const BVF_FIT_MARGIN = 10;
+
+/**
+ * How to move a camera pose so the whole brain sits inside the free area. box: the brain's projected
+ * bounds {left, top, right, bottom} in CSS px; free: the free rectangle (same frame); m: margin in px.
+ * Returns { scale, dx, dy }: scale (>= 1) is how much further back the camera has to stand for the
+ * brain to fit (about the free area's centre, where the orbit target lands); dx, dy is how far the
+ * picture must then slide (screen px, y down) to bring every edge inside. All 0 / 1 when it already fits.
+ * Pure: node-tested.
+ */
+export function bvfFrameAdjust(box, free, m = BVF_FIT_MARGIN) {
+  const fl = free.left + m, fr = free.right - m, ft = free.top + m, fb = free.bottom - m;
+  const fw = Math.max(1, fr - fl), fh = Math.max(1, fb - ft);
+  const bw = box.right - box.left, bh = box.bottom - box.top;
+  const scale = Math.max(1, bw / fw, bh / fh);
+  const cx = (free.left + free.right) / 2, cy = (free.top + free.bottom) / 2;
+  const l = cx + (box.left - cx) / scale, r = cx + (box.right - cx) / scale;
+  const t = cy + (box.top - cy) / scale, b = cy + (box.bottom - cy) / scale;
+  let dx = 0, dy = 0;
+  if (l < fl && r > fr) dx = (fl + fr) / 2 - (l + r) / 2;
+  else if (l < fl) dx = fl - l;
+  else if (r > fr) dx = fr - r;
+  if (t < ft && b > fb) dy = (ft + fb) / 2 - (t + b) / 2;
+  else if (t < ft) dy = ft - t;
+  else if (b > fb) dy = fb - b;
+  return { scale, dx, dy };
+}

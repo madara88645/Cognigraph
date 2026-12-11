@@ -1,7 +1,7 @@
 // The free-area framing (scene.setViewInset) and the name tag on the brain: the pure parts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex, BVF_MIN_ZOOM } from '../src/brain/viewfit.js';
+import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex, bvfFrameAdjust, BVF_FIT_MARGIN, BVF_MIN_ZOOM } from '../src/brain/viewfit.js';
 import { uiFreeInset } from '../src/ui/panels.js';
 import { rtagPlace, RTAG_DOT, RTAG_STEM, RTAG_GAP } from '../src/ui/region-tag.js';
 
@@ -79,4 +79,25 @@ test('rtagPlace: the name above the dot on its stem, flipped below under the top
   assert.equal(rtagPlace({ x: 1100, y: 400 }, safe, size).hidden, true);    // the dot is under the card
   assert.equal(rtagPlace({ x: 500, y: 60 }, safe, size).hidden, true);      // under the top bar
   assert.equal(rtagPlace(null, safe, size).hidden, true);
+});
+
+test('bvfFrameAdjust: a brain that fits is left alone; one past an edge slides back in; one too big backs off first', () => {
+  // phone 390x844: top bar 66, bottom sheet from 600
+  const free = { left: 0, top: 66, right: 390, bottom: 600 };
+  const m = BVF_FIT_MARGIN;
+  assert.deepEqual(bvfFrameAdjust({ left: 40, top: 150, right: 350, bottom: 420 }, free), { scale: 1, dx: 0, dy: 0 });
+  // Broca at 3.5 away: the cerebellum ran 30 px past the right edge
+  const a = bvfFrameAdjust({ left: 80, top: 190, right: 420, bottom: 490 }, free);
+  assert.equal(a.scale, 1);
+  assert.equal(a.dx, 390 - m - 420);
+  assert.equal(a.dy, 0);
+  // wider than the free area: backs off just enough, then centres, and the result is inside
+  const b = bvfFrameAdjust({ left: -60, top: 100, right: 460, bottom: 480 }, free);
+  assert.ok(b.scale > 1);
+  const cx = 195;
+  const l = cx + (-60 - cx) / b.scale + b.dx, r = cx + (460 - cx) / b.scale + b.dx;
+  assert.ok(l >= m - 0.01 && r <= 390 - m + 0.01, `${l}..${r}`);
+  // off the bottom (into the sheet): slides up
+  const c = bvfFrameAdjust({ left: 40, top: 300, right: 350, bottom: 640 }, free);
+  assert.equal(c.dy, 600 - m - 640);
 });

@@ -43,7 +43,7 @@ scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'lef
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
-scene.flyTo(id | Vector3, {distance, duration, fromHome}) // eased camera move; never snaps; fromHome aims as from the home pose; the camera looks along the ray through the part but orbits round the point of that ray nearest the brain's centre (controls.target is NOT the part)
+scene.flyTo(id | Vector3, {distance, duration, fromHome}) // eased camera move; never snaps; fromHome aims as from the home pose; the camera looks along the ray through the part but orbits round the point of that ray nearest the brain's centre (controls.target is NOT the part); on a narrow screen (aspect < 1.15) the end pose slides, backing off only if it must, so the whole brain stays inside the free area (flyToPose does the same with {fit: true})
 scene.resetView({ifMoved}?)                     // eased return to the home pose; {ifMoved:true} skips it when already home
                                                 // (main.js calls that on every mode switch, before enter())
 scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass
