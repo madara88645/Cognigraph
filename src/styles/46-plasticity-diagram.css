@@ -4,10 +4,10 @@
 
 /* the Brain | Diagram switch, in the row with "← Stories" */
 .pld-switch { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 3px; box-sizing: border-box;
-  border-radius: 999px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); }
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); }
 .pld-switch[hidden] { display: none; }
 .pld-switch button { height: 100%; border: 0; background: transparent; color: var(--ink-2); font: 500 13px var(--font);
-  padding: 0 14px; border-radius: 999px; cursor: pointer; }
+  padding: 0 14px; border-radius: 2px; cursor: pointer; }
 .pld-switch button:hover { color: var(--ink); }
 .pld-switch button[aria-pressed="true"] { background: rgba(236,143,208,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
 .pld-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -43,14 +43,14 @@
 /* the whole-story map (top right, under the credit line) */
 .pld-map { position: absolute; right: 16px; top: 100px; z-index: 16; width: 168px; height: 64px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px;
-  border-radius: 12px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-2);
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-2);
   font: 500 12px var(--font); cursor: pointer; }
 .pld-map:hover { color: var(--ink); border-color: rgba(236,143,208,0.45); }
 .pld-map[aria-pressed="true"] { border-color: var(--accent-plasticity); color: var(--ink); }
 .pld-map-svg { display: block; flex: none; }
 /* "Reset view": under the map; brighter once the stage has been turned */
 .pld-reset { position: absolute; right: 16px; top: 172px; z-index: 16; width: 168px; height: 32px; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 2px;
   border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
   transition: color 0.2s, border-color 0.2s; }
 .pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(236,143,208,0.45); }
@@ -75,7 +75,7 @@
   .pld-reset { right: 12px; width: 36px; height: 36px; padding: 0; }
   .pld-reset span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* on a phone the map is a plain text pill in the switch row: the tiny drawing meant nothing there */
-  .pld-map { right: 12px; width: auto; height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
+  .pld-map { right: 12px; width: auto; height: 40px; padding: 0 14px; border-radius: 2px; font-size: 13px; }
   .pld-map-svg { display: none; }
   /* the end card leaves the picture enough height to compare its lines (the card scrolls) */
   #app.pld-on .plas-card.plas-card-end, #app.pld-on:not(.panel-collapsed) .plas-card.plas-card-end { max-height: 42vh; max-height: 42dvh; }

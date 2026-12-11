@@ -35,7 +35,7 @@
 .atlas-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .atlas-chip {
   font: 500 12px var(--font); color: var(--ink-2); background: rgba(255,255,255,0.05);
-  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 2px; padding: 3px 10px; cursor: pointer;
   transition: border-color .18s, color .18s, background .18s;
 }
 button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.09); }
@@ -122,8 +122,6 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
     position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
     /* the sheet's own glass, not a darker solid band; text scrolling under it is blurred away */
     background: var(--glass);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    backdrop-filter: blur(16px) saturate(140%);
   }
 }
 

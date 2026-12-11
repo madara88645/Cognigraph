@@ -22,7 +22,7 @@
 .lab-card strong { color: var(--ink); font-weight: 600; }
 .lab-card .note {
   border-left: 2px solid var(--accent); padding: 6px 10px; margin: 12px 0;
-  background: rgba(255,255,255,0.03); border-radius: 0 8px 8px 0; font-size: 12.5px;
+  background: rgba(255,255,255,0.03); border-radius: 0 2px 2px 0; font-size: 12.5px;
 }
 .lab-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 
@@ -32,7 +32,7 @@
 .lab-key kbd {
   font-family: var(--mono); font-size: 11px; color: var(--ink);
   border: 1px solid var(--line); background: rgba(255,255,255,0.06);
-  border-radius: 6px; padding: 2px 7px;
+  border-radius: 2px; padding: 2px 7px;
 }
 
 /* trial stage -------------------------------------------------------------- */

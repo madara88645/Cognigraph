@@ -4,7 +4,7 @@
 .i18n-lang {
   position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
   border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--ink);
-  font: 500 var(--fs-sm) var(--font); padding: 7px 14px 7px 12px; border-radius: 999px;
+  font: 500 var(--fs-sm) var(--font); padding: 7px 14px 7px 12px; border-radius: 2px;
 }
 .i18n-lang:hover { background: rgba(255,255,255,0.12); }
 .i18n-lang input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; cursor: pointer; }

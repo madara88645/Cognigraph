@@ -38,7 +38,7 @@ textarea.sc-input {
 .sc-chip {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
   border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--ink-2);
-  font: 500 12px var(--font); padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  font: 500 12px var(--font); padding: 6px 11px; border-radius: 2px; cursor: pointer;
   text-align: left; transition: background .18s, border-color .18s, color .18s;
 }
 .sc-chip:hover { background: rgba(255,255,255,0.1); color: var(--ink); border-color: var(--accent); }
@@ -104,11 +104,11 @@ textarea.sc-input {
 .sc-bar { display: grid; grid-template-columns: 96px 1fr 34px; align-items: center; gap: 10px; line-height: 1.2; }
 .sc-bar-name { font-size: 11.5px; color: var(--ink-2); }
 .sc-bar-track {
-  position: relative; height: 7px; border-radius: 4px;
+  position: relative; height: 7px; border-radius: 2px;
   background: rgba(255,255,255,0.07); overflow: hidden;
 }
 .sc-bar-track i {
-  position: absolute; left: 0; top: 0; bottom: 0; display: block; border-radius: 4px;
+  position: absolute; left: 0; top: 0; bottom: 0; display: block; border-radius: 2px;
   background: var(--accent); opacity: .9;
 }
 .sc-bar-down .sc-bar-track i { background: var(--ink-3); opacity: .8; }
@@ -131,7 +131,7 @@ textarea.sc-input {
 .sc-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
 .sc-field > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
 .sc-field input.search { margin-bottom: 0; font-family: var(--mono); font-size: 12px; }
-.sc-field select { width: 100%; padding: 8px 10px; border-radius: 10px; }
+.sc-field select { width: 100%; padding: 8px 10px; border-radius: 2px; }
 .sc-field-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .sc-field-actions .muted { font-size: 11.5px; }
 

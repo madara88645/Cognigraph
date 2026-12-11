@@ -23,7 +23,7 @@
 .brain-credit summary::-webkit-details-marker { display: none; }
 .brain-credit summary::after { content: " ⓘ"; }
 .brain-credit summary:hover, .brain-credit[open] summary { opacity: 1; color: var(--ink-2, var(--ink)); }
-.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 10px; background: rgba(8, 9, 13, 0.94);
+.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 2px; background: rgba(8, 9, 13, 0.94);
   border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
 .brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }

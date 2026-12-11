@@ -28,7 +28,7 @@
 .lr-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lr-opt[disabled] { cursor: default; }
 .lr-key {
-  flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 5px;
+  flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 2px;
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,0.08); color: var(--ink-3); font-size: 10px;
 }

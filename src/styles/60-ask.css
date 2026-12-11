@@ -28,7 +28,7 @@
 .ask-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .ask-chip {
   border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--ink-2);
-  font: 500 11.5px var(--font); padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  font: 500 11.5px var(--font); padding: 3px 9px; border-radius: 2px; cursor: pointer;
   transition: background .15s, border-color .15s, color .15s; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
