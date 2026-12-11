@@ -46,7 +46,7 @@
 @media (prefers-reduced-motion: reduce) { .ask-spinner { animation-duration: 2.4s; } }
 
 /* The Explain card is bottom-bound too, so it has to move up by however tall this panel is. */
-#app.ask-on #explain-panel { bottom: calc(var(--ask-h, 60px) + 26px); }
+#app.ask-on #explain-panel { bottom: calc(var(--ask-h, 60px) + var(--edge) + 12px); }
 #app.ask-on[data-mode="scenario"] #explain-panel,
 #app.ask-on[data-mode="learn"] #explain-panel { max-height: calc(58vh - var(--ask-h, 60px)); }
 /* Neurons also has the plot stack above the Explain card (it ends 36vh + 52px above the bottom), so the
