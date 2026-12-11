@@ -26,7 +26,7 @@ import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer
 import { i18nT, i18nK, i18nTK, i18nN, i18nLang } from '../lib/i18n.js';
 import { i18nPlainName, i18nRegionName } from '../lib/i18n-data.js';
 
-const PLAS_ACCENT = 0xec8fd0;
+const PLAS_ACCENT = 0xf2a93b;
 const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
 const PLAS_HOLE = [44, 54, 88];   // rgb: the quiet glass-slate place an area leaves in the brain when it lifts out (not a dark bruise)
 const PLAS_MAX_INPUT = 600;

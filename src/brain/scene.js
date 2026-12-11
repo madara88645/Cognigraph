@@ -59,25 +59,25 @@ const BRAIN_ENV_INTENSITY = 0.28;
 // time. Tone mapping happens in the materials (renderer.toneMapping), the same on every tier.
 
 /* ------------------------------------------------------------------ the backdrop */
-// A very soft radial vignette — deep navy where the brain is, near-black at the corners —
+// A very soft radial vignette — a lighter neutral grey where the brain is, near-black at the corners —
 // costs one screen-space quad and gives the brain both a ground and an edge.
 const BRAIN_BG_STOPS = [
-  [0.00, '#181d33'],
-  [0.34, '#121523'],   // the centre colour the brief asks for
-  [0.70, '#0d0f17'],
-  [1.00, '#0a0b0f'],   // the old flat clear colour, now only at the corners
+  [0.00, '#464646'],   // painted through brainToneHex: these show as about #2a, #1b, #0e and #06
+  [0.34, '#3a3a3a'],   // the centre colour: neutral grey, no navy (theme G)
+  [0.70, '#2d2d2d'],
+  [1.00, '#232323'],   // near-black at the corners, by the page ground (--bg)
 ];
-const BRAIN_BG_EDGE = 0x0a0b0f;
+const BRAIN_BG_EDGE = 0x090909;
 // Ground glow: a wide, very dim disc lying under the brain. Additive and low enough that
 // you read it as "the object is standing on something", not as a light source.
-const BRAIN_GLOW_COLOR = 0x2b3862;
+const BRAIN_GLOW_COLOR = 0x34322e;
 const BRAIN_GLOW_OPACITY = 0.12;
 
 /* -------------------------------------------------------------- depth & idle motion */
 // How much a structure at the FAR side of the brain recedes compared with one at the near
 // side (only matters in glass view, where the deep structures are visible at all).
 const BRAIN_DEPTH_CUE = 0.30;
-const BRAIN_DEPTH_TINT = 0x2a3252;
+const BRAIN_DEPTH_TINT = 0x2b2b29;
 const BRAIN_DEPTH_HALF = 0.85;
 
 const BRAIN_IDLE_DELAY = 4.0;                        // seconds of stillness before the drift
@@ -1409,7 +1409,7 @@ export async function createScene(canvas, opts = {}) {
     if (!s) { s = make(); map.set(id, s); }
     return s;
   }
-  function hlFor(id) { return stateFor(hlState, id, () => ({ cur: 0, target: 0, color: new THREE.Color(0xa98ef2), dirty: true })); }
+  function hlFor(id) { return stateFor(hlState, id, () => ({ cur: 0, target: 0, color: new THREE.Color(0xf2a93b), dirty: true })); }
   function lesFor(id) { return stateFor(lesState, id, () => ({ cur: 0, target: 0 })); }
 
   function brainWritePatch(id) {
@@ -2155,7 +2155,7 @@ export async function createScene(canvas, opts = {}) {
     setFocusStyle(style) { focusStyle = style === 'only' ? 'only' : 'context'; return focusStyle; },
     get focusStyle() { return focusStyle; },
 
-    highlight(id, weight = 1, colorHex = 0xa98ef2) {
+    highlight(id, weight = 1, colorHex = 0xf2a93b) {
       if (!centroids.has(id)) return;
       const s = hlFor(id);
       s.target = Math.max(0, Math.min(1, weight));

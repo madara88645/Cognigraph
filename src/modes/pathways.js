@@ -13,7 +13,7 @@ import { rtagUpdate, rtagRemove } from '../ui/region-tag.js';
 import { i18nT, i18nK, i18nTK, i18nLang, i18nList, i18nDec, i18nLower } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
-const PW_ACCENT = 0x5ee1d6;
+const PW_ACCENT = 0xf2a93b;
 const PW_PULSE_S = 1.4;
 const PW_PAST_W = 0.08;        // earlier steps keep only a faint trace of outline (no fill): the current step is the one strong colour        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this

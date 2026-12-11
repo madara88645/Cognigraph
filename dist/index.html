@@ -17,7 +17,7 @@
 /* ==== 00-base.css ==== */
 :root {
   /* theme G: near-black neutral ground, hairline structure, one warm accent */
-  --bg: #080909;
+  --bg: #090909;
   --ink: #ece6da;
   --ink-2: #c3c8c1;
   --ink-3: #9da49d;
@@ -12421,25 +12421,25 @@ const BRAIN_ENV_INTENSITY = 0.28;
 // time. Tone mapping happens in the materials (renderer.toneMapping), the same on every tier.
 
 /* ------------------------------------------------------------------ the backdrop */
-// A very soft radial vignette — deep navy where the brain is, near-black at the corners —
+// A very soft radial vignette — a lighter neutral grey where the brain is, near-black at the corners —
 // costs one screen-space quad and gives the brain both a ground and an edge.
 const BRAIN_BG_STOPS = [
-  [0.00, '#181d33'],
-  [0.34, '#121523'],   // the centre colour the brief asks for
-  [0.70, '#0d0f17'],
-  [1.00, '#0a0b0f'],   // the old flat clear colour, now only at the corners
+  [0.00, '#464646'],   // painted through brainToneHex: these show as about #2a, #1b, #0e and #06
+  [0.34, '#3a3a3a'],   // the centre colour: neutral grey, no navy (theme G)
+  [0.70, '#2d2d2d'],
+  [1.00, '#232323'],   // near-black at the corners, by the page ground (--bg)
 ];
-const BRAIN_BG_EDGE = 0x0a0b0f;
+const BRAIN_BG_EDGE = 0x090909;
 // Ground glow: a wide, very dim disc lying under the brain. Additive and low enough that
 // you read it as "the object is standing on something", not as a light source.
-const BRAIN_GLOW_COLOR = 0x2b3862;
+const BRAIN_GLOW_COLOR = 0x34322e;
 const BRAIN_GLOW_OPACITY = 0.12;
 
 /* -------------------------------------------------------------- depth & idle motion */
 // How much a structure at the FAR side of the brain recedes compared with one at the near
 // side (only matters in glass view, where the deep structures are visible at all).
 const BRAIN_DEPTH_CUE = 0.30;
-const BRAIN_DEPTH_TINT = 0x2a3252;
+const BRAIN_DEPTH_TINT = 0x2b2b29;
 const BRAIN_DEPTH_HALF = 0.85;
 
 const BRAIN_IDLE_DELAY = 4.0;                        // seconds of stillness before the drift
@@ -13771,7 +13771,7 @@ async function createScene(canvas, opts = {}) {
     if (!s) { s = make(); map.set(id, s); }
     return s;
   }
-  function hlFor(id) { return stateFor(hlState, id, () => ({ cur: 0, target: 0, color: new THREE.Color(0xa98ef2), dirty: true })); }
+  function hlFor(id) { return stateFor(hlState, id, () => ({ cur: 0, target: 0, color: new THREE.Color(0xf2a93b), dirty: true })); }
   function lesFor(id) { return stateFor(lesState, id, () => ({ cur: 0, target: 0 })); }
 
   function brainWritePatch(id) {
@@ -14517,7 +14517,7 @@ async function createScene(canvas, opts = {}) {
     setFocusStyle(style) { focusStyle = style === 'only' ? 'only' : 'context'; return focusStyle; },
     get focusStyle() { return focusStyle; },
 
-    highlight(id, weight = 1, colorHex = 0xa98ef2) {
+    highlight(id, weight = 1, colorHex = 0xf2a93b) {
       if (!centroids.has(id)) return;
       const s = hlFor(id);
       s.target = Math.max(0, Math.min(1, weight));
@@ -17151,7 +17151,7 @@ function atlasSetLesionMode(on, app) {
 const AtlasMode = {
   id: 'atlas',
   label: 'Atlas',
-  accent: 0xa98ef2,
+  accent: 0xf2a93b,
 
   enter(app) {
     atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
@@ -17338,7 +17338,7 @@ function atlasRegisterRenderingTab(anatomy) {
 // Questions come from src/learn/quiz.js (pure, seeded) and the schedule from src/learn/leitner.js
 // (pure, localStorage). This file is only the screen.
 
-const LR_ACCENT = 0x7ed69a;
+const LR_ACCENT = 0xf2a93b;
 /** Fixed, so an item you missed comes back as the same question rather than a fresh roll of the dice. */
 const LR_SEED = 20260906;
 
@@ -18354,7 +18354,7 @@ function nsgCard(view, s) {
 // Sliders -> neurons-core.js (pure). Plots are 2D canvases drawn incrementally; the 3D dots are one
 // InstancedMesh handed to the scene as an overlay. Nothing here narrates the network mentalistically.
 
-const NS_ACCENT = 0xf5b74a;
+const NS_ACCENT = 0xf2a93b;
 const NS_COL_E = '#f5b74a';       // excitatory: amber (mode accent)
 const NS_COL_I = '#6aa6ff';       // inhibitory: blue
 const NS_WINDOW_MS = 3000;        // rolling plot window, in simulated ms
@@ -20007,7 +20007,7 @@ const NeuronsMode = {
 // Reader-paced: picking a moment opens step 1 and waits; Next (→) moves on. ▶ is an opt-in autoplay that
 // holds each step long enough to read it (plpHoldSeconds). Plain words first; the science under "More".
 
-const PW_ACCENT = 0x5ee1d6;
+const PW_ACCENT = 0xf2a93b;
 const PW_PULSE_S = 1.4;
 const PW_PAST_W = 0.08;        // earlier steps keep only a faint trace of outline (no fill): the current step is the one strong colour        // one signal travelling into the new step: slow enough to follow with the eye
 const PW_MIN_MARK_PX = 24;     // no two timeline dots may sit closer than this
@@ -23714,7 +23714,7 @@ const PLS_C = Object.freeze({
   off: 0x5a5e66,        // switched off
   body: 0xeee3e8,       // the specimens: warm porcelain
   bodyDim: 0xb7b2c4,    // a dimmer whole-story area
-  brainHl: 0xec8fd0,    // the brain view's own highlight: a specimen wears it while still in the brain
+  brainHl: 0xf2a93b,    // the brain view's own highlight (PLAS_ACCENT): a specimen wears it while still in the brain
   bodyOff: 0x5a5e66,
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
@@ -25400,7 +25400,7 @@ function plsComposer() {
 // numbers. LLM text is escaped before it reaches the DOM. The key is read only after the sensitive-input
 // gate and is only ever passed to pllStreamPlasticity (one POST to openrouter.ai).
 
-const PLAS_ACCENT = 0xec8fd0;
+const PLAS_ACCENT = 0xf2a93b;
 const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
 const PLAS_HOLE = [44, 54, 88];   // rgb: the quiet glass-slate place an area leaves in the brain when it lifts out (not a dark bruise)
 const PLAS_MAX_INPUT = 600;
@@ -26913,7 +26913,7 @@ const PlasticityMode = {
 // The key never leaves localStorage except in the Authorization header of the one POST to
 // openrouter.ai, and that POST is the only network call this app ever makes.
 
-const SC_ACCENT = 0xf28b74;
+const SC_ACCENT = 0xf2a93b;
 const SC_TIMEOUT_MS = 20000;
 const SC_MAX_INPUT = 1200;
 const SC_SETTINGS_TAB = 'scenario-settings';

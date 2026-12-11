@@ -704,7 +704,7 @@ function atlasSetLesionMode(on, app) {
 export const AtlasMode = {
   id: 'atlas',
   label: 'Atlas',
-  accent: 0xa98ef2,
+  accent: 0xf2a93b,
 
   enter(app) {
     atlasRegisterRenderingTab(app.scene && app.scene.anatomy);

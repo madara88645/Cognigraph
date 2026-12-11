@@ -22,7 +22,7 @@ import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeli
 import { i18nT, i18nTK, i18nK, i18nN, i18nDec, i18nList, i18nLang, i18nSettingsHtml } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
-const SC_ACCENT = 0xf28b74;
+const SC_ACCENT = 0xf2a93b;
 const SC_TIMEOUT_MS = 20000;
 const SC_MAX_INPUT = 1200;
 const SC_SETTINGS_TAB = 'scenario-settings';

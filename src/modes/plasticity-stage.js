@@ -35,7 +35,7 @@ const PLS_C = Object.freeze({
   off: 0x5a5e66,        // switched off
   body: 0xeee3e8,       // the specimens: warm porcelain
   bodyDim: 0xb7b2c4,    // a dimmer whole-story area
-  brainHl: 0xec8fd0,    // the brain view's own highlight: a specimen wears it while still in the brain
+  brainHl: 0xf2a93b,    // the brain view's own highlight (PLAS_ACCENT): a specimen wears it while still in the brain
   bodyOff: 0x5a5e66,
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light

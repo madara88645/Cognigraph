@@ -274,13 +274,13 @@ test('the cortex is the primary object: cool, matte, front faces, opaque by defa
 test('the backdrop is a soft vignette with a ground glow, not a flat fill', () => {
   const src = read('src/brain/scene.js');
   // A translucent grey object on a flat near-black has no edge and no ground; the whole
-  // image reads as haze. The centre is the navy the brain sits against, the corners keep the
-  // old clear colour.
+  // image reads as haze. The centre is the neutral grey the brain sits against (theme G: no navy),
+  // the corners are the page ground.
   const stops = (src.match(/const BRAIN_BG_STOPS = \[([\s\S]*?)\];/) || [])[1] || '';
   const cols = stops.match(/#[0-9a-f]{6}/gi) || [];
   assert.ok(cols.length >= 3, `only ${cols.length} gradient stops — that is a flat fill, not a vignette`);
-  assert.ok(cols.includes('#121523'), 'the vignette centre must be the agreed deep navy #121523');
-  assert.equal(cols[cols.length - 1], '#0a0b0f', 'the vignette must fade to #0a0b0f at the corners');
+  assert.ok(cols.includes('#3a3a3a'), 'the vignette centre must be the agreed neutral grey #3a3a3a (shows as about #1b)');
+  assert.equal(cols[cols.length - 1], '#232323', 'the vignette must fade to #232323 (shows near-black) at the corners');
   assert.ok(/scene\.background = backdrop/.test(src), 'the gradient is never assigned to scene.background');
   assert.ok(/CanvasTexture/.test(src) && /colorSpace = THREE\.SRGBColorSpace/.test(src),
     'a canvas-authored background must be tagged sRGB or it renders washed out');

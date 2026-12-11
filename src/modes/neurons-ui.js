@@ -10,7 +10,7 @@ import { askMount } from '../ui/ask.js';
 import { i18nT, i18nTC, i18nTK, i18nK, i18nN, i18nDec } from '../lib/i18n.js';
 import { i18nModName, i18nNeuroConfidence, i18nPreset } from '../lib/i18n-data.js';
 
-const NS_ACCENT = 0xf5b74a;
+const NS_ACCENT = 0xf2a93b;
 const NS_COL_E = '#f5b74a';       // excitatory: amber (mode accent)
 const NS_COL_I = '#6aa6ff';       // inhibitory: blue
 const NS_WINDOW_MS = 3000;        // rolling plot window, in simulated ms

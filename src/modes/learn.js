@@ -17,7 +17,7 @@ import { explain, setSidePanel, toast, hoverLabel, uiPanelDone } from '../ui/pan
 import { i18nT } from '../lib/i18n.js';
 import { i18nRegionName } from '../lib/i18n-data.js';
 
-const LR_ACCENT = 0x7ed69a;
+const LR_ACCENT = 0xf2a93b;
 /** Fixed, so an item you missed comes back as the same question rather than a fresh roll of the dice. */
 const LR_SEED = 20260906;
 
