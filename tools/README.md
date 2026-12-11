@@ -56,13 +56,16 @@ python3 tools/bake_brain.py \
   --ontology /path/to/16.json \
   --massp   /path/to/ahead-massp2_avg-bestlabel_decade-18to80.nii.gz \
   --t1      /path/to/mni_icbm152_t1_tal_nlin_sym_09b_hires.nii \
-  --t1-level 50 --tophat-r 3 --tophat-t 3 --field-sigma 0.9 \
+  --t1-level 50 --tophat-r 3 --tophat-t 2 --field-sigma 0.9 \
+  --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8 \
+  --label-min-share 0.15 \
   --out     src/assets/brain-mesh.bin \
   --stats   /tmp/brain-stats.json
 python3 build.py && node --test 'tests/*.test.mjs'
 ```
 
-- **T1 cortex.** With `--t1` the cortex is the zero set of a field: T1 minus `--t1-level` (grey matter is about 59, white matter 76, sulcal CSF lower), cut where the T1 black top-hat (radius `--tophat-r` mm) exceeds `--tophat-t` (narrow dark valleys = sulci, whatever the local brightness), kept within `--t1-dilate` mm of the Allen cerebrum and away from cerebellum / brainstem, with the deep labels (white matter, nuclei, ventricles) forced solid, then blurred by `--field-sigma` voxels to melt slivers. Labels, border, depth and curvature are computed exactly as before, the label shell taken from the T1 solid. Run time about 3 minutes. Without `--t1` the old label-mask cortex is baked.
+- **T1 cortex.** With `--t1` the cortex is the zero set of a field: T1 minus `--t1-level` (grey matter is about 59, white matter 76, sulcal CSF lower), cut where the T1 black top-hat (radius `--tophat-r` mm) exceeds `--tophat-t` (narrow dark valleys = sulci, whatever the local brightness), kept within `--t1-dilate` mm of the Allen cerebrum and away from cerebellum / brainstem, with the deep labels (white matter, nuclei, ventricles) forced solid, then blurred by `--field-sigma` voxels to melt slivers.
+- **Narrow clefts.** The template's sulcal CSF is blurred over 4 to 6 mm, so the carved sulci come out as wide channels and the gyri as separate noodles. `--cleft-gain` grows each bank back towards the middle of its channel (inside the solid closed by `--cleft-r` mm, and never past the bounds above) until a half-gap of `gain` times the channel's half-width, clipped to `--cleft-min`..`--cleft-max` mm, is left: real sulci become clefts about 1.8 to 3.6 mm wide in the field (narrower after smoothing), keeping their depth and course. `--cleft-slot` closes, down to 3 mm, every opening shorter than that many mm (slots and pockmarks where the averaged sulcus surfaces for a moment); `--cleft-pit` fills gap pieces smaller than that many mm³. `--label-min-share` folds a detached piece of a cortical patch smaller than that share of the patch into its surroundings (V4 otherwise splits across the collateral sulcus). Labels, border, depth and curvature are computed exactly as before, the label shell taken from the T1 solid. Run time about 3 minutes. Without `--t1` the old label-mask cortex is baked.
 - **Determinism.** The defaults (no `--t1`) reproduce the committed asset byte for byte, given the same inputs and package versions. They are a 60 000-vertex hemisphere and 14-bit positions.
 - **Run time.** About 70 s.
 - **Tuning knobs.** `--cortex-verts`, `--cortex-sigma`, `--cortex-taubin`, `--fissure` and `--qbits`; see `--help`.
@@ -72,7 +75,8 @@ python3 build.py && node --test 'tests/*.test.mjs'
   |---|---|---|---|
   | 40k vertices | 1.40 MB | 0.81 MB | 0.75 MB |
   | 60k vertices (label-mask cortex, before the T1) | 1.80 MB | 1.03 MB | 0.95 MB |
-  | 60k vertices, T1 cortex (shipped) | 1.84 MB | 1.06 MB | - |
+  | 60k vertices, T1 cortex, wide channels | 1.84 MB | 1.06 MB | - |
+  | 60k vertices, T1 cortex, narrow clefts (shipped) | 1.84 MB | 1.06 MB | - |
   | 100k vertices, T1 cortex | 2.65 MB | 1.49 MB | - |
   | 150k vertices, T1+T2 cortex | 3.63 MB | 2.01 MB | - |
   | 80k vertices | 2.19 MB | 1.24 MB | 1.14 MB |

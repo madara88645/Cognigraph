@@ -8,7 +8,8 @@ Inputs (not committed; see tools/README.md for where to download them):
   --t1         mni_icbm152_t1_tal_nlin_sym_09b_hires.nii   MNI ICBM 152 2009b symmetric T1 (optional; same 0.5 mm
                grid as the Allen volume). With it the CORTEX surface comes from the T1 instead of the label mask:
                the label mask closes most sulci (the two grey-matter banks touch), the T1 shows the CSF between them.
-               Shipped recipe: --t1 ... --t1-level 50 --tophat-r 3 --tophat-t 3 --field-sigma 0.9
+               Shipped recipe: --t1 ... --t1-level 50 --tophat-r 3 --tophat-t 2 --field-sigma 0.9
+               --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8 --label-min-share 0.15
 Output:
   --out        src/assets/brain-mesh.bin   (build.py wraps it as dist/brain-mesh.js)
 
@@ -255,6 +256,76 @@ def surface_from_mask(vol, mask, sigma, level, smooth_it, target, keep_largest=T
     return v, f, pieces
 
 
+def narrow_sulci(F, vs, K, args, L):
+    """Grow the carved solid back into each sulcus until only a narrow cleft is left.
+
+    The T1 / top-hat field opens the sulci as wide channels (the template's sulcal CSF is blurred
+    over 4 to 6 mm). Inside the hull (the solid closed by --cleft-r mm), every sulcal voxel knows
+    its distance D to the nearest bank and, through a local maximum, the half-width M of the
+    channel it sits in. The banks are moved towards the middle until a half-gap
+    g = clip(--cleft-gain * M, --cleft-min, --cleft-max) is left, so a cleft keeps its depth and
+    its course, wide channels narrow the most, and narrow ones stay as they are. Distances in mm."""
+    S = F > 0
+    R = args.cleft_r
+    dout = ndimage.distance_transform_edt(~S).astype(np.float32) * vs     # mm to the nearest bank
+    dil = dout <= R
+    # pad with outside: the EDT does not count the array border as background, so without the pad
+    # everything near the crop's edge (the midline side is only a few mm away) would join the hull
+    dd = ndimage.distance_transform_edt(np.pad(dil, 1))[1:-1, 1:-1, 1:-1]
+    hull = S | (dd.astype(np.float32) * vs >= R - 0.5 * vs)
+    del dd
+    del dil
+    V = hull & ~S
+    w = 2 * int(np.ceil(R / vs)) + 1
+    M = ndimage.maximum_filter(np.where(V, dout, 0).astype(np.float32), size=w)
+    M = ndimage.gaussian_filter(M, 0.5 * R / vs)    # the cube maximum is blocky: without this the banks terrace
+    g = np.clip(args.cleft_gain * M, args.cleft_min, args.cleft_max)
+    grow = (K * (M - g - dout)).astype(np.float32)
+    grow = np.minimum(grow, L)
+    out = np.where(V, np.maximum(F, grow), F).astype(np.float32)
+    nslot = 0
+    if args.cleft_slot > 0:
+        # short openings: where the template's averaged sulcus surfaces only for a few mm (a slot
+        # or pockmark in the middle of a gyrus, often over a channel that runs on under the
+        # surface), the opening reads as a hole punched through the tissue. Close every opening
+        # shorter than cleft_slot mm down to 3 mm below the hull; the channel under it stays hidden.
+        gap = V & (out <= 0)
+        ext = ~hull
+        mouth = gap & ndimage.binary_dilation(ext, structure=np.ones((3, 3, 3), bool))
+        lab, n = ndimage.label(mouth, structure=np.ones((3, 3, 3), bool))
+        if n:
+            short = np.zeros(n + 1, bool)
+            for k, sl_ in enumerate(ndimage.find_objects(lab), 1):
+                ext_mm = max(s.stop - s.start for s in sl_) * vs
+                short[k] = ext_mm < args.cleft_slot
+            nslot = int(short.sum())
+            dext = ndimage.distance_transform_edt(hull).astype(np.float32) * vs
+            _, ind = ndimage.distance_transform_edt(~mouth, return_indices=True)
+            near = lab[ind[0], ind[1], ind[2]]
+            del ind
+            close = gap & (dext < 3.0) & short[near]
+            out[close] = np.maximum(out[close], np.minimum(2.0 * K, L[close]))
+            del near, close, dext
+        del lab, mouth, gap
+    nfill = 0
+    if args.cleft_pit > 0:
+        # what is left of a sulcus as a short, separate slot or pit (the template's averaged sulci
+        # come and go) reads as a pockmark or a tunnel: fill every gap piece smaller than cleft_pit mm^3
+        gap = V & (out <= 0)
+        lab, n = ndimage.label(gap, structure=np.ones((3, 3, 3), bool))
+        if n:
+            size = np.bincount(lab.ravel())
+            small = size * vs ** 3 < args.cleft_pit
+            small[0] = False
+            fill = small[lab]
+            nfill = int(small.sum())
+            out[fill] = np.maximum(out[fill], np.minimum(2.0 * K, L[fill]))
+            del fill
+        del lab
+    log(f'  cleft: hull {int(hull.sum())} vox, sulcal {int(V.sum())}, filled {int((V & (grow > 0)).sum())}, slots closed {nslot}, pits filled {nfill}')
+    return out
+
+
 def surface_from_t1(vol, t1, hemi, core, other, args, t2=None):
     """Cortex from the template T1 (sub-voxel grey-matter / CSF boundary, so sulci stay open).
 
@@ -292,15 +363,20 @@ def surface_from_t1(vol, t1, hemi, core, other, args, t2=None):
         return (ndimage.distance_transform_edt(m) - ndimage.distance_transform_edt(~m)) * vs
     dh = ndimage.distance_transform_edt(~h) * vs
     do = ndimage.distance_transform_edt(~o) * vs if o.any() else np.full(h.shape, 1e3)
-    F = np.minimum(I - args.t1_level, K * (sd(h) + args.t1_dilate))
+    xi = np.arange(lo[0], hi[0], dtype=float)
+    xmm = vol.aff[0, 0] * xi + vol.aff[0, 3]
+    # the bounds that do not come from the T1: within `dilate` mm of the Allen hemisphere, nearer the
+    # cerebrum than cerebellum / brainstem, and the midline gap stays where it was
+    L = np.minimum(K * (sd(h) + args.t1_dilate), K * (do - dh) / 2)
+    L = np.minimum(L, K * (-args.fissure - xmm)[:, None, None]).astype(np.float32)
+    F = np.minimum(I - args.t1_level, L)
     if tophat is not None:
         F = np.minimum(F, args.tophat_gain * (args.tophat_t - tophat))
         del tophat
-    F = np.minimum(F, K * (do - dh) / 2)
-    xi = np.arange(lo[0], hi[0], dtype=float)
-    xmm = vol.aff[0, 0] * xi + vol.aff[0, 3]
-    F = np.minimum(F, K * (-args.fissure - xmm)[:, None, None])   # the midline gap stays where it was
     F = np.maximum(F, K * (sd(c) - args.t1_erode)).astype(np.float32)
+    if args.cleft_gain > 0:
+        F = narrow_sulci(F, vs, K, args, L)   # the clefts grow back only inside the same bounds
+    del L
     if args.field_sigma > 0:
         F = ndimage.gaussian_filter(F, args.field_sigma)   # melts slivers and rounds the cut lips
     F = np.pad(F, 2, constant_values=-100)
@@ -370,8 +446,9 @@ def sulcal_depth_and_curv(v, f, passes=60):
     return crown, convex
 
 
-def clean_labels(lab, f, passes=3, min_island=40):
-    """Majority filter over the 1-ring, then fold islands smaller than min_island into their surroundings."""
+def clean_labels(lab, f, passes=3, min_island=40, min_share=0.0):
+    """Majority filter over the 1-ring, then fold islands smaller than min_island into their surroundings
+    (and, with min_share > 0, labelled pieces smaller than that share of their label's whole patch)."""
     nv = len(lab)
     A = adjacency(nv, f)
     nlab = int(lab.max()) + 1
@@ -386,6 +463,9 @@ def clean_labels(lab, f, passes=3, min_island=40):
         ncomp, comp = csgraph.connected_components(G, directed=False)
         sizes = np.bincount(comp)
         small = sizes[comp] < min_island
+        if min_share > 0:
+            total = np.bincount(lab, minlength=nlab).astype(float)
+            small |= (lab > 0) & (sizes[comp] < min_share * total[lab])
         if not small.any():
             break
         onehot = sparse.csr_matrix((np.ones(nv), (np.arange(nv), lab)), shape=(nv, nlab))
@@ -500,6 +580,13 @@ def main():
     ap.add_argument('--tophat-t', type=float, default=6.0)
     ap.add_argument('--tophat-gain', type=float, default=2.0)
     ap.add_argument('--field-sigma', type=float, default=0.0, help='Gaussian blur (voxels) of the final field')
+    ap.add_argument('--cleft-gain', type=float, default=0.0, help='>0 narrows the carved sulci to clefts: half-gap kept = gain * channel half-width')
+    ap.add_argument('--cleft-min', type=float, default=0.5, help='mm, smallest half-gap a narrowed cleft keeps')
+    ap.add_argument('--cleft-max', type=float, default=1.25, help='mm, largest half-gap a narrowed cleft keeps')
+    ap.add_argument('--cleft-pit', type=float, default=0.0, help='mm^3; gap pieces left smaller than this are filled (pockmarks, short slots)')
+    ap.add_argument('--cleft-slot', type=float, default=0.0, help='mm; sulcal openings shorter than this are closed near the surface (slots, pockmarks)')
+    ap.add_argument('--label-min-share', type=float, default=0.0, help='a detached piece of a cortical patch smaller than this share of the patch joins its surroundings')
+    ap.add_argument('--cleft-r', type=float, default=5.0, help='mm, closing radius of the hull the clefts are narrowed in')
     ap.add_argument('--t1-k', type=float, default=10.0, help='intensity units per mm for the distance terms')
     ap.add_argument('--t1-post', type=int, default=2, help='Taubin passes after decimation')
     ap.add_argument('--qbits', type=int, default=14, help='position quantisation bits')
@@ -582,7 +669,7 @@ def main():
     lab[calc] = V1
     lab[near & np.isin(acr, MT_LABELS) & (np.linalg.norm(v - np.array(MT_CENTRE), axis=1) < MT_RADIUS)] = MT
     lab[near & np.isin(acr, FFA_LABELS) & (np.linalg.norm(v - np.array(FFA_CENTRE), axis=1) < FFA_RADIUS)] = FFA
-    lab = clean_labels(lab, f)
+    lab = clean_labels(lab, f, min_share=args.label_min_share)
     bd = border_distance(v, f, lab)
     border = np.where(lab > 0, np.clip(bd / 3.0, 0, 1), 0)
     crown, convex = sulcal_depth_and_curv(v, f)
