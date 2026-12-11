@@ -70,10 +70,9 @@
 .ns-adv .toggle-row { font-size: 12px; color: var(--ink-2); }
 
 /* plot stack ------------------------------------------------------------------ */
-/* The container's position and bounds are the skeleton's; everything here is inside it.
-   Label and legend share one row and every canvas is 64px, so raster + trace always fit. */
+/* The legend moves to its own line if it won't fit beside the label. */
 .plot { position: relative; }
-.ns-plot-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ns-plot-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 8px; min-width: 0; }
 .ns-plot-head .plot-label { flex: none; }
 #app[data-mode="neurons"] #neuron-plots { gap: 7px; }
 #app[data-mode="neurons"] #neuron-plots .plot { gap: 3px; }
@@ -98,8 +97,8 @@
 .ns-legend {
   display: flex; align-items: center; gap: 5px;
   font-size: 10.5px; color: var(--ink-3); margin: 0;
-  flex: 1 1 auto; min-width: 0; justify-content: flex-end;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  flex: 1 0 max-content; max-width: 100%; justify-content: flex-end;
+  flex-wrap: wrap; row-gap: 1px;
 }
 .ns-legend .key { display: inline-flex; align-items: center; gap: 4px; }
 .ns-legend .swatch { width: 9px; height: 2px; border-radius: 1px; background: var(--ink-3); }
@@ -172,14 +171,15 @@
 
 /* Pause, by the disc (positioned from nsDiscAnchor; translate centres it under the disc) */
 .ns-stage-ctl { position: absolute; z-index: 13; transform: translateX(-50%); }
-.ns-stage-ctl .text-btn { background: rgba(12,14,13,0.7); }
+.ns-stage-ctl .text-btn { background: rgba(15,16,21,0.7); }
 
 /* the brain is ghosted here, so its credit steps back a little too (still visible, still opens) */
-#app[data-mode="neurons"] .brain-credit summary { opacity: 0.7; }
+#app[data-mode="neurons"] .brain-credit summary { opacity: 1; }
 /* phones: the disc sits above the card (nsDiscAnchor measures the card), so the card may be as tall as
    its few lines need; the base rule's 30vh cap was there to keep an older layout's plots in view */
 @media (max-width: 760px) {
   #app[data-mode="neurons"] #explain-panel { max-height: 46vh; }
+  #app[data-mode="neurons"] #neuron-plots { top: calc(var(--topbar-h) + 52px); }
 }
 
 /* ==== the guide (neurons-guide.js): Step n of 4 · Back · Next, one thing to try per step ==== */
@@ -210,15 +210,42 @@
 #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(62vh - var(--ask-h, 60px)); }
 /* step 4 on a wide screen: the record sits under the disc (neurons-ui.js lines it up with the disc) */
 @media (min-width: 761px) {
-  #app.nsg-record[data-mode="neurons"] #neuron-plots { top: auto; bottom: 44px; right: auto; max-height: 160px; }
+  #app.nsg-record[data-mode="neurons"] #neuron-plots { top: auto; bottom: var(--foot); right: auto; max-height: 160px; }
 }
 /* the lit row of the flash record */
 .nsg-band { position: absolute; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.4); pointer-events: none; }
 #plot-raster { cursor: crosshair; }
 @media (max-width: 760px) {
-  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 52vh; }
-  #app.nsg-guide[data-mode="neurons"] #neuron-plots { max-height: 30vh; }
-  #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(52vh - var(--ask-h, 60px)); }
   .nsg-nav { margin-top: 10px; }
   .nsg-nav .text-btn, .nsg-show { min-height: 40px; }
+}
+@media (max-width: 499px), (max-width: 760px) and (min-height: 541px) {
+  /* The disc and Pause need 132px between the plot stack (top 100px)
+     and the reading sheet. The legend can wrap when translated. */
+  #app[data-mode="neurons"]:not(.nsg-guide) #explain-panel {
+    max-height: max(104px, calc(min(40dvh, 100dvh - 422px) - var(--ask-offset, 0px)));
+  }
+  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: 52vh; }
+  #app[data-mode="neurons"] #neuron-plots:not([hidden]) {
+    max-height: clamp(64px, calc(100dvh - 232px - var(--foot) - var(--ask-offset, 0px) - var(--explain-h, 40dvh)), 30dvh);
+  }
+  #app.ask-on.nsg-guide[data-mode="neurons"] #explain-panel { max-height: calc(52vh - var(--ask-h, 60px)); }
+  #app.nsg-guide.nsg-record[data-mode="neurons"] #explain-panel {
+    max-height: max(112px, calc(min(52vh, 100dvh - 392px) - var(--ask-offset, 0px)));
+  }
+}
+@media (min-width: 500px) and (max-width: 760px) and (max-height: 540px) {
+  #app[data-mode="neurons"] #neuron-plots:not([hidden]) {
+    top: auto; bottom: var(--foot); left: calc(var(--explain-w) + 30px);
+    max-height: min(110px, 22dvh); padding: 5px 8px;
+  }
+  #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: var(--reading-h); }
+}
+@media (min-width: 761px) and (max-height: 600px) {
+  #app[data-mode="neurons"]:not(.nsg-guide) #neuron-plots {
+    max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 38px);
+  }
+  #app.ask-on[data-mode="neurons"]:not(.nsg-guide) #neuron-plots {
+    max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 62px);
+  }
 }

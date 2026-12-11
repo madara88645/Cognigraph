@@ -26,22 +26,22 @@ import { CORTICAL_IDS } from '../brain/parcellation.js';
 import { plgStrands, plgGlow, PLG_STRANDS } from '../learn/plasticity-graph.js';
 
 const PLS_C = Object.freeze({
-  accent: 0xec8fd0,     // the plasticity accent: the fibres
+  accent: 0xeeb9a4,     // the plasticity accent: the fibres
   warm: 0xffc37a,       // a link that just grew (the flush while it changes)
-  added: 0xffb38a,      // threads a step added: a clearly warmer peach among the pink (the legend shows the same)
+  added: 0xffac4b,      // threads a step added: amber among the peach fibres (the legend shows the same)
   cool: 0x7aa7ff,       // a link that just shrank
   slate: 0x9aa9e6,      // a weaker link, settled
   muted: 0x8a8ea6,      // a change that was held back ("no change")
   off: 0x5a5e66,        // switched off
-  body: 0xeee3e8,       // the specimens: warm porcelain
+  body: 0xeee6de,       // the specimens: warm porcelain
   bodyDim: 0xb7b2c4,    // a dimmer whole-story area
   brainHl: 0xf2a93b,    // the brain view's own highlight (PLAS_ACCENT): a specimen wears it while still in the brain
   bodyOff: 0x5a5e66,
   rim: 0xc6d6ff,        // cool rim on the specimens
-  glow: 0xffb8e2,       // their soft inner light
-  signal: 0xfff1f8,
-  bgIn: 0x3c3c3c, bgOut: 0x262626, bgHaze: 0x3a3a3a,   // neutral grey, as the brain backdrop (theme G)
-  socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
+  glow: 0xffcdaf,       // their soft inner light
+  signal: 0xfff4e7,
+  bgIn: 0x37323a, bgOut: 0x14171d, bgHaze: 0x2c2b31,
+  socket: 0xeeb9a4,     // the outline left for a moment where an area came out of the brain
 });
 const PLS_FOV = { wide: 30, narrow: 34 };
 const PLS_DIST = 9;                 // camera distance to the composition (world units)
@@ -359,7 +359,7 @@ export function plsOpen(sc, opts = {}) {
   // light: the environment does the fill; a warm key from upper left in front; two rims from behind
   const key = new THREE.DirectionalLight(0xfff1e0, 1.9);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 3.2);
-  const rim2 = new THREE.DirectionalLight(0xffa8dc, 2.2);
+  const rim2 = new THREE.DirectionalLight(0xffb999, 2.2);
   const top = new THREE.DirectionalLight(0xcfe0ff, 0.5);    // a cool light from behind and above
   const fill = new THREE.DirectionalLight(0xe6e9ff, 0.3);   // a faint front fill from the right
   for (const l of [key, rim, rim2, top, fill]) { scene.add(l); scene.add(l.target); }
@@ -448,7 +448,7 @@ function plsDropEnv() {
 
 /**
  * A soft studio for the specimens' reflections (made once per show, on the GPU, no download): a big
- * round softbox high on the key side, a tall strip on the other side, a warm-pink rim strip behind and
+ * round softbox high on the key side, a tall strip on the other side, a peach rim strip behind and
  * a dim floor. Broad, soft-edged sources give milk glass long gentle highlights instead of the hard
  * little squares a room map or a lamp leaves. Placed in the stage's own frame (it never turns).
  */
@@ -470,7 +470,7 @@ function plsStudio(renderer) {
   env.add(new THREE.Mesh(shell, shellMat)); parts.push(shell, shellMat);
   add(new THREE.CircleGeometry(3.2, 48), 0xfff4ea, 3.4, at(-7, 8, 9));      // key softbox
   add(new THREE.PlaneGeometry(1.2, 15), 0xdfe8ff, 2.2, at(11, 1, 3));       // fill strip
-  add(new THREE.PlaneGeometry(18, 0.9), 0xffc2e4, 2.0, at(0, 4, -11));      // rim strip, behind
+  add(new THREE.PlaneGeometry(18, 0.9), 0xffdbbf, 2.0, at(0, 4, -11));      // rim strip, behind
   add(new THREE.PlaneGeometry(1.0, 12), 0xb9ccff, 1.6, at(-10, 0, -6));     // cool rim, behind left
   add(new THREE.CircleGeometry(5, 48), 0xe8eeff, 0.7, at(0, 14, 1));        // overhead
   add(new THREE.PlaneGeometry(30, 30), 0x1a1522, 0.5, at(0, -12, 0));       // floor
@@ -1662,7 +1662,7 @@ export function plsRender(dt) {
       if (pls.composer) plsDropComposer();
       if (brainOn) {
         // the brain under the lifting areas: its own picture first, ours over it
-        sc.render();
+        sc.render(true);   // the diagram composites over a fresh brain frame
         renderer.toneMapping = plsTm; renderer.toneMappingExposure = PLS_EXPOSURE;
         const ac = renderer.autoClear;
         renderer.autoClear = false;

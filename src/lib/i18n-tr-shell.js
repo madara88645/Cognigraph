@@ -41,6 +41,11 @@ export const I18N_TR_SHELL = {
   'Welcome': 'Hoş geldin',
   'Drag to rotate, scroll to zoom, click a region.': 'Döndürmek için sürükle, yakınlaştırmak için kaydır, bir bölgeye tıkla.',
 
+  // ---- camera controls
+  'Zoom out': 'Uzaklaş',
+  'Rotate automatically': 'Otomatik döndür',
+  'Full screen': 'Tam ekran',
+
   // ---- view menu (body.html)
   'View: see-through, quality, reset': 'Görünüm: saydamlık, kalite, sıfırlama',
   'View options': 'Görünüm seçenekleri',

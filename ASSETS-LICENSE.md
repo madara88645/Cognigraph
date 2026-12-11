@@ -1,9 +1,10 @@
 # Third-party data in the anatomical brain mesh
 
-The code in this repository is covered by its own licence. This file is about one **data asset**:
+The code in this repository is covered by its own licence. These notices cover both editions of the anatomical model.
 
-- `src/assets/brain-mesh.bin`: the source bytes, produced by `tools/bake_brain.py`.
-- `dist/brain-mesh.js`: the same bytes in base64, written by `build.py`.
+- `src/assets/brain-mesh.bin`: the compact model produced by `tools/bake_brain.py`.
+- `src/assets/colin27.bin` and `src/assets/filaments.bin` contain the detailed model and illustrative vessel paths produced by the scripts in `demo/`.
+- `dist/brain-mesh.js`: the model selected by `build.py`, encoded in base64 with these notices.
 
 The asset is a set of triangle meshes (cortex, deep structures, cerebellum, brainstem). We derived them from the datasets below. The atlas volumes themselves are **not** in this repository.
 
@@ -54,3 +55,29 @@ The meshes are **modified** from the original label volumes:
 ## No warranty, no endorsement
 
 The datasets are provided "as is", without warranties of any kind. Neither the Allen Institute nor the MASSP authors nor McGill University endorse CogniGraph. This is an educational visualisation, not a clinical or research tool.
+
+## Cinematic surface used in the default build
+
+The default build uses a cortex estimated from the 0.5 mm white and grey matter
+fractions of Colin27 2008. One hemisphere is expanded, simplified and mirrored.
+The region labels are transferred in template space from the compact brain above.
+The same Allen and MASSP structure meshes, coordinate frame and approximations
+apply to both builds. The surface vessels are generated illustrations. Their
+routes and colours, the lighting visibility and the cerebellar grooves serve
+visualisation only. They carry no measured vascular information.
+
+- Source and licence: https://www.bic.mni.mcgill.ca/ServicesAtlases/Colin27Highres
+- Input: https://packages.bic.mni.mcgill.ca/mni-models/colin27/mni_colin27_2008_fuzzy_nifti.zip
+- Holmes CJ, Hoge R, Collins L, Woods R, Toga AW, Evans AC (1998).
+  Enhancement of MR images using registration for signal averaging.
+  Journal of Computer Assisted Tomography 22(2), 324-333.
+
+Copyright (C) 1993-2009 Louis Collins, McConnell Brain Imaging Centre, Montreal
+Neurological Institute, McGill University. Permission to use, copy, modify, and
+distribute this software and its documentation for any purpose and without fee
+is hereby granted, provided that the above copyright notice appear in all copies.
+The authors and McGill University make no representations about the suitability
+of this software for any purpose. It is provided "as is" without express or
+implied warranty. The authors are not responsible for any data loss, equipment
+damage, property loss, or injury to subjects or patients resulting from the use
+or misuse of this software package.

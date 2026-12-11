@@ -138,7 +138,7 @@ function nsPresetOptions(sel) {
 
 function nsSliderRow(id, label, value, range, unit) {
   return `<div class="slider-row">
-      <span class="label">${nsEsc(label)}</span>
+      <label class="label" for="${id}">${nsEsc(label)}</label>
       <span class="value mono" id="${id}-val">${i18nDec(value)}${unit || ''}</span>
       <input type="range" id="${id}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}">
     </div>`;
@@ -477,10 +477,12 @@ function nsPlaceRecord(lay) {
   }
   const W = (nsEl('stage') && nsEl('stage').clientWidth) || window.innerWidth || 1440;
   const ex = nsRect(nsEl('explain-panel'));
+  const left = ex && ex.right <= W * .5 ? ex.right : 0;
   const right = ex && ex.left > W * 0.5 ? ex.left : W;
-  const half = Math.max(80, Math.min(210, lay.cx - 16, right - 16 - lay.cx));
-  box.style.left = Math.round(lay.cx - half) + 'px';
-  box.style.width = Math.round(half * 2) + 'px';
+  const width = Math.min(420, right - left - 32);
+  const x = Math.max(left + 16, Math.min(right - width - 16, lay.cx - width / 2));
+  box.style.left = Math.round(x) + 'px';
+  box.style.width = Math.round(width) + 'px';
 }
 
 /** Move the guide to a step and remember it (cg.neurons.level). */
@@ -1016,15 +1018,24 @@ function nsDiscAnchor() {
   if (W <= 760) {
     const credit = nsRect(document.querySelector('.brain-credit'));
     if (credit) top = Math.max(top, credit.bottom + 8);
-    if (plots) top = Math.max(top, plots.bottom + 10);
-    if (ex) bottom = Math.min(bottom, ex.top - 6);
+    // On a landscape phone the plots sit below the disc, to the right of the text.
+    if (ex && ex.width < W * .5) {
+      left = ex.right;
+      top = Math.max(top, nsRect(nsEl('view-controls'))?.bottom || 0);
+      if (plots) bottom = Math.min(bottom, plots.top - 6);
+    } else {
+      if (plots) top = Math.max(top, plots.bottom + 10);
+      if (ex) bottom = Math.min(bottom, ex.top - 6);
+    }
   } else {
     const side = nsEl('side-panel');
-    if (side && !side.classList.contains('collapsed')) { const r = nsRect(side); if (r) left = r.right; }
-    // the card and the plots sit in a right-hand column; a card that spans the bottom is a floor instead
+    if (side && !side.classList.contains('collapsed')) { const r = nsRect(side); if (r) right = r.left; }
+    // Keep both the text and its plots to the left of the live disc.
     for (const r of [ex, plots]) {
       if (!r) continue;
-      if (r.left > W * 0.5) right = Math.min(right, r.left);
+      if (r === plots && ns.view === 4 && !ns.full) bottom = Math.min(bottom, r.top - 6);
+      else if (r.left > W * 0.5) right = Math.min(right, r.left);
+      else if (r.right < W * 0.55) left = Math.max(left, r.right);
       else if (r.top > H * 0.5) bottom = Math.min(bottom, r.top - 6);
     }
   }

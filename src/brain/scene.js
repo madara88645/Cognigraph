@@ -7,6 +7,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildBrain, regionColor, STRUCTURE_REST_EMISSIVE, DEEP_REST_COLOR } from './geometry.js';
 import { brainLoadAnatomy } from './anatomy.js';
+import { studioTextures } from './tissue.js';
+import { studioSurface } from './studio.js';
+import { portraitPose, portraitDpr, tourTurn, tourEase } from './portrait.js';
 import { bmcLerpAttr } from './meshcodec.js';
 import { CORTICAL_IDS } from './parcellation.js';
 import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex, bvfFrameAdjust } from './viewfit.js';
@@ -336,7 +339,7 @@ function brainStep01(e0, e1, x) {
  * is drawn as a full-screen quad with uv 0..1, so a square texture stretches to the
  * viewport and the vignette comes out as an ellipse.
  */
-function brainMakeBackdrop(size = 512, tone = false) {
+function brainMakeBackdrop(size = 512, tone = false, portrait = false) {
   const cv = document.createElement('canvas');
   cv.width = size; cv.height = size;
   const ctx = cv.getContext('2d');
@@ -347,6 +350,23 @@ function brainMakeBackdrop(size = 512, tone = false) {
   for (const [stop, hex] of BRAIN_BG_STOPS) g.addColorStop(stop, col(hex));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
+  if (portrait) {
+    // Match the viewer's three very soft elliptical lights, in display sRGB.
+    const wash = (x, y, w, h, stops) => {
+      ctx.save();
+      ctx.translate(x * size, y * size);
+      ctx.scale(w * size, h * size);
+      const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const [offset, colour] of stops) light.addColorStop(offset, colour);
+      ctx.fillStyle = light;
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+    };
+    wash(.53, .41, .79, .94, [[0, '#171a20'], [.61, '#08090c'], [1, '#040507']]);
+    wash(.46, .45, .51, .54, [[0, '#352b2be0'], [1, '#352b2b00']]);
+    wash(.70, .43, .39, .58, [[0, '#33465b59'], [1, '#33465b00']]);
+    wash(.62, .86, .25, .04, [[0, '#00000080'], [1, '#00000000']]);
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;   // it is authored in sRGB; without this it renders washed out
   tex.minFilter = THREE.LinearFilter;
@@ -493,9 +513,18 @@ const BRAIN_CREDIT_PROCEDURAL = {
   lines: ['This is the simple fallback brain, drawn by code: parts sit in roughly the right places, but nothing was measured from a real brain.'],
 };
 
-function brainMountCredit(host, anatomy) {
+function brainMountCredit(host, anatomy, surface) {
   if (!host || typeof document === 'undefined') return null;
-  const c = anatomy === 'atlas' ? BRAIN_CREDIT_ATLAS : BRAIN_CREDIT_PROCEDURAL;
+  const c = surface === 'colin27' ? {
+    summary: 'Colin27 · Allen · MASSP',
+    lines: [
+      'Cortex estimated from the Colin27 2008 single-subject template, mirrored and simplified. © 1993–2009 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University. Source and terms: www.bic.mni.mcgill.ca/ServicesAtlases/Colin27Highres',
+      'Cortical labels transferred in template space, cerebellum, brainstem and most deep structures from the Allen Human Reference Atlas – 3D, 2020. © 2019 Allen Institute for Brain Science. Ding S-L et al. (2020), RRID:SCR_017764. Source: download.alleninstitute.org/informatics-archive/allen_human_reference_atlas_3d_2020/version_1/',
+      BRAIN_CREDIT_ATLAS.lines[1],
+      'Allen and MASSP under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Meshed, smoothed, decimated, mirrored, relabelled and rescaled. ICBM space © 1993–2004 Louis Collins, McGill University. Boundaries are approximate teaching aids.',
+      BRAIN_CREDIT_ATLAS.lines[3],
+    ],
+  } : anatomy === 'atlas' ? BRAIN_CREDIT_ATLAS : BRAIN_CREDIT_PROCEDURAL;
   const el = document.createElement('details');
   el.className = 'brain-credit';
   el.dataset.anatomy = anatomy;
@@ -615,8 +644,8 @@ export async function createScene(canvas, opts = {}) {
   // antialias: the canvas is multisampled, and every tier renders straight into it.
   // stencil: the patch x-ray (below) marks each pixel it draws so hidden folds cannot stack
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
-  // Up to 2 on the high tier: a Retina laptop at 1.5 was upscaled 1.33x by the browser, which
-  // softens every sulcus (a direct source of the "blurry" report). Auto steps down to 1.5.
+  // Initial ceiling while the mesh loads. The detailed surface has its own
+  // density and area limits once the type of model is known.
   const maxDpr = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.setClearColor(BRAIN_BG_EDGE, 1);
@@ -626,9 +655,6 @@ export async function createScene(canvas, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  // Painted pre-tone-mapped: three draws an sRGB background texture untouched on the direct path.
-  const backdrop = brainMakeBackdrop(512, true);
-  scene.background = backdrop;                              // soft navy vignette, not a flat black
   scene.environmentIntensity = BRAIN_ENV_INTENSITY;
   // No fog: an opaque specimen has nothing behind it to fade into, and fog only greys it.
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
@@ -691,7 +717,11 @@ export async function createScene(canvas, opts = {}) {
   clearTimeout(loadingTimer);
   if (loadingEl) loadingEl.remove();
   const anatomy = brain.anatomy === 'atlas' ? 'atlas' : 'procedural';
-  const creditEl = brainMountCredit(host, anatomy);
+  const studio = brain.surface === 'colin27' && brain.hemispheres.every(h => h.geometry.hasAttribute('ao'));
+  const backdrop = brainMakeBackdrop(768, true, studio);
+  scene.background = backdrop;
+  groundGlow.visible = !studio;
+  const creditEl = studio ? brainMountCredit(host, anatomy, brain.surface) : brainMountCredit(host, anatomy);
   scene.add(brain.group);
   const overlays = new THREE.Group(); overlays.name = 'overlays'; scene.add(overlays);
   // scene.setGhost(): the backdrop itself, laid over the brain (after it, before the overlays at
@@ -894,6 +924,7 @@ export async function createScene(canvas, opts = {}) {
   function brainApplyCut(side) {
     const next = side === 'left' || side === 'right' ? side : null;
     if (next === cutSide) return;
+    paintNeeded = true;
     for (const m of cutHidden) m.visible = true;
     cutHidden.length = 0;
     cutSide = next;
@@ -1049,8 +1080,25 @@ export async function createScene(canvas, opts = {}) {
     const stm = brain.brainstemMesh && brain.brainstemMesh.material;
     if (stm) { stm.color.setHex(BRAIN_CEREBELLUM_COLOR).multiplyScalar(0.94); stm.emissiveIntensity = 0; stm.roughness = BRAIN_CORTEX_ROUGHNESS + 0.06; }
   }
+  // The Colin27 build supplies baked visibility. Reuse the atlas state machine,
+  // including its glass depth pass, label weights, cuts and lesion controls.
+  if (studio) {
+    Object.assign(cortexUniforms, studioTextures(window.CG_CORTICAL_ART));
+    brain.cortexMaterial.customProgramCacheKey = () => 'colin27-cortex';
+    const stem = brain.brainstemMesh.material;
+    stem.customProgramCacheKey = () => 'colin27-stem';
+    stem.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, cortexUniforms, { uStrength: { value: 0 }, uLes: { value: 0 } });
+      Object.assign(shader, studioSurface('stem'));
+    };
+  }
   brain.cortexMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, cortexUniforms);
+    if (studio) {
+      Object.assign(shader, studioSurface('cortex', !!cortexUniforms.uPaths));
+      cortexShader = shader;
+      return;
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', [
         '#include <common>',
@@ -1235,7 +1283,7 @@ export async function createScene(canvas, opts = {}) {
     const c = new THREE.Color();
     for (const [id, s] of brain.structures) {
       if (!deepIds.has(id)) continue;
-      c.setHex(BRAIN_DEEP_NEUTRAL).multiplyScalar(BRAIN_DEEP_SHADES[k++ % BRAIN_DEEP_SHADES.length]);
+      c.setHex(studio ? 0xc8a897 : BRAIN_DEEP_NEUTRAL).multiplyScalar(BRAIN_DEEP_SHADES[k++ % BRAIN_DEEP_SHADES.length]);
       s.baseColor = c.getHex();
     }
   }
@@ -1250,8 +1298,15 @@ export async function createScene(canvas, opts = {}) {
       m.add(xr); fx.xrays.push(xr);
     }
     const les = fx.les;
+    fx.strength = { value: 0 };
     const folia = id === 'cerebellum' && anatomy === 'atlas' ? brainFoliaFrame(s.meshes[0].geometry) : null;
     s.material.onBeforeCompile = (shader) => {
+      if (studio) {
+        // This mutable colour includes depth, the midline cut and lesion cues.
+        Object.assign(shader.uniforms, cortexUniforms, { uStrength: fx.strength, uLes: les, uRest: { value: s.material.color } });
+        Object.assign(shader, studioSurface(folia ? 'cerebellum' : 'deep'));
+        return;
+      }
       shader.uniforms.uLes = les;
       shader.uniforms.uHatch = hatchPx;
       shader.uniforms.uLesInk = cortexUniforms.uLesInk;
@@ -1294,7 +1349,8 @@ export async function createScene(canvas, opts = {}) {
     // three caches programs by onBeforeCompile's SOURCE TEXT, which is the same closure for
     // every structure: without a distinct key the cerebellum's folia program would be reused
     // for the striatum, the hippocampus and the rest.
-    s.material.customProgramCacheKey = () => (folia ? 'cg-structure-folia' : 'cg-structure');
+    s.material.customProgramCacheKey = () => studio ? (folia ? 'colin27-cerebellum' : 'colin27-deep')
+      : (folia ? 'cg-structure-folia' : 'cg-structure');
     s.material.needsUpdate = true;
     structFx.set(id, fx);
   }
@@ -1375,6 +1431,10 @@ export async function createScene(canvas, opts = {}) {
 
   /* ------------------------------------------- animation clock, pulse and idle drift */
   let sceneTime = 0;
+  let paintNeeded = true, rest = .4;
+  let turn = false;
+  const touchScene = () => { paintNeeded = true; rest = 0; };
+  controls.addEventListener('change', touchScene);
   let lastWrittenOpacity = -1;
   let pulsePhase = 0;
   let idleRotate = true;          // scene.setIdleRotate(); Pathways turns it off while playing
@@ -1437,6 +1497,7 @@ export async function createScene(canvas, opts = {}) {
     const fx = structFx.get(id);
     const hl = hlState.get(id), les = lesState.get(id);
     const w = hl ? hl.cur : 0, lw = les ? les.cur : 0;
+    if (studio && fx) fx.strength.value = w;
     const base = tmpColor.setHex(s.baseColor);
     const mat = s.material;
     mat.color.copy(base);
@@ -1622,17 +1683,22 @@ export async function createScene(canvas, opts = {}) {
 
   /* ---------------------------------------------------------- camera easing */
   let fly = null;
+  let appOwnsPose = true; // changing an explanation must not undo a manual close-up
   // 'start' only, never 'change': 'change' also fires for the camera moves this file makes
   // itself, so listening to it would let the idle drift keep resetting its own timer.
-  controls.addEventListener('start', () => { fly = null; brainNoteInteraction(); atHome = false; });
+  controls.addEventListener('start', () => { fly = null; brainNoteInteraction(); atHome = false; appOwnsPose = false; turn = false; });
 
   function brainStartFly(toPos, toTarget, duration, ease, fit) {
+    appOwnsPose = true;
+    turn = false;
+    const still = host?.classList.contains('reduced-motion');
     fly = {
-      t: 0, duration: Math.max(0.05, duration), ease: ease === 'inOutCubic' ? 'inOutCubic' : 'outCubic',
+      t: 0, duration: still ? .001 : Math.max(0.05, duration), ease: ease === 'inOutCubic' ? 'inOutCubic' : 'outCubic',
       fromPos: camera.position.clone(), toPos,
       fromTgt: controls.target.clone(), toTgt: toTarget,
       // narrow screens: the end pose is fitted to the free area once the frame is known (brainFlyFit)
-      fit: !!fit && camera.aspect < 1.15, rawPos: toPos.clone(), rawTgt: toTarget.clone(), fitKey: '',
+      fit: !!fit && (camera.aspect < 1.15 || (studio && insetOn)),
+      rawPos: toPos.clone(), rawTgt: toTarget.clone(), fitKey: '',
     };
   }
   /**
@@ -1658,7 +1724,21 @@ export async function createScene(canvas, opts = {}) {
    * phones used to crop it: their horizontal field of view is only ~19 degrees), and in
    * portrait lift the brain into the upper half of the screen.
    */
+  let portraitPoints = null, homeRadius = 4.5;
   function brainHomePose(aspect) {
+    if (studio && insetOn) {
+      if (!portraitPoints) portraitPoints = new Float32Array(brainFitPoints().flatMap(q => q.p.toArray()));
+      const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
+      const { free, zoom } = bvfFit(W, H, insetTarget);
+      const fit = portraitPose(portraitPoints, H, free, zoom, THREE.MathUtils.degToRad(camera.fov));
+      homeRadius = fit.distance;
+      const { yaw, pitch } = fit, cp = Math.cos(pitch);
+      const axis = new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+      const x = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const y = new THREE.Vector3().crossVectors(axis, x);
+      const centre = x.multiplyScalar(fit.x).addScaledVector(y, fit.y);
+      return { pos: centre.clone().addScaledVector(axis, fit.distance), target: centre };
+    }
     const pos = new THREE.Vector3(BRAIN_HOME_POS[0], BRAIN_HOME_POS[1], BRAIN_HOME_POS[2]);
     const target = new THREE.Vector3(BRAIN_HOME_TARGET[0], BRAIN_HOME_TARGET[1], BRAIN_HOME_TARGET[2]);
     const fwd = target.clone().sub(pos).normalize();
@@ -1742,13 +1822,17 @@ export async function createScene(canvas, opts = {}) {
   }
 
   /* -------------------------------------------------------------- quality */
-  // Tiers differ only in pixel density: 'high' = DPR <= 2; 'reduced' (what Auto falls back to on
-  // a slow device) = DPR <= 1.5; 'low' = DPR 1. All draw straight to the multisampled canvas.
+  // Auto can reduce pixel density in motion. The detailed model also has a
+  // fixed pixel budget; low always draws at the CSS size.
   let quality = opts.quality || 'auto';
   let tier = 'high';
   let measure = null;
 
   function brainTierPixelRatio() {
+    if (studio) {
+      const drawTier = tier === 'reduced' && rest >= .23 ? 'high' : tier;
+      return portraitDpr(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1, drawTier);
+    }
     const cap = tier === 'high' ? maxDpr : (tier === 'reduced' ? 1.5 : 1.0);
     return Math.min(window.devicePixelRatio || 1, cap);
   }
@@ -1777,6 +1861,7 @@ export async function createScene(canvas, opts = {}) {
   let insetCur = bvfInset(null);
   let insetOn = false;
   function brainApplyView() {
+    paintNeeded = true;
     const W = Math.max(1, canvas.clientWidth || window.innerWidth);
     const H = Math.max(1, canvas.clientHeight || window.innerHeight);
     const f = bvfFit(W, H, insetCur);
@@ -1865,10 +1950,12 @@ export async function createScene(canvas, opts = {}) {
   let lastAspectWide = null;
   /** Which home framing applies: the window shape, plus whether a tablet's side panel takes the left strip. */
   function brainFrameKey(w) {
+    if (studio && insetOn) return ['portrait', w, canvas.clientHeight, ...Object.values(insetTarget)].join(':');
     return (insetOn ? 'inset:' : '') + (camera.aspect >= 1.15 ? 'wide' : (camera.aspect >= 0.8 ? 'square' : 'tall'))
       + (camera.aspect < 1.15 && w > BRAIN_SHEET_MAX_W && brainPanelClearPx(w) > 0 ? '+panel' : '');
   }
   function brainResize() {
+    paintNeeded = true;
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
     if (renderer.getPixelRatio() !== brainTierPixelRatio()) renderer.setPixelRatio(brainTierPixelRatio());
@@ -2124,12 +2211,25 @@ export async function createScene(canvas, opts = {}) {
      * (options.instant snaps); the home pose re-fits when the inset turns on or off and the camera is home.
      */
     setViewInset(inset, options = {}) {
+      const before = insetTarget;
       insetTarget = bvfInset(inset);
       if (options.instant) { insetCur = Object.assign({}, insetTarget); brainApplyView(); }
       const on = bvfInsetOn(insetTarget);
-      if (on !== insetOn) {
+      if (on !== insetOn || (studio && on && Object.keys(insetTarget).some(k => before[k] !== insetTarget[k]))) {
         insetOn = on;
-        api.refit();
+        if (options.instant && atHome) {
+          const home = brainHomePose(camera.aspect);
+          fly = null;
+          camera.position.copy(home.pos); controls.target.copy(home.target);
+          controls.update();
+          lastAspectWide = brainFrameKey(canvas.clientWidth);
+        } else if (atHome) api.refit();
+        else if (studio && !fly && on && !controls.autoRotate && appOwnsPose) {
+          const pos = camera.position.clone(), target = controls.target.clone();
+          brainFitWhole(pos, target);
+          if (options.instant) { camera.position.copy(pos); controls.target.copy(target); controls.update(); }
+          else brainStartFly(pos, target, .42);
+        }
       }
       return insetTarget;
     },
@@ -2260,6 +2360,8 @@ export async function createScene(canvas, opts = {}) {
      * medial-wall region; resetView() and flyTo() clear it, so it never leaks into another view.
      */
     setCut(side) { brainApplyCut(side); return cutSide; },
+    /** World-space samples for the separate Plasticity story camera. Read-only. */
+    shellPoints() { return brainFitPoints().map(q => q.p); },
     get cut() { return cutSide; },
 
     flyToPose(pos, target, options = {}) {
@@ -2318,9 +2420,32 @@ export async function createScene(canvas, opts = {}) {
     },
     get idleRotate() { return idleRotate; },
 
+    /** The explicit orbit and zoom tools are independent of the idle drift. */
+    setOrbit(on) {
+      if (on) { atHome = false; fly = null; appOwnsPose = false; }
+      turn = !!on;
+      brainNoteInteraction();
+    },
+    get orbit() { return turn; },
+    get viewScale() { return homeRadius / camera.position.distanceTo(controls.target); },
+    zoomBy(factor) {
+      if (!Number.isFinite(factor) || factor <= 0) return;
+      const end = fly && fly.zoom ? fly.toPos : camera.position;
+      const axis = end.clone().sub(controls.target);
+      const d = THREE.MathUtils.clamp(axis.length() / factor, controls.minDistance, controls.maxDistance);
+      const pos = controls.target.clone().addScaledVector(axis.normalize(), d);
+      atHome = false;
+      brainNoteInteraction();
+      brainStartFly(pos, controls.target.clone(), .24);
+      fly.zoom = true;
+      appOwnsPose = false;
+      touchScene();
+    },
+
     /** Ghost the brain behind the overlays: 0 (default) = untouched, 1 = gone. Neurons sets it and resets it to 0 on exit. */
     setGhost(v) {
       const g = Math.max(0, Math.min(1, Number(v) || 0));
+      if (g !== ghostVeil.material.opacity) paintNeeded = true;
       ghostVeil.material.opacity = g;
       ghostVeil.visible = g > 0;
       return g;
@@ -2334,8 +2459,9 @@ export async function createScene(canvas, opts = {}) {
      * BRAIN_TINT_ATLAS so the regions read as regions. Selection still greys the rest.
      */
     setRegionTint(v) {
-      const n = v === 'atlas' ? BRAIN_TINT_ATLAS : (v === 'quiet' ? BRAIN_TINT_QUIET : Number(v) || 0);
+      const n = v === 'atlas' ? (studio ? .34 : BRAIN_TINT_ATLAS) : (v === 'quiet' ? (studio ? 0 : BRAIN_TINT_QUIET) : Number(v) || 0);
       const t = Math.max(0, Math.min(1, n));
+      if (t !== cortexUniforms.uTintMix.value) paintNeeded = true;
       cortexUniforms.uTintMix.value = t;
       return t;
     },
@@ -2377,14 +2503,16 @@ export async function createScene(canvas, opts = {}) {
       return new Promise((resolve) => { pulses.push({ curve, dot, mat, t: 0, duration, resolve, deep }); });
     },
 
-    addOverlay(o) { if (o) overlays.add(o); },
-    removeOverlay(o) { if (o) overlays.remove(o); },
+    addOverlay(o) { if (o) { overlays.add(o); touchScene(); } },
+    removeOverlay(o) { if (o) { overlays.remove(o); touchScene(); } },
 
     update(dt) {
       if (contextLost) return;
       const now = performance.now();
       sceneTime += dt;
+      rest += dt;
       pulsePhase = BRAIN_PULSE_AMP * Math.sin(sceneTime * BRAIN_PULSE_HZ * 2 * Math.PI);
+      if (studio && !overlays.children.length) pulsePhase = 0;
       if (cortexShader) cortexShader.uniforms.uHiPulse.value = pulsePhase;
 
       // hover raycast, throttled
@@ -2466,13 +2594,26 @@ export async function createScene(canvas, opts = {}) {
         const ft = Math.min(1, fly.t / fly.duration);
         // ease-out (default) for clicks; in-out for choreographed moves that start from rest (Plasticity)
         const e = fly.ease === 'inOutCubic' ? brainEaseInOutCubic(ft) : brainEaseOutCubic(ft);
-        camera.position.lerpVectors(fly.fromPos, fly.toPos, e);
-        controls.target.lerpVectors(fly.fromTgt, fly.toTgt, e);
+        if (studio && insetOn && (fly.fit || atHome)) {
+          // Interpolate on an orbit. A straight chord through V1 can otherwise
+          // take the camera through the front of the cortex on the way round.
+          const a = new THREE.Spherical().setFromVector3(fly.fromPos.clone().sub(fly.fromTgt));
+          const b = new THREE.Spherical().setFromVector3(fly.toPos.clone().sub(fly.toTgt));
+          const k = tourEase(ft), mix = (u, v) => u + (v - u) * k;
+          const end = tourTurn(a.theta, b.theta);
+          const lift = Math.sin(k * Math.PI) * Math.min(.12, Math.abs(end - a.theta) * .045);
+          controls.target.lerpVectors(fly.fromTgt, fly.toTgt, k);
+          camera.position.setFromSphericalCoords(mix(a.radius, b.radius) * (1 + lift),
+            mix(a.phi, b.phi), mix(a.theta, end)).add(controls.target);
+        } else {
+          camera.position.lerpVectors(fly.fromPos, fly.toPos, e);
+          controls.target.lerpVectors(fly.fromTgt, fly.toTgt, e);
+        }
         if (fly.t >= fly.duration) fly = null;
       }
       // Idle drift. The CAMERA orbits the target — the brain group is never rotated, because
       // every centroid, pulse curve and overlay is cached in world space.
-      if (idleRotate && !fly && !pulses.length && sceneTime - lastInteractAt > BRAIN_IDLE_DELAY) {
+      if (idleRotate && !fly && !pulses.length && !turn && sceneTime - lastInteractAt > BRAIN_IDLE_DELAY) {
         idleRamp = Math.min(1, idleRamp + dt / BRAIN_IDLE_RAMP);
         idleOffset.copy(camera.position).sub(controls.target)
           .applyAxisAngle(brainUpAxis, BRAIN_IDLE_SPEED * idleRamp * dt);
@@ -2480,10 +2621,16 @@ export async function createScene(canvas, opts = {}) {
       } else if (idleRamp) {
         idleRamp = 0;
       }
+      if (turn) {
+        idleOffset.copy(camera.position).sub(controls.target).applyAxisAngle(brainUpAxis, .22 * dt);
+        camera.position.copy(controls.target).add(idleOffset);
+      }
       const ins = bvfEase(insetCur, insetTarget, 1 - Math.exp(-dt * BRAIN_INSET_RATE));
       if (ins.moving || ins.inset.top !== insetCur.top || ins.inset.right !== insetCur.right
         || ins.inset.bottom !== insetCur.bottom || ins.inset.left !== insetCur.left) { insetCur = ins.inset; brainApplyView(); }
       controls.update();
+      if (touched.size || focusMoving || onlyMoving || glassMoving || depthMoved || ins.moving ||
+          fly || turn || idleRamp || overlays.children.length) touchScene();
       if (ghostVeil.visible) {   // fill the view exactly (an offset view too), so the backdrop lines up with scene.background
         const e = camera.projectionMatrix.elements, D = 0.1;
         ghostVeil.scale.set(2 * D / e[0] * 1.02, 2 * D / e[5] * 1.02, 1);
@@ -2505,8 +2652,10 @@ export async function createScene(canvas, opts = {}) {
         }
       }
 
-      // auto quality: skip warm-up frames (shader compiles), then average
-      if (measure) {
+      // Slow devices may lower sampling while moving. Restore full detail for the
+      // last frame and keep that frame on screen without re-drawing it at 60 Hz.
+      if (studio && tier === 'reduced' && renderer.getPixelRatio() !== brainTierPixelRatio()) brainResize();
+      if (measure && (!studio || paintNeeded)) {
         measure.frames++;
         if (measure.frames > 30) measure.sum += dt;
         if (measure.frames >= 90) {
@@ -2517,9 +2666,10 @@ export async function createScene(canvas, opts = {}) {
       }
     },
 
-    render() {
-      if (contextLost) return;
+    render(force = false) {
+      if (contextLost || (studio && !paintNeeded && !force)) return;
       renderer.render(scene, camera);
+      paintNeeded = false;
     },
 
     // --- extras used by the Atlas / verification -------------------------------

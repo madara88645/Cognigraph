@@ -232,6 +232,8 @@ function askWireOnce() {
   const panel = askEl('ask-panel');
   if (!panel || askState.wired) return;
   askState.wired = true;
+  // Orientation and font changes can rewrap the target even when it has not changed.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(askMeasure).observe(panel);
   panel.addEventListener('pointerenter', askPaintTarget);
   // Selection lives in five different modes, three of which are not ours. Rather than ask each one to
   // report in, repaint the "About" line after anything that could have changed it — one rAF, debounced.

@@ -17,7 +17,7 @@
 .lab-close { position: absolute; top: 12px; right: 12px; }
 
 .lab-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.lab-head h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; color: var(--ink); }
+.lab-head h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.1; letter-spacing: -.035em; color: var(--ink); }
 .lab-card p { font-size: 14px; }
 .lab-card strong { color: var(--ink); font-weight: 600; }
 .lab-card .note {

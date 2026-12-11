@@ -5,6 +5,7 @@ import { initUI, setModeChrome, explain, toast, uiOpenSettings } from './ui/pane
 import { i18nInit, i18nT } from './lib/i18n.js';
 import { initGlossary } from './ui/glossary.js';
 import { welcomeInit } from './ui/welcome.js';
+import { uiCameraTools } from './ui/camera-tools.js';
 import { AtlasMode } from './modes/atlas.js';
 import { PathwaysMode } from './modes/pathways.js';
 import { NeuronsMode } from './modes/neurons-ui.js';
@@ -34,10 +35,11 @@ async function boot() {
   app.scene = await createScene(canvas, { quality: app.quality });
   app.modes = { atlas: AtlasMode, pathways: PathwaysMode, neurons: NeuronsMode, scenario: ScenarioMode, plasticity: PlasticityMode, learn: LearnMode };
   initUI(app, switchMode);
+  const updateTools = uiCameraTools(app);
   if (typeof initGlossary === 'function') initGlossary(app);
   // drawer tabs are registered at boot so the ? button shows all of them before any mode has been visited
   // (all files share one module scope after the build, so plain identifiers resolve; typeof guards keep stubs harmless)
-  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(app.scene.anatomy); } catch (e) { console.warn('rendering tab', e); }
+  try { if (typeof atlasRegisterRenderingTab === 'function') atlasRegisterRenderingTab(app.scene.anatomy, app.scene.brain?.surface); } catch (e) { console.warn('rendering tab', e); }
   try { if (typeof registerHowTabs === 'function') registerHowTabs(); } catch (e) { console.warn('how tabs', e); }
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
   try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
@@ -58,6 +60,7 @@ async function boot() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; app.time += dt;
     if (app.mode && app.mode.update) app.mode.update(dt, app);
     app.scene.update(dt);
+    updateTools();
     // after the camera has moved this frame: for overlays pinned to the screen (the Neurons disc)
     if (app.mode && app.mode.lateUpdate) app.mode.lateUpdate(dt, app);
     // a mode that covers the whole brain (Plasticity's diagram view) lets the 3D render rest; the scene still updates
@@ -71,8 +74,9 @@ function switchMode(id) {
   if (!app.modes[id] || app.mode === app.modes[id]) return;
   if (app.mode && app.mode.exit) app.mode.exit(app);
   app.scene.clearHighlights();
+  app.scene.setOrbit(false);
   app.mode = app.modes[id];
-  // Nothing turns by itself: only Plasticity keeps the idle drift (the welcome card turns it on while it is up).
+  // Only Plasticity keeps the idle drift. The welcome screen holds its pose.
   // Runs after the old mode's exit(), so it also overrides what that exit() left behind.
   if (app.scene.setIdleRotate) app.scene.setIdleRotate(id === 'plasticity');
   // Every mode starts from the home framing: a close-up left by Atlas, Learn or Plasticity would

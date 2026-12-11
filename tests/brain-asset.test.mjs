@@ -1,10 +1,12 @@
-// The baked anatomical brain (src/assets/brain-mesh.bin -> dist/brain-mesh.js) and the pure
+// The compact anatomical brain (src/assets/brain-mesh.bin -> brain-mesh.js) and the pure
 // parts of its loader (src/brain/meshcodec.js). The asset is decoded here with the SAME decoder
 // the browser uses, so these tests check what users actually get.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -17,7 +19,12 @@ import { REGIONS } from '../src/data/regions.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = path.join(root, 'src/assets/brain-mesh.bin');
-const JS = path.join(root, 'dist/brain-mesh.js');
+// Exercise the exact compact build without touching the default dist while tests run in parallel.
+// studio-asset.test.mjs checks the default pair, with its own fidelity and transfer budgets.
+const dir = mkdtempSync(path.join(tmpdir(), 'cg-compact-'));
+test.after(() => rmSync(dir, { recursive: true, force: true }));
+execFileSync('python3', [path.join(root, 'build.py'), '--compact', '--out', dir]);
+const JS = path.join(dir, 'brain-mesh.js');
 const LEFT_ONLY = ['broca', 'wernicke'];
 
 let cached = null;
@@ -29,7 +36,7 @@ const cortex = () => asset().meshes.find((m) => m.kind === 'cortex');
 
 /* ------------------------------------------------------------------ the shipped file */
 
-test('dist/brain-mesh.js is exactly what build.py writes from src/assets/brain-mesh.bin', () => {
+test('compact brain-mesh.js is exactly what build.py writes from src/assets/brain-mesh.bin', () => {
   const js = readFileSync(JS, 'utf8');
   const m = /^window\.CG_BRAIN_MESH="([A-Za-z0-9+/=]+)";\n$/m.exec(js);
   assert.ok(m, 'no window.CG_BRAIN_MESH="<base64>" line');
@@ -40,7 +47,7 @@ test('dist/brain-mesh.js is exactly what build.py writes from src/assets/brain-m
   assert.match(js, /^[\x00-\x7f]*$/, 'the asset script must be plain ASCII');
 });
 
-test('size cap: dist/brain-mesh.js stays under 2.0 MB raw and 1.25 MB gzipped', () => {
+test('size cap: compact brain-mesh.js stays under 2.0 MB raw and 1.25 MB gzipped', () => {
   const raw = statSync(JS).size;
   const gz = gzipSync(readFileSync(JS), { level: 9 }).length;
   assert.ok(raw < 2.0 * 1024 * 1024, `brain-mesh.js is ${(raw / 1024).toFixed(0)} KB raw`);
@@ -108,8 +115,8 @@ test('mesh counts, index ranges and bounds are sane', () => {
   assert.ok(xmax > 0.8 && xmax < 1.0, `hemisphere width ${xmax}`);
 });
 
-test('triangle budget of what ships: the atlas brain, not only the procedural one', () => {
-  // scene-contract.test.mjs budgets the PROCEDURAL brain; this one budgets the default brain.
+test('triangle budget for the compact atlas brain', () => {
+  // scene-contract.test.mjs budgets the PROCEDURAL brain; this one budgets the compact brain.
   // Drawn per frame: the cortex twice (one hemisphere + its mirror) AS CUT AT LOAD (anatomy.js runs
   // bmcCrispBorders, which splits every triangle on a region border, so it draws more than the
   // asset holds), every structure (twice when mirrored) and the brainstem.

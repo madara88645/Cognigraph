@@ -34,28 +34,35 @@ let uiExplainClose = null;
 
 /**
  * Modes whose brain is framed in the free area (scene.setViewInset): the space the top bar, the open
- * side panel and the card leave. The others (Neurons' disc, Plasticity's own stage, Quiz) keep the
- * whole canvas.
+ * side panel and the card leave. The Neurons disc and Plasticity diagram own their framing.
  */
-export const UI_FRAME_FREE = { atlas: true, pathways: true, scenario: true };
+export const UI_FRAME_FREE = { atlas: true, pathways: true, scenario: true, learn: true };
 
 /**
  * The free area as insets from the canvas edges, in CSS px. m: {vw, vh, narrow, bar, card, panel, timeline},
  * where bar is {bottom}, card {left, top, width}, panel {right} and timeline {top}; null when hidden.
- * On a desktop the card is a column on the right and the open panel a column on the left; on a phone
- * the card is a bottom sheet and the panel an overlay (ignored). At least 40% of the width and 25% of
+ * A reading column and a library drawer may each be on either side of the canvas. On a phone
+ * the card is a bottom sheet or landscape column and the panel an overlay (ignored). At least 40% of the width and 25% of
  * the height always stay free. Pure: node-tested.
  */
 export function uiFreeInset(m) {
   const vw = Math.max(1, m.vw || 0), vh = Math.max(1, m.vh || 0);
   let top = m.bar ? m.bar.bottom + 10 : 0;
+  if (m.toolbar) top = Math.max(top, m.toolbar.bottom + 5);
   let left = 0, right = 0, bottom = m.narrow ? 8 : 30;
-  if (!m.narrow && m.panel) left = m.panel.right + 12;
+  const column = box => {
+    if (box.left >= vw / 2) right = Math.max(right, vw - box.left + 12);
+    else left = Math.max(left, (box.right ?? (box.left + box.width)) + 12);
+  };
+  if (!m.narrow && m.panel) column(m.panel);
   if (m.card) {
-    if (!m.narrow && m.card.width < 0.5 * vw) right = Math.max(0, vw - m.card.left + 12);
+    if (m.card.width < 0.5 * vw) column(m.card);
     else bottom = Math.max(bottom, vh - m.card.top + 10);
   }
+  if (m.rail) right = Math.max(right, vw - m.rail.left + 8);
+  if (m.foot) bottom = Math.max(bottom, vh - m.foot.top + 8);
   if (m.timeline) bottom = Math.max(bottom, vh - m.timeline.top + 10);
+  if (m.narrow && (left || right)) bottom = Math.max(bottom, 38);
   if (vw - left - right < 0.4 * vw) { const s = (0.6 * vw) / (left + right); left *= s; right *= s; }
   if (vh - top - bottom < 0.25 * vh) { const s = (0.75 * vh) / (top + bottom); top *= s; bottom *= s; }
   return { top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom), left: Math.round(left) };
@@ -77,11 +84,16 @@ export function uiFrameSync() {
     uiFrameQueued = false;
     const id = uiModeId();
     const side = $('side-panel');
-    const inset = UI_FRAME_FREE[id] ? uiFreeInset({
+    const welcome = uiBox($('welcome'));
+    const stories = id === 'plasticity' && !$('app').classList.contains('plas-story') && uiBox(document.querySelector('.plas-card'));
+    const inset = UI_FRAME_FREE[id] || welcome || stories ? uiFreeInset({
       vw: window.innerWidth, vh: window.innerHeight, narrow: uiNarrow(),
-      bar: uiBox($('topbar')), card: uiBox($('explain-panel')),
+      bar: uiBox($('topbar')), card: welcome || stories || uiBox($('explain-panel')),
       panel: side && !side.classList.contains('collapsed') ? uiBox(side) : null,
-      timeline: uiBox($('timeline')),
+      timeline: !welcome && uiBox($('timeline')),
+      rail: uiNarrow() ? null : uiBox($('stage-tools')),
+      toolbar: uiNarrow() ? uiBox($('stage-tools')) || uiBox($('view-controls')) : null,
+      foot: uiNarrow() ? null : uiBox($('view-controls')),
     }) : null;
     // reduced motion: the brain jumps to its new frame instead of sliding there
     const still = uiFrameFirst || $('app').classList.contains('reduced-motion');
@@ -91,10 +103,22 @@ export function uiFrameSync() {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
 }
 
+// Preserve both the translated string and the text read by assistive technology.
+// Only short, introductory titles use the tour's italic ending.
+function uiHeadline(el, text) {
+  const split = text.lastIndexOf(' ');
+  if (split < 1 || !el.ownerDocument) { el.textContent = text; return; }
+  const em = el.ownerDocument.createElement('em');
+  em.textContent = text.slice(split + 1);
+  el.replaceChildren(text.slice(0, split + 1), em);
+}
+
 export function uiNarrow() { return typeof window !== 'undefined' && window.innerWidth <= UI_NARROW_PX; }
 
 export function initUI(app, switchMode) {
   appRef = app; switchModeFn = switchMode;
+  const intro = $('welcome-title');
+  if (intro) uiHeadline(intro, intro.textContent);
   document.querySelectorAll('.mode-pill').forEach((b) => b.addEventListener('click', () => { uiCloseModeMenu(); uiCloseWelcome(); switchMode(b.dataset.mode); }));
   // the three ways a reader opens or folds the panel themselves; only these are remembered
   $('side-panel-toggle').addEventListener('click', () => { setPanelCollapsed(true); uiPanelRemember(false); uiFocus($('panel-open')); });
@@ -132,6 +156,9 @@ export function initUI(app, switchMode) {
     if (!b) return;
     e.preventDefault();
     closeDrawer();
+    // The opening screen shares its stage with the Pathways introduction.
+    // Leave any quiz, neuron overlay or Plasticity diagram before showing it.
+    if (uiModeId() !== 'pathways') switchModeFn('pathways');
     if (typeof welcomeOpen === 'function') welcomeOpen();
   });
   window.addEventListener('keydown', onKey);
@@ -142,10 +169,19 @@ export function initUI(app, switchMode) {
       new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
       // the free area the brain is framed in follows the chrome round it
       const ro = new ResizeObserver(() => uiFrameSync());
-      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline']) if ($(k)) ro.observe($(k));
+      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline', 'welcome', 'stage-tools']) if ($(k)) ro.observe($(k));
     }
   } catch (err) { /* old browser: the CSS fallback height is used */ }
-  window.addEventListener('resize', () => uiFrameSync());
+  let narrow = uiNarrow();
+  window.addEventListener('resize', () => {
+    if (narrow !== uiNarrow()) {
+      narrow = uiNarrow();
+      // A desktop column would cover the stage once it becomes a phone overlay.
+      if (narrow) setPanelCollapsed(true);
+      else uiCloseModeMenu();
+    }
+    uiFrameSync();
+  });
   uiFrameSync();
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('app').classList.add('reduced-motion');
@@ -197,6 +233,8 @@ function onKey(e) {
 export function setModeChrome(id, mode) {
   // the first-run card says "you can switch any time from the bar at the top": switching is a choice too
   uiCloseWelcome();
+  const previous = $('app').dataset.mode;
+  if (previous && previous !== id && uiNarrow() && !$('side-panel').classList.contains('collapsed')) setPanelCollapsed(true);
   $('app').dataset.mode = id;
   document.querySelectorAll('.mode-pill').forEach((b) => {
     const on = b.dataset.mode === id;
@@ -230,7 +268,8 @@ export function setModeChrome(id, mode) {
  */
 export function explain({ title, titleSr, html, badge, badgeClass, kicker, onClose, card }) {
   const t = $('explain-title');
-  t.textContent = title || '';
+  if (title && !titleSr && !card && title.length < 55) uiHeadline(t, title);
+  else t.textContent = title || '';
   if (titleSr) { const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = titleSr; t.appendChild(sr); }
   const k = document.querySelector('#explain-panel .explain-kicker');
   if (k) { const line = typeof kicker === 'string' ? kicker : uiKickerDefault; k.textContent = line; k.hidden = !line; }
@@ -244,11 +283,8 @@ export function explain({ title, titleSr, html, badge, badgeClass, kicker, onClo
   panel.style.minHeight = '';   // a height held for one card's tabs (uiTabs steady) never carries to the next
   panel.classList.toggle('has-close', !!uiExplainClose);
   if (card) panel.dataset.card = card; else delete panel.dataset.card;
-  // the head floats over the title's top-right corner: keep the title clear of it
-  const right = document.querySelector('#explain-panel .explain-head-right');
-  if (uiExplainClose && right && right.offsetWidth) t.style.paddingRight = (right.offsetWidth + 6) + 'px';
-  else t.style.paddingRight = '';
   panel.scrollTop = 0;
+  uiFrameSync();
 }
 
 /** Replace the side panel content. Accepts an HTML string or an Element. */
@@ -434,7 +470,12 @@ function uiCloseWelcome() { if (uiWelcomeOpen() && typeof welcomeClose === 'func
 export function hoverLabel(text, pos) {
   const el = $('hover-label');
   if (!text) { el.hidden = true; return; }
-  el.textContent = text; el.hidden = false; el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+  if (el.textContent !== text) el.textContent = text;
+  el.hidden = false;
+  const left = pos.x + 12 + el.offsetWidth > window.innerWidth - 8;
+  el.style.transform = left ? 'translate(calc(-100% - 12px), -50%)' : '';
+  el.style.left = pos.x + 'px';
+  el.style.top = Math.min(window.innerHeight - 26, Math.max(26, pos.y)) + 'px';
 }
 
 /* ---------- tabs (WAI-ARIA tablist) ---------- */

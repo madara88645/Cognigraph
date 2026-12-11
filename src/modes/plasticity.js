@@ -22,7 +22,7 @@ import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageS
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
 import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
-import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel } from '../ui/panels.js';
+import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel, uiFrameSync } from '../ui/panels.js';
 import { i18nT, i18nK, i18nTK, i18nN, i18nLang } from '../lib/i18n.js';
 import { i18nPlainName, i18nRegionName } from '../lib/i18n-data.js';
 
@@ -452,6 +452,7 @@ function plasRenderCard() {
   }
   el.innerHTML = html;
   el.classList.toggle('plas-card-end', plas.view === 'end');
+  if (typeof uiFrameSync === 'function') uiFrameSync();
   if (plas.view === 'page' && plas.learned) plasCardLearned();
   if (plas.view === 'page' && plas.nudged) { const n = el.querySelector && el.querySelector('.plas-next'); if (n && n.classList) n.classList.add('plas-nudge'); }
 }
@@ -732,7 +733,7 @@ function plasDrawChart() {
     g.stroke(); g.setLineDash([]);
   };
   if (plas.ghost && plas.ghost.rounds.length) line(plas.ghost.rounds.map((r) => r.P), 'rgba(185,192,212,0.45)', 1.2, [4, 3]);
-  line(rounds.map((r) => r.P), '#ec8fd0', 2);
+  line(rounds.map((r) => r.P), '#eeb9a4', 2);
   const pg = plas.view === 'page' ? plas.pages[plas.page] : null;
   const cur = pg ? pg.r1 : rounds.length - 1;
   if (rounds[cur]) { g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X(cur), Y(rounds[cur].P), 3.6, 0, Math.PI * 2); g.fill(); }
@@ -905,7 +906,7 @@ function plasHighlightStory() {
 
 /**
  * The Diagram view's extraction film, on the brain it leaves behind. arcs 0..1: the brain view's own
- * links and sparks fade out (1 = gone). hole 0..1: the regions in focus give up their pink fill for a
+ * links and sparks fade out (1 = gone). hole 0..1: the regions in focus give up their amber fill for a
  * dark empty place (still in focus, so the rest of the brain stays as it was), because their real
  * shapes are now lifting out of them: an area is never shown twice. Both 0 puts everything back.
  */
@@ -987,14 +988,19 @@ function plasFrame(initial) {
     const L = plv.links && plv.links[plas.linkK.get(l.id)];
     if (L && L.curve && L.curve.getPointAt) fit.push(L.curve.getPointAt(0.5, new T.Vector3()));
   }
-  // across the screen, the whole brain should fit too (on a phone it used to run off both edges);
-  // its six box-face centres stand in for the poles and the two sides
-  const across = [];
-  if (sc.brainBox) {
+  // Fit the visible shell, including the cerebellum. Six poles alone miss
+  // the silhouette of an oblique view on a portrait screen.
+  const across = sc.shellPoints ? sc.shellPoints() : [];
+  if (!across.length && sc.brainBox) {
     const bb = sc.brainBox(), c = bb.getCenter(new T.Vector3()), hs = bb.getSize(new T.Vector3()).multiplyScalar(0.5);
     for (const k of ['x', 'y', 'z']) for (const sg of [-1, 1]) { const q = c.clone(); q[k] += sg * hs[k] * 0.92; across.push(q); }
   }
   const probe = cam.clone();
+  // The picker may still be sliding out of its column on this first frame.
+  // Measure the story's final full-canvas projection, not the old offset.
+  probe.zoom = 1;
+  probe.clearViewOffset?.();
+  probe.updateProjectionMatrix?.();
   const v = new T.Vector3();
   for (let it = 0; it < 6; it++) {
     probe.position.copy(target).addScaledVector(dir, dist);
@@ -1012,8 +1018,8 @@ function plasFrame(initial) {
       v.copy(p).project(probe);
       const x = (v.x + 1) / 2 * band.w;
       left = Math.min(left, x); right = Math.max(right, x);
-      // on a wide screen keep the crown of the brain out from under the top bar as well
-      if (!narrow) top = Math.min(top, (1 - v.y) / 2 * band.h);
+      const y = (1 - v.y) / 2 * band.h;
+      top = Math.min(top, y); bot = Math.max(bot, y);
     }
     const span = bot - top, room = hi - lo;
     const spanX = right - left, roomX = Math.max(120, band.w - 2 * pad - (narrow ? 0 : 160));

@@ -483,15 +483,16 @@ function pwBuildTimeline() {
   const { broken, dimmed } = pwBreakMap(pw.pathway);
   pw.pathway.steps.forEach((s, i) => {
     const pos = pw.pos[i];
-    const m = document.createElement('button');
+    // The track is one keyboard slider. Its ticks are pointer targets, not
+    // nested Tab stops that disappear from the accessibility tree.
+    const m = document.createElement('span');
     const tier = PW_TIER[s.evidence_tier] ? s.evidence_tier : 'estimated';
     m.className = 'tl-marker tl-tier-' + tier + (broken.has(i) ? ' tl-broken' : '') + (dimmed.has(i) ? ' tl-dimmed' : '');
-    m.type = 'button';
+    m.setAttribute('aria-hidden', 'true');
     m.style.left = (pos * 100) + '%';
     m.title = i18nT('Step {n}: {label} ({ms}) · {tier}', { n: i + 1, label: pwPlainLabel(s), ms: pwMsText(pw.pathway, s, i), tier: i18nTK(PW_TIER[tier].label) })
       + (s.tier_reason ? ' — ' + s.tier_reason : '')
       + (broken.has(i) ? ' · ' + i18nT('switched off, this step is broken') : (dimmed.has(i) ? ' · ' + i18nT('after a switched-off area') : ''));
-    m.setAttribute('aria-label', m.title);
     if (withLabels) {
       const cap = document.createElement('span');
       cap.className = 'tl-cap';
@@ -500,6 +501,7 @@ function pwBuildTimeline() {
     }
     m.addEventListener('click', (e) => {
       e.stopPropagation();
+      track.focus({ preventScroll: true });
       pw.playing = false; pwSyncTransport(); pwGoTo(i);
     });
     track.appendChild(m);
@@ -870,6 +872,19 @@ function pwWireTimeline() {
   pwOn(pwEl('tl-play'), 'click', pwTogglePlay);
   pwOn(pwEl('tl-prev'), 'click', () => { pw.playing = false; pwSyncTransport(); pwStepBy(-1); });
   pwOn(pwEl('tl-next'), 'click', () => { pw.playing = false; pwSyncTransport(); pwStepBy(1); });
+  pwOn(pwEl('timeline-track'), 'keydown', (e) => {
+    if (!pw.pathway || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    let next;
+    switch (e.key) {
+      case 'Home': next = 0; break;
+      case 'End': next = pw.marks.length - 1; break;
+      case 'ArrowDown': case 'ArrowLeft': next = pw.index - 1; break;
+      case 'ArrowUp': case 'ArrowRight': next = pw.index + 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    pw.playing = false; pwSyncTransport(); pwGoTo(next);
+  });
   pwOn(pwEl('timeline-track'), 'click', (e) => {
     if (!pw.pathway || !pw.marks.length) return;
     const r = e.currentTarget.getBoundingClientRect();

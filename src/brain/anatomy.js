@@ -1,5 +1,5 @@
-// brain/anatomy.js — the ANATOMICAL brain: meshes baked from the Allen Human Reference Atlas 3D
-// 2020 and MASSP 2.0 (both CC BY 4.0, see ASSETS-LICENSE.md) by tools/bake_brain.py, shipped as
+// brain/anatomy.js — Colin27 or compact ICBM surface with Allen Human Reference Atlas 3D
+// 2020 and MASSP 2.0 teaching structures (see ASSETS-LICENSE.md), shipped as
 // dist/brain-mesh.js (a plain script that sets window.CG_BRAIN_MESH to base64; a script element
 // works from file:// where fetch() does not). brainLoadAnatomy() returns the same descriptor as
 // geometry.js buildBrain(), or null when the asset is missing / broken / switched off, and the
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { regionColor, brainStructureMaterial } from './geometry.js';
 import { CORTICAL_IDS, CORTICAL_PATCHES } from './parcellation.js';
-import { bmcFromBase64, bmcDecode, bmcWantAnatomy, bmcSideRegionIndex, bmcPatches, bmcMedialWeight, bmcCrispBorders, bmcLerpAttr } from './meshcodec.js';
+import { bmcFromBase64, bmcDecode, bmcWantAnatomy, bmcSideRegionIndex, bmcPatches, bmcMedialWeight, bmcCrispBorders, bmcLerpAttr, bmcBentNormals } from './meshcodec.js';
 
 const BANA_ASSET_FILE = 'brain-mesh.js';
 const BANA_GLOBAL = 'CG_BRAIN_MESH';
@@ -50,6 +50,9 @@ function banaGeometry(m) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
   g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  if (m.attrs.ao) g.setAttribute('ao', new THREE.BufferAttribute(m.attrs.ao, 1, true));
+  const bent = bmcBentNormals(m.attrs);
+  if (bent) g.setAttribute('skyNormal', new THREE.BufferAttribute(bent, 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;
@@ -76,6 +79,9 @@ function banaHemispheres(m, header, material) {
   const pos = new THREE.BufferAttribute(crisp.positions, 3), nrm = new THREE.BufferAttribute(nrmA, 3);
   const index = new THREE.BufferAttribute(sp.indices, 1);
   const f01 = (a) => { const o = new Float32Array(n0); if (a) for (let i = 0; i < n0; i++) o[i] = a[i] / 255; return bmcLerpAttr(o, 1, n0, sp); };
+  const ao = m.attrs.ao ? new THREE.BufferAttribute(f01(m.attrs.ao), 1) : null;
+  const sky = base.getAttribute('skyNormal');
+  const bent = sky ? new THREE.BufferAttribute(bmcLerpAttr(sky.array, 3, n0, sp), 3) : null;
   const depthA = f01(m.attrs.depth);
   const depth = new THREE.BufferAttribute(depthA, 1);
   const curv = new THREE.BufferAttribute(f01(m.attrs.curv), 1);
@@ -96,6 +102,8 @@ function banaHemispheres(m, header, material) {
     geo.setAttribute('position', pos);
     geo.setAttribute('normal', nrm);
     geo.setAttribute('depth', depth);
+    if (ao) geo.setAttribute('ao', ao);
+    if (bent) geo.setAttribute('skyNormal', bent);
     geo.setAttribute('curv', curv);
     geo.setAttribute('medial', medial);
     geo.userData.cgUncut = uncut;
@@ -128,7 +136,7 @@ function banaHemispheres(m, header, material) {
     mesh.userData.side = side;
     mesh.renderOrder = 2;
     // The asset holds the subject's LEFT hemisphere (+x lateral = world +x = subject left); the
-    // right one is the same surface mirrored — exact, because the Allen template is symmetric.
+    // right one is the same surface mirrored. This is an educational symmetry assumption.
     if (side === 'right') mesh.scale.x = -1;
     out.push({ side, mesh, geometry: geo, patchVerts, patchCentroid });
   }
@@ -204,6 +212,7 @@ export function brainBuildAnatomy(decoded) {
     structureIds: Array.from(structures.keys()),
     patches: CORTICAL_PATCHES,
     anatomy: 'atlas',
+    surface: header.surface || 'icbm',
     credits: header.source || '',
   };
 }

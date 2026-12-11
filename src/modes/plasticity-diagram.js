@@ -19,7 +19,7 @@ import { i18nT, i18nK, i18nTK, i18nDec } from '../lib/i18n.js';
 import { plsOpen, plsClose, plsIsOpen, plsFrameBand, plsNode, plsLink, plsSweep, plsTransition, plsRender, plsSpecAt, plsLinkAt, plsLinkHalfPx, plsCamStamp, plsTurned, plsResetView, plsSetReduced, plsHomeXY } from './plasticity-stage.js';
 import { plgEase, plgWin, plgLin, plgMix, plgClamp, plgPiece, plgLayers, plgLayout, plgEdge, plgBends, plgWrap, plgStoryIds, plgPlace, plgSettle } from '../learn/plasticity-graph.js';
 
-const PLD_HEX = { acc: 0xec8fd0, slate: 0x9aa9e6, muted: 0x8a8ea6, off: 0x6a6e78, warm: 0xffc37a, cool: 0x7aa7ff };
+const PLD_HEX = { acc: 0xeeb9a4, slate: 0x9aa9e6, muted: 0x8a8ea6, off: 0x6a6e78, warm: 0xffc37a, cool: 0x7aa7ff };
 const PLD_WORD_COL = { up: '#ffd9a0', down: '#b9c6f0', none: '#a9b0c4', off: '#a9b0c4' };
 // Seconds. out / back: the extraction film one way and the other (the same film, backwards at twice
 // the speed; plasticity-stage.js has the beats). fade: its reduced-motion cross-fade. Between pages, an
@@ -33,10 +33,10 @@ const PLD_FS = { name: 14, nameNarrow: 13, pill: 12.5, num: 12 };
 const PLD_PILL_H = 22;
 // the legend: one quiet line; each key shows only while that kind of mark is on screen
 const PLD_KEYS = [
-  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(214,204,222,.35)" stroke="#d9cfe0" stroke-width="1"/></svg>', i18nK('one shape = one brain area')],
-  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/></svg>', i18nK('more threads = stronger')],
-  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffb38a" stroke-width="1.1" fill="none"/></svg>', i18nK('warm = added this step')],
-  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#ec8fd0" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', i18nK('dotted = lost this step')],
+  ['area', '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M2.6 8C1.7 4.8 4.4 1.8 7.8 2.1 11.5 2.5 13.4 5.6 12.3 8.6 11.2 11.5 7 11.9 4.6 10.8 3.6 10.3 3 9.4 2.6 8Z" fill="rgba(238,230,222,.35)" stroke="#eee6de" stroke-width="1"/></svg>', i18nK('one shape = one brain area')],
+  ['threads', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 4.5 16 4.5 23 6M1 6C8 7.5 16 7.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#eeb9a4" stroke-width="0.9" fill="none"/></svg>', i18nK('more threads = stronger')],
+  ['added', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 2.6 16 2.6 23 6M1 6C8 7.5 16 7.5 23 6" stroke="#eeb9a4" stroke-width="0.9" fill="none"/><path d="M1 6C8 4.5 16 4.5 23 6M1 6C8 9.4 16 9.4 23 6" stroke="#ffac4b" stroke-width="1.1" fill="none"/></svg>', i18nK('warm = added this step')],
+  ['lost', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6C8 4.6 16 4.6 23 6" stroke="#eeb9a4" stroke-width="0.9" fill="none"/><path d="M1 6C8 8.6 16 8.6 23 6" stroke="#7aa7ff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 2.2" fill="none"/></svg>', i18nK('dotted = lost this step')],
   ['off', '<svg width="24" height="12" viewBox="0 0 24 12"><path d="M1 6H23" stroke="#8a8f9c" stroke-width="1.2" stroke-dasharray="3 2.4" fill="none"/></svg>', i18nK('grey dotted = switched off')],
 ];
 const PLD_CAPTION = {
@@ -1226,10 +1226,10 @@ function pldDrawThumb() {
     if (!a || !b) continue;
     const on = piece.has(k);
     const E = plgEdge({ ...a, r: 2 }, { ...b, r: 2 }, bends[k], { gap: 0, head: 0, headGap: 0 });
-    pldMk('path', { d: E.d, fill: 'none', stroke: on ? '#ec8fd0' : '#9ba3b8', 'stroke-width': on ? 2 : 1, 'stroke-linecap': 'round', opacity: on ? 1 : 0.55 }, pld.mapSvg);
+    pldMk('path', { d: E.d, fill: 'none', stroke: on ? '#eeb9a4' : '#9ba3b8', 'stroke-width': on ? 2 : 1, 'stroke-linecap': 'round', opacity: on ? 1 : 0.55 }, pld.mapSvg);
   }
   for (const id of ids) {
     const p = lay.pos[id];
-    pldMk('circle', { cx: pldF(p.x), cy: pldF(p.y), r: 1.5, fill: pnodes.has(id) ? '#ec8fd0' : '#9ba3b8' }, pld.mapSvg);
+    pldMk('circle', { cx: pldF(p.x), cy: pldF(p.y), r: 1.5, fill: pnodes.has(id) ? '#eeb9a4' : '#9ba3b8' }, pld.mapSvg);
   }
 }

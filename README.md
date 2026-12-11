@@ -29,11 +29,13 @@ python3 -m http.server 8765 --directory dist
 
 ## Develop
 
-Source lives in `src/` as small ES modules; `build.py` (stdlib only) concatenates them into `dist/index.html` and writes the brain model from `src/assets/brain-mesh.bin` to `dist/brain-mesh.js`. Both files are committed, and CI fails if either differs from a fresh build. `tools/bake_brain.py` is the offline script that made the mesh from the atlases; you do not need it to build.
+Run the standard-library build to combine the modules in `src/` into `dist/index.html` and package the selected anatomical model as `dist/brain-mesh.js`. Commit both files. CI compares them with a fresh build.
 
 ```bash
 python3 build.py && node --test 'tests/*.test.mjs'
 ```
+
+The default build uses a high-detail reconstruction of Colin27. For the smaller ICBM model, run `python3 build.py --compact --out /tmp/cognigraph-compact`. See the [interactive tour and offline builds](demo/README.md) for the five-stop camera tour, self-contained editions, controls and model preparation.
 
 `CONTRACTS.md` documents the build model, file ownership and the Scene / Mode / UI APIs. `research/` holds the content research and the plan the build followed.
 
@@ -41,13 +43,13 @@ Browser smoke test (local only, needs a real Chrome — not part of `node --test
 
 ## Credits
 
-Built with [three.js](https://threejs.org/) (r170). Colours are chosen for distinguishability, not realism.
+Built with [three.js](https://threejs.org/) (r170). The default cortex is an estimate from the [Colin27 2008 single-subject template](https://www.bic.mni.mcgill.ca/ServicesAtlases/Colin27Highres), © 1993–2009 Louis Collins, McGill University. The two sides share a mirrored surface. The fine vessels are illustrative. The compact edition uses the MNI ICBM 2009b template.
 
-The brain's shape comes from two open atlases, both licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+Two open atlases provide the educational labels and underlying structures under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-- **Allen Human Reference Atlas – 3D, 2020**, © 2019 Allen Institute for Brain Science (Ding et al. 2020, RRID:SCR_017764): the cortex, its regions, and most deep structures.
+- **Allen Human Reference Atlas – 3D, 2020**, © 2019 Allen Institute for Brain Science (Ding et al. 2020, RRID:SCR_017764): the cortical region labels, cerebellum, brainstem and most deep structures.
 - **MASSP 2.0** (Bazin, Forstmann, Alkemade, Miletic 2024, doi:10.21942/uva.27291579.v2): the VTA and the raphe nuclei.
 
-The meshes were extracted, smoothed, simplified and relabelled by `tools/bake_brain.py`. Some regions are approximations: V4, MT/V5 and the FFA are coordinate-based, and the locus coeruleus is a hand-placed marker. Full notices and the list of changes are in [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
+The preparation scripts in `tools/` and `demo/` extract, smooth, simplify and relabel the meshes. V4, MT/V5 and the FFA are coordinate-based, and the locus coeruleus is a hand-placed marker. Full notices and the list of changes are in [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
 
 If the mesh cannot load, the app falls back to a procedural brain. Its positions are proportional, not MNI coordinates. To force it, add `?brain=procedural` to the URL.

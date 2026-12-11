@@ -4,12 +4,12 @@
 
 /* the Brain | Diagram switch, in the row with "← Stories" */
 .pld-switch { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 3px; box-sizing: border-box;
-  border-radius: 2px; border: 1px solid var(--line); background: rgba(12,14,13,0.78); }
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(15,16,21,0.78); }
 .pld-switch[hidden] { display: none; }
 .pld-switch button { height: 100%; border: 0; background: transparent; color: var(--ink-2); font: 500 13px var(--font);
   padding: 0 14px; border-radius: 2px; cursor: pointer; }
 .pld-switch button:hover { color: var(--ink); }
-.pld-switch button[aria-pressed="true"] { background: rgba(242,169,59,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
+.pld-switch button[aria-pressed="true"] { background: rgba(238,185,164,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
 .pld-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* while the diagram's 3D stage is up, the brain's own words are hidden (the stage draws on the same canvas) */
@@ -22,7 +22,7 @@
 .pld-name { fill: var(--ink); font-weight: 500; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,9,0.62); stroke-width: 3px; stroke-linejoin: round; }
 .pld-offword { fill: var(--ink-3); font-size: 12px; paint-order: stroke; stroke: rgba(8,9,9,0.62); stroke-width: 3px; stroke-linejoin: round; }
 .pld-lead { stroke: rgba(236,230,218,0.55); stroke-width: 1; shape-rendering: crispEdges; }
-.pld-pill-bg { fill: rgba(12,14,13,0.8); stroke: rgba(255,255,255,0.14); stroke-width: 1; }
+.pld-pill-bg { fill: rgba(15,16,21,0.8); stroke: rgba(255,255,255,0.14); stroke-width: 1; }
 .pld-pill-up .pld-pill-bg { stroke: rgba(255,195,122,0.42); }
 .pld-pill-down .pld-pill-bg { stroke: rgba(122,167,255,0.45); }
 .pld-pill-t { font-size: 12.5px; font-weight: 500; letter-spacing: 0.02em; }
@@ -43,17 +43,17 @@
 /* the whole-story map (top right, under the credit line) */
 .pld-map { position: absolute; right: 16px; top: 100px; z-index: 16; width: 168px; height: 64px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px;
-  border-radius: 2px; border: 1px solid var(--line); background: rgba(12,14,13,0.78); color: var(--ink-2);
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(15,16,21,0.78); color: var(--ink-2);
   font: 500 12px var(--font); cursor: pointer; }
-.pld-map:hover { color: var(--ink); border-color: rgba(242,169,59,0.45); }
+.pld-map:hover { color: var(--ink); border-color: rgba(238,185,164,0.45); }
 .pld-map[aria-pressed="true"] { border-color: var(--accent-plasticity); color: var(--ink); }
 .pld-map-svg { display: block; flex: none; }
 /* "Reset view": under the map; brighter once the stage has been turned */
 .pld-reset { position: absolute; right: 16px; top: 172px; z-index: 16; width: 168px; height: 32px; box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 2px;
-  border: 1px solid var(--line); background: rgba(12,14,13,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
+  border: 1px solid var(--line); background: rgba(15,16,21,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
   transition: color 0.2s, border-color 0.2s; }
-.pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(242,169,59,0.45); }
+.pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(238,185,164,0.45); }
 .pld-reset:focus-visible, .pld-map:focus-visible { outline: 2px solid var(--accent-plasticity); outline-offset: 2px; }
 .pld-reset svg { flex: none; }
 

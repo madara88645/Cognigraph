@@ -16,7 +16,7 @@ The deliverable is `dist/index.html` (the whole app in one file) plus one data f
 - CDN allowlist (Artifact sandbox CSP): scripts only from `cdn.jsdelivr.net/npm/` (three@0.170.0 core+addons, already in the importmap)
   and `cdnjs.cloudflare.com`; fonts from Google Fonts. **No other hosts, no external images/GLB/JSON/fetch.** Inline everything else.
   **One exception:** the anatomical brain mesh, `dist/brain-mesh.js`. It is a same-origin sibling script that `build.py` writes
-  from `src/assets/brain-mesh.bin`, and it is loaded with a `<script>` element so it also works from `file://`.
+  from `src/assets/`. A `<script>` element loads it from HTTP or `file://`.
   Where it is missing or blocked (for example, inside an Artifact host), the app uses the procedural brain. See "Anatomical brain" below.
 - `dist/index.html` is body-only (no doctype/html/head/body) because the Artifact host wraps it. It still opens from `file://`.
 
@@ -31,7 +31,7 @@ The deliverable is `dist/index.html` (the whole app in one file) plus one data f
 Body DOM ids you may use (defined in `src/body.html`, do not add ids to the skeleton — create your own elements inside your containers):
 `#stage` (WebGL canvas) · `#side-panel-body` (mode controls, via `setSidePanel`) · `#explain-*` (via `explain`) · `#timeline`, `#timeline-track`, `#timeline-readout`, `#tl-prev/#tl-play/#tl-next` (Pathways) · `#neuron-plots`, `#plot-raster/#plot-trace/#plot-rate/#plot-phase` (Neurons) · `#glossary-popover`, `#gp-term/#gp-def/#gp-more` (glossary) · `#hover-label` (via `hoverLabel`) · `#cortex-opacity`, `#reset-view`, `#quality-toggle` (wired by panels.js → scene API; since Phase 5 they sit in the eye-button menu `#view-btn` → `#view-menu`, not the top bar) · `#settings-btn`, `#help-btn`, `#mode-menu-btn` (phones), `#welcome` (first-run card, `src/ui/welcome.js`).
 
-CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .dot, .search, .toggle-row, .slider-row, .badge(.ok/.mid/.low), .note, .muted, .kv, .text-btn(.primary/.active), .icon-btn, .mono, .term`. Mode accent is `var(--accent)` (switches with `#app[data-mode]`). Add only mode-specific rules in your own CSS file. Dark theme only; never use pure grey — tokens are in `:root`.
+CSS: the base stylesheet already provides `.glass, .list, .list-item(.active), .dot, .search, .toggle-row, .slider-row, .badge(.ok/.mid/.low), .note, .muted, .kv, .text-btn(.primary/.active), .icon-btn, .mono, .term`. Mode accent is `var(--accent)` (switches with `#app[data-mode]`). Add only mode-specific rules in your own CSS file. Use the dark neutral surfaces, warm interface accent and type tokens in `:root`. Amber highlights identify anatomy. Keep evidence, cell types, lesions and correct/incorrect answers visually distinct.
 
 ## Scene API — `createScene(canvas, {quality}) → Promise<scene>` (Worker A implements; a placeholder already satisfies it)
 ```
@@ -69,10 +69,11 @@ Cortical regions are patches on the hemisphere mesh (per-vertex regionId), not s
 
 ## Anatomical brain (Stage 2)
 
-**What is built.** `createScene` first tries the atlas-derived mesh:
-- the file is `dist/brain-mesh.js`, which sets `window.CG_BRAIN_MESH` to the base64 of `src/assets/brain-mesh.bin`;
-- `build.py` writes it deterministically;
-- `tools/bake_brain.py` bakes it offline from the Allen Human Reference Atlas 3D 2020 and MASSP 2.0, both CC BY 4.0. See `ASSETS-LICENSE.md` and `tools/README.md`.
+**What is built.** The standard-library build writes the chosen model as base64 in `window.CG_BRAIN_MESH` in the sibling `dist/brain-mesh.js`. The two builds share the decoder, contextual anatomy and 28 teaching regions.
+
+- The default uses `src/assets/colin27.bin` and the illustrative paths from `src/assets/filaments.bin` in `window.CG_CORTICAL_ART`. The budgets are 3.5 MiB raw, 2.1 MiB gzip and 575,000 triangles for the resting scene.
+- `python3 build.py --compact --out /tmp/cognigraph-compact` uses `src/assets/brain-mesh.bin` on its own. Its budgets remain 2 MiB raw, 1.25 MiB gzip and 345,000 triangles.
+- `tools/bake_brain.py` prepares the ICBM, Allen and MASSP base. The optional scripts in [demo/README.md](demo/README.md) prepare the Colin27 surface and teaching texture from that base. Always regenerate the committed pair with plain `python3 build.py`.
 
 **When it falls back.** It uses the procedural `buildBrain()` when any of these is true:
 - the asset is missing, malformed or times out (12 s; `build.py` also writes a `<link rel="preload">` so the download starts in parallel with three.js, and the scene shows a "Loading the brain model…" note while it waits);
@@ -91,9 +92,12 @@ The fallback is silent from our code: at most one `console.warn`, never a `conso
 |---|---|---|
 | `src/brain/meshcodec.js` | `bmc` / `BMC_` | pure decoder for the `CGBM` container, plus pure loader helpers (node-tested) |
 | `src/brain/anatomy.js` | `bana` / `BANA_` | three.js: script loading, geometry, `brainLoadAnatomy()` / `brainBuildAnatomy()` |
-| `src/assets/brain-mesh.bin` | — | the baked binary (not JS; only `build.py` reads it) |
+| `src/brain/portrait.js` | `portrait`, `tour`, `cg` | projection, angular interpolation and pixel budget |
+| `src/brain/studio.js`, `src/brain/tissue.js` | `studio`, `tissue` | shared surface shaders and textures |
+| `src/ui/camera-tools.js` | `ui` | zoom, orbit, reset and full-screen controls |
+| `src/assets/*.bin` | — | precomputed model data |
 
-**Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, under the top bar on the right, in every mode and at every width; it opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
+**Credits.** `ASSETS-LICENSE.md` holds the notices; `build.py` copies its full text into the header comment of `dist/brain-mesh.js` (the repo file is not deployed). In the app, `createScene` puts a small `<details class="brain-credit">` over the canvas, in the footer on wide screens and below the navigation on smaller screens. It opens to the full citation (URLs as plain text) and the four approximated regions. Its text follows `scene.anatomy` and `scene.brain.surface` (the procedural fallback says it is a schematic). Keep `ASSETS-LICENSE.md`, `MESH_HEADER` in `build.py` and `BRAIN_CREDIT_ATLAS` in `src/brain/scene.js` in sync. Do not cover that spot with mode chrome.
 
 **Words about the brain follow `scene.anatomy` too.** Any text that describes how the brain itself was made (the Atlas intro card's "More: about this model", the insula and approximated-region notes in Atlas region cards, the Rendering drawer tab, which `main.js` registers with `atlasRegisterRenderingTab(app.scene.anatomy)`) has an `'atlas'` wording (shape from open atlases of real brains, colours are simplified teaching regions, V4 / MT/V5 / FFA approximate, locus coeruleus a thickened hand-placed marker) and a `'procedural'` wording (drawn by code, proportional, not MNI). Do not write "not scanned" or "drawn by code" anywhere that shows with the atlas brain.
 

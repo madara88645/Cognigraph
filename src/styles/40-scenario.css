@@ -74,7 +74,7 @@ textarea.sc-input {
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,0.08); color: var(--ink-2);
 }
-.sc-steps li.active .sc-step-n { background: var(--amber); color: #141210; }
+.sc-steps li.active .sc-step-n { background: var(--accent); color: #141210; }
 .sc-step-regions { color: var(--ink); font-weight: 600; font-size: 13px; flex: 1; }
 .sc-step-ms { color: var(--ink-3); flex: none; }
 /* Six steps of full prose ran to three and a half screens at 1280x720. The list stays a list: only the

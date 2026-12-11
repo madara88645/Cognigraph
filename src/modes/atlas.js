@@ -707,7 +707,7 @@ export const AtlasMode = {
   accent: 0xf2a93b,
 
   enter(app) {
-    atlasRegisterRenderingTab(app.scene && app.scene.anatomy);
+    atlasRegisterRenderingTab(app.scene && app.scene.anatomy, app.scene?.brain?.surface);
     atlasBody = setSidePanel([
       '<div class="panel-title">Atlas</div>',
       `<input class="search atlas-search" type="search" placeholder="${atlasEsc(i18nT('Search, e.g. memory, faces, movement'))}" aria-label="${atlasEsc(i18nT('Search regions'))}" autocomplete="off" spellcheck="false">`,
@@ -855,10 +855,11 @@ export const AtlasMode = {
 
 /* ------------------------------------------------ "How this works" drawer tab */
 
-export function atlasRegisterRenderingTab(anatomy) {
+export function atlasRegisterRenderingTab(anatomy, surface) {
   registerDrawerTab('rendering', i18nT('Rendering'), anatomy === 'atlas' ? [
     '<ul>',
-    `<li>${i18nT("<strong>The shape comes from real brains.</strong> The folds of the outer layer are taken from the MNI ICBM 2009b template, an average of many MRI scans. Which part is which, the cerebellum and the deep parts come from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.")}</li>`,
+    surface === 'colin27' ? `<li>${i18nT("<strong>One person’s surface, approximate labels.</strong> The outer folds are estimated from the Colin27 2008 MRI template. Region labels, the cerebellum and deeper parts come from the Allen Human Reference Atlas and MASSP 2.0. The credit on the model opens the sources.")}</li>` :
+      `<li>${i18nT("<strong>The shape comes from real brains.</strong> The folds of the outer layer are taken from the MNI ICBM 2009b template, an average of many MRI scans. Which part is which, the cerebellum and the deep parts come from two free, open brain atlases: 3D maps that scientists made from scans of real human brains (the Allen Human Reference Atlas and MASSP 2.0). The small credit line over the brain opens to the full citation.")}</li>`,
     `<li>${i18nT("<strong>Smoothed and simplified</strong> so it runs in a browser: the surfaces are smoothed and thinned out, and one half of the brain is mirrored to make the other. A real cortex has finer, deeper folds.")}</li>`,
     `<li>${i18nT("<strong>The coloured areas are teaching regions</strong>, not exact borders: the atlas's many small labels are grouped into twenty-eight parts. V4, MT/V5 and the face area are approximate patches, and the locus coeruleus is a thickened marker placed by hand.")}</li>`,
     `<li>${i18nT("<strong>The outer layer turns see-through</strong> by itself when a deep part matters, so you can look inside. The <strong>See-through</strong> slider under the eye button does it by hand.")}</li>`,

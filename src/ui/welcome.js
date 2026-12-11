@@ -43,17 +43,14 @@ export function welcomeOpen() {
   const side = welEl('side-panel');
   wel.panelWasOpen = !!(side && !side.classList.contains('collapsed'));
   setPanelCollapsed(true);
-  // the brain turns slowly behind the card only; every mode but Plasticity stands still
+  // The model is ready for inspection from the first frame.
   const sc = wel.app && wel.app.scene;
   wel.turnedBefore = !!(sc && sc.idleRotate);
-  // …unless the system asks for less motion
-  let still = false;
-  try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { /* old browser */ }
-  if (sc && sc.setIdleRotate && !still) sc.setIdleRotate(true);
+  if (sc && sc.setIdleRotate) sc.setIdleRotate(false);
   w.hidden = false;
   welEl('app').classList.add('welcome-on');
   const first = welEl('welcome-watch');
-  if (first) first.focus();
+  if (first) first.focus({ preventScroll: true });
 }
 
 /**

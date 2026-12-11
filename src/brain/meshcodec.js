@@ -87,6 +87,26 @@ export function bmcDecodeAttr(bytes, name) {
   return out;
 }
 
+/** Optional, octahedrally packed direction of ambient light. Decode on the
+ * uncut mesh: interpolating bytes over an octahedron seam would leave a stripe. */
+export function bmcBentNormals(attrs) {
+  const { bentX, bentY } = attrs;
+  if (!bentX || !bentY || bentX.length !== bentY.length) return null;
+  const out = new Float32Array(3 * bentX.length);
+  for (let i = 0; i < bentX.length; i++) {
+    let x = 2 * bentX[i] / 255 - 1, y = 2 * bentY[i] / 255 - 1;
+    const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) {
+      const x0 = x;
+      x = (1 - Math.abs(y)) * Math.sign(x);
+      y = (1 - Math.abs(x0)) * Math.sign(y);
+    }
+    const length = Math.sqrt(x * x + y * y + z * z);
+    out[i * 3] = x / length; out[i * 3 + 1] = y / length; out[i * 3 + 2] = z / length;
+  }
+  return out;
+}
+
 /**
  * Parse the whole container. Returns { header, meshes: [{ name, region, kind, mirror, nv, nt,
  * positions: Float32Array, indices: Uint32Array, attrs: { label?, border?, depth?, curv? } }] }.

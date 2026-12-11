@@ -10,7 +10,7 @@
 import { i18nT } from '../lib/i18n.js';
 
 const PLV_COL = {
-  low: 0x6a7bb8, high: 0xec8fd0, hot: 0xffd27a, down: 0x56607e, blocked: 0x3b4254,
+  low: 0x6a7bb8, high: 0xeeb9a4, hot: 0xffd27a, down: 0x56607e, blocked: 0x3b4254,
   tx: 0x9fe8ff, ampa: 0x5ee1d6, nmda: 0xa98ef2, da: 0xb48cff,
   pre: 0x2b3a5e, preRim: 0x7fd8ff, spine: 0x3a2f55, pulse: 0xf6e6ff,
 };

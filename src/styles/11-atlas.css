@@ -34,11 +34,11 @@
 .atlas-h { font: 600 11px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 5px; }
 .atlas-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .atlas-chip {
-  font: 500 12.5px var(--font); color: var(--ink-2); background: rgba(23,21,19,0.04);
+  font: 500 12.5px var(--font); color: var(--ink-2); background: rgba(255,255,255,0.04);
   border: 1px solid var(--line); border-radius: 2px; padding: 3px 10px; cursor: pointer;
   transition: border-color .18s, color .18s, background .18s;
 }
-button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(23,21,19,0.07); }
+button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.07); }
 .atlas-chip.is-plain { cursor: default; color: var(--ink-3); border-style: dashed; }
 
 .atlas-evidence { margin: 8px 0 2px; }
@@ -58,18 +58,18 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
 
 /* ---- region card: one name, one sentence, "Tell me more" ---- */
-#explain-panel[data-card^="region"] #explain-title { font-size: var(--fs-xl); line-height: 0.95; margin-bottom: 10px; }
+#explain-panel[data-card^="region"] #explain-title { font-size: var(--fs-xl); line-height: 1.04; margin-bottom: 10px; }
 #explain-panel[data-card^="region"] #explain-ask { display: none; }   /* Ask lives in "How we know" */
 #explain-body .atlas-sub { margin: -4px 0 8px; font-size: var(--fs-sm); color: var(--ink-3); }
 #explain-body .atlas-lede { font-size: 15.5px; line-height: 1.5; color: var(--ink); margin: 0 0 6px; }
 #explain-body .atlas-view { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
 .atlas-actions { margin: 12px 0 2px; }
 #explain-panel .atlas-actions .text-btn.atlas-more-btn {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: var(--fs-sm);
-  border-color: var(--ink); background: var(--ink); color: var(--glass); font-size: 15px; padding: 10px 15px; gap: 10px;
+  display: inline-flex; align-items: center; border-color: var(--line-2); background: transparent;
+  color: var(--ink); font-size: 14px; padding: 10px 15px; gap: 10px;
 }
-#explain-panel .atlas-actions .text-btn.atlas-more-btn:hover { background: #2c2925; }
-#explain-panel .atlas-more-btn .atlas-chev { color: var(--amber); }
+#explain-panel .atlas-actions .text-btn.atlas-more-btn:hover { border-color: var(--peach); background: #eeb9a40c; }
+#explain-panel .atlas-more-btn .atlas-chev { color: var(--accent); }
 .atlas-more-quiet { display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--ink-2); font-size: var(--fs-sm); padding: 7px 6px; }
 .atlas-more-quiet:hover { color: var(--ink); }
 .atlas-chev { flex: none; }
@@ -82,10 +82,10 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 /* "Tell me more" open: the card grows upward to the top bar; only the tab page scrolls */
 #explain-panel[data-card="region-open"] {
   display: flex; flex-direction: column; overflow: hidden;
-  max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 14px);
+  max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 46px);
 }
 /* with a key saved the Ask bar lifts the card by its own height, so the ceiling comes down by as much */
-#app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(100vh - var(--topbar-h) - 12px - 24px - 26px - var(--ask-h, 60px)); }
+#app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 58px - var(--ask-h, 60px)); }
 #explain-panel[data-card="region-open"] #explain-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-width: none; }
 #explain-panel[data-card="region-open"] .atlas-tabs { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 #explain-panel[data-card="region-open"] .ui-tabpanel { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
@@ -108,7 +108,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   /* a grab handle, for looks only: "Tell me more" is the real control */
   #explain-panel[data-card^="region"]::before {
     content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
-    border-radius: 2px; background: rgba(23,21,19,0.25);
+    border-radius: 2px; background: rgba(255,255,255,0.25);
   }
   #explain-panel[data-card^="region"].has-close .explain-head { top: 20px; }
   #explain-panel[data-card^="region"] #explain-title { font-size: 32px; }

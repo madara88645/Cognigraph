@@ -76,6 +76,16 @@ test('on phones the choice is not stored, but the one-time hint still ends', () 
   assert.equal(s.run('uiPanelHintHtml("atlas")'), '');
 });
 
+test('switching modes on a phone dismisses the old overlay without changing a desktop choice', () => {
+  const s = scope(390);
+  s.ctx.localStorage.setItem('cg.panel.atlas', 'open');
+  s.enter('atlas');
+  s.run('setPanelCollapsed(false)');
+  s.enter('pathways');
+  assert.equal(s.last(), 'fold');
+  assert.equal(s.ctx.localStorage.getItem('cg.panel.atlas'), 'open');
+});
+
 test('remembering is a no-op for modes outside the fold map (Plasticity, Quiz)', () => {
   const s = scope();
   s.enter('plasticity');
