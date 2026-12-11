@@ -9,9 +9,10 @@ Inputs (not committed; see tools/README.md for where to download them):
                grid as the Allen volume). With it the CORTEX surface comes from the T1 instead of the label mask:
                the label mask closes most sulci (the two grey-matter banks touch), the T1 shows the CSF between them.
                Shipped recipe: --t1 ... --t1-level 50 --tophat-r 3 --tophat-t 2 --field-sigma 0.9
-               --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8 --label-min-share 0.15
-               --drop-olfactory --t1-post 4 --cb-close 1.5 --cb-verts 17500 --cb-groove-proj 4 --cb-groove-t 3.5
-               --cb-groove-min 400 --cb-groove-halfw 0.6 --cb-open 1.5 --cb-post 4
+               --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8
+               --pit-r 3.5 --pit-ext 10 --pit-depth 8 --label-min-share 0.15
+               --drop-olfactory --t1-post 4 --cb-close 1.5 --cb-verts 8000 --cb-sigma 1.2 --cb-smooth 10
+               --cb-post 6 --stem-cap   (tools/README.md has the full command)
 Output:
   --out        src/assets/brain-mesh.bin   (build.py wraps it as dist/brain-mesh.js)
 
@@ -258,7 +259,7 @@ def surface_from_mask(vol, mask, sigma, level, smooth_it, target, keep_largest=T
     return v, f, pieces
 
 
-def narrow_sulci(F, vs, K, args, L):
+def narrow_sulci(F, vs, K, args, L, Lp=None, frame=None):
     """Grow the carved solid back into each sulcus until only a narrow cleft is left.
 
     The T1 / top-hat field opens the sulci as wide channels (the template's sulcal CSF is blurred
@@ -324,7 +325,42 @@ def narrow_sulci(F, vs, K, args, L):
             out[fill] = np.maximum(out[fill], np.minimum(2.0 * K, L[fill]))
             del fill
         del lab
-    log(f'  cleft: hull {int(hull.sum())} vox, sulcal {int(V.sum())}, filled {int((V & (grow > 0)).sum())}, slots closed {nslot}, pits filled {nfill}')
+    npit = 0
+    if args.pit_r > 0:
+        # isolated round pits: a dimple in a gyral crown that is not part of any cleft. Close the
+        # solid with a ball of radius pit_r mm; near the hull, a piece of what that closing adds that
+        # is shorter than pit_ext mm in every direction is a pit on its own (a cleft, closed the
+        # same way, joins the whole sulcal network and stays open). Fill those pieces only.
+        S2 = out > 0
+        p = int(np.ceil(args.pit_r / vs)) + 2
+        dil = np.pad(ndimage.distance_transform_edt(~S2) * vs <= args.pit_r, p)
+        clo = (ndimage.distance_transform_edt(dil) * vs > args.pit_r)[p:-p, p:-p, p:-p]
+        del dil
+        dext = ndimage.distance_transform_edt(hull).astype(np.float32) * vs
+        add = clo & ~S2 & hull & (dext < args.pit_depth)
+        del clo
+        lab, n = ndimage.label(add, structure=np.ones((3, 3, 3), bool))
+        # The Allen hemisphere mask has the same dimples (it is what keeps them open: the surface may
+        # not leave it by more than --t1-dilate mm), so a pit is filled up to the bounds WITHOUT that
+        # term (Lp: midline gap, cerebellum / brainstem side), never past them.
+        B = L if Lp is None else Lp
+        pits = []
+        for k, sl_ in enumerate(ndimage.find_objects(lab), 1):
+            ext_mm = max(s.stop - s.start for s in sl_) * vs
+            if ext_mm < args.pit_ext:
+                m = lab[sl_] == k
+                if m.sum() * vs ** 3 < 2.0:
+                    continue        # specks: nothing to see
+                o = out[sl_]
+                o[m] = np.maximum(o[m], np.minimum(2.0 * K, B[sl_][m]))
+                c = [float(s.start + (s.stop - s.start) / 2) for s in sl_]
+                pits.append((c, round(ext_mm, 1), round(float(m.sum()) * vs ** 3, 1)))
+        npit = len(pits)
+        for c, e, vol_ in pits:
+            mm = frame[0].vox2mm(np.array([c]) + frame[1])[0] if frame else c
+            log(f'    round pit at MNI {[round(float(x), 1) for x in mm]} mm: {e} mm across, {vol_} mm^3')
+        del lab, add, dext
+    log(f'  cleft: hull {int(hull.sum())} vox, sulcal {int(V.sum())}, filled {int((V & (grow > 0)).sum())}, slots closed {nslot}, pits filled {nfill}, round pits filled {npit}')
     return out
 
 
@@ -371,14 +407,15 @@ def surface_from_t1(vol, t1, hemi, core, other, args, t2=None):
     # cerebrum than cerebellum / brainstem, and the midline gap stays where it was
     L = np.minimum(K * (sd(h) + args.t1_dilate), K * (do - dh) / 2)
     L = np.minimum(L, K * (-args.fissure - xmm)[:, None, None]).astype(np.float32)
+    Lp = np.minimum(K * (do - dh) / 2, K * (-args.fissure - xmm)[:, None, None]).astype(np.float32) if args.pit_r > 0 else None
     F = np.minimum(I - args.t1_level, L)
     if tophat is not None:
         F = np.minimum(F, args.tophat_gain * (args.tophat_t - tophat))
         del tophat
     F = np.maximum(F, K * (sd(c) - args.t1_erode)).astype(np.float32)
     if args.cleft_gain > 0:
-        F = narrow_sulci(F, vs, K, args, L)   # the clefts grow back only inside the same bounds
-    del L
+        F = narrow_sulci(F, vs, K, args, L, Lp, frame=(vol, lo))   # the clefts grow back only inside the same bounds
+    del L, Lp
     if args.field_sigma > 0:
         F = ndimage.gaussian_filter(F, args.field_sigma)   # melts slivers and rounds the cut lips
     F = np.pad(F, 2, constant_values=-100)
@@ -663,6 +700,9 @@ def main():
     ap.add_argument('--cleft-max', type=float, default=1.25, help='mm, largest half-gap a narrowed cleft keeps')
     ap.add_argument('--cleft-pit', type=float, default=0.0, help='mm^3; gap pieces left smaller than this are filled (pockmarks, short slots)')
     ap.add_argument('--cleft-slot', type=float, default=0.0, help='mm; sulcal openings shorter than this are closed near the surface (slots, pockmarks)')
+    ap.add_argument('--pit-r', type=float, default=0.0, help='mm; >0 fills isolated round pits narrower than 2 * pit-r (see narrow_sulci)')
+    ap.add_argument('--pit-ext', type=float, default=8.0, help='mm; a pit is shorter than this in every direction')
+    ap.add_argument('--pit-depth', type=float, default=4.0, help='mm; only pits within this depth of the hull are filled')
     ap.add_argument('--label-min-share', type=float, default=0.0, help='a detached piece of a cortical patch smaller than this share of the patch joins its surroundings')
     ap.add_argument('--cb-verts', type=int, default=14000, help='cerebellum vertex target')
     ap.add_argument('--cb-close', type=float, default=0.0, help='mm; closing radius of the cerebellum mask before meshing')
@@ -781,6 +821,8 @@ def main():
     lenAP = v[:, 1].max() - v[:, 1].min()
     S = APP_LENGTH / lenAP
     C = np.array([0.0, v[:, 2].max() - APP_TOP / S, 0.5 * (v[:, 1].max() + v[:, 1].min())])  # (x, z_sup, y_ant) in mm
+
+    log(f'  app frame: S {S:.6f} per mm, C {[round(float(x), 3) for x in C]}')
 
     def to_app(p):
         return np.stack([-p[:, 0] * S, (p[:, 2] - C[1]) * S, (p[:, 1] - C[2]) * S], 1)
