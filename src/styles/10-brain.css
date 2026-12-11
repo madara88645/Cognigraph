@@ -52,6 +52,7 @@
 .region-tag.below .rt-stem { top: calc(var(--rt-y) + 4px); }
 .region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #fff;
   font: 500 14px/1.2 var(--font); letter-spacing: 0.005em;
-  text-shadow: 0 0 2px rgba(6, 7, 11, 0.95), 0 0 4px rgba(6, 7, 11, 0.85), 0 1px 6px rgba(6, 7, 11, 0.7); }
+  -webkit-text-stroke: 2px rgba(6, 7, 11, 0.85); paint-order: stroke fill;
+  text-shadow: 0 0 2px rgba(6, 7, 11, 0.9); }
 #app.reduced-motion .region-tag { transition: none; }
 @media (prefers-reduced-motion: reduce) { .region-tag { transition: none; } }

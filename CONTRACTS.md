@@ -43,7 +43,7 @@ scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'lef
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
-scene.flyTo(id | Vector3, {distance, duration, fromHome}) // eased camera move; never snaps; fromHome aims as from the home pose
+scene.flyTo(id | Vector3, {distance, duration, fromHome}) // eased camera move; never snaps; fromHome aims as from the home pose; the camera looks along the ray through the part but orbits round the point of that ray nearest the brain's centre (controls.target is NOT the part)
 scene.resetView({ifMoved}?)                     // eased return to the home pose; {ifMoved:true} skips it when already home
                                                 // (main.js calls that on every mode switch, before enter())
 scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass
@@ -245,7 +245,7 @@ The i18n files live in `src/lib/` (first in the bundle, already in every directo
 7. Data text (a region's `plain`, a step's `what_happens`, …) is not wrapped: add it to the `I18N_TRD_*` table for that data, keyed by id, and only for fields in `I18N_FIELDS`. A new data id without a Turkish entry fails `i18n-tr-content.test.mjs`.
 8. Turkish style: plain everyday words first and the science word second where the English does the same, the informal "sen", established terms (hipokampus, amigdala, sinaps, nöron, dopamin…), ç ğ ı İ ö ş ü everywhere, ’ before a suffix (Broca’nın), decimal comma (`i18nN`), hedges kept as hedges.
 
-Text that describes the brain still follows `scene.anatomy`, in both languages. Strings that live in `src/brain/` (the loading note, the credit summary and its lines, the schematic-brain notes in `scene.js`) are still English: whoever next edits those files routes them through `i18nT` and adds the Turkish keys in the same commit.
+Text that describes the brain still follows `scene.anatomy`, in both languages. Strings that live in `src/brain/` (the loading note and the schematic-brain notes in `scene.js`) are still English: whoever next edits those strings routes them through `i18nT` and adds the Turkish keys in the same commit. The atlas credit (`BRAIN_CREDIT_ATLAS`, summary and lines) stays English on purpose in both languages: it is the licence attribution and citation, whose wording must stay exact.
 
 ## Verification rules (both workers)
 - `python3 build.py && node --test 'tests/*.test.mjs'` must pass before you report.

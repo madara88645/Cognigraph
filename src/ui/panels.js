@@ -83,7 +83,9 @@ export function uiFrameSync() {
       panel: side && !side.classList.contains('collapsed') ? uiBox(side) : null,
       timeline: uiBox($('timeline')),
     }) : null;
-    appRef.scene.setViewInset(inset, { instant: uiFrameFirst });
+    // reduced motion: the brain jumps to its new frame instead of sliding there
+    const still = uiFrameFirst || $('app').classList.contains('reduced-motion');
+    appRef.scene.setViewInset(inset, { instant: still });
     uiFrameFirst = false;
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();

@@ -344,7 +344,8 @@ test('the selected region breathes, and only the selected one', () => {
   // the border), so the fill reaches the true border; the procedural brain keeps the fwidth cut.
   assert.ok(/float bFill = mix\(clamp\(bD \+ 0\.5, 0\.0, 1\.0\), 1\.0, uSeam\);/.test(src) && /fwidth\(vTint\.a\)/.test(src),
     'the selection fill must be cut with a screen-space anti-aliased edge (procedural) and reach the border (atlas)');
-  assert.ok(/float bHi = bW \* bFill;/.test(src), 'the selection weight is not gated by the patch fill');
+  // (fix round: and faded at grazing angles, so the far hemisphere's patch is no halo on the silhouette)
+  assert.ok(/float bHi = bW \* bFill \* smoothstep\([0-9.]+, [0-9.]+, bNv\);/.test(src), 'the selection weight is not gated by the patch fill and the facing');
   assert.ok(/pulsePhase \* brainStep01\(0\.55, 1\.0, w\)/.test(src), 'deep structures do not share the breath');
 });
 
@@ -370,11 +371,13 @@ test('the baked sulcal shade makes the folds readable, solid or glass', () => {
   assert.ok(/float bSul = 1\.0 - smoothstep\([0-9.]+, [0-9.]+, vDep\);/.test(src), 'the baked sulcal depth has no contrast curve');
   const lift = +(src.match(/float bAo = mix\(([0-9.]+), 1\.0 - uSulcusAO/) || [])[1];
   assert.ok(lift > 1.0 && lift < 1.15, `crown lift ${lift}: above ~1.15 the gyri clip into bright worms`);
-  // a warm crown against a cool groove floor: the tone ramp is what reads as relief
-  const tone = src.match(/vec3 bTone = mix\(vec3\(([0-9.]+), [0-9.]+, ([0-9.]+)\), vec3\(([0-9.]+), [0-9.]+, ([0-9.]+)\)/);
+  // a warm crown against a darker, NEUTRAL groove floor (fix round: a cool, blue-lilac floor read as
+  // plastic next to the warm tissue)
+  const tone = src.match(/vec3 bTone = mix\(vec3\(([0-9.]+), [0-9.]+, ([0-9.]+)\), vec3\(([0-9.]+), ([0-9.]+), ([0-9.]+)\)/);
   assert.ok(tone, 'no crown-to-groove tone ramp');
   assert.ok(+tone[1] > +tone[2], 'crowns must be the WARM end of the ramp (r > b)');
-  assert.ok(+tone[4] > +tone[3], 'groove floors must be the COOL end of the ramp (b > r)');
+  assert.ok(Math.abs(+tone[5] - +tone[3]) <= 0.02 && Math.abs(+tone[4] - +tone[3]) <= 0.02, 'groove floors must be neutral (no blue cast)');
+  assert.ok(+tone[3] < +tone[1], 'groove floors must be darker than crowns');
   // in the glass view grooves are painted more solidly than crowns, or the folds read as haze
   assert.ok(/float gA = [0-9.]+ \+ [0-9.]+ \* gF \+ 0\.[0-9]+ \* bSul;/.test(src),
     'glass grooves must be MORE opaque than crowns, otherwise the fold pattern reads as haze');
@@ -399,7 +402,7 @@ test('the brain code adds no new CDN hosts', () => {
 
 test('flyTo accepts an ease option (Plasticity), defaulting to the original ease-out; flyToPose exists', () => {
   const src = read('src/brain/scene.js');
-  assert.ok(/p, duration, options\.ease\)/.test(src), 'flyTo must pass options.ease through');
+  assert.ok(/brainStartFly\(pos, pivot, duration, options\.ease\)/.test(src), 'flyTo must pass options.ease through');
   assert.ok(/ease === 'inOutCubic' \? 'inOutCubic' : 'outCubic'/.test(src), 'default ease must stay outCubic');
   assert.ok(/flyToPose\(pos, target, options = \{\}\)/.test(src), 'flyToPose(pos, target, options) missing');
 });
@@ -487,7 +490,7 @@ test('fold-scale crease shading is measured from the geometry at load, not baked
   assert.ok(/reflectedLight\.indirectSpecular \*= cAo/.test(src), 'creases still catch the environment highlight');
 });
 
-test('the atlas tissue tone stays calm and the cerebellar folia are shaded, not inked', () => {
+test('the atlas tissue tone stays calm and the cerebellar folia are thin quiet lines on a smooth body', () => {
   const src = read('src/brain/scene.js');
   // the atlas brain overrides the procedural colour: same rule, a calm grey that is not warm
   const hex = parseInt((src.match(/const BRAIN_CORTEX_COLOR = 0x([0-9a-f]{6});/i) || [])[1], 16);
@@ -496,10 +499,13 @@ test('the atlas tissue tone stays calm and the cerebellar folia are shaded, not 
   assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 30, 'the atlas cortex must stay a quiet grey');
   const rough = +(src.match(/const BRAIN_CORTEX_ROUGHNESS = ([0-9.]+);/) || [])[1];
   assert.ok(rough >= 0.5 && rough <= 0.7, `atlas roughness ${rough}: below 0.5 the moist highlight reads as plastic`);
-  // folia: a bump on the shading normal, at most a few per cent of darkening, never contour lines
-  assert.ok(/cgFolPerturb\(/.test(src), 'the folia must tilt the normal (lit grooves), not be painted');
-  const ink = src.match(/diffuseColor\.rgb \*= 1\.0 - ([0-9.]+) \* fK/);
-  assert.ok(ink && +ink[1] <= 0.06, 'folia darkening above 6% reads as drawn stripes');
+  // folia (fix round): the bump on the shading normal, over carved grooves, read as scan lines, warts
+  // and raised worms; the baked cerebellum is a smooth body again and the folia are thin dark lines,
+  // faded out (fwidth) before they could alias, and quiet
+  assert.ok(!/cgFolPerturb\(/.test(src), 'the folia must not tilt the normal (it read as 3D-print layer lines)');
+  const ink = +(src.match(/const BRAIN_FOLIA_INK = ([0-9.]+);/) || [])[1];
+  assert.ok(ink > 0.05 && ink <= 0.25, `folia ink ${ink}: above 0.25 the lines read as drawn stripes`);
+  assert.ok(/float fFw = fwidth\(fPh\);/.test(src) && /1\.0 - smoothstep\([0-9.]+, [0-9.]+, fFw\)/.test(src), 'the folia lines must fade before they alias');
   // the crease shades the cleft only: it starts well inside the concave range
   const cr = src.match(/float cCr = smoothstep\(([0-9.-]+), [0-9.]+, -vCav\)/);
   assert.ok(cr && +cr[1] >= 0.2, 'a crease band that starts at the lip paints black outlines round every gyrus');
