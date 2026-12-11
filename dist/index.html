@@ -12525,7 +12525,9 @@ const BRAIN_VIEW_DIRS = [
 // Cerebellar folia on the atlas cerebellum: lines per full turn round the folia axis, and how dark
 // a line gets. The baked cerebellum is a smooth closed body (carved grooves and a shaded bump read
 // as warts, raised worms and scan lines); the folia are thin dark lines drawn on it, fanning round
-// a left-right axis in front of the cerebellum as they do towards the peduncles.
+// a left-right axis in front of the cerebellum as they do towards the peduncles. Each line arcs down
+// towards the side of its hemisphere, the spacing drifts, and every line has its own weight (most
+// faint, now and then a darker fissure), so from behind they read as folia, not as contour lines.
 const BRAIN_FOLIA_COUNT = 130;
 const BRAIN_FOLIA_INK = 0.16;
 
@@ -13594,12 +13596,20 @@ async function createScene(canvas, opts = {}) {
           .replace('#include <emissivemap_fragment>', [
             '#include <emissivemap_fragment>',
             'vec2 fD = vec2(uFolC.z - vFolP.z, vFolP.y - uFolC.y);',
-            'float fPh = atan(fD.y, fD.x) * ' + BRAIN_FOLIA_COUNT.toFixed(1) + ' + 1.7 * sin(length(fD) * 17.0 + vFolP.x * 7.0) + 0.8 * sin(vFolP.x * 23.0 - length(fD) * 9.0);',
+            // the angle round the fan, bent so each folium arcs down towards the side of the
+            // hemisphere (a horseshoe round the peduncles) and rises a little over the vermis
+            'float fX = vFolP.x;',
+            'float fA = atan(fD.y, fD.x) - 0.45 * fX * fX + 0.05 * exp(-fX * fX * 120.0);',
+            'float fPh = fA * ' + BRAIN_FOLIA_COUNT.toFixed(1) + ' + 1.7 * sin(length(fD) * 17.0 + fX * 7.0) + 0.8 * sin(fX * 23.0 - length(fD) * 9.0) + 1.6 * sin(fA * 9.0 + fX * 3.0);',
             'float fFw = fwidth(fPh);',
             'float fG = 0.5 - 0.5 * cos(fPh);',   // 0 on a line, 1 between
+            // each line its own weight: most folia faint, now and then a darker fissure between lobules
+            'float fN = floor(fPh / 6.2831853 + 0.5);',
+            'float fH = fract(sin(fN * 12.9898) * 43758.5453);',
+            'float fW = mix(0.45, 1.0, fH) + 0.9 * step(0.90, fH);',
             // gone before lines are ~4 px apart (no moire), and near the fan's centre
             'float fK = (1.0 - smoothstep(0.9, 2.2, fFw)) * smoothstep(0.02, 0.12, length(fD));',
-            'diffuseColor.rgb *= 1.0 - fK * ' + BRAIN_FOLIA_INK.toFixed(2) + ' * (1.0 - smoothstep(0.0, 0.30, fG));',
+            'diffuseColor.rgb *= 1.0 - fK * fW * ' + BRAIN_FOLIA_INK.toFixed(2) + ' * (1.0 - smoothstep(0.0, 0.20, fG));',
           ].join('\n'));
       }
       shader.fragmentShader = shader.fragmentShader
