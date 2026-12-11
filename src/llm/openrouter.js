@@ -280,7 +280,9 @@ export function llmScreenText(str) {
  * @param {object} [opts] {lesions: string[]} — a lesioned id that survives into the reply is flagged
  *                        `broken` rather than dropped: the model was told to route around it, and the
  *                        reader should see when it did not.
- * @returns {object} {ok:true, source:'llm', ...} or {ok:false, reason}
+ * @returns {object} {ok:true, source:'llm', ...} or {ok:false, reason}. `defaulted` names the numbers the
+ *                   reply did not give (missing or not a number) and this function filled in:
+ *                   {intensity: boolean, confidence: boolean, neuromodulators: string[]}.
  */
 export function validateScenarioResult(raw, opts = {}) {
   const obj = llmExtractJson(raw);
@@ -322,7 +324,16 @@ export function validateScenarioResult(raw, opts = {}) {
 
   const nm = (obj.neuromodulators && typeof obj.neuromodulators === 'object') ? obj.neuromodulators : {};
   const neuromodulators = {};
-  for (const k of LLM_MODULATORS) neuromodulators[k] = llmRound2(llmClampUnit(llmNum(nm[k], LLM_BASELINE[k])));
+  // A number the model did not give is filled in so the rest of the app has something to draw, and is
+  // recorded here so the card can say so instead of showing the filler as the model's own figure.
+  const missingMods = [];
+  for (const k of LLM_MODULATORS) {
+    const v = llmNum(nm[k], null);
+    if (v === null) missingMods.push(k);
+    neuromodulators[k] = llmRound2(llmClampUnit(v === null ? LLM_BASELINE[k] : v));
+  }
+  const intensityRaw = llmNum(obj.intensity, null);
+  const confidenceRaw = llmNum(obj.confidence, null);
 
   const rationale = llmText(obj.rationale, LLM_MAX_RATIONALE);
 
@@ -345,10 +356,11 @@ export function validateScenarioResult(raw, opts = {}) {
     steps: marked,
     lesioned: llmLesionedInSteps(marked, lesions),
     neuromodulators,
-    intensity: llmRound2(llmClampUnit(llmNum(obj.intensity, 0.5))),
+    intensity: llmRound2(llmClampUnit(intensityRaw === null ? 0.5 : intensityRaw)),
     rationale,
-    confidence: llmRound2(llmClampUnit(llmNum(obj.confidence, 0.5))),
+    confidence: llmRound2(llmClampUnit(confidenceRaw === null ? 0.5 : confidenceRaw)),
     dropped: { region_ids: droppedIds, capped, malformed },
+    defaulted: { intensity: intensityRaw === null, confidence: confidenceRaw === null, neuromodulators: missingMods },
     screened: { flagged: fields.length > 0, fields },
   };
 }

@@ -226,11 +226,13 @@ function pllAcceptMeta(o, st) {
   const kindRaw = pllGet(o, 'kind');
   const kind = typeof kindRaw === 'string' && PLL_KINDS.indexOf(kindRaw.trim().toLowerCase()) >= 0
     ? kindRaw.trim().toLowerCase() : 'other';
+  const conf = pllNum(pllGet(o, 'confidence'), null);
   st.meta = {
     title: llmText(pllGet(o, 'title'), 80) || i18nT('Your learning story'),
     hook: pllCapSentence(llmText(pllGet(o, 'hook'), 400), PLL_MAX_HOOK),
     kind,
-    confidence: pllRound(pllClamp(pllNum(pllGet(o, 'confidence'), 0.5), 0, 1), 2),
+    // null when the model gave no usable number: the card then prints none, not a made-up 0.5
+    confidence: conf === null ? null : pllRound(pllClamp(conf, 0, 1), 2),
   };
   return { type: 'meta', item: st.meta };
 }
@@ -373,7 +375,7 @@ export function pllAcceptLine(line, st) {
 export function pllFinish(st, extra = {}) {
   const fields = [];
   const screen = (v, name) => { if (v && llmScreenText(v).flagged) fields.push(name); };
-  const meta = st.meta || { title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5 };
+  const meta = st.meta || { title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: null };
   screen(meta.title, 'title');
   screen(meta.hook, 'hook');
   st.links.forEach((l, i) => screen(l.role, 'links[' + i + '].role'));

@@ -783,7 +783,9 @@ function plasRenderDetails() {
     <canvas id="plas-chart" class="plas-chart" aria-label="${i18nT('How much the connections changed, step by step')}"></canvas>
     <p class="muted plas-chart-note">${i18nT('Left to right: practice. Up: how far the connections have moved toward where the story takes them. The app’s simple model, not measured.')}${plas.ghost ? ' ' + i18nT('Dashed: without your “what if” changes.') : ''}</p>
     ${plas.scen.rationale ? `<h3>${i18nT('Why these areas')}</h3><p class="sc-rationale">${plasEsc(plas.scen.rationale)}</p>` : ''}
-    <p class="muted">${meta.source === 'llm' ? i18nT('Written by <span class="mono">{model}</span> · its own confidence {c}', { model: plasEsc(meta.model || ''), c: typeof plas.scen.confidence === 'number' ? i18nN(plas.scen.confidence, 2) : '—' }) : i18nT('Hand-written example')}${ign.length ? ' · ' + i18nT('Ignored: {list}', { list: plasEsc(ign.join(', ')) }) : ''}</p>
+    <p class="muted">${meta.source === 'llm' ? (typeof plas.scen.confidence === 'number'
+      ? i18nT('Written by <span class="mono">{model}</span> · its own confidence {c}', { model: plasEsc(meta.model || ''), c: i18nN(plas.scen.confidence, 2) })
+      : i18nT('Written by <span class="mono">{model}</span> · no confidence given', { model: plasEsc(meta.model || '') })) : i18nT('Hand-written example')}${ign.length ? ' · ' + i18nT('Ignored: {list}', { list: plasEsc(ign.join(', ')) }) : ''}</p>
     ${plas.scen.screened && plas.scen.screened.flagged ? `<div class="note">${i18nT('Some wording reads like medical advice. It isn’t; this is a teaching sketch.')}</div>` : ''}`;
   const onSlider = (id, key, vid) => plasOn(plasEl(id), 'input', (e) => {
     const v = parseFloat(e.target.value);
@@ -1312,7 +1314,7 @@ export async function plasRun(text) {
   plasReset();
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   plas.ctl = ctl;
-  plas.scen = { ok: false, title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: 0.5, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
+  plas.scen = { ok: false, title: i18nT('Your learning story'), hook: '', kind: 'other', confidence: null, links: [], stages: [], takeaway: '', takeaway_detail: '', rationale: '', dropped: {}, screened: { flagged: false, fields: [] } };
   plas.meta = { source: 'llm', model, partial: false };
   plas.streaming = true;
   plas.notice = null;

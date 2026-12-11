@@ -80,6 +80,13 @@ test(`validateScenarioResult: ${N} garbage payloads never throw, never unknown i
       }
       assert.ok(Number.isFinite(r.confidence), `bad confidence, payload #${i}`);
       assert.ok(Number.isFinite(r.intensity), `bad intensity, payload #${i}`);
+      // what was filled in is always recorded, in a fixed shape, and only names real modulators
+      const d = r.defaulted;
+      assert.ok(d && typeof d.intensity === 'boolean' && typeof d.confidence === 'boolean' && Array.isArray(d.neuromodulators),
+        `defaulted has the wrong shape, payload #${i}`);
+      for (const k of d.neuromodulators) assert.ok(k in r.neuromodulators, `defaulted names unknown modulator "${k}", payload #${i}`);
+      if (d.confidence) assert.equal(r.confidence, 0.5, `a filled-in confidence is 0.5, payload #${i}`);
+      if (d.intensity) assert.equal(r.intensity, 0.5, `a filled-in intensity is 0.5, payload #${i}`);
       assert.equal(typeof r.title, 'string');
       assert.ok(r.title.length > 0, `empty title, payload #${i}`);
     } else {

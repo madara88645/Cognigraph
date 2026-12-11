@@ -1445,7 +1445,9 @@ export function nsApplyModulators(profile) {
     badgeClass: 'low',
     html: `
       ${uiNarrow() ? '' : `<p class="muted">${i18nT('Showing all controls')}</p>`}
-      <p>${i18nT('The six sliders now sit where the Scenario result put them.')}</p>
+      <p>${applied.length >= Object.keys(NS_PROFILE_MAP).length
+        ? i18nT('The six sliders now sit where the Scenario result put them.')
+        : i18nT('{n} of the six sliders now sit where the Scenario result put them. The others were left alone, because the result gave no level for them.', { n: applied.length })}</p>
       ${nsFold(i18nT('what moved'), `<dl class="kv">${rows}</dl>`)}
       <div class="note">${i18nT(`Nothing here knows what the scenario was. Moving knobs in a generic population does
       not make it stressed, focused or rewarded.`)}</div>

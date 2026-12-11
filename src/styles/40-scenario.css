@@ -117,6 +117,9 @@ textarea.sc-input {
   background: rgba(255,255,255,0.55);
 }
 .sc-bar-val { color: var(--ink-3); text-align: right; }
+/* a level the AI did not give: no bar, only the tick for the usual level, and a dash for the figure */
+.sc-bar-assumed .sc-bar-name, .sc-bar-assumed .sc-bar-name .term { color: var(--ink-3); }
+.sc-notgiven { margin-top: 0; font-size: 12px; }
 
 .sc-rationale { font-size: 13px; color: var(--ink-2); }
 .sc-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 8px; }

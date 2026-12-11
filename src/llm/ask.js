@@ -88,6 +88,15 @@ export function askStepRecord(pathwayId, index) {
   };
 }
 
+function askGivenModulators(result) {
+  const all = result.neuromodulators || {};
+  const missing = (result.defaulted && Array.isArray(result.defaulted.neuromodulators)) ? result.defaulted.neuromodulators : [];
+  if (!missing.length) return all;
+  const out = {};
+  for (const k of Object.keys(all)) if (missing.indexOf(k) < 0) out[k] = all[k];
+  return out;
+}
+
 /** A Scenario result, cited as `scenario` (its steps ride along inside the one record). */
 export function askScenarioRecord(result) {
   if (!result || !Array.isArray(result.steps)) return null;
@@ -98,9 +107,10 @@ export function askScenarioRecord(result) {
       n: i + 1, region_ids: s.region_ids.slice(), approx_ms: s.approx_ms,
       what_happens: s.what_happens, broken: !!s.broken,
     })),
-    neuromodulators: result.neuromodulators || {},
+    // numbers the model never gave were filled in by the validator; the record must not pass them on as its own
+    neuromodulators: askGivenModulators(result),
     rationale: result.rationale || '',
-    confidence: result.confidence,
+    confidence: (result.defaulted && result.defaulted.confidence) ? null : result.confidence,
   };
 }
 

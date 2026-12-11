@@ -178,6 +178,7 @@ export const I18N_TR_PLASTICITY = {
   'Dashed: without your “what if” changes.': 'Kesikli çizgi: senin “ya şöyle olsaydı” değişikliklerin olmadan.',
   'Why these areas': 'Neden bu bölgeler',
   'Written by <span class="mono">{model}</span> · its own confidence {c}': 'Yazan: <span class="mono">{model}</span> · kendi güven düzeyi {c}',
+  'Written by <span class="mono">{model}</span> · no confidence given': 'Yazan: <span class="mono">{model}</span> · güven düzeyi belirtmedi',
   'Hand-written example': 'Elle yazılmış örnek',
   'Ignored: {list}': 'Yok sayılanlar: {list}',
   '{n} unknown region': '{n} bilinmeyen bölge',

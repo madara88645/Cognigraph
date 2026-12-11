@@ -250,15 +250,19 @@ function scFold(summary, inner) {
   return `<details class="more"><summary>${scEsc(summary)}</summary>${inner}</details>`;
 }
 
-function scBars(profile) {
+function scBars(profile, notGiven = []) {
   return `<div class="sc-bars">` + LLM_MODULATORS.map((k) => {
     const v = typeof profile[k] === 'number' ? profile[k] : LLM_BASELINE[k];
     const base = LLM_BASELINE[k];
     const above = v >= base;
-    return `<div class="sc-bar${above ? '' : ' sc-bar-down'}">
+    // a level the AI did not give has no bar and no figure: only the tick for the usual level stays
+    const assumed = notGiven.indexOf(k) >= 0;
+    const fill = assumed ? '' : `<i style="width:${Math.round(v * 100)}%"></i>`;
+    const val = assumed ? `<span aria-hidden="true">—</span><span class="sr-only">${i18nT('not given')}</span>` : i18nN(v, 2);
+    return `<div class="sc-bar${above ? '' : ' sc-bar-down'}${assumed ? ' sc-bar-assumed' : ''}">
       <span class="sc-bar-name">${scEsc(i18nTK(SC_MOD_LABELS[k]) || k)}</span>
-      <span class="sc-bar-track"><i style="width:${Math.round(v * 100)}%"></i><b style="left:${Math.round(base * 100)}%"></b></span>
-      <span class="sc-bar-val mono">${i18nN(v, 2)}</span>
+      <span class="sc-bar-track">${fill}<b style="left:${Math.round(base * 100)}%"></b></span>
+      <span class="sc-bar-val mono">${val}</span>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -350,19 +354,60 @@ function scDroppedHtml(d) {
   return `<p class="muted">${i18nT('Hardening {list} from the model\'s reply.', { list: scEsc(list) })}</p>`;
 }
 
+/**
+ * Which numbers the AI's reply left out (the validator filled them in so the app has something to draw).
+ * Built-in results give all of theirs, so they come back empty.
+ */
+export function scNotGiven(result) {
+  const d = (result && result.defaulted) || {};
+  const mods = Array.isArray(d.neuromodulators) ? LLM_MODULATORS.filter((k) => d.neuromodulators.indexOf(k) >= 0) : [];
+  return { intensity: !!d.intensity, confidence: !!d.confidence, mods };
+}
+
+/** The small print under a result: who wrote it and its two numbers, or that a number was not given. */
+export function scMetaParts(result) {
+  const llm = result.source === 'llm';
+  const ng = scNotGiven(result);
+  const conf = typeof result.confidence === 'number' ? i18nN(result.confidence, 2) : '—';
+  const intensity = typeof result.intensity === 'number' ? i18nN(result.intensity, 2) : '—';
+  return [
+    llm ? i18nT('AI via OpenRouter') : i18nT('Built-in rules'),
+    result.model ? result.model : null,
+    ng.confidence ? i18nT('confidence not given') : i18nT('confidence {n}', { n: conf }),
+    ng.intensity ? i18nT('intensity not given') : i18nT('intensity {n}', { n: intensity }),
+  ].filter(Boolean);
+}
+
+/** One quiet line under the chemistry bars when some levels were not in the AI's reply. */
+export function scNotGivenLine(mods) {
+  if (!mods.length) return '';
+  if (mods.length >= LLM_MODULATORS.length) return i18nT('The AI gave no brain chemistry numbers. The ticks mark the usual level.');
+  return i18nT('A row without a bar means the AI gave no number for it.');
+}
+function scNotGivenHtml(mods) {
+  const line = scNotGivenLine(mods);
+  return line ? `<p class="muted sc-notgiven">${scEsc(line)}</p>` : '';
+}
+
+/**
+ * The levels the AI actually gave, for the hand-off to Neurons: a filled-in level must not move a slider
+ * or enter the prediction there. Built-in results give all six.
+ */
+export function scGivenProfile(result) {
+  const all = (result && result.neuromodulators) || {};
+  const missing = scNotGiven(result).mods;
+  const out = {};
+  for (const k of LLM_MODULATORS) if (typeof all[k] === 'number' && missing.indexOf(k) < 0) out[k] = all[k];
+  return out;
+}
+
 function scShowResult(result, note) {
   scStopReplay();
   sc.result = result;
   if (typeof note === 'string') sc.note = note;
   const llm = result.source === 'llm';
-  const conf = typeof result.confidence === 'number' ? i18nN(result.confidence, 2) : '—';
-  const intensity = typeof result.intensity === 'number' ? i18nN(result.intensity, 2) : '—';
-  const meta = [
-    llm ? i18nT('AI via OpenRouter') : i18nT('Built-in rules'),
-    result.model ? result.model : null,
-    i18nT('confidence {n}', { n: conf }),
-    i18nT('intensity {n}', { n: intensity }),
-  ].filter(Boolean).map(scEsc).join(' · ');
+  const notGiven = scNotGiven(result);
+  const meta = scMetaParts(result).map(scEsc).join(' · ');
   const dropped = scDroppedHtml(result.dropped);
   const screened = (result.screened && result.screened.flagged)
     ? `<div class="note">${i18nT(`The wording drifted toward diagnosis or advice. Read it as a story about
@@ -384,7 +429,7 @@ function scShowResult(result, note) {
       <div class="explain-actions" id="sc-replay-row">
         <button class="text-btn primary" id="sc-replay" type="button">${i18nT('Play it on the brain')}</button>
       </div>
-      <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators))}</p>
+      <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators, notGiven.mods))}</p>
       ${screened}
       <div class="note">${llm
         ? i18nT('An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.')
@@ -392,8 +437,9 @@ function scShowResult(result, note) {
       <details class="more">
         <summary>${i18nT('More: brain chemistry, reasoning, Neurons')}</summary>
         <p class="more-h">${i18nT('Brain chemistry (neuromodulators)')}</p>
-        ${scBars(result.neuromodulators)}
+        ${scBars(result.neuromodulators, notGiven.mods)}
         <p class="muted sc-bar-legend">${i18nT('Past the tick = more in play than usual, not a dose.')}</p>
+        ${scNotGivenHtml(notGiven.mods)}
         <p class="more-h">${i18nT('Why these regions')}</p>
         <p class="sc-rationale">${scEsc(result.rationale || i18nT('(no rationale returned)'))}</p>
         ${sc.note ? `<p class="muted">${scEsc(sc.note)}</p>` : ''}
@@ -440,16 +486,23 @@ const SC_MOD_PLAIN = {
  * One plain line instead of six bars: the (at most two) chemicals that moved furthest from their resting
  * level, and which way. The bars and the numbers stay under "More".
  */
-export function scChemLine(profile) {
-  const moved = LLM_MODULATORS.map((k) => {
+export function scChemLine(profile, notGiven = []) {
+  // nothing to summarise when the AI gave no levels at all: "close to usual" would be this app's guess
+  if (notGiven.length >= LLM_MODULATORS.length) return i18nT('Brain chemistry: the AI gave no numbers.');
+  const partial = notGiven.length > 0;
+  const moved = LLM_MODULATORS.filter((k) => notGiven.indexOf(k) < 0).map((k) => {
     const v = profile && typeof profile[k] === 'number' ? profile[k] : LLM_BASELINE[k];
     return { k, d: v - LLM_BASELINE[k] };
   }).filter((x) => Math.abs(x.d) >= 0.05).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2);
-  if (!moved.length) return i18nT('Brain chemistry: close to its usual level.');
+  if (!moved.length) {
+    return partial ? i18nT('Brain chemistry: the AI gave only some numbers, and those are close to usual.')
+      : i18nT('Brain chemistry: close to its usual level.');
+  }
   const items = moved.map((x) => (x.d > 0
     ? i18nT('{name} higher than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })
     : i18nT('{name} lower than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })));
-  return i18nT('Brain chemistry: {list}.', { list: items.join(', ') });
+  return partial ? i18nT('Brain chemistry: {list}. The AI left some numbers out.', { list: items.join(', ') })
+    : i18nT('Brain chemistry: {list}.', { list: items.join(', ') });
 }
 
 function scIntro() {
@@ -532,8 +585,10 @@ function scReplay(autoplay) {
 }
 
 function scToNeurons() {
-  const profile = sc.result && sc.result.neuromodulators;
-  if (!profile) { toast(i18nT('Run a scenario first.')); return; }
+  if (!(sc.result && sc.result.neuromodulators)) { toast(i18nT('Run a scenario first.')); return; }
+  // only the levels the AI gave are sent: a filled-in level is not a prediction to test
+  const profile = scGivenProfile(sc.result);
+  if (!Object.keys(profile).length) { toast(i18nT('Nothing to send: the AI gave no brain chemistry numbers.')); return; }
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
   if (!pill) { toast(i18nT('Neurons mode is not available.')); return; }
   pill.click();

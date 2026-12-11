@@ -213,6 +213,7 @@ export const I18N_TR_NEURONS = {
   'not a measurement': 'ölçüm değil',
   'Showing all controls': 'Tüm kontroller gösteriliyor',
   'The six sliders now sit where the Scenario result put them.': 'Altı kaydırıcı şimdi Senaryo sonucunun koyduğu yerde duruyor.',
+  '{n} of the six sliders now sit where the Scenario result put them. The others were left alone, because the result gave no level for them.': 'Altı kaydırıcıdan {n} tanesi şimdi Senaryo sonucunun koyduğu yerde duruyor. Diğerlerine dokunulmadı, çünkü sonuç onlar için bir düzey vermedi.',
   'what moved': 'ne değişti',
   'Nothing here knows what the scenario was. Moving knobs in a generic population does not make it stressed, focused or rewarded.':
     'Buradaki hiçbir şey senaryonun ne olduğunu bilmiyor. Genel bir toplulukta düğmeleri oynatmak onu stresli, odaklı ya da ödüllendirilmiş yapmaz.',
