@@ -10,6 +10,26 @@ export const RTAG_STEM = 22;
 export const RTAG_GAP = 3;
 /** Seconds the view must be still before the tag comes back. */
 export const RTAG_SETTLE = 0.2;
+/**
+ * Screen motion (CSS px per frame) below which the view counts as still. OrbitControls' damping eases
+ * a released drag out over a long tail of sub-pixel steps; testing the raw camera position (1e-4)
+ * waited for that whole tail, so the tag came back seconds after the picture had visibly stopped.
+ */
+export const RTAG_STILL_PX = 0.35;
+
+/**
+ * How far the picture moved on screen between two camera states, in CSS px: a = [camera xyz, target
+ * xyz] before, b after; fovDeg the vertical field of view, h the canvas height in CSS px, zoom the
+ * camera zoom. The camera's and the target's shifts both count (an orbit moves one, a pan both).
+ * Pure: node-tested.
+ */
+export function rtagMotionPx(a, b, fovDeg, h, zoom = 1) {
+  if (!a || !b) return Infinity;
+  const dc = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const dt = Math.hypot(b[3] - a[3], b[4] - a[4], b[5] - a[5]);
+  const dist = Math.max(1e-6, Math.hypot(b[0] - b[3], b[1] - b[4], b[2] - b[5]));
+  return (dc + dt) / dist / Math.tan((fovDeg * Math.PI) / 360) * (h / 2) * (zoom || 1);
+}
 
 /**
  * Where the tag goes. pt: the anchor {x, y} in CSS px; safe: the free rectangle {left, top, right, bottom};
@@ -83,10 +103,12 @@ export function rtagUpdate(dt, app, id, name) {
     rtagSize = null;
     rtagStill = 0;
   }
-  // moving: the camera or its target changed since the last frame (a flight, a drag, the damping after it)
+  // moving: the picture moved by more than RTAG_STILL_PX since the last frame (a flight, a drag, the
+  // visible part of the damping after it)
   const c = sc.camera.position, t = sc.controls.target;
   const now = [c.x, c.y, c.z, t.x, t.y, t.z];
-  const moved = !rtagLastCam || now.some((v, k) => Math.abs(v - rtagLastCam[k]) > 1e-4);
+  const h = (sc.renderer && sc.renderer.domElement && sc.renderer.domElement.clientHeight) || window.innerHeight || 1;
+  const moved = rtagMotionPx(rtagLastCam, now, sc.camera.fov, h, sc.camera.zoom) > RTAG_STILL_PX;
   rtagLastCam = now;
   if (moved) { rtagStill = 0; rtagHide(); rtagState = 'moving'; return rtagState; }
   rtagStill += dt;

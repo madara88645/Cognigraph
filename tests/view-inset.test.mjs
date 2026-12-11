@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bvfInset, bvfInsetOn, bvfFit, bvfEase, bvfAnchorIndex, bvfFrameAdjust, BVF_FIT_MARGIN, BVF_MIN_ZOOM } from '../src/brain/viewfit.js';
 import { uiFreeInset } from '../src/ui/panels.js';
-import { rtagPlace, RTAG_DOT, RTAG_STEM, RTAG_GAP } from '../src/ui/region-tag.js';
+import { rtagPlace, rtagMotionPx, RTAG_DOT, RTAG_STEM, RTAG_GAP, RTAG_STILL_PX, RTAG_SETTLE } from '../src/ui/region-tag.js';
 
 test('bvfInset cleans its input; bvfInsetOn is false only for no inset', () => {
   assert.deepEqual(bvfInset(null), { top: 0, right: 0, bottom: 0, left: 0 });
@@ -100,4 +100,27 @@ test('bvfFrameAdjust: a brain that fits is left alone; one past an edge slides b
   // off the bottom (into the sheet): slides up
   const c = bvfFrameAdjust({ left: 40, top: 300, right: 350, bottom: 640 }, free);
   assert.equal(c.dy, 600 - m - 640);
+});
+
+test('rtagMotionPx: screen motion in CSS px; the damping tail after a drag counts as still well before it ends', () => {
+  const a = [4.5, 0, 0, 0, 0, 0];
+  assert.equal(rtagMotionPx(a, a, 40, 900), 0);
+  assert.equal(rtagMotionPx(null, a, 40, 900), Infinity);
+  // a 0.01 rad orbit step at 4.5 away on a 900 px tall canvas: about 12 px
+  const b = [4.5 * Math.cos(0.01), 0, 4.5 * Math.sin(0.01), 0, 0, 0];
+  const px = rtagMotionPx(a, b, 40, 900);
+  assert.ok(px > 11 && px < 13.5, String(px));
+  // OrbitControls damping (0.075 per frame) after a brisk drag (0.03 rad a frame), at 60 frames a second:
+  // the old test (any coordinate moving 1e-4, about 0.04 px) held the tag back half a second and more
+  // after the picture had slowed below RTAG_STILL_PX; at 30 frames a second, twice that.
+  let v = 0.03, ang = 0, prev = [4.5, 0, 0, 0, 0, 0], oldStill = null, newStill = null;
+  for (let f = 1; f < 600; f++) {
+    v *= 1 - 0.075; ang += v;
+    const now = [4.5 * Math.cos(ang), 0, 4.5 * Math.sin(ang), 0, 0, 0];
+    if (oldStill === null && now.every((x, k) => Math.abs(x - prev[k]) <= 1e-4)) oldStill = f / 60;
+    if (newStill === null && rtagMotionPx(prev, now, 40, 900) <= RTAG_STILL_PX) newStill = f / 60;
+    prev = now;
+  }
+  assert.ok(newStill < oldStill - 0.45, `${newStill} vs ${oldStill}`);
+  assert.ok(RTAG_SETTLE <= 0.3);
 });
