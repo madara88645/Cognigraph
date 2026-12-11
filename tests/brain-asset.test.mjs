@@ -110,13 +110,15 @@ test('mesh counts, index ranges and bounds are sane', () => {
 
 test('triangle budget of what ships: the atlas brain, not only the procedural one', () => {
   // scene-contract.test.mjs budgets the PROCEDURAL brain; this one budgets the default brain.
-  // Drawn per frame: the cortex twice (one baked hemisphere + its mirror), every structure
-  // (twice when mirrored) and the brainstem. Measured in the browser: 336,640 (sc.triangleCount()).
+  // Drawn per frame: the cortex twice (one hemisphere + its mirror) AS CUT AT LOAD (anatomy.js runs
+  // bmcCrispBorders, which splits every triangle on a region border, so it draws more than the
+  // asset holds), every structure (twice when mirrored) and the brainstem.
   const { meshes } = asset();
   const c = cortex();
-  assert.ok(c.nt <= 125000, `one cortical hemisphere is ${c.nt} triangles (budget 125k)`);
+  assert.ok(c.nt <= 125000, `one cortical hemisphere is ${c.nt} triangles in the asset (budget 125k)`);
+  const cut = crisp().split.indices.length / 3;
   let total = 0;
-  for (const m of meshes) total += m.nt * (m.mirror ? 2 : 1);
+  for (const m of meshes) total += (m.kind === 'cortex' ? cut : m.nt) * (m.mirror ? 2 : 1);
   assert.ok(total <= 345000, `the atlas brain draws ${total} triangles a frame (budget 345k)`);
   assert.ok(total - 2 * c.nt <= 110000, `the structures and brainstem draw ${total - 2 * c.nt} triangles (budget 110k)`);
 });

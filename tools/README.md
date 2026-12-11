@@ -29,6 +29,7 @@ These are the SHA-256 checksums of the files the committed asset was baked from.
 2b05581e39c44f2623d9b0a69f64e3df0823c20d054abef92973812313335dc3  annotation_full.nii.gz
 316efa7e73e0b7592c30ed0529ab504cbde91a2c8196e2c14e28b6372492e9ac  16.json
 3881cda78503f31b4ec2e7d900b71a1e8160fdff0dd6925b1d578b92a407e21f  ahead-massp2_avg-bestlabel_decade-18to80.nii.gz
+b2ca5ca7c94471f0ca77b64485c0d9655737b9029ec19ef7486ab89f1ce4bf79  mni_icbm152_t1_tal_nlin_sym_09b_hires.nii
 ```
 
 Since the T1 cortex (see below) the bake also reads the MNI ICBM 152 2009b **symmetric** T1 template:
@@ -59,8 +60,7 @@ python3 tools/bake_brain.py \
   --t1-level 50 --tophat-r 3 --tophat-t 2 --field-sigma 0.9 \
   --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8 \
   --label-min-share 0.15 --drop-olfactory --t1-post 4 \
-  --cb-close 1.5 --cb-verts 17500 --cb-groove-proj 4 --cb-groove-t 3.5 \
-  --cb-groove-min 400 --cb-groove-halfw 0.6 --cb-open 1.5 --cb-post 4 \
+  --cb-close 1.5 --cb-verts 8000 --cb-sigma 1.2 --cb-smooth 10 --cb-post 6 --stem-cap \
   --out     src/assets/brain-mesh.bin \
   --stats   /tmp/brain-stats.json
 python3 build.py && node --test 'tests/*.test.mjs'
@@ -69,10 +69,11 @@ python3 build.py && node --test 'tests/*.test.mjs'
 - **T1 cortex.** With `--t1` the cortex is the zero set of a field: T1 minus `--t1-level` (grey matter is about 59, white matter 76, sulcal CSF lower), cut where the T1 black top-hat (radius `--tophat-r` mm) exceeds `--tophat-t` (narrow dark valleys = sulci, whatever the local brightness), kept within `--t1-dilate` mm of the Allen cerebrum and away from cerebellum / brainstem, with the deep labels (white matter, nuclei, ventricles) forced solid, then blurred by `--field-sigma` voxels to melt slivers.
 - **Narrow clefts.** The template's sulcal CSF is blurred over 4 to 6 mm, so the carved sulci come out as wide channels and the gyri as separate noodles. `--cleft-gain` grows each bank back towards the middle of its channel (inside the solid closed by `--cleft-r` mm, and never past the bounds above) until a half-gap of `gain` times the channel's half-width, clipped to `--cleft-min`..`--cleft-max` mm, is left: real sulci become clefts about 1.8 to 3.6 mm wide in the field (narrower after smoothing), keeping their depth and course. `--cleft-slot` closes, down to 3 mm, every opening shorter than that many mm (slots and pockmarks where the averaged sulcus surfaces for a moment); `--cleft-pit` fills gap pieces smaller than that many mm³. `--label-min-share` folds a detached piece of a cortical patch smaller than that share of the patch into its surroundings (V4 otherwise splits across the collateral sulcus).
 - `--drop-olfactory` leaves the olfactory bulb and tract out of the cortex (meshed with it they hung under the frontal lobe as a stray flap). `--t1-post 4` smooths the decimated cortex a little more (fewer flat facets on broad gyri).
-- **Cerebellum.** `--cb-close 1.5` closes the cerebellum label mask by 1.5 mm before meshing (the audit found 692 fold-backs and 24 non-manifold edges on the unclosed mask; the shipped mesh has 0 non-manifold edges). With `--t1` and `--cb-groove-t`, the major fissures the template shows a few mm in (`--cb-groove-proj`) are carried out to the surface and cut as shallow grooves (at most `--cb-groove-depth`, default 2.5 mm), specks under `--cb-groove-min` voxels dropped, thin ridges between grooves opened away (`--cb-open`). Single folia (~1 mm) are not in the template; the app shades them as a soft bump.
-- Labels, border, depth and curvature are computed exactly as before, the label shell taken from the T1 solid. Run time about 3 minutes. Without `--t1` the old label-mask cortex is baked.
-- **Determinism.** The defaults (no `--t1`) reproduce the committed asset byte for byte, given the same inputs and package versions. They are a 60 000-vertex hemisphere and 14-bit positions.
-- **Run time.** About 70 s.
+- **Cerebellum.** `--cb-close 1.5` closes the cerebellum label mask by 1.5 mm before meshing (the audit found 692 fold-backs and 24 non-manifold edges on the unclosed mask). The shipped cerebellum is a smooth closed body: the mask blurred by `--cb-sigma` voxels, `--cb-smooth` Taubin passes before and `--cb-post` after decimation to `--cb-verts`. The app draws the folia on it as thin lines (scene.js). The `--cb-groove-*` / `--cb-open` options still exist (with `--t1` and `--cb-groove-t` they carve the template's major fissures as grooves), but a review found the carved grooves read as warts and raised worms, so the recipe no longer uses them; the smaller cerebellum also keeps the frame inside the 345k-triangle budget once the load-time border cut is counted.
+- **Brainstem.** `--stem-cap` takes the central canal and the fourth ventricle into the brainstem mask and fills every axial slice, so the stem's cut lower end is closed (it showed a pit).
+- Labels, border, depth and curvature are computed exactly as before, the label shell taken from the T1 solid. Without `--t1` the old label-mask cortex is baked.
+- **Determinism.** The recipe above reproduces the committed asset byte for byte, given the same inputs and package versions; without `--t1` the bake gives the old label-mask cortex. Both use a 60 000-vertex hemisphere and 14-bit positions.
+- **Run time.** About 2.5 minutes with the recipe above.
 - **Tuning knobs.** `--cortex-verts`, `--cortex-sigma`, `--cortex-taubin`, `--fissure` and `--qbits`; see `--help`.
 - **Size trade-off.** `tests/brain-asset.test.mjs` caps `dist/brain-mesh.js` at 2.0 MB raw and 1.25 MB gzipped. Measured at the time of writing (base64 script):
 
@@ -81,7 +82,8 @@ python3 build.py && node --test 'tests/*.test.mjs'
   | 40k vertices | 1.40 MB | 0.81 MB | 0.75 MB |
   | 60k vertices (label-mask cortex, before the T1) | 1.80 MB | 1.03 MB | 0.95 MB |
   | 60k vertices, T1 cortex, wide channels | 1.84 MB | 1.06 MB | - |
-  | 60k vertices, T1 cortex, narrow clefts, 17.5k-vertex T1 cerebellum (shipped) | 1.89 MB | 1.08 MB | - |
+  | 60k vertices, T1 cortex, narrow clefts, 17.5k-vertex T1 cerebellum | 1.89 MB | 1.08 MB | - |
+  | 60k vertices, T1 cortex, narrow clefts, 8k-vertex smooth cerebellum (shipped) | 1.74 MB | 1.00 MB | - |
   | 100k vertices, T1 cortex | 2.65 MB | 1.49 MB | - |
   | 150k vertices, T1+T2 cortex | 3.63 MB | 2.01 MB | - |
   | 80k vertices | 2.19 MB | 1.24 MB | 1.14 MB |

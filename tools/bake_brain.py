@@ -675,6 +675,9 @@ def main():
     ap.add_argument('--cb-open', type=float, default=0.0, help='mm; grey-scale opening of the cerebellum field (removes thin ridges between grooves)')
     ap.add_argument('--cb-post', type=int, default=2, help='Taubin passes on the cerebellum after decimation')
     ap.add_argument('--cb-groove-gain', type=float, default=2.0)
+    ap.add_argument('--cb-sigma', type=float, default=0.6, help='voxels; blur of the cerebellum mask (no grooves: a smooth body)')
+    ap.add_argument('--cb-smooth', type=int, default=4, help='Taubin passes on the cerebellum before decimation (no grooves)')
+    ap.add_argument('--stem-cap', action='store_true', help='close the central canal in the brainstem mask (no pit at its cut end)')
     ap.add_argument('--cb-groove-depth', type=float, default=2.5, help='mm, deepest a cerebellar groove may cut')
     ap.add_argument('--drop-olfactory', action='store_true', help='leave the olfactory bulb and tract out of the cortex')
     ap.add_argument('--cleft-r', type=float, default=5.0, help='mm, closing radius of the hull the clefts are narrowed in')
@@ -833,8 +836,15 @@ def main():
     if args.t1 and args.cb_groove_t > 0:
         sv, sf = cerebellum_from_t1(allen, t1, cb_full, args)
     else:
-        sv, sf, _ = surface_from_mask(allen, cb_full, 0.6, 0.5, 4, int(args.cb_verts * ss))
+        sv, sf, _ = surface_from_mask(allen, cb_full, args.cb_sigma, 0.5, args.cb_smooth, int(args.cb_verts * ss), post_smooth=args.cb_post)
     emit('cerebellum', 'cerebellum', 'structure', False, sv, sf)
+    if args.stem_cap:
+        # the central canal and the fourth ventricle are left out of the stem labels, so the canal
+        # opened as a pit at the stem's cut lower end: take them in and fill every axial slice
+        canal = np.isin(A, ids(['cec', '4V', 'Aq'])) & (ndimage.distance_transform_edt(~stem) < 3)
+        stem_full = stem_full | canal
+        for k in range(stem_full.shape[2]):
+            stem_full[:, :, k] = ndimage.binary_fill_holes(stem_full[:, :, k])
     sv, sf, _ = surface_from_mask(allen, stem_full, 1.0, 0.5, 6, int(4500 * ss))
     emit('brainstem', None, 'context', False, sv, sf)
 
