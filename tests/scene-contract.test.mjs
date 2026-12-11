@@ -475,3 +475,21 @@ test('fold-scale crease shading is measured from the geometry at load, not baked
   // and it occludes the room light and the highlight, not only the albedo
   assert.ok(/reflectedLight\.indirectSpecular \*= cAo/.test(src), 'creases still catch the environment highlight');
 });
+
+test('the atlas tissue tone stays calm and the cerebellar folia are shaded, not inked', () => {
+  const src = read('src/brain/scene.js');
+  // the atlas brain overrides the procedural colour: same rule, a calm grey that is not warm
+  const hex = parseInt((src.match(/const BRAIN_CORTEX_COLOR = 0x([0-9a-f]{6});/i) || [])[1], 16);
+  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+  assert.ok(b > r, `atlas cortex #${hex.toString(16)} is warm (r ${r} >= b ${b})`);
+  assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 30, 'the atlas cortex must stay a quiet grey');
+  const rough = +(src.match(/const BRAIN_CORTEX_ROUGHNESS = ([0-9.]+);/) || [])[1];
+  assert.ok(rough >= 0.5 && rough <= 0.7, `atlas roughness ${rough}: below 0.5 the moist highlight reads as plastic`);
+  // folia: a bump on the shading normal, at most a few per cent of darkening, never contour lines
+  assert.ok(/cgFolPerturb\(/.test(src), 'the folia must tilt the normal (lit grooves), not be painted');
+  const ink = src.match(/diffuseColor\.rgb \*= 1\.0 - ([0-9.]+) \* fK/);
+  assert.ok(ink && +ink[1] <= 0.06, 'folia darkening above 6% reads as drawn stripes');
+  // the crease shades the cleft only: it starts well inside the concave range
+  const cr = src.match(/float cCr = smoothstep\(([0-9.-]+), [0-9.]+, -vCav\)/);
+  assert.ok(cr && +cr[1] >= 0.2, 'a crease band that starts at the lip paints black outlines round every gyrus');
+});

@@ -102,16 +102,21 @@ const BRAIN_FOCUS_GREY = 0.70;
 // Resting patch colour: a hint in the narrating modes, clearly separated regions in the Atlas.
 const BRAIN_TINT_QUIET = 0.04;
 const BRAIN_TINT_ATLAS = 0.55;
+// Chroma gain of the resting tint about the tissue's own lightness.
+const BRAIN_TINT_CHROMA = 1.3;
 const BRAIN_HATCH_PX = 9;
 // Crease line (fold-scale cavity): how strongly, and towards what, a crease floor goes.
 const BRAIN_CREASE = 1.0;
 // The key: brighter and further round to the side than before, so every gyrus has a lit
 // flank and a shaded flank (a terminator) instead of being lit flat from the front.
 const BRAIN_KEY = 2.4;
-// Moist, not chalky: a little tighter than the old 0.62, the highlight kept out of grooves.
-const BRAIN_CORTEX_ROUGHNESS = 0.44;
-// One confident tissue tone, a step darker than the old pastel so lit crowns do not clip white.
-const BRAIN_CORTEX_COLOR = 0x989cab;
+// Soft tissue, not plastic: at 0.44 the moist highlight read as a lacquered toy up close.
+const BRAIN_CORTEX_ROUGHNESS = 0.60;
+// One calm tissue tone, a step darker than the old pastel so lit crowns do not clip white, and a
+// touch warmer than the old blue-grey (grey-pink, still b > r) so it reads as tissue, not plastic.
+const BRAIN_CORTEX_COLOR = 0x9f9ba6;
+// The atlas cerebellum: the cortex tone, a shade darker (in a photograph it sits a little in shadow).
+const BRAIN_CEREBELLUM_COLOR = 0x96929d;
 const BRAIN_CREASE_COLOR = 0x1c1d33;                            // CSS px between lesion hatch lines
 const BRAIN_LESION_GREY = 0x5a5f6e;
 const BRAIN_LESION_INK = 0xc2475a;
@@ -144,15 +149,21 @@ const BRAIN_VIEW_DIRS = [
   ['back-high', [0.30, 0.62, -0.72]],
 ];
 
-// Folia drawn on the atlas cerebellum: grooves per full turn round the folia axis.
-const BRAIN_FOLIA_COUNT = 130;
+// Cerebellar folia on the atlas cerebellum: folia per full turn round the folia axis, and how
+// far they tilt the shading normal. They are SHADED, not drawn: the fissures the template shows
+// are real grooves in the mesh, the ~1 mm folia between them are a soft bump from a smooth field
+// (fanning round a left-right axis in front of the cerebellum, as they do towards the peduncles),
+// lit like the rest of the surface instead of inked as contour lines.
+const BRAIN_FOLIA_COUNT = 230;
+const BRAIN_FOLIA_BUMP = 0.10;
 
-/** Object-space centre of the cerebellar folia fan: mid-height, towards the front (+z). */
+/** Object-space centre of the cerebellar folia fan: mid-height, a little in FRONT of the cerebellum
+ *  (+z), so on the lateral face the folia run front to back in a gentle fan, not a scallop. */
 function brainFoliaFrame(geo) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   const b = geo.boundingBox;
   const c = b.getCenter(new THREE.Vector3());
-  c.z = b.max.z - 0.18 * (b.max.z - b.min.z);
+  c.z = b.max.z + 0.25 * (b.max.z - b.min.z);
   c.y = b.min.y + 0.55 * (b.max.y - b.min.y);
   return { centre: c };
 }
@@ -873,7 +884,13 @@ export async function createScene(canvas, opts = {}) {
     uCreaseCol: { value: new THREE.Color(BRAIN_CREASE_COLOR) },
   };
   brain.cortexMaterial.roughness = BRAIN_CORTEX_ROUGHNESS;
-  if (anatomy === 'atlas') brain.cortexMaterial.color.setHex(BRAIN_CORTEX_COLOR);
+  if (anatomy === 'atlas') {
+    brain.cortexMaterial.color.setHex(BRAIN_CORTEX_COLOR);
+    // The atlas cerebellum carries its fissures in the geometry now; in the cortex's own tone
+    // and finish it sits with the cerebrum as one tissue instead of a grey-green add-on.
+    const cb = brain.structures.get('cerebellum');
+    if (cb) { cb.baseColor = BRAIN_CEREBELLUM_COLOR; cb.material.roughness = BRAIN_CORTEX_ROUGHNESS + 0.06; }
+  }
   brain.cortexMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, cortexUniforms);
     shader.vertexShader = shader.vertexShader
@@ -949,7 +966,10 @@ export async function createScene(canvas, opts = {}) {
         // as a pastel coat of paint over it (a light tint used to lift the whole patch).
         'float tL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
         'vec3 tCol = vTint.rgb * (tL / max(dot(vTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, uTintMix * vTint.a * (1.0 - uFocus));',
+        // ...with its chroma lifted, or a 55% mix into grey tissue went olive and dusty; and
+        // with a short edge (about 1 mm), not the 3 mm feather that blotched the borders
+        'tCol = max(vec3(tL) + (tCol - vec3(tL)) * ' + BRAIN_TINT_CHROMA.toFixed(2) + ', vec3(0.0));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, tCol, uTintMix * smoothstep(0.04, 0.30, vTint.a) * (1.0 - uFocus));',
         // --- baked fold shading ------------------------------------------------------------
         // Groove floors dark and cool, crowns lifted and warm, convex ridges a touch brighter.
         // bSul: 1 on a sulcal floor, 0 on a crown, from the depth baked off the final mesh
@@ -962,7 +982,8 @@ export async function createScene(canvas, opts = {}) {
         // --- crease shading (fold scale, from brainCavity) --------------------------------
         // A narrow, dark, cool line where two gyral banks meet and a slightly lighter crown.
         // Two orders of magnitude sharper than the depth term above, which only knows "groove".
-        'float cCr = smoothstep(-0.10, 0.60, -vCav) * uCrease;',
+        // Only the cleft itself: on open sulci a wider band painted black outlines round every lip.
+        'float cCr = smoothstep(0.30, 1.05, -vCav) * uCrease;',
         'float cCw = smoothstep(0.10, 1.00, vCav);',
         // --- focus: the rest of the cortex goes grey while a region is selected ------------
         'float bLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
@@ -1026,39 +1047,44 @@ export async function createScene(canvas, opts = {}) {
       shader.uniforms.uLes = les;
       shader.uniforms.uHatch = hatchPx;
       shader.uniforms.uLesInk = cortexUniforms.uLesInk;
-      let frag = [
+      const frag = [
         '#include <emissivemap_fragment>',
         'float sHatch = step(0.62, fract((gl_FragCoord.x + gl_FragCoord.y) / uHatch));',
         'diffuseColor.rgb = mix(diffuseColor.rgb, uLesInk, sHatch * uLes * 0.85);',
       ];
-      let fragHead = '#include <common>\nuniform float uLes;\nuniform float uHatch;\nuniform vec3 uLesInk;';
+      const fragHead = '#include <common>\nuniform float uLes;\nuniform float uHatch;\nuniform vec3 uLesInk;';
       if (folia) {
-        // Cerebellar folia. The atlas surface is smoothed past them (they are ~1 mm apart), so
-        // they are drawn: thin dark grooves on lines of constant angle round a left-right axis
-        // in front of the cerebellum, which is how the fissures fan out towards the peduncles
-        // in a lateral view. fwidth fades them out before they could alias into moire.
         shader.uniforms.uFolC = { value: folia.centre };
-        shader.uniforms.uFolN = { value: BRAIN_FOLIA_COUNT };
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vFolP;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFolP = position;');
-        fragHead += '\nuniform vec3 uFolC;\nuniform float uFolN;\nvarying vec3 vFolP;';
-        frag = frag.concat([
-          'vec2 fD = vec2(uFolC.z - vFolP.z, vFolP.y - uFolC.y);',
-          'float fPh = atan(fD.y, fD.x) * uFolN + 1.7 * sin(length(fD) * 17.0 + vFolP.x * 7.0) + 0.8 * sin(vFolP.x * 23.0 - length(fD) * 9.0);',
-          'float fFw = fwidth(fPh);',
-          'float fG = 0.5 - 0.5 * cos(fPh);',                         // 0 on a groove, 1 on a crown
-          'float fK = (1.0 - smoothstep(0.9, 2.2, fFw)) * smoothstep(0.02, 0.12, length(fD));',
-          'diffuseColor.rgb *= 1.0 - fK * (0.30 * (1.0 - smoothstep(0.0, 0.30, fG)) - 0.04 * fG);',
-        ]);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uFolC;\nvarying vec3 vFolP;\n'
+            + 'vec3 cgFolPerturb(vec3 p, vec3 n, vec2 dH, float fd) {\n'
+            + '  vec3 sx = normalize(dFdx(p)), sy = normalize(dFdy(p));\n'
+            + '  vec3 r1 = cross(sy, n), r2 = cross(n, sx);\n'
+            + '  float det = dot(sx, r1) * fd;\n'
+            + '  return normalize(abs(det) * n - sign(det) * (dH.x * r1 + dH.y * r2));\n'
+            + '}')
+          .replace('#include <normal_fragment_maps>', [
+            '#include <normal_fragment_maps>',
+            'vec2 fD = vec2(uFolC.z - vFolP.z, vFolP.y - uFolC.y);',
+            'float fPh = atan(fD.y, fD.x) * ' + BRAIN_FOLIA_COUNT.toFixed(1) + ' + 1.3 * sin(length(fD) * 15.0 + vFolP.x * 6.0) + 0.6 * sin(vFolP.x * 21.0 - length(fD) * 8.0);',
+            'vec2 fG = vec2(dFdx(fPh), dFdy(fPh));',
+            'float fFw = length(fG);',
+            // gone before a period is ~5 px (no moire), and near the fan's centre
+            'float fK = (1.0 - smoothstep(0.7, 1.3, fFw)) * smoothstep(0.03, 0.14, length(fD));',
+            'normal = cgFolPerturb(-vViewPosition, normal, -sin(fPh) * fG / max(fFw, 1e-4) * (' + BRAIN_FOLIA_BUMP.toFixed(2) + ' * fK), faceDirection);',
+            'diffuseColor.rgb *= 1.0 - 0.03 * fK * (0.5 - 0.5 * cos(fPh));',
+          ].join('\n'));
       }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', fragHead)
         .replace('#include <emissivemap_fragment>', frag.join('\n'));
     };
     // three caches programs by onBeforeCompile's SOURCE TEXT, which is the same closure for
-    // every structure: without a distinct key the cerebellum's folia program was reused for
-    // the striatum, the hippocampus and the rest.
+    // every structure: without a distinct key the cerebellum's folia program would be reused
+    // for the striatum, the hippocampus and the rest.
     s.material.customProgramCacheKey = () => (folia ? 'cg-structure-folia' : 'cg-structure');
     s.material.needsUpdate = true;
     structFx.set(id, fx);
