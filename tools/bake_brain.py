@@ -10,6 +10,8 @@ Inputs (not committed; see tools/README.md for where to download them):
                the label mask closes most sulci (the two grey-matter banks touch), the T1 shows the CSF between them.
                Shipped recipe: --t1 ... --t1-level 50 --tophat-r 3 --tophat-t 2 --field-sigma 0.9
                --cleft-gain 0.6 --cleft-min 0.9 --cleft-max 1.8 --cleft-pit 400 --cleft-slot 8 --label-min-share 0.15
+               --drop-olfactory --t1-post 4 --cb-close 1.5 --cb-verts 17500 --cb-groove-proj 4 --cb-groove-t 3.5
+               --cb-groove-min 400 --cb-groove-halfw 0.6 --cb-open 1.5 --cb-post 4
 Output:
   --out        src/assets/brain-mesh.bin   (build.py wraps it as dist/brain-mesh.js)
 
@@ -400,6 +402,82 @@ def surface_from_t1(vol, t1, hemi, core, other, args, t2=None):
     return v, f, pieces, inside
 
 
+def cerebellum_from_t1(vol, t1, mask, args):
+    """Cerebellum with its major fissures as real grooves.
+
+    The template T1 shows the major cerebellar fissures as thin dark lines a few mm in (single
+    folia, ~1 mm, are averaged away; at the surface the lines fade into the partial-volume rim).
+    The surface is the closed label mask, cut where the T1 black top-hat (radius --cb-groove-r mm,
+    carried out from --cb-groove-proj mm deep) exceeds --cb-groove-t, never deeper than
+    --cb-groove-depth mm, so the grooves stay shallow and the body stays one piece. In mask mode
+    (--cb-groove-min) specks are dropped and the cut is widened by --cb-groove-halfw mm; --cb-open
+    removes the thin ridges left between close grooves; then the field is blurred by --field-sigma
+    voxels so the grooves have rounded lips. The fine folia are shaded in the app (scene.js)."""
+    K = args.t1_k
+    vs = float(abs(vol.aff[0, 0]))
+    idx = np.argwhere(mask)
+    lo = np.maximum(idx.min(0) - 8, 0)
+    hi = np.minimum(idx.max(0) + 9, mask.shape)
+    sl = tuple(slice(a, b) for a, b in zip(lo, hi))
+    m = mask[sl]
+    I = t1[sl].astype(np.float32)
+    r = int(round(args.cb_groove_r / vs))
+    g = np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1]
+    ball = (g ** 2).sum(0) <= r * r + 0.5
+    th = ndimage.grey_closing(I, footprint=ball) - I
+    sd = (ndimage.distance_transform_edt(m) - ndimage.distance_transform_edt(~m)) * vs
+    sd = ndimage.gaussian_filter(sd.astype(np.float32), 1.0)
+    if args.cb_groove_proj > 0:
+        # at the surface the fissures fade into the partial-volume rim; a few mm in they are clear.
+        # Each voxel of the outer shell takes the top-hat of the nearest point --cb-groove-proj mm
+        # deep (the fissures run roughly along the radius, so this carries them out to the surface)
+        inner = sd > args.cb_groove_proj
+        _, ind = ndimage.distance_transform_edt(~inner, return_indices=True)
+        thp = ndimage.maximum_filter(th, size=3)[ind[0], ind[1], ind[2]]
+        del ind
+        th = np.where(inner, th, np.maximum(th, thp))
+        th = ndimage.gaussian_filter(th, args.cb_groove_smooth)   # continuous grooves, rounded lips
+    if args.cb_groove_min > 0:
+        # as a mask: drop groove specks (they read as pits) and close tiny gaps between grooves
+        # (the ridges left between them read as nubs), then carve by distance to the mask
+        cut = (th > args.cb_groove_t) & (sd < args.cb_groove_depth + 1.0)
+        cut = ndimage.binary_closing(cut, structure=ndimage.generate_binary_structure(3, 1))
+        lab, n = ndimage.label(cut, structure=np.ones((3, 3, 3), bool))
+        if n:
+            size = np.bincount(lab.ravel()); keep = size >= args.cb_groove_min; keep[0] = False
+            cut = keep[lab]
+        del lab
+        dcut = ndimage.distance_transform_edt(~cut).astype(np.float32) * vs
+        G = K * (dcut - args.cb_groove_halfw)
+        F = np.minimum(K * sd, G)
+        del dcut, G, cut
+    else:
+        F = np.minimum(K * sd, args.cb_groove_gain * (args.cb_groove_t - th))
+    F = np.maximum(F, K * (sd - args.cb_groove_depth)).astype(np.float32)
+    if args.cb_open > 0:
+        # thin ridges left between two close grooves stand up as slug-like nubs: a grey-scale
+        # opening of the field removes anything solid narrower than about 2 x cb_open mm
+        r = int(round(args.cb_open / vs))
+        g = np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1]
+        F = ndimage.grey_opening(F, footprint=(g ** 2).sum(0) <= r * r + 0.5).astype(np.float32)
+    if args.field_sigma > 0:
+        F = ndimage.gaussian_filter(F, args.field_sigma)
+    F = np.pad(F, 2, constant_values=-100)
+    vv, ff, _, _ = measure.marching_cubes(F, 0.0)
+    v = vol.vox2mm(vv - 2 + lo)
+    f = ff.astype(np.int64)
+    v, f, pieces = largest_component(v, f)
+    v = taubin(v, f, 4)
+    v, f = decimate(v, f, int(args.cb_verts * args.struct_scale))
+    v, f = drop_unused(v, f)
+    v, f, _ = largest_component(v, f)
+    v = taubin(v, f, args.cb_post)
+    f = outward(v, f)
+    nm, opn = nonmanifold_edges(f)
+    log(f'  cerebellum from T1: {len(v)} verts, {pieces} mc pieces, non-manifold {nm}, open {opn}')
+    return v, f
+
+
 def ellipsoid(centre, axes, subdiv=2):
     """Icosphere scaled to an ellipsoid (MNI mm)."""
     t = (1 + 5 ** 0.5) / 2
@@ -586,6 +664,19 @@ def main():
     ap.add_argument('--cleft-pit', type=float, default=0.0, help='mm^3; gap pieces left smaller than this are filled (pockmarks, short slots)')
     ap.add_argument('--cleft-slot', type=float, default=0.0, help='mm; sulcal openings shorter than this are closed near the surface (slots, pockmarks)')
     ap.add_argument('--label-min-share', type=float, default=0.0, help='a detached piece of a cortical patch smaller than this share of the patch joins its surroundings')
+    ap.add_argument('--cb-verts', type=int, default=14000, help='cerebellum vertex target')
+    ap.add_argument('--cb-close', type=float, default=0.0, help='mm; closing radius of the cerebellum mask before meshing')
+    ap.add_argument('--cb-groove-t', type=float, default=0.0, help='>0 (with --t1): cerebellar fissures cut where the T1 top-hat exceeds this')
+    ap.add_argument('--cb-groove-r', type=float, default=1.5, help='mm, top-hat radius for the cerebellar fissures')
+    ap.add_argument('--cb-groove-proj', type=float, default=0.0, help='mm; >0 carries the fissures seen this deep out to the surface')
+    ap.add_argument('--cb-groove-smooth', type=float, default=0.8, help='voxels; blur of the projected top-hat')
+    ap.add_argument('--cb-groove-min', type=int, default=0, help='>0: groove mask mode, groove pieces smaller than this many voxels dropped')
+    ap.add_argument('--cb-groove-halfw', type=float, default=0.4, help='mm the groove mask is widened by on each side (mask mode)')
+    ap.add_argument('--cb-open', type=float, default=0.0, help='mm; grey-scale opening of the cerebellum field (removes thin ridges between grooves)')
+    ap.add_argument('--cb-post', type=int, default=2, help='Taubin passes on the cerebellum after decimation')
+    ap.add_argument('--cb-groove-gain', type=float, default=2.0)
+    ap.add_argument('--cb-groove-depth', type=float, default=2.5, help='mm, deepest a cerebellar groove may cut')
+    ap.add_argument('--drop-olfactory', action='store_true', help='leave the olfactory bulb and tract out of the cortex')
     ap.add_argument('--cleft-r', type=float, default=5.0, help='mm, closing radius of the hull the clefts are narrowed in')
     ap.add_argument('--t1-k', type=float, default=10.0, help='intensity units per mm for the distance terms')
     ap.add_argument('--t1-post', type=int, default=2, help='Taubin passes after decimation')
@@ -620,6 +711,15 @@ def main():
     # ---------------- cortex (left hemisphere)
     hemi = np.isin(A, forebrain) & CTXL        # ventricles included so the solid has no cavities
     hemi = ndimage.binary_fill_holes(hemi)
+    if args.drop_olfactory:
+        # the olfactory bulb and tract hang under the frontal lobe as a thin strand; meshed with
+        # the cortex they read as a stray flap of surface, so they are left out
+        olf = []
+        for a in ('OB', 'OlfP', 'olt'):
+            if a in by_acr:
+                olf += descendants_in(present, by_acr[a], parent)
+        hemi &= ~np.isin(A, olf)
+        log('olfactory labels left out', len(olf))
     if args.t1:
         t1 = np.asarray(nib.load(args.t1).dataobj)
         if t1.shape != A.shape or not np.allclose(nib.load(args.t1).affine, allen.aff):
@@ -633,7 +733,7 @@ def main():
             if t2.shape != A.shape or not np.allclose(nib.load(args.t2).affine, allen.aff):
                 raise SystemExit('the T2 is not on the Allen grid')
         v, f, pieces, inside = surface_from_t1(allen, t1, hemi, core, other, args, t2)
-        del t1, t2
+        del t2
     else:
         v, f, pieces = surface_from_mask(allen, hemi, args.cortex_sigma, args.cortex_level, args.cortex_taubin, args.cortex_verts)
         inside = None
@@ -723,7 +823,17 @@ def main():
     dcb = ndimage.distance_transform_edt(~cb); dst = ndimage.distance_transform_edt(~stem)
     cb_full = ndimage.binary_fill_holes(cb | (hwm & (dcb < dst)))
     stem_full = ndimage.binary_fill_holes(stem | (hwm & (dcb >= dst)))
-    sv, sf, _ = surface_from_mask(allen, cb_full, 0.6, 0.5, 4, int(14000 * ss))
+    if args.cb_close > 0:
+        # the label mask leaves notches and fold-backs on the cerebellar surface; closing it first
+        # removes them (audit: 692 fold-backs and 24 non-manifold edges -> about a dozen and none)
+        r = int(round(args.cb_close / 0.5))
+        g = np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1]
+        cb_full = ndimage.binary_closing(np.pad(cb_full, r + 1), structure=(g ** 2).sum(0) <= r * r + 0.5)[r + 1:-r - 1, r + 1:-r - 1, r + 1:-r - 1]
+        cb_full = ndimage.binary_fill_holes(cb_full)
+    if args.t1 and args.cb_groove_t > 0:
+        sv, sf = cerebellum_from_t1(allen, t1, cb_full, args)
+    else:
+        sv, sf, _ = surface_from_mask(allen, cb_full, 0.6, 0.5, 4, int(args.cb_verts * ss))
     emit('cerebellum', 'cerebellum', 'structure', False, sv, sf)
     sv, sf, _ = surface_from_mask(allen, stem_full, 1.0, 0.5, 6, int(4500 * ss))
     emit('brainstem', None, 'context', False, sv, sf)
