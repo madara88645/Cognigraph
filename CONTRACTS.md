@@ -43,7 +43,7 @@ scene.centroid(id, side?) -> THREE.Vector3      // world-space centre; side 'lef
 scene.highlight(id, weight=1, colorHex)         // set target glow (smoothed internally); weight 0 clears that id
 scene.clearHighlights()
 scene.setLesion(id, on) / scene.clearLesions()  // grey + dim the structure/patch
-scene.flyTo(id | Vector3, {distance, duration}) // eased camera move; never snaps
+scene.flyTo(id | Vector3, {distance, duration, fromHome}) // eased camera move; never snaps; fromHome aims as from the home pose
 scene.resetView({ifMoved}?)                     // eased return to the home pose; {ifMoved:true} skips it when already home
                                                 // (main.js calls that on every mode switch, before enter())
 scene.setCortexOpacity(0..1)                    // 1 (default) = opaque surface; lower cross-fades into the glass

@@ -1996,7 +1996,9 @@ export async function createScene(canvas, opts = {}) {
       brainApplyCut(null);
       const duration = options.duration != null ? options.duration : 0.85;
       const p = (typeof target === 'string') ? api.centroid(target) : target.clone();
-      const camDir = camera.position.clone().sub(controls.target);
+      // fromHome: aim as from the home pose, not from wherever the reader turned the brain (Atlas's "Show it again")
+      const home = options.fromHome ? brainHomePose(camera.aspect) : null;
+      const camDir = home ? home.pos.clone().sub(home.target) : camera.position.clone().sub(controls.target);
       const dist = (options.distance != null ? options.distance
         : Math.min(controls.maxDistance, Math.max(controls.minDistance, 2.6))) * brainFitScale();
       if (camDir.lengthSq() < 1e-6) camDir.set(0, 0.4, 1);
