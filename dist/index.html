@@ -439,7 +439,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 #stage:active { cursor: grabbing; }
 
 /* the hover chip sits over a busy 3D image, so give it a little more contrast */
-#hover-label { background: rgba(8, 9, 13, 0.92); letter-spacing: 0.01em; }
+#hover-label { background: rgba(14, 16, 15, 0.94); letter-spacing: 0.01em; }
 
 /* context loss is the one failure the user can act on — make it look like a warning */
 #webgl-lost { border-color: rgba(255, 107, 122, 0.45); color: var(--ink); max-width: 320px; text-align: center; }
@@ -452,13 +452,13 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 /* Atlas data credit (CC BY 4.0), created by brain/scene.js over the canvas. It sits in the gap
    between the top bar and the panels so it is visible in every mode and at every width; it
    opens to the full citation. */
-.brain-credit { position: absolute; top: calc(var(--topbar-h) + 13px); right: 18px; z-index: 16; max-width: min(460px, calc(100vw - 36px));
-  font-size: 10.5px; line-height: 1.25; color: var(--ink-3); text-align: right; }
+.brain-credit { position: absolute; top: calc(var(--topbar-h) + 22px); right: var(--edge); z-index: 16; max-width: min(460px, calc(100vw - 36px));
+  font-size: 11.5px; line-height: 1.25; color: var(--ink-3); text-align: right; }
 .brain-credit summary { cursor: pointer; list-style: none; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brain-credit summary::-webkit-details-marker { display: none; }
 .brain-credit summary::after { content: " ⓘ"; }
 .brain-credit summary:hover, .brain-credit[open] summary { opacity: 1; color: var(--ink-2, var(--ink)); }
-.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 2px; background: rgba(8, 9, 13, 0.94);
+.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 2px; background: rgba(14, 16, 15, 0.97);
   border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
 .brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }
@@ -474,21 +474,22 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
   font-size: 13px; letter-spacing: 0.02em; animation: brain-loading-pulse 1.4s ease-in-out infinite; }
 @keyframes brain-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
-/* The chosen part's name on the brain (src/ui/region-tag.js): an 8 px dot on the part's top edge, a
-   hairline 22 px stem, the everyday name unboxed with a dark halo. Positioned by custom properties
+/* The chosen part's name on the brain (src/ui/region-tag.js): an 8 px square dot on the part's top edge, a
+   hairline 22 px stem, the everyday name on a dark chip with an amber underline. Positioned by custom properties
    (--rt-x/--rt-y: the dot's centre; --rt-lx/--rt-ly: the name's top-left), all in viewport px. It fades
    out while the camera moves and back in once it is still. */
 .region-tag { position: fixed; inset: 0; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; }
 .region-tag.on { opacity: 1; transition-duration: .22s; }
 .region-tag .rt-dot { position: absolute; left: var(--rt-x); top: var(--rt-y); width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box;
-  border-radius: 50%; background: #fff; border: 1.5px solid rgba(8, 9, 13, 0.85); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+  border-radius: 0; background: #ece6da; border: 1px solid #0e100f; box-shadow: 0 0 0 1px rgba(236, 230, 218, 0.25); }
 .region-tag .rt-stem { position: absolute; left: var(--rt-x); top: calc(var(--rt-y) - 26px); width: 1px; height: 22px; margin-left: -0.5px;
-  background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(8, 9, 13, 0.9); }
+  background: #ece6da; box-shadow: 0 0 2px rgba(8, 9, 9, 0.8); }
 .region-tag.below .rt-stem { top: calc(var(--rt-y) + 4px); }
-.region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #fff;
-  font: 500 14px/1.2 var(--font); letter-spacing: 0.005em;
-  -webkit-text-stroke: 2px rgba(6, 7, 11, 0.85); paint-order: stroke fill;
-  text-shadow: 0 0 2px rgba(6, 7, 11, 0.9); }
+/* the name: a dark chip, condensed capitals, an amber underline */
+.region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #ece6da;
+  font: 500 19px/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase;
+  background: #0e100f; border-radius: 2px; border-bottom: 2px solid var(--amber); padding: 6px 11px 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
 #app.reduced-motion .region-tag { transition: none; }
 @media (prefers-reduced-motion: reduce) { .region-tag { transition: none; } }
 
