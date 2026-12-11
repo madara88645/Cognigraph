@@ -392,3 +392,20 @@ test('"Show it again" is not on the card until the chosen part is turned away, t
   assert.match(away.body, /<div class="atlas-state">.*atlas-show-again[^>]*>Show it again</);
   s.run('atlasTagAway = false');
 });
+
+test('"Show it again" follows the name tag: offered only while the view is still and the part turned away', () => {
+  const s = scope();
+  const next = (state, away) => s.run(`atlasAwayNext(${JSON.stringify(state)}, ${away})`);
+  assert.equal(next('away', false), true);
+  assert.equal(next('shown', true), false);
+  assert.equal(next('hidden', true), false, 'nothing chosen or no room: no offer');
+  assert.equal(next('moving', true), true, 'a drag or a flight keeps the offer as it was');
+  assert.equal(next('moving', false), false);
+  // the card through a turn away and back: still and away -> the link; the flight back (moving) keeps it;
+  // in view again -> gone (the in-place repaint itself is checked in the browser)
+  for (const [state, want] of [['moving', false], ['away', true], ['moving', true], ['shown', false]]) {
+    const c = s.card('v1', `atlasTagAway = atlasAwayNext(${JSON.stringify(state)}, atlasTagAway)`);
+    assert.equal(/atlas-show-again/.test(c.body), want, state);
+  }
+  s.run('atlasTagAway = false');
+});

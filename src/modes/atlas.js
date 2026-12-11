@@ -404,6 +404,17 @@ function atlasStateHtml(app) {
 function atlasAgainHtml() {
   return `<p class="atlas-lesion-line atlas-again"><button class="link-btn atlas-show-again" type="button">${i18nT('Show it again')}</button></p>`;
 }
+/**
+ * Whether the card offers "Show it again", from the name tag's state this frame (rtagUpdate) and the
+ * offer as it stands: only a still view with the chosen part turned out of it ('away': neither copy is
+ * seen, solid or through the glass) offers it; while the camera moves the offer stays as it was, so it
+ * does not flicker during a drag or a flight; 'shown' and 'hidden' (nothing chosen, no room) withdraw it.
+ * Pure: node-tested.
+ */
+export function atlasAwayNext(state, away) {
+  if (state === 'moving') return !!away;
+  return state === 'away';
+}
 /** Add or remove "Show it again" in place, without redrawing the card (focus and tabs stay put). */
 function atlasPaintAway(away) {
   if (away === atlasTagAway) return;
@@ -785,7 +796,7 @@ export const AtlasMode = {
   lateUpdate(dt, app) {
     const r = app.selection ? REGIONS.find((x) => x.id === app.selection) : null;
     const state = rtagUpdate(dt, app, r ? r.id : null, r ? atlasPlain(r) : '');
-    if (state !== 'moving') atlasPaintAway(state === 'away');
+    atlasPaintAway(atlasAwayNext(state, atlasTagAway));
   },
 
   onPick(id, app) {
