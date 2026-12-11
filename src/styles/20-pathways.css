@@ -40,7 +40,7 @@
    foot of the card cost nothing and hide nothing. Anything past those two folds away. */
 #app[data-mode="pathways"] #explain-body .note.pw-caveat {
   margin: 10px 0 0; padding: 8px 10px;
-  background: rgba(22, 25, 36, 0.96);
+  background: rgba(20, 22, 21, 0.96);
 }
 .pw-caveat-more, .pw-broken-more { margin: 4px 0 0; }
 .pw-caveat-more > summary, .pw-broken-more > summary { padding-top: 0; }
@@ -49,13 +49,13 @@
 #timeline-track { overflow: visible; }
 .tl-fill {
   position: absolute; left: 0; top: 0; height: 100%; width: 0;
-  border-radius: 2px; background: linear-gradient(90deg, rgba(94,225,214,.25), var(--accent));
+  border-radius: 2px; background: linear-gradient(90deg, rgba(242,169,59,.25), var(--accent));
   transition: width .12s linear; pointer-events: none;
 }
 .tl-marker {
   position: absolute; top: 50%; width: 11px; height: 11px; padding: 0;
   transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer;
-  border: 1px solid var(--line); background: #171a24; transition: transform .15s, border-color .2s, background .2s;
+  border: 1px solid var(--line); background: #161817; transition: transform .15s, border-color .2s, background .2s;
 }
 .tl-marker:hover { transform: translate(-50%, -50%) scale(1.35); border-color: var(--accent); }
 .tl-marker.done { background: var(--accent); border-color: transparent; }

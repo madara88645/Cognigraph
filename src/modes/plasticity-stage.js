@@ -40,7 +40,7 @@ const PLS_C = Object.freeze({
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
   signal: 0xfff1f8,
-  bgIn: 0x12152b, bgOut: 0x02041a, bgHaze: 0x1c1830,
+  bgIn: 0x3c3c3c, bgOut: 0x262626, bgHaze: 0x3a3a3a,   // neutral grey, as the brain backdrop (theme G)
   socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
 });
 const PLS_FOV = { wide: 30, narrow: 34 };

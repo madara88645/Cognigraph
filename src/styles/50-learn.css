@@ -1,5 +1,5 @@
 /* Learn mode (Worker Q): queue + boxes in the side panel, the question card inside #explain-body.
-   Accent is --accent-learn (green) via #app[data-mode="learn"]. Nothing here counts down or keeps a
+   Accent is --accent-learn (the one amber, theme G; right answers keep --ok green) via #app[data-mode="learn"]. Nothing here counts down or keeps a
    streak, so there is no colour that means "you are behind". */
 
 /* ---- side panel ---- */
@@ -35,16 +35,16 @@
 .lr-opt-text { flex: 1; }
 .lr-opt-sub { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
 .lr-prompt-sub { font-size: 11.5px; margin: -6px 0 10px; }
-.lr-opt.lr-right { border-color: var(--accent-learn); background: rgba(126,214,154,0.12); color: var(--ink); }
-.lr-opt.lr-right .lr-key { background: var(--accent-learn); color: #0b0c10; }
-.lr-opt.lr-wrong { border-color: rgba(255,107,122,.5); background: rgba(255,107,122,0.1); color: var(--ink); }
-.lr-opt.lr-wrong .lr-key { background: var(--danger); color: #0b0c10; }
+.lr-opt.lr-right { border-color: var(--ok, #7ed69a); background: color-mix(in srgb, var(--ok, #7ed69a) 12%, transparent); color: var(--ink); }
+.lr-opt.lr-right .lr-key { background: var(--ok, #7ed69a); color: var(--on-ok, #141210); }
+.lr-opt.lr-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--ink); }
+.lr-opt.lr-wrong .lr-key { background: var(--danger); color: var(--on-danger, #141210); }
 .lr-opt.lr-dim { opacity: .5; }
 
 .lr-verdict { margin: 10px 0 6px; font-size: 13px; color: var(--ink); }
 .lr-verdict .muted { margin-left: 6px; }
-.lr-verdict-right { color: var(--accent-learn); }
-.lr-verdict-wrong { color: #ffa3ad; }
+.lr-verdict-right { color: var(--ok); }
+.lr-verdict-wrong { color: var(--danger-ink); }
 
 .lr-source {
   border-left: 2px solid var(--line); padding: 6px 0 2px 12px; margin: 8px 0 4px;

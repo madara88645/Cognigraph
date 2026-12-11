@@ -105,7 +105,7 @@
 .ns-legend .swatch { width: 9px; height: 2px; border-radius: 1px; background: var(--ink-3); }
 .ns-legend .swatch.e { background: var(--accent-neurons); }
 .ns-legend .swatch.i { background: #6aa6ff; }
-.ns-legend .swatch.n { background: rgba(232,234,240,0.35); }
+.ns-legend .swatch.n { background: rgba(236,230,218,0.35); }
 .ns-legend .sep { color: var(--ink-3); opacity: .5; }
 
 /* ==== "How this simulation works" drawer content ==== */
@@ -172,7 +172,7 @@
 
 /* Pause, by the disc (positioned from nsDiscAnchor; translate centres it under the disc) */
 .ns-stage-ctl { position: absolute; z-index: 13; transform: translateX(-50%); }
-.ns-stage-ctl .text-btn { background: rgba(12,13,18,0.7); }
+.ns-stage-ctl .text-btn { background: rgba(12,14,13,0.7); }
 
 /* the brain is ghosted here, so its credit steps back a little too (still visible, still opens) */
 #app[data-mode="neurons"] .brain-credit summary { opacity: 0.7; }

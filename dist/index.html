@@ -43,6 +43,7 @@
   --accent-plasticity: var(--amber);
   --accent: var(--amber);
   --danger: #ff6b6b;
+  --ok: #7ed69a;            /* right / grounded: meaning, not decoration */
   --danger-ink: #ffc2bd;
   /* type scale: five sizes */
   --fs-xs: 12px;     /* labels, badges, hints */
@@ -138,16 +139,16 @@ select { background: #121413; color: var(--ink); border: 1px solid var(--line); 
 
 /* ---- side panel ---- */
 #side-panel {
-  position: absolute; top: calc(var(--topbar-h) + 24px); left: var(--edge); bottom: 64px; width: var(--panel-w);
+  position: absolute; top: calc(var(--topbar-h) + 24px); left: var(--edge); bottom: calc(var(--edge) + 52px); width: var(--panel-w);
   display: flex; flex-direction: column; z-index: 15; overflow: hidden; transition: transform .3s ease, opacity .3s;
 }
 #side-panel.collapsed { transform: translateX(calc(-100% - 12px)); opacity: 0; pointer-events: none; }
 #side-panel-toggle { position: absolute; top: 14px; right: 14px; z-index: 2; width: 28px; height: 28px;
-  background: #171a25; }  /* opaque: the list scrolls under it, and text must not show through the button */
+  background: #0e100f; }  /* opaque: the list scrolls under it, and text must not show through the button */
 #side-panel-body { padding: var(--sp-5); overflow-y: auto; flex: 1; }
-#side-panel-body h3 { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: var(--sp-5) 0 var(--sp-2); font-weight: 600; }
+#side-panel-body h3 { font: 500 15px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: var(--sp-5) 0 var(--sp-2); }
 #side-panel-body h3:first-child { margin-top: 0; }
-.panel-title { font-size: var(--fs-lg); margin-bottom: 4px; padding-right: 36px; }
+.panel-title { font: 400 28px/1 var(--display); letter-spacing: 0.01em; text-transform: uppercase; margin-bottom: 6px; padding-right: 36px; }
 .panel-sub { color: var(--ink-3); font-size: var(--fs-sm); margin-bottom: var(--sp-4); }
 .panel-hint { margin: 2px 0 6px; color: var(--ink-3); font-size: var(--fs-xs); }   /* one-time line under a card's panel link */
 
@@ -173,7 +174,7 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 #explain-panel, #explain-panel.glass {
   --ink: var(--bone-ink); --ink-2: var(--bone-ink-2); --ink-3: var(--bone-ink-3);
   --line: var(--bone-line); --line-2: #a39985; --accent: var(--accent-ink); --glass: var(--bone);
-  --danger: #a8242f; --danger-ink: #8c1d27;
+  --danger: #a8242f; --danger-ink: #8c1d27; --ok: #1f7a43; --on-ok: #fff; --on-danger: #fff;
   background: var(--bone); color: var(--bone-ink); border: 0;
   box-shadow: inset 0 0 0 1px rgba(23,21,19,0.10), 0 24px 60px rgba(0,0,0,0.55);
   scrollbar-color: #b3a993 transparent;
@@ -249,7 +250,7 @@ details.more > :not(summary) { margin-top: var(--sp-2); }
 
 /* ---- view button + menu (see-through, quality, reset) ---- */
 #view-controls { position: absolute; left: var(--edge); bottom: var(--edge); z-index: 16; }
-.view-btn { width: 38px; height: 38px; background: var(--glass); box-shadow: var(--shadow); color: var(--ink-2); }
+.view-btn { width: 40px; height: 40px; background: rgba(12,14,13,0.6); color: var(--ink); }
 #view-menu { position: absolute; left: 0; bottom: 46px; width: 260px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
 .vm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .vm-row input[type=range] { width: 100px; }
@@ -275,11 +276,11 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 /* ---- drawer (How it works / Settings) ---- */
 #how-drawer { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 440px; max-width: calc(100vw - 24px); z-index: 30; display: flex; flex-direction: column; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 10px; }
-.drawer-head h2 { font-size: var(--fs-lg); }
+.drawer-head h2 { font: 400 30px/1 var(--display); letter-spacing: 0.01em; text-transform: uppercase; }
 #how-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
-#how-tabs button { border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 500 var(--fs-xs) var(--font); padding: 4px 10px; border-radius: 2px; cursor: pointer; white-space: nowrap; }
+#how-tabs button { border: 1px solid #363c39; background: transparent; color: var(--ink-2); font: 500 var(--fs-xs) var(--font); padding: 4px 10px; border-radius: 2px; cursor: pointer; white-space: nowrap; }
 #how-tabs button:hover { color: var(--ink); }
-#how-tabs button.active { border-color: var(--accent); color: var(--accent); }
+#how-tabs button.active { border-color: var(--ink); background: var(--ink); color: #0c0e0d; box-shadow: inset 0 -2px 0 var(--amber); }
 #how-body { padding: 16px 22px 24px; overflow-y: auto; color: var(--ink-2); font-size: var(--fs-md); }
 #how-body h3 { color: var(--ink); font-size: var(--fs-md); margin: 16px 0 6px; }
 #how-body h3:first-child { margin-top: 0; }
@@ -287,15 +288,15 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 #how-body .eq { font-family: var(--mono); font-size: 12.5px; background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 2px; margin: 8px 0; white-space: pre-wrap; }
 
 /* ---- first-run card ---- */
-#welcome { position: absolute; z-index: 32; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); padding: 26px 28px 18px; background: rgba(13,14,22,0.9); }
-#welcome h2 { font-family: var(--display); font-weight: 400; font-size: 26px; letter-spacing: 0; line-height: 1.2; margin-bottom: 8px; text-wrap: balance; }
-.welcome-kicker { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 6px; }
+#welcome { position: absolute; z-index: 32; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); padding: 26px 28px 18px; background: #0e100f; }
+#welcome h2 { font-family: var(--display); font-weight: 400; font-size: 38px; letter-spacing: 0.01em; line-height: 0.98; text-transform: uppercase; margin-bottom: 8px; text-wrap: balance; }
+.welcome-kicker { font: 500 16px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
 .welcome-lede { color: var(--ink-2); font-size: var(--fs-md); }
 .welcome-choices { display: grid; gap: 8px; margin: 16px 0 10px; }
-.welcome-choice { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 16px; border-radius: 2px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: rgba(255,255,255,0.04); color: var(--ink); font: 600 15px var(--font); }
+.welcome-choice { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 16px; border-radius: 2px; cursor: pointer; border: 1px solid #363c39; background: transparent; color: var(--ink); font: 600 15px var(--font); }
 .welcome-choice small { font: 400 var(--fs-sm) var(--font); color: var(--ink-3); }
-.welcome-choice:hover { background: rgba(255,255,255,0.08); }
-#welcome-learn { border-color: color-mix(in srgb, var(--accent-plasticity) 45%, transparent); }
+.welcome-choice:hover { background: rgba(236,230,218,0.06); border-color: var(--accent); }
+
 .welcome-skip { background: transparent; border-color: transparent; color: var(--ink-3); padding-left: 0; }
 .welcome-skip:hover { background: transparent; color: var(--ink); }
 #welcome .disclaimer { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: var(--fs-xs); }
@@ -306,19 +307,19 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 #lab-overlay { position: absolute; inset: 12px; z-index: 35; display: flex; align-items: center; justify-content: center; padding: 24px; }
 
 /* ---- misc ---- */
-#hover-label { position: fixed; z-index: 25; pointer-events: none; padding: 4px 10px; border-radius: 2px; background: rgba(10,11,15,0.85); border: 1px solid var(--line); font-size: 12px; color: var(--ink); transform: translate(12px, -50%); }
+#hover-label { position: fixed; z-index: 25; pointer-events: none; padding: 4px 10px; border-radius: 2px; background: rgba(14,16,15,0.92); border: 1px solid var(--line); font-size: 12px; color: var(--ink); transform: translate(12px, -50%); }
 /* the honesty line is on screen in every mode: it sits in the gap between the side panel and the Explain card.
    It keeps this place when the panel is folded, so it stays centred under the brain and the timeline. */
 #disclaimer { position: absolute; bottom: calc(var(--edge) + 12px); left: calc(var(--panel-w) + 2 * var(--edge)); right: calc(var(--explain-w) + 2 * var(--edge)); text-align: center; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.35; z-index: 14; pointer-events: none; }
-#app[data-mode="plasticity"] #disclaimer { left: 12px; right: 12px; }
-#toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 2px; background: rgba(20,22,30,0.92); border: 1px solid var(--line); font-size: var(--fs-sm); max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; }
+#app[data-mode="plasticity"] #disclaimer { left: 12px; right: 12px; bottom: 14px; }
+#toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 2px; background: #161817; border: 1px solid var(--line); font-size: var(--fs-sm); max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; }
 #webgl-lost { position: fixed; inset: auto 50% 40% auto; transform: translateX(50%); z-index: 60; padding: 16px 20px; }
 
 /* list items used by modes */
 .list { display: flex; flex-direction: column; gap: 2px; }
 .list-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--ink); border: 1px solid transparent; transition: background .15s; }
 .list-item:hover { background: rgba(255,255,255,0.05); color: var(--ink); }
-.list-item.active { background: rgba(255,255,255,0.07); border-color: var(--accent); color: var(--ink); }
+.list-item.active { background: rgba(236,230,218,0.07); border-color: transparent; box-shadow: inset 2px 0 0 var(--amber); color: var(--ink); }
 .list-item .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--ink-3)); flex: none; }
 .search { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--ink); border-radius: 2px; padding: 8px 12px; font: var(--fs-sm) var(--font); margin-bottom: 10px; }
 .search:focus { outline: none; border-color: var(--accent); }
@@ -668,7 +669,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
    foot of the card cost nothing and hide nothing. Anything past those two folds away. */
 #app[data-mode="pathways"] #explain-body .note.pw-caveat {
   margin: 10px 0 0; padding: 8px 10px;
-  background: rgba(22, 25, 36, 0.96);
+  background: rgba(20, 22, 21, 0.96);
 }
 .pw-caveat-more, .pw-broken-more { margin: 4px 0 0; }
 .pw-caveat-more > summary, .pw-broken-more > summary { padding-top: 0; }
@@ -677,13 +678,13 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 #timeline-track { overflow: visible; }
 .tl-fill {
   position: absolute; left: 0; top: 0; height: 100%; width: 0;
-  border-radius: 2px; background: linear-gradient(90deg, rgba(94,225,214,.25), var(--accent));
+  border-radius: 2px; background: linear-gradient(90deg, rgba(242,169,59,.25), var(--accent));
   transition: width .12s linear; pointer-events: none;
 }
 .tl-marker {
   position: absolute; top: 50%; width: 11px; height: 11px; padding: 0;
   transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer;
-  border: 1px solid var(--line); background: #171a24; transition: transform .15s, border-color .2s, background .2s;
+  border: 1px solid var(--line); background: #161817; transition: transform .15s, border-color .2s, background .2s;
 }
 .tl-marker:hover { transform: translate(-50%, -50%) scale(1.35); border-color: var(--accent); }
 .tl-marker.done { background: var(--accent); border-color: transparent; }
@@ -905,7 +906,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 .ns-legend .swatch { width: 9px; height: 2px; border-radius: 1px; background: var(--ink-3); }
 .ns-legend .swatch.e { background: var(--accent-neurons); }
 .ns-legend .swatch.i { background: #6aa6ff; }
-.ns-legend .swatch.n { background: rgba(232,234,240,0.35); }
+.ns-legend .swatch.n { background: rgba(236,230,218,0.35); }
 .ns-legend .sep { color: var(--ink-3); opacity: .5; }
 
 /* ==== "How this simulation works" drawer content ==== */
@@ -972,7 +973,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 
 /* Pause, by the disc (positioned from nsDiscAnchor; translate centres it under the disc) */
 .ns-stage-ctl { position: absolute; z-index: 13; transform: translateX(-50%); }
-.ns-stage-ctl .text-btn { background: rgba(12,13,18,0.7); }
+.ns-stage-ctl .text-btn { background: rgba(12,14,13,0.7); }
 
 /* the brain is ghosted here, so its credit steps back a little too (still visible, still opens) */
 #app[data-mode="neurons"] .brain-credit summary { opacity: 0.7; }
@@ -1026,7 +1027,7 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
 
 /* ==== 40-scenario.css ==== */
 /* Scenario mode (Worker B): input + presets + status in the side panel, result card in Explain,
-   settings fields in the drawer. Accent is --accent-scenario (coral) via #app[data-mode="scenario"]. */
+   settings fields in the drawer. Accent is --accent-scenario (the one amber, theme G) via #app[data-mode="scenario"]. */
 
 /* ---- side panel ---- */
 textarea.sc-input {
@@ -1077,7 +1078,7 @@ textarea.sc-input {
 
 /* ---- result card (inside #explain-body) ---- */
 .sc-quote {
-  font-family: var(--display); font-weight: 300; font-size: 13.5px; line-height: 1.3;
+  font-family: var(--font); font-weight: 400; font-style: italic; font-size: 14px; line-height: 1.35;
   color: var(--ink); border-left: 2px solid var(--accent); padding: 0 0 0 12px; margin-bottom: 6px;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
@@ -1101,7 +1102,7 @@ textarea.sc-input {
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,0.08); color: var(--ink-2);
 }
-.sc-steps li.active .sc-step-n { background: var(--accent); color: #0b0c10; }
+.sc-steps li.active .sc-step-n { background: var(--amber); color: #141210; }
 .sc-step-regions { color: var(--ink); font-weight: 600; font-size: 13px; flex: 1; }
 .sc-step-ms { color: var(--ink-3); flex: none; }
 /* Six steps of full prose ran to three and a half screens at 1280x720. The list stays a list: only the
@@ -1178,10 +1179,10 @@ textarea.sc-input {
 /* The step stays in the list and says what is wrong with it. Dropping it would show a chain that
    still works, which is exactly the thing a lesion stops being true. */
 .sc-steps li[data-broken] { border-color: rgba(255,107,122,.35); background: rgba(255,107,122,0.06); }
-.sc-steps li[data-broken] .sc-step-n { background: rgba(255,107,122,.28); color: #ffc2c9; }
+.sc-steps li[data-broken] .sc-step-n { background: color-mix(in srgb, var(--danger) 28%, transparent); color: var(--danger-ink); }
 .sc-steps li[data-broken].active { border-color: var(--danger); }
 .sc-step-broken {
-  display: block; font-size: 11px; line-height: 1.35; color: #ffa3ad;
+  display: block; font-size: 11px; line-height: 1.35; color: var(--danger-ink);
   padding-left: 26px; margin-top: 1px;
 }
 #explain-body .note.sc-lesion-note { border-left-color: var(--danger); }
@@ -1199,9 +1200,9 @@ textarea.sc-input {
 .sc-dot.sc-dot-on { background: #7ed69a; box-shadow: 0 0 8px rgba(126,214,154,.7); }
 .sc-learn-hint {
   font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.4; margin: 0 0 10px;
-  padding: 8px 10px; border-radius: var(--radius-sm); border: 1px dashed color-mix(in srgb, var(--accent-plasticity) 55%, transparent);
+  padding: 8px 10px; border-radius: var(--radius-sm); border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.sc-learn-hint a { color: var(--accent-plasticity); }
+.sc-learn-hint a { color: var(--accent); }
 #explain-body .more .sc-bars { margin-top: 4px; }
 .sc-chem { font-size: var(--fs-sm); color: var(--ink-2); margin: 10px 0 0; }
 
@@ -1213,7 +1214,7 @@ textarea.sc-input {
 /* Plasticity mode: ONE story card (bottom centre; a bottom sheet on phones), a "← Stories" link, plain
    tags pinned to the brain, labels for the synapse close-up, and the "Details for the curious" side
    panel. While this mode is on, the Explain panel is not used: the card is the one place to read.
-   Accent is --accent-plasticity (orchid) via #app[data-mode="plasticity"]. */
+   Accent is --accent-plasticity (the one amber, theme G) via #app[data-mode="plasticity"]. */
 
 #app.plas-on #explain-panel { display: none; }
 /* the "ask about this record" box has nothing to point at here; it would be a second thing to read */
@@ -1225,7 +1226,7 @@ textarea.sc-input {
   position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 16;
   width: min(560px, calc(100vw - 24px)); max-height: min(52vh, 460px);
   display: flex; flex-direction: column; padding: 16px 20px 14px; border-radius: var(--radius);
-  background: rgba(13,14,22,0.9); animation: plas-card-in .45s ease-out both;
+  background: rgba(12,14,13,0.96); animation: plas-card-in .45s ease-out both;
 }
 #app.plas-on:not(.panel-collapsed) .plas-card {
   left: calc(50% + (var(--panel-w) + 12px) / 2); width: min(560px, calc(100vw - var(--panel-w) - 48px));
@@ -1235,10 +1236,10 @@ textarea.sc-input {
 .plas-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .plas-step { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
 .plas-fixed { flex: none; font-size: 10.5px; }
-.plas-title { font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1.2; margin: 2px 0 6px; color: var(--ink); text-wrap: balance; }
-.plas-hero { font-size: 22px; margin: 4px 0 14px; }
-.plas-takeaway { font-size: 19px; }
-.plas-kicker { color: var(--accent); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; margin: 0; }
+.plas-title { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.02; letter-spacing: 0.01em; text-transform: uppercase; margin: 2px 0 8px; color: var(--ink); text-wrap: balance; }
+.plas-hero { font-size: 28px; margin: 4px 0 14px; }
+.plas-takeaway { font-size: 24px; }
+.plas-kicker { color: var(--accent); font: 500 15px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; margin: 0; }
 .plas-hook { color: var(--ink-3); font-style: italic; font-size: 13.5px; margin: 0 0 2px; }
 .plas-plain { color: var(--ink); font-size: 15.5px; line-height: 1.5; margin: 0 0 10px; max-width: 60ch; }
 .plas-small { color: var(--ink-3); font-size: 12px; line-height: 1.45; margin: 6px 0 0; }
@@ -1263,7 +1264,7 @@ textarea.sc-input {
 .plas-learned .plas-chg-dir, .plas-card-end .plas-chg-dir { opacity: 1; }
 .plas-chg-up .plas-chg-dir { color: #ffd9a0; }
 .plas-chg-down .plas-chg-dir { color: #b8c0dc; }
-.plas-pill { display: inline-block; font: 500 11px var(--font); padding: 1px 8px; border-radius: 2px; border: 1px solid rgba(236,143,208,.4); color: #f3c9e7; background: rgba(236,143,208,.07); white-space: nowrap; }
+.plas-pill { display: inline-block; font: 500 11px var(--font); padding: 1px 8px; border-radius: 2px; border: 1px solid rgba(242,169,59,.4); color: #f7d39a; background: rgba(242,169,59,.07); white-space: nowrap; }
 .plas-pill-down { color: #c3cae3; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
 .plas-pill-none { color: var(--ink-3); border-color: var(--line); background: transparent; }
 
@@ -1276,7 +1277,7 @@ textarea.sc-input {
 .plas-btn[disabled] { opacity: .45; cursor: default; }
 .plas-next { min-width: 96px; }
 .plas-nudge { animation: plas-nudge 2.4s ease-in-out infinite; }
-@keyframes plas-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(236,143,208,0); } 50% { box-shadow: 0 0 0 6px rgba(236,143,208,.22); } }
+@keyframes plas-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,169,59,0); } 50% { box-shadow: 0 0 0 6px rgba(242,169,59,.22); } }
 .plas-quiet { background: transparent; border: 0; color: var(--ink-2); font: 500 13px var(--font); padding: 6px 2px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .plas-quiet:hover { color: var(--ink); }
 .plas-foot .plas-quiet { padding: 6px 4px; }
@@ -1286,7 +1287,7 @@ textarea.sc-input {
 .plas-chg-compact { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
 .plas-chg-compact .plas-chg-row { display: contents; }
 .plas-chg-compact .plas-chg-dir { width: 74px; }
-.plas-zoom { border-color: rgba(236,143,208,.45); }
+.plas-zoom { border-color: rgba(242,169,59,.45); }
 
 /* "More" fold */
 .plas-more { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
@@ -1305,10 +1306,10 @@ textarea.sc-input {
 .plas-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .plas-choice {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-radius: var(--radius-sm, 2px);
-  border: 1px solid rgba(236,143,208,.4); background: rgba(236,143,208,.07); color: var(--ink); cursor: pointer; text-align: left;
+  border: 1px solid rgba(242,169,59,.4); background: rgba(242,169,59,.07); color: var(--ink); cursor: pointer; text-align: left;
   font: 500 15px var(--font); transition: background .2s, border-color .2s;
 }
-.plas-choice:hover, .plas-choice:focus-visible { background: rgba(236,143,208,.14); border-color: var(--accent); }
+.plas-choice:hover, .plas-choice:focus-visible { background: rgba(242,169,59,.14); border-color: var(--accent); }
 .plas-choice-s { color: var(--ink-3); font-size: 12.5px; font-weight: 400; }
 .plas-own-toggle { margin-top: 12px; }
 .plas-own { margin-top: 8px; }
@@ -1326,7 +1327,7 @@ textarea.sc-input {
 #plas-tags.off { opacity: 0; }
 .plas-tag {
   position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 22px; height: 24px; padding: 0 9px;
-  border-radius: 2px; background: rgba(10,11,18,0.72); border: 1px solid rgba(236,143,208,0.35); color: var(--ink);
+  border-radius: 2px; background: rgba(12,14,13,0.72); border: 1px solid rgba(242,169,59,0.35); color: var(--ink);
   will-change: transform; transition: opacity .4s;
 }
 .plas-tag-dim { opacity: .45; }
@@ -1340,16 +1341,16 @@ textarea.sc-input {
 #plas-labels.on { opacity: 1; }
 .plas-label {
   position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12.5px; color: var(--ink);
-  padding: 2px 9px; border-radius: 2px; background: rgba(10,11,18,0.78); border: 1px solid rgba(236,143,208,0.45);
+  padding: 2px 9px; border-radius: 2px; background: rgba(12,14,13,0.78); border: 1px solid rgba(242,169,59,0.45);
   margin: -11px 0 0 0; will-change: transform; opacity: 0; transition: opacity .6s;
 }
 .plas-label.on { opacity: 1; }
 .plas-label-r { margin-left: 14px; }
-.plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(236,143,208,0.55); }
+.plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(242,169,59,0.55); }
 .plas-label-r::before { right: 100%; }
 .plas-label-l { translate: calc(-100% - 14px) 0; }
 .plas-label-l::after { left: 100%; }
-#plas-fade { position: absolute; inset: 0; z-index: 12; background: #080910; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
+#plas-fade { position: absolute; inset: 0; z-index: 12; background: #090909; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
 #plas-fade.on { opacity: 1; }
 
 /* ---- details panel ---- */
@@ -1411,12 +1412,12 @@ textarea.sc-input {
 
 /* the Brain | Diagram switch, in the row with "← Stories" */
 .pld-switch { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 3px; box-sizing: border-box;
-  border-radius: 2px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); }
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(12,14,13,0.78); }
 .pld-switch[hidden] { display: none; }
 .pld-switch button { height: 100%; border: 0; background: transparent; color: var(--ink-2); font: 500 13px var(--font);
   padding: 0 14px; border-radius: 2px; cursor: pointer; }
 .pld-switch button:hover { color: var(--ink); }
-.pld-switch button[aria-pressed="true"] { background: rgba(236,143,208,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
+.pld-switch button[aria-pressed="true"] { background: rgba(242,169,59,0.18); box-shadow: inset 0 0 0 1px var(--accent-plasticity); color: var(--ink); }
 .pld-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* while the diagram's 3D stage is up, the brain's own words are hidden (the stage draws on the same canvas) */
@@ -1426,10 +1427,10 @@ textarea.sc-input {
    under or beside their shape (a hairline leader when further out); a link's readout is a small pill. */
 .pld-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; overflow: hidden; }
 .pld-svg text { font-family: var(--font); }
-.pld-name { fill: var(--ink); font-weight: 500; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,14,0.62); stroke-width: 3px; stroke-linejoin: round; }
-.pld-offword { fill: var(--ink-3); font-size: 12px; paint-order: stroke; stroke: rgba(8,9,14,0.62); stroke-width: 3px; stroke-linejoin: round; }
-.pld-lead { stroke: rgba(226,228,240,0.55); stroke-width: 1; shape-rendering: crispEdges; }
-.pld-pill-bg { fill: rgba(11,12,19,0.8); stroke: rgba(255,255,255,0.14); stroke-width: 1; }
+.pld-name { fill: var(--ink); font-weight: 500; letter-spacing: 0.02em; paint-order: stroke; stroke: rgba(8,9,9,0.62); stroke-width: 3px; stroke-linejoin: round; }
+.pld-offword { fill: var(--ink-3); font-size: 12px; paint-order: stroke; stroke: rgba(8,9,9,0.62); stroke-width: 3px; stroke-linejoin: round; }
+.pld-lead { stroke: rgba(236,230,218,0.55); stroke-width: 1; shape-rendering: crispEdges; }
+.pld-pill-bg { fill: rgba(12,14,13,0.8); stroke: rgba(255,255,255,0.14); stroke-width: 1; }
 .pld-pill-up .pld-pill-bg { stroke: rgba(255,195,122,0.42); }
 .pld-pill-down .pld-pill-bg { stroke: rgba(122,167,255,0.45); }
 .pld-pill-t { font-size: 12.5px; font-weight: 500; letter-spacing: 0.02em; }
@@ -1450,17 +1451,17 @@ textarea.sc-input {
 /* the whole-story map (top right, under the credit line) */
 .pld-map { position: absolute; right: 16px; top: 100px; z-index: 16; width: 168px; height: 64px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px;
-  border-radius: 2px; border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-2);
+  border-radius: 2px; border: 1px solid var(--line); background: rgba(12,14,13,0.78); color: var(--ink-2);
   font: 500 12px var(--font); cursor: pointer; }
-.pld-map:hover { color: var(--ink); border-color: rgba(236,143,208,0.45); }
+.pld-map:hover { color: var(--ink); border-color: rgba(242,169,59,0.45); }
 .pld-map[aria-pressed="true"] { border-color: var(--accent-plasticity); color: var(--ink); }
 .pld-map-svg { display: block; flex: none; }
 /* "Reset view": under the map; brighter once the stage has been turned */
 .pld-reset { position: absolute; right: 16px; top: 172px; z-index: 16; width: 168px; height: 32px; box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 2px;
-  border: 1px solid var(--line); background: rgba(13,14,22,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
+  border: 1px solid var(--line); background: rgba(12,14,13,0.78); color: var(--ink-3); font: 500 12px var(--font); cursor: pointer;
   transition: color 0.2s, border-color 0.2s; }
-.pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(236,143,208,0.45); }
+.pld-reset:hover, .pld-reset.pld-reset-on { color: var(--ink); border-color: rgba(242,169,59,0.45); }
 .pld-reset:focus-visible, .pld-map:focus-visible { outline: 2px solid var(--accent-plasticity); outline-offset: 2px; }
 .pld-reset svg { flex: none; }
 
@@ -1491,7 +1492,7 @@ textarea.sc-input {
 
 /* ==== 50-learn.css ==== */
 /* Learn mode (Worker Q): queue + boxes in the side panel, the question card inside #explain-body.
-   Accent is --accent-learn (green) via #app[data-mode="learn"]. Nothing here counts down or keeps a
+   Accent is --accent-learn (the one amber, theme G; right answers keep --ok green) via #app[data-mode="learn"]. Nothing here counts down or keeps a
    streak, so there is no colour that means "you are behind". */
 
 /* ---- side panel ---- */
@@ -1527,16 +1528,16 @@ textarea.sc-input {
 .lr-opt-text { flex: 1; }
 .lr-opt-sub { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
 .lr-prompt-sub { font-size: 11.5px; margin: -6px 0 10px; }
-.lr-opt.lr-right { border-color: var(--accent-learn); background: rgba(126,214,154,0.12); color: var(--ink); }
-.lr-opt.lr-right .lr-key { background: var(--accent-learn); color: #0b0c10; }
-.lr-opt.lr-wrong { border-color: rgba(255,107,122,.5); background: rgba(255,107,122,0.1); color: var(--ink); }
-.lr-opt.lr-wrong .lr-key { background: var(--danger); color: #0b0c10; }
+.lr-opt.lr-right { border-color: var(--ok, #7ed69a); background: color-mix(in srgb, var(--ok, #7ed69a) 12%, transparent); color: var(--ink); }
+.lr-opt.lr-right .lr-key { background: var(--ok, #7ed69a); color: var(--on-ok, #141210); }
+.lr-opt.lr-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--ink); }
+.lr-opt.lr-wrong .lr-key { background: var(--danger); color: var(--on-danger, #141210); }
 .lr-opt.lr-dim { opacity: .5; }
 
 .lr-verdict { margin: 10px 0 6px; font-size: 13px; color: var(--ink); }
 .lr-verdict .muted { margin-left: 6px; }
-.lr-verdict-right { color: var(--accent-learn); }
-.lr-verdict-wrong { color: #ffa3ad; }
+.lr-verdict-right { color: var(--ok); }
+.lr-verdict-wrong { color: var(--danger-ink); }
 
 .lr-source {
   border-left: 2px solid var(--line); padding: 6px 0 2px 12px; margin: 8px 0 4px;
@@ -1633,7 +1634,7 @@ textarea.sc-input {
 /* ==== Lab overlay (Worker P) — the Stroop task inside #lab-overlay ==== */
 
 /* The container itself is skeleton-owned (inset 12px, centred flex). Everything below is the card. */
-#lab-overlay.lab-on { background: rgba(8, 9, 13, 0.86); }
+#lab-overlay.lab-on { background: rgba(8, 9, 9, 0.86); }
 
 .lab-card {
   position: relative;
@@ -1649,7 +1650,7 @@ textarea.sc-input {
 .lab-close { position: absolute; top: 12px; right: 12px; }
 
 .lab-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.lab-head h2 { font-family: var(--display); font-weight: 300; font-size: 22px; color: var(--ink); }
+.lab-head h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; color: var(--ink); }
 .lab-card p { font-size: 14px; }
 .lab-card strong { color: var(--ink); font-weight: 600; }
 .lab-card .note {
@@ -23719,7 +23720,7 @@ const PLS_C = Object.freeze({
   rim: 0xc6d6ff,        // cool rim on the specimens
   glow: 0xffb8e2,       // their soft inner light
   signal: 0xfff1f8,
-  bgIn: 0x12152b, bgOut: 0x02041a, bgHaze: 0x1c1830,
+  bgIn: 0x3c3c3c, bgOut: 0x262626, bgHaze: 0x3a3a3a,   // neutral grey, as the brain backdrop (theme G)
   socket: 0xf3a6dc,     // the outline left for a moment where an area came out of the brain
 });
 const PLS_FOV = { wide: 30, narrow: 34 };
