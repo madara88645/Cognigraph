@@ -1094,10 +1094,11 @@ flex-basis: 100%; padding-right: 86px; box-sizing: border-box; min-height: 25px;
 #app[data-mode="neurons"] #neuron-plots.ns-enlarged:not([hidden]) {
 position: fixed; z-index: 18; left: var(--plot-left, var(--edge)); top: var(--plot-top, calc(var(--topbar-h) + 30px));
 right: auto; bottom: auto; width: min(940px, calc(100vw - 2 * var(--edge)));
-max-height: calc(100dvh - var(--topbar-h) - 54px); padding: 0 22px 22px;
+max-height: calc(100dvh - var(--topbar-h) - 30px - var(--foot)); padding: 0 22px 22px;
 gap: 20px; background: #101116; border-color: var(--line-2); border-radius: 6px;
 box-shadow: 0 34px 110px #000c; mask-image: none; overscroll-behavior: contain;
 }
+#app[data-mode="neurons"]:has(#neuron-plots.ns-enlarged) #disclaimer { z-index: 19; }
 #app[data-mode="neurons"]:not(.panel-collapsed) #neuron-plots.ns-enlarged {
 width: min(940px, calc(100vw - 2 * var(--edge) - var(--panel-w) - 18px));
 }
@@ -1134,7 +1135,8 @@ height: clamp(110px, 20dvh, 240px); margin-top: auto;
 @media (max-width: 760px) {
 #app[data-mode="neurons"] #neuron-plots.ns-enlarged:not([hidden]) {
 left: 8px; width: calc(100vw - 16px); top: calc(var(--topbar-h) + 16px);
-max-height: calc(100dvh - var(--topbar-h) - 32px); padding: 0 13px 16px; gap: 13px;
+max-height: calc(100dvh - var(--topbar-h) - 16px - var(--foot) - env(safe-area-inset-bottom));
+padding: 0 13px 16px; gap: 13px;
 }
 #app #neuron-plots.ns-enlarged #ns-plot-move { display: none; }
 #neuron-plots.ns-enlarged .ns-plot-tools { justify-content: space-between; }
@@ -19174,7 +19176,8 @@ function nsMountPlotTools() {
   const box = nsEl('neuron-plots'), handle = nsEl('ns-plot-move');
   const place = (x, y) => {
     const top = nsEl('topbar').getBoundingClientRect().bottom + 8;
-    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, innerHeight, top);
+    const bottom = nsEl('disclaimer')?.getBoundingClientRect().top || innerHeight;
+    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, bottom, top);
     box.style.setProperty('--plot-left', pos.left + 'px');
     box.style.setProperty('--plot-top', pos.top + 'px');
   };

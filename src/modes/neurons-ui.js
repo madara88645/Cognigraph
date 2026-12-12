@@ -718,7 +718,8 @@ function nsMountPlotTools() {
   const box = nsEl('neuron-plots'), handle = nsEl('ns-plot-move');
   const place = (x, y) => {
     const top = nsEl('topbar').getBoundingClientRect().bottom + 8;
-    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, innerHeight, top);
+    const bottom = nsEl('disclaimer')?.getBoundingClientRect().top || innerHeight;
+    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, bottom, top);
     box.style.setProperty('--plot-left', pos.left + 'px');
     box.style.setProperty('--plot-top', pos.top + 'px');
   };

@@ -519,6 +519,8 @@ async function runSuite(page, label) {
     await frames(3);
     const graphs = [...document.querySelectorAll('#neuron-plots.ns-enlarged canvas')];
     if (graphs.length !== 4 || graphs.some(c => c.offsetWidth < 8 || c.offsetHeight < 8)) throw new Error('missing graph');
+    const bottom = document.getElementById('neuron-plots').getBoundingClientRect().bottom;
+    if (bottom > document.getElementById('disclaimer').getBoundingClientRect().top) throw new Error('plots cover the footer');
     if (time !== window.NeuroScope.neurons.t) throw new Error('paused time changed');
     click('#ns-plot-expand');
     if (document.querySelector('#neuron-plots.ns-enlarged')) throw new Error('graph did not shrink');
