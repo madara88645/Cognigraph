@@ -524,6 +524,20 @@ async function runSuite(page, label) {
     if (time !== window.NeuroScope.neurons.t) throw new Error('paused time changed');
     click('#ns-plot-expand');
     if (document.querySelector('#neuron-plots.ns-enlarged')) throw new Error('graph did not shrink');
+    // The expanded sheet may cover the card. The regular stack must leave
+    // both scroll areas accessible, even with More plots and Ask open.
+    const more = document.querySelector('#neuron-plots .more-plots');
+    more.open = true;
+    for (const withAsk of [false, true]) {
+      if (withAsk) click('#explain-ask');
+      await frames(4);
+      const plots = document.getElementById('neuron-plots').getBoundingClientRect();
+      const card = document.getElementById('explain-panel').getBoundingClientRect();
+      if (withAsk && document.getElementById('ask-panel').hidden) throw new Error('Ask did not open');
+      if (plots.height < 64 || plots.bottom > card.top - 8) throw new Error('plot stack touches reading card');
+    }
+    click('#explain-ask');
+    more.open = false;
     window.switchMode('atlas');
     return graphs.length;
   })()`);

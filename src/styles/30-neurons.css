@@ -241,12 +241,20 @@
   }
   #app.nsg-guide[data-mode="neurons"] #explain-panel { max-height: var(--reading-h); }
 }
-@media (min-width: 761px) and (max-height: 600px) {
-  #app[data-mode="neurons"]:not(.nsg-guide) #neuron-plots {
-    max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 38px);
+/* In All controls the plots and the reading card share the left column.
+   The plots start 24px below the toolbar. Keep another 14px between the
+   two scroll areas when the footer grows or Ask opens. */
+@media (min-width: 761px) {
+  #app[data-mode="neurons"]:not(.nsg-guide) {
+    --ns-column-h: calc(100dvh - var(--topbar-h) - 24px - var(--foot) - var(--ask-offset, 0px) - 14px);
+    /* Reserve the spike raster and its controls. Split very short views evenly. */
+    --ns-card-limit: clamp(min(108px, var(--ns-column-h) / 2), var(--ns-column-h) - 176px, 55dvh);
   }
-  #app.ask-on[data-mode="neurons"]:not(.nsg-guide) #neuron-plots {
-    max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 62px);
+  #app[data-mode="neurons"]:not(.nsg-guide) #explain-panel {
+    max-height: var(--ns-card-limit);
+  }
+  #app[data-mode="neurons"]:not(.nsg-guide) #neuron-plots:not(.ns-enlarged) {
+    max-height: calc(var(--ns-column-h) - var(--explain-h, var(--ns-card-limit)));
   }
 }
 

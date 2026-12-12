@@ -282,7 +282,7 @@ input[type=range] { accent-color: var(--accent); width: 120px; }
 }
 
 /* ---- neuron plots ---- */
-/* left column, bottom-bound to the Explain card's reserved space (explain = bottom 14px + max 36vh in neurons mode) */
+/* Base dimensions. The guide and All controls adjust the available space in 30-neurons.css. */
 #neuron-plots { position: absolute; left: var(--edge); top: calc(var(--topbar-h) + 24px); max-height: calc(100vh - var(--topbar-h) - 36vh - 76px); width: var(--explain-w); z-index: 15; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; box-sizing: border-box; }
 .plot { display: flex; flex-direction: column; gap: 4px; }
 .plot-label, .plot summary { font-size: var(--fs-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
