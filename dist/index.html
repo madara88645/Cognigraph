@@ -868,6 +868,137 @@ padding: 0; min-height: 48px; margin: 10px 0 12px;
 .explain-actions .text-btn { min-height: 40px; }
 }
 
+/* ==== 21-stroop-cues.css ==== */
+#pw-cue-panel { display: block; width: 100%; margin: 15px 0 8px; }
+#explain-panel:has(.pw-start) #pw-cue { display: block; padding: 7px 0; color: var(--peach); }
+#explain-panel[data-card="stroop"] .explain-kicker { display: flex; letter-spacing: .1em; }
+#explain-panel[data-card="stroop"] .explain-head::before { display: none; }
+#explain-panel[data-card="stroop"] .explain-head { flex-wrap: nowrap; margin-bottom: 13px; }
+#explain-panel[data-card="stroop"] .explain-close { width: 36px; height: 36px; }
+#explain-panel[data-card="stroop"] #explain-title { font-size: clamp(34px, 3.1vw, 52px); margin: 0 0 14px; }
+#explain-panel[data-card="stroop"] #explain-title:focus { outline: none; }
+#explain-panel[data-card="stroop"] .cue-stage p { line-height: 1.52; text-wrap: pretty; margin: 8px 0; }
+.cue-progress { display: flex; gap: 5px; margin-bottom: 17px; }
+.cue-progress i { flex: 1; height: 2px; background: var(--line); }
+.cue-progress .done { background: var(--ink-3); }
+.cue-progress .now { background: var(--peach); }
+.cue-stimulus {
+font: 800 clamp(57px,5vw,80px)/1 var(--font); letter-spacing: -.048em; text-align: center;
+background: #08090c; padding: 28px 2px; border: 1px solid var(--line); margin: 0 0 16px;
+}
+.cue-stimulus.cue-small { font-size: clamp(29px,2.4vw,43px); padding: 12px 2px; }
+.cue-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cue-stage .text-btn { min-height: 44px; min-width: 0; padding: 9px 12px; line-height: 1.3; }
+.cue-stage .cue-answer { display: flex; align-items: center; justify-content: flex-start; gap: 12px; font-size: 14px; }
+.cue-answer kbd { color: var(--ink-3); font: 500 11px/20px var(--font); width: 21px; border: 1px solid var(--line-2); }
+.cue-stage .cue-answer:hover { border-color: var(--ink-3); background: #ffffff14; }
+.cue-response { min-height: 96px; display: grid; align-content: space-between; }
+.cue-yes { color: var(--ok); }
+.cue-no { color: var(--danger-ink); }
+.cue-stage .cue-note, .cue-detail, .cue-labels { color: var(--ink-3); font-size: var(--fs-sm); }
+.cue-detail cite { font-size: var(--fs-xs); }
+.cue-nav, .cue-pair, .cue-primers > div, .cue-toggle, .cue-split { display: flex; align-items: center; gap: 8px; }
+.cue-nav { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+.cue-nav .cue-back { background: none; border-color: transparent; color: var(--ink-2); padding-inline: 4px; }
+.cue-nav .cue-back:hover { color: var(--peach); }
+.cue-nav .primary { flex: 1 1 auto; }
+.cue-stage .cue-pair, .cue-primers > div { border: 1px solid var(--line); padding: 10px; text-align: center; }
+.cue-pair > :is(div,strong), .cue-primers > div > :is(div,strong) { flex: 1; }
+.cue-pair > span, .cue-primers > div > span { color: var(--peach); }
+:is(.cue-pair,.cue-primers) .cue-stimulus.cue-small { font-size: clamp(24px,1.9vw,32px); margin: 0; padding: 7px 0; background: none; border: 0; }
+.cue-pair strong { font-size: var(--fs-sm); color: var(--ink); font-weight: 650; text-wrap: balance; }
+.cue-scale { margin: 16px 0; }
+.cue-split { justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--peach); font-size: var(--fs-sm); }
+.cue-split > span:last-child { color: #a7ccff; }
+.cue-track { height: 5px; background: #a7ccff; margin-top: 6px; }
+.cue-track i { display: block; height: 100%; background: var(--peach); border-right: 2px solid var(--bg); }
+.cue-labels { margin: 14px 0 6px; }
+.cue-toggle { gap: 0; }
+.cue-toggle .text-btn { flex: 1; border-radius: 0; }
+.cue-toggle [aria-pressed="true"] { color: var(--ink); border-color: var(--peach); background: #eeb9a41c; }
+#explain-panel .cue-detail { margin-top: 12px; }
+.cue-primers > div { padding-block: 4px; }
+.cue-primers > div + div { border-top: 0; }
+@media (min-width:761px) {
+#explain-panel[data-card="stroop"] { bottom: var(--foot); max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 44px); }
+#explain-panel[data-card="stroop"]:has(.cue-answer,.cue-response) { bottom: max(var(--foot), calc(50dvh - 230px)); }
+#welcome .welcome-choice { padding-block: clamp(6px,1.25vh,13px); }
+}
+@media (max-width:760px) {
+#welcome .welcome-choice { padding-block: 5px; }
+#explain-panel[data-card="stroop"] { max-height: 49dvh; }
+#explain-panel[data-card="stroop"] .explain-head { margin: 0 0 4px; }
+#explain-panel[data-card="stroop"] #explain-title { margin-bottom: 8px; font-size: clamp(25px,7vw,34px); }
+#explain-panel[data-card="stroop"] .cue-stage p { line-height: 1.38; margin-block: 6px; }
+.cue-progress { margin-bottom: 9px; }
+.cue-stimulus { font-size: clamp(42px,12.5vw,64px); padding: 13px 0; margin-bottom: 10px; }
+.cue-stimulus.cue-small { padding-block: 7px; margin-bottom: 9px; font-size: 26px; }
+.cue-stage .cue-pair { padding-block: 5px; }
+.cue-stage .cue-answer { justify-content: center; }
+.cue-nav, #explain-panel .cue-detail { margin-top: 8px; }
+.cue-scale, .cue-labels { margin: 8px 0; }
+}
+@media (pointer: coarse) {
+.cue-answer kbd { display: none; }
+.cue-stage .cue-answer { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+#app:not(.reduced-motion) .cue-pair { animation: ui-rise .25s ease-out; }
+}
+.cue-stage .cue-task-back {
+position: absolute; top: 3px; right: 54px; padding: 0 5px;
+color: var(--ink-2); background: none; border-color: transparent;
+}
+.cue-stage .cue-task-back:hover { color: var(--peach); }
+@media (max-width:760px) {
+#explain-panel[data-card="stroop"]:has([data-cue-page="retest"]) { max-height: 53dvh; }
+#app[data-mode="pathways"] #explain-panel:has(#pw-cue) { max-height: 42dvh; }
+}
+.cue-report { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cue-report th, .cue-report td { padding: 9px 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.cue-report thead { color: var(--peach); }
+.cue-report tbody th { color: var(--ink-2); font-weight: 500; }
+@media (min-width:761px) and (max-aspect-ratio:9/10) {
+#app.panel-collapsed:not(.ask-on) #explain-panel[data-card="stroop"] { bottom: var(--foot); max-height: 49dvh; }
+}
+@media (max-width:760px) and (max-height:780px) {
+#app:not(.ask-on) #explain-panel[data-card="stroop"] { max-height: 56dvh; }
+}
+@media (max-width:760px) and (max-height:660px), (max-height:560px) {
+#explain-panel[data-card="stroop"] .explain-head { margin: 0; }
+#explain-panel[data-card="stroop"] #explain-title { font-size: 24px; margin-bottom: 6px; }
+#explain-panel[data-card="stroop"] .cue-stage p { font-size: 13px; margin: 4px 0; line-height: 1.32; }
+.cue-stage .cue-pair { padding: 3px 5px; }
+.cue-stage .cue-pair .cue-stimulus { padding-block: 4px; font-size: 24px; }
+.cue-progress { margin-bottom: 6px; }
+.cue-scale { margin: 5px 0; }
+.cue-labels { margin: 5px 0; font-size: 12px; }
+.cue-nav { margin-top: 5px; }
+.cue-stage .text-btn { font-size: 13px; padding-block: 5px; }
+.cue-stimulus { font-size: 39px; padding-block: 9px; }
+.cue-stimulus.cue-small { font-size: 22px; padding-block: 4px; margin-bottom: 4px; }
+}
+@media (max-width:499px) and (max-height:660px) {
+#app:not(.ask-on) #explain-panel[data-card="stroop"]:has([data-cue-page="retest"]) { max-height: 62dvh; }
+}
+@media (min-width:500px) and (max-height:560px) {
+#app.panel-collapsed:not(.ask-on) #explain-panel[data-card="stroop"] {
+width: 44vw; bottom: var(--foot); max-height: calc(100dvh - var(--foot) - var(--topbar-h) - 19px);
+}
+#explain-panel[data-card="stroop"] .explain-head { min-height: 28px; }
+#explain-panel[data-card="stroop"] .explain-close { height: 28px; }
+#explain-panel[data-card="stroop"] #explain-title { font-size: 23px; }
+.cue-stage .text-btn { min-height: 34px; }
+.cue-response { min-height: 76px; }
+.cue-progress { display: none; }
+#app #explain-panel:has([data-cue-page="retest"]) .explain-head { position: absolute; right: 8px; top: 4px; }
+#app #explain-panel:has([data-cue-page="retest"]) .explain-kicker { display: none; }
+#app #explain-panel:has([data-cue-page="retest"]) #explain-title { margin-right: 42px; }
+.cue-stage[data-cue-page="retest"] .cue-pair { padding-block: 0; }
+.cue-labels { margin-top: 4px; }
+.cue-stage .cue-answer { justify-content: center; }
+}
+
 /* ==== 30-neurons.css ==== */
 .ns-status {
 display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -1921,6 +2052,7 @@ user-select: none; -webkit-user-select: none;
     <p class="welcome-lede">Pick one to start. You can switch any time from the bar at the top.</p>
     <div class="welcome-choices">
       <button class="welcome-choice" id="welcome-watch" type="button"><span>Watch a moment</span><small>Recognising a friend's face, step by step</small></button>
+      <button class="welcome-choice" id="welcome-cue" type="button"><span>Colour or word? You and AI</span><small>See how a rule changes the answer</small></button>
       <button class="welcome-choice" id="welcome-learn" type="button"><span>Watch practice change the brain</span><small>Connections changing as you learn</small></button>
       <button class="welcome-choice" id="welcome-predict" type="button"><span>You and AI</span><small>Compare your predictions in eight rounds</small></button>
     </div>
@@ -2799,6 +2931,65 @@ const I18N_TR_LEARN = {
   'Run again': 'Yeniden dene',
   'Done': 'Tamam',
   'Stroop result saved on this device.': 'Stroop sonucun bu cihaza kaydedildi.',
+  // Untimed Stroop activity and local cue model.
+  'The word {word} in {ink} ink': '{ink} renkle yazılmış {word} kelimesi',
+  'Name the ink colour': 'Yazının rengini söyle',
+  'Read the word': 'Kelimeyi oku',
+  'Switch the rule': 'Kuralı değiştir',
+  'Correct. You chose {answer}.': 'Doğru. Cevabın {answer}.',
+  'You chose {answer}. The ink is {ink}.': '{answer} dedin. Yazının rengi {ink}.',
+  'You chose {answer}. The word is {word}.': '{answer} dedin. Kelime {word}.',
+  'Stroop · Your turn': 'Stroop · Sıra sende',
+  'Stroop · Same card': 'Stroop · Aynı kart',
+  'One card, two clues': 'Bir kart, iki ipucu',
+  'Visual areas help you see both the {ink} ink and the shapes of the letters. The picture stayed the same.': 'Görsel alanlar hem {ink} rengi hem de harflerin şeklini görmene yardım eder. İki soruda da görüntü aynıydı.',
+  'The primary visual cortex (V1) responds to features such as edges. V4 is one of several areas involved in colour perception. Its boundary here is approximate.': 'Birincil görsel korteks (V1), kenar gibi özelliklere yanıt verir. V4, renk algısında rol alan alanlardan biridir. Buradaki sınırı yaklaşıktır.',
+  'Why do we hesitate?': 'Neden duraksıyoruz?',
+  'The Stroop effect': 'Stroop etkisi',
+  'Reading {word} can slow you down when you try to say {ink}. The anterior cingulate cortex helps detect the conflict.': '{ink} demeye çalışırken {word} kelimesini okumak seni yavaşlatabilir. Ön singulat korteks bu çatışmayı fark etmene yardımcı olur.',
+  'We often read familiar words automatically. To measure interference, compare many matching and mismatching trials. A single card cannot tell you how much you slowed down.': 'Tanıdık kelimeleri çoğu zaman kendiliğinden okuruz. Girişimi ölçmek için uyumlu ve uyumsuz birçok denemeyi karşılaştırırız. Tek karttan ne kadar yavaşladığını anlayamayız.',
+  'How do we choose?': 'Nasıl seçiyoruz?',
+  'Keeping the goal in mind': 'Kuralı akılda tutmak',
+  'Prefrontal networks help you focus on the rule. For the ink, say {ink}. For the word, say {word}.': 'Prefrontal ağlar kurala odaklanmana yardım eder. Renk sorulunca {ink}, kelime sorulunca {word} dersin.',
+  'The dorsolateral prefrontal cortex helps maintain a task goal. These areas work together with others, often at the same time.': 'Dorsolateral prefrontal korteks, görevin amacını akılda tutmaya yardım eder. Bu bölgeler, başka bölgelerle birlikte ve çoğu zaman aynı anda çalışır.',
+  'Try it with AI': 'Yapay zekâyla dene',
+  'A highlighted area is switched off in Atlas. This explanation describes its usual role.': 'İlgili bölgelerden birini Atlas’ta kapattın. Burada bölgenin olağan işlevi anlatılıyor.',
+  'Illustration only. Your brain activity is not measured.': 'Temsilî gösterim. Beyin etkinliğin ölçülmüyor.',
+  'Stroop · The brain': 'Stroop · Beyin',
+  'Research behind this view': 'Bu görünümün dayanağı',
+  'The order is for teaching. The highlights show selected regions, with no timing information.': 'Sıralama anlatım amaçlıdır. Seçili bölgelerin renkleri zamanlama bilgisi vermez.',
+  'Word {n}%': 'Kelime %{n}',
+  'Ink {n}%': 'Renk %{n}',
+  'How this model learns': 'Bu model nasıl öğreniyor?',
+  'The model receives the word and ink as two colour names. It cannot see the image. We first marked the word as correct on these cards.': 'Modele kelimeyi ve yazının rengini iki renk adı olarak veriyoruz. Model görüntüyü göremez. Önce bu kartlarda kelimeyi doğru saydık.',
+  'Two scores start at zero. Softmax converts them to choice probabilities. After each example, the model adds 1 minus the probability of the correct clue to its score and subtracts the same amount from the other score.': 'İki puan da sıfırdan başlar. Softmax bunları seçim olasılıklarına dönüştürür. Her örnekte model, doğru ipucunun olasılığını 1’den çıkarır. Bulduğu değeri o ipucunun puanına ekler, diğerinden çıkarır.',
+  'The model picks the more likely clue. The percentages belong to this model alone. It never trains on your answers or the first card.': 'Model olasılığı yüksek ipucunu seçer. Yüzdeler yalnızca bu modele aittir. Cevapların ve ilk kart eğitimde kullanılmaz.',
+  'Back to the first card': 'İlk karta dönelim',
+  'Teach the ink colour': 'Yazının rengini öğret',
+  'Which clue will AI use?': 'Model hangi ipucunu seçer?',
+  'AI · Example {n} of 2': 'Yapay zekâ · Örnek {n} / 2',
+  'Stroop · A small AI model': 'Stroop · Küçük bir yapay zekâ modeli',
+  'Model picks {guess}': 'Modelin seçimi {guess}',
+  'You can switch by following a new instruction. This model switched after two examples labelled by ink.': 'Sen yeni bir yönergeyle kural değiştirebilirsin. Bu model, yazının rengine göre etiketlenen iki örnekten sonra kararını değiştirdi.',
+  'With the same two examples labelled by word, the model keeps reading the word. Only the labels changed.': 'Aynı iki örneği kelimeye göre etiketleyince model yine kelimeyi seçiyor. Yalnızca etiketler değişti.',
+  'By ink': 'Renge göre',
+  'By word': 'Kelimeye göre',
+  'Label those two examples': 'İki örneği etiketle',
+  'A different card. This time we mark the ink as correct. Watch how the probabilities change.': 'Bu kez farklı bir kartta yazının rengini doğru sayıyoruz. Olasılıkların nasıl değiştiğine bak.',
+  'The word still has a slight lead. Label one more card by its ink, then try the first card again.': 'Kelime hâlâ biraz önde. Bir kartı daha rengine göre etiketleyip ilk kartı tekrar deneyelim.',
+  'We gave it two clues, the word and the ink. On three other cards we taught it to choose the word. Can we change its answer?': 'Modele kelimeyi ve yazının rengini verdik. Başka üç kartta kelimeyi seçmeyi öğrettik. Cevabını değiştirebilir miyiz?',
+  'Teach {label}': '{label} cevabını öğret',
+  'Show new examples': 'Yeni örnekler göster',
+  'Back to moments': 'Anlara dön',
+  'Colour or word? You and AI': 'Renk mi, kelime mi? Sen ve yapay zekâ',
+  'See how a rule changes the answer': 'Kural değişince cevabın nasıl değiştiğini gör',
+  'Compare your answers': 'Cevaplarını karşılaştır',
+  'Ink colour': 'Yazının rengi',
+  'Word': 'Kelime',
+  'Your answer': 'Cevabın',
+  'On the first card, you got two instructions. The model saw the two practice cards labelled by ink in one run and by word in the other.': 'İlk kartta sana iki farklı soru sorduk. Modele iki alıştırma kartını bir turda renge göre, diğerinde kelimeye göre etiketleyerek gösterdik.',
+  'This card was untimed. To compare your reaction times across many cards, use the keyboard test.': 'Bu kartta süre tutmadık. Çok sayıda kartta tepki sürelerini karşılaştırmak için klavye testini kullanabilirsin.',
+  'Timed Stroop test · keyboard': 'Süreli Stroop testi · Klavyeyle',
 };
 
 // ===================== lib/i18n-tr-neurons.js =====================
@@ -10465,6 +10656,78 @@ function lqSeenTermItems(store) {
   return out;
 }
 
+// ===================== learn/stroop-cues.js =====================
+const CUE_TEST = { word: 'red', ink: 'blue' };
+
+const CUE_PRIMER = [
+  { word: 'green', ink: 'red' },
+  { word: 'yellow', ink: 'blue' },
+  { word: 'red', ink: 'yellow' },
+];
+
+const CUE_LESSONS = [
+  { word: 'blue', ink: 'green' },
+  { word: 'green', ink: 'yellow' },
+];
+
+// Softmax over [word, ink], cross-entropy loss, learning rate 1. On an
+// incongruent card each colour identifies exactly one cue. No update is
+// possible when the two cues agree or the label matches neither cue.
+function cueStep(scores, card, label) {
+  if (card.word === card.ink || (label !== card.word && label !== card.ink)) return scores;
+  const delta = Number(label === card.word) - cueWordShare(scores);
+  return { word: scores.word + delta, ink: scores.ink - delta };
+}
+
+function cueWordShare(scores) {
+  return 1 / (1 + Math.exp(scores.ink - scores.word));
+}
+
+function cuePrediction(scores, card) {
+  if (card.word === card.ink) return card.word;
+  if (scores.word === scores.ink) return null;
+  return scores.word > scores.ink ? card.word : card.ink;
+}
+
+function cueFit(count = 0, rule = 'ink') {
+  let scores = { word: 0, ink: 0 };
+  for (const card of CUE_PRIMER) scores = cueStep(scores, card, card.word);
+  for (const card of CUE_LESSONS.slice(0, Math.max(0, count))) {
+    scores = cueStep(scores, card, card[rule]);
+  }
+  return scores;
+}
+
+const CUE_PAGES = ['ink', 'word', 'vision', 'conflict', 'goal', 'model', 'first', 'second', 'retest'];
+
+function cueBegin() {
+  return { page: 'ink', answers: {}, rule: 'ink' };
+}
+
+function cueAdvance(state, action) {
+  const { page, answers } = state;
+  const i = CUE_PAGES.indexOf(page);
+  const reading = page === 'ink' || page === 'word';
+  if (action === 'restart') return cueBegin();
+  if (action === 'back') {
+    if (reading && answers[page]) {
+      const rest = { ...answers };
+      delete rest[page];
+      return { ...state, answers: rest };
+    }
+    if (i > 0) return { ...state, page: CUE_PAGES[i - 1], rule: 'ink' };
+  }
+  if (reading && !answers[page]) {
+    if (['red', 'blue', 'yellow', 'green'].includes(action)) {
+      return { ...state, answers: { ...answers, [page]: action } };
+    }
+    return state;
+  }
+  if (page === 'retest' && (action === 'word' || action === 'ink')) return { ...state, rule: action };
+  if (action === 'next' && i >= 0 && i < CUE_PAGES.length - 1) return { ...state, page: CUE_PAGES[i + 1] };
+  return state;
+}
+
 // ===================== brain/anatomy.js =====================
 // brain/anatomy.js — Colin27 or compact ICBM surface with Allen Human Reference Atlas 3D
 // 2020 and MASSP 2.0 teaching structures (see ASSETS-LICENSE.md), shipped as
@@ -13469,9 +13732,18 @@ async function createScene(canvas, opts = {}) {
       const hi = a.highlight.array, le = a.lesion.array, hc = a.hlColor.array;
       for (let k = 0; k < list.length; k++) {
         const i = list[k];
-        hi[i] = w; le[i] = lw;
+        // For the conflict example only, emphasise the dorsal portion of the
+        // ACC above the callosum. This soft teaching mask is in Colin27 scene
+        // coordinates. It never alters the parcellation, lesions or picking.
+        let strength = w;
+        if (hl?.dorsal) {
+          const y = a.position.getY(i), z = a.position.getZ(i);
+          const rise = 0.85 * (z - 0.37) * brainStep01(0.37, 0.58, z);
+          strength *= brainStep01(0.008, 0.086, y + rise);
+        }
+        hi[i] = strength; le[i] = lw;
         // premultiplied by the weight: the shader divides it back out (exact colour at the edge)
-        hc[i * 3] = col.r * w; hc[i * 3 + 1] = col.g * w; hc[i * 3 + 2] = col.b * w;
+        hc[i * 3] = col.r * strength; hc[i * 3 + 1] = col.g * strength; hc[i * 3 + 2] = col.b * strength;
       }
       dirtyGeos.add(h.geometry);
     }
@@ -14287,11 +14559,12 @@ async function createScene(canvas, opts = {}) {
     setFocusStyle(style) { focusStyle = style === 'only' ? 'only' : 'context'; return focusStyle; },
     get focusStyle() { return focusStyle; },
 
-    highlight(id, weight = 1, colorHex = 0xf2a93b) {
+    highlight(id, weight = 1, colorHex = 0xf2a93b, portion = null) {
       if (!centroids.has(id)) return;
       const s = hlFor(id);
       s.target = Math.max(0, Math.min(1, weight));
       s.color.setHex(colorHex);
+      s.dorsal = studio && id === 'acc' && portion === 'dorsal';
       s.dirty = true;
     },
 
@@ -16579,7 +16852,7 @@ function welRemember() {
   try { localStorage.setItem(WELCOME_KEY, 'done'); } catch (err) { /* private mode: it just shows again */ }
 }
 
-function welcomeInit(app, switchMode) {
+function welcomeInit(app, switchMode, { skip = false } = {}) {
   wel.app = app; wel.switchMode = switchMode;
   if (!wel.wired) {
     wel.wired = true;
@@ -16589,6 +16862,11 @@ function welcomeInit(app, switchMode) {
       wel.switchMode('pathways');
       if (typeof pwOpen === 'function') pwOpen('recognize_face');
     });
+    on('welcome-cue', () => {
+      welcomeClose();
+      wel.switchMode('pathways');
+      if (typeof pwOpenCue === 'function') pwOpenCue();
+    });
     on('welcome-learn', () => { welcomeClose(false); wel.switchMode('plasticity'); });   // Plasticity keeps its panel closed
     on('welcome-predict', () => {
       welcomeClose(false);
@@ -16597,7 +16875,7 @@ function welcomeInit(app, switchMode) {
     });
     on('welcome-skip', () => welcomeClose());
   }
-  if (!welcomeSeen()) welcomeOpen();
+  if (!skip && !welcomeSeen()) welcomeOpen();
 }
 
 function welcomeOpen() {
@@ -20109,6 +20387,158 @@ const NeuronsMode = {
   },
 };
 
+// ===================== modes/pathways-cues.js =====================
+
+function pwCueColor(id) { return LAB_COLORS.find((c) => c.id === id); }
+function pwCueName(id) { return i18nTK(pwCueColor(id).word); }
+
+function pwCueCard(card, small = false) {
+  const word = pwCueName(card.word);
+  const ink = pwCueName(card.ink);
+  const label = i18nT('The word {word} in {ink} ink', { word, ink });
+  return `<div role="img" aria-label="${label}" class="cue-stimulus${small ? ' cue-small' : ''}" style="color:${pwCueColor(card.ink).hex}" dir="ltr">${word}</div>`;
+}
+
+function pwCueButton(action, text, cls = '') {
+  return `<button class="text-btn ${cls}" type="button" data-cue="${action}">${text}</button>`;
+}
+
+function pwCueNav(next) {
+  return `<div class="cue-nav">${pwCueButton('back', i18nT('Back'), 'cue-back')}
+    ${pwCueButton('next', next, 'primary')}</div>`;
+}
+
+function pwCueTask(state) {
+  const ink = state.page === 'ink';
+  const answer = state.answers[state.page];
+  const target = CUE_TEST[state.page];
+  const right = target === answer;
+  const prompt = ink ? i18nT('Name the ink colour') : i18nT('Read the word');
+  const next = ink ? i18nT('Switch the rule') : i18nT('Explore the brain');
+  const choices = LAB_COLORS.map((c) => pwCueButton(c.id, `<kbd aria-hidden="true">${c.key.toUpperCase()}</kbd>${i18nTK(c.word)}`, 'cue-answer')).join('');
+  const result = answer && (right
+    ? i18nT('Correct. You chose {answer}.', { answer: pwCueName(answer) })
+    : ink ? i18nT('You chose {answer}. The ink is {ink}.', { answer: pwCueName(answer), ink: pwCueName(target) })
+      : i18nT('You chose {answer}. The word is {word}.', { answer: pwCueName(answer), word: pwCueName(target) }));
+  return {
+    title: prompt, kicker: ink ? i18nT('Stroop · Your turn') : i18nT('Stroop · Same card'),
+    html: `${pwCueCard(CUE_TEST)}
+      ${answer
+        ? `<div class="cue-response"><p class="${right ? 'cue-yes' : 'cue-no'}" role="status">${result}</p>${pwCueNav(next)}</div>`
+        : `<div class="cue-answers" role="group" aria-label="${prompt}">${choices}</div>${ink ? '' : pwCueButton('back', i18nT('Back'), 'cue-task-back')}`}`,
+  };
+}
+
+function pwCueBrain(state, lesions) {
+  const ink = pwCueName(CUE_TEST.ink), word = pwCueName(CUE_TEST.word);
+  let title, text, extra, next, regions;
+  if (state.page === 'vision') {
+    title = i18nT('One card, two clues');
+    text = i18nT('Visual areas help you see both the {ink} ink and the shapes of the letters. The picture stayed the same.', { ink });
+    extra = i18nT('The primary visual cortex (V1) responds to features such as edges. V4 is one of several areas involved in colour perception. Its boundary here is approximate.');
+    next = i18nT('Why do we hesitate?');
+    regions = ['v1', 'v4'];
+  } else if (state.page === 'conflict') {
+    title = i18nT('The Stroop effect');
+    text = i18nT('Reading {word} can slow you down when you try to say {ink}. The anterior cingulate cortex helps detect the conflict.', { word, ink });
+    extra = i18nT('We often read familiar words automatically. To measure interference, compare many matching and mismatching trials. A single card cannot tell you how much you slowed down.');
+    next = i18nT('How do we choose?');
+    regions = ['acc'];
+  } else {
+    title = i18nT('Keeping the goal in mind');
+    text = i18nT('Prefrontal networks help you focus on the rule. For the ink, say {ink}. For the word, say {word}.', { word, ink });
+    extra = i18nT('The dorsolateral prefrontal cortex helps maintain a task goal. These areas work together with others, often at the same time.');
+    next = i18nT('Try it with AI');
+    regions = ['dlpfc'];
+  }
+  const off = regions.some((id) => lesions && lesions.has(id));
+  const flag = off ? i18nT('A highlighted area is switched off in Atlas. This explanation describes its usual role.')
+    : i18nT('Illustration only. Your brain activity is not measured.');
+  return {
+    title, kicker: i18nT('Stroop · The brain'), regions,
+    html: `${pwCueCard(CUE_TEST, true)}<p>${text}</p>
+      <p class="cue-note">${flag}</p>${pwCueNav(next)}
+      <details class="more cue-detail"><summary>${i18nT('Research behind this view')}</summary>
+        <p>${extra}</p><p>${i18nT('The order is for teaching. The highlights show selected regions, with no timing information.')}</p>
+        <cite>Stroop (1935) · MacDonald et al. (2000)</cite></details>`,
+  };
+}
+
+function pwCueScale(scores) {
+  const word = Math.round(cueWordShare(scores) * 100);
+  return `<div class="cue-scale">
+    <div class="cue-split"><span>${i18nT('Word {n}%', { n: word })}</span><span>${i18nT('Ink {n}%', { n: 100 - word })}</span></div>
+    <div class="cue-track" aria-hidden="true"><i style="width:${word}%"></i></div></div>`;
+}
+
+function pwCueModelInfo() {
+  const primers = CUE_PRIMER.map((c) => `<div>${pwCueCard(c, true)}<span aria-hidden="true">→</span><strong>${pwCueName(c.word)}</strong></div>`).join('');
+  return `<details class="more cue-detail"><summary>${i18nT('How this model learns')}</summary>
+    <p>${i18nT('The model receives the word and ink as two colour names. It cannot see the image. We first marked the word as correct on these cards.')}</p>
+    <div class="cue-primers">${primers}</div>
+    <p>${i18nT('Two scores start at zero. Softmax converts them to choice probabilities. After each example, the model adds 1 minus the probability of the correct clue to its score and subtracts the same amount from the other score.')}</p>
+    <p>${i18nT('The model picks the more likely clue. The percentages belong to this model alone. It never trains on your answers or the first card.')}</p></details>`;
+}
+
+function pwCueResults(state) {
+  const rows = ['ink', 'word'].map((rule) => {
+    const target = cuePrediction(cueFit(CUE_LESSONS.length, rule), CUE_TEST);
+    return `<tr><th scope="row">${rule === 'ink' ? i18nT('Ink colour') : i18nT('Word')}</th>
+      <td>${pwCueName(state.answers[rule])}</td><td>${pwCueName(target)}</td></tr>`;
+  }).join('');
+  return `<details class="more cue-detail"><summary>${i18nT('Compare your answers')}</summary>
+    <p>${i18nT('On the first card, you got two instructions. The model saw the two practice cards labelled by ink in one run and by word in the other.')}</p>
+    <table class="cue-report"><thead><tr>
+      <th scope="col">${i18nT('Rule')}</th><th scope="col">${i18nT('Your answer')}</th><th scope="col">${i18nT('Model')}</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <p>${i18nT('This card was untimed. To compare your reaction times across many cards, use the keyboard test.')}</p>
+    ${pwCueButton('timed', i18nT('Timed Stroop test · keyboard'))}
+    ${pwCueModelInfo()}</details>`;
+}
+
+function pwCueModel(state) {
+  const retest = state.page === 'retest';
+  const training = state.page === 'first' || state.page === 'second';
+  const count = retest ? CUE_LESSONS.length : state.page === 'second' ? 1 : 0;
+  const card = training ? CUE_LESSONS[count] : CUE_TEST;
+  const scores = cueFit(count, state.rule);
+  const guess = pwCueName(cuePrediction(scores, card));
+  const label = pwCueName(card.ink);
+  const title = retest ? i18nT('Back to the first card')
+    : training ? i18nT('Teach the ink colour') : i18nT('Which clue will AI use?');
+  const kicker = training ? i18nT('AI · Example {n} of 2', { n: count + 1 }) : i18nT('Stroop · A small AI model');
+  const result = i18nT('Model picks {guess}', { guess });
+  let text, actions;
+  if (retest) {
+    const ink = state.rule === 'ink';
+    text = ink
+      ? i18nT('You can switch by following a new instruction. This model switched after two examples labelled by ink.')
+      : i18nT('With the same two examples labelled by word, the model keeps reading the word. Only the labels changed.');
+    const controls = ['ink', 'word'].map((id) => `<button type="button" class="text-btn" data-cue="${id}" aria-pressed="${id === state.rule}">${id === 'ink' ? i18nT('By ink') : i18nT('By word')}</button>`).join('');
+    actions = `<div class="cue-labels">${i18nT('Label those two examples')}</div>
+      <div class="cue-toggle" role="group" aria-label="${i18nT('Label those two examples')}">${controls}</div>
+      <div class="cue-nav">${pwCueButton('back', i18nT('Back'), 'cue-back')}${pwCueButton('restart', i18nT('Start over'), 'cue-back')}${pwCueButton('close', i18nT('Done'), 'primary')}</div>`;
+  } else {
+    text = training
+      ? (count === 0
+        ? i18nT('A different card. This time we mark the ink as correct. Watch how the probabilities change.')
+        : i18nT('The word still has a slight lead. Label one more card by its ink, then try the first card again.'))
+      : i18nT('We gave it two clues, the word and the ink. On three other cards we taught it to choose the word. Can we change its answer?');
+    actions = pwCueNav(training ? i18nT('Teach {label}', { label }) : i18nT('Show new examples'));
+  }
+  return {
+    title, kicker,
+    html: `<div class="cue-pair">${pwCueCard(card, true)}<span aria-hidden="true">→</span><strong role="status">${result}</strong></div>
+      ${pwCueScale(scores)}<p>${text}</p>${actions}${retest ? pwCueResults(state) : pwCueModelInfo()}`,
+  };
+}
+
+function pwCuePage(state, lesions) {
+  if (state.page === 'ink' || state.page === 'word') return pwCueTask(state);
+  if (['vision', 'conflict', 'goal'].includes(state.page)) return pwCueBrain(state, lesions);
+  return pwCueModel(state);
+}
+
 // ===================== modes/pathways.js =====================
 
 const PW_ACCENT = 0xf2a93b;
@@ -20128,6 +20558,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
+  cue: null,          // the optional, untimed colour/word experiment
   under: null,        // the key of the view a hidden step turned to (scene.viewFor), or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
@@ -20515,6 +20946,7 @@ function pwRenderPanel() {
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${tiers}
+    <button type="button" class="text-btn pw-cue-open" id="pw-cue-panel">${pw.cue ? i18nT('Back to moments') : i18nT('Colour or word? You and AI')}</button>
     ${measure}
     <details class="more pw-links-more">
       <summary>${i18nT('More: keys and links to other modes')}</summary>
@@ -20525,6 +20957,10 @@ function pwRenderPanel() {
       slow for milliseconds and are marked as order only.`)}</p>
     </details>`);
 
+  body.querySelector('#pw-cue-panel').addEventListener('click', () => {
+    if (pw.cue) { uiPanelDone(); pwLeaveCue(true); }
+    else pwOpenCue();
+  });
   const tierBox = body.querySelector('#pw-show-tiers');
   if (tierBox) tierBox.addEventListener('change', () => { pw.showTiers = tierBox.checked; pwPaintTimelineChrome(); });
 
@@ -20680,6 +21116,7 @@ function pwSyncTrackAria() {
 function pwSelect(id) {
   const p = PATHWAYS.find((x) => x.id === id);
   if (!p) return;
+  pwLeaveCue(false);
   pw.pathway = p;
   pw.index = 0;
   pw.elapsed = 0;
@@ -20933,6 +21370,123 @@ function pwTogglePlay() {
 /** The one moment the opening card offers; every other moment is one link away. */
 const PW_FIRST = 'recognize_face';
 
+// This activity borrows the Pathways card and camera. Park any moment (and
+// its step) so that leaving mid-experiment always returns to the same place.
+function pwOpenCue() {
+  if (!pw.app || pw.external || labIsOpen()) return;
+  if (!pw.cue) pw.cue = { pathway: pw.pathway, index: pw.index, style: pw.app.scene.cortexStyle };
+  pw.cue.state = cueBegin();
+  pw.pathway = null;
+  pw.under = null;
+  pw.playing = false;
+  pwSyncTransport();
+  showTimeline(false);
+  pwTimelineNote('');
+  uiPanelDone();
+  pwRenderPanel();
+  pwShowCue();
+}
+
+function pwLeaveCue(restore) {
+  if (!pw.cue) return;
+  pw.pathway = pw.cue.pathway;
+  pw.index = pw.cue.index;
+  pw.app.scene.setCortexStyle?.(pw.cue.style);
+  pw.under = null;
+  pw.cue = null;
+  rtagRemove();
+  pw.app.scene.clearHighlights();
+  pw.app.scene.setCut?.(null);
+  if (!restore) return;
+  pw.app.scene.resetView({ ifMoved: true });
+  showTimeline(!!pw.pathway);
+  pwRenderPanel();
+  pwBuildTimeline();
+  if (pw.pathway) pwGoTo(pw.index, { pulse: false, force: true });
+  else pwIntro();
+  pwFocus(pwEl('pw-cue') || pwEl('pw-next') || pwEl('pw-again'));
+}
+
+function pwDoCue(action) {
+  if (!pw.cue) return;
+  if (action === 'close') return pwLeaveCue(true);
+  if (action === 'timed') {
+    labOpenStroop(pw.app, () => {
+      if (!pw.cue) return;
+      pwRenderPanel();
+      pwFocus(pwEl('explain-body').querySelector('[data-cue="timed"]'));
+    });
+    return;
+  }
+  const next = cueAdvance(pw.cue.state, action);
+  if (next === pw.cue.state) return;
+  pw.cue.state = next;
+  pwShowCue(action);
+}
+
+function pwShowCue(action) {
+  const { state } = pw.cue;
+  const { title, kicker, html, regions = [] } = pwCuePage(state, pwLesionSet());
+  const step = CUE_PAGES.indexOf(state.page);
+  const dots = CUE_PAGES.map((id, i) => `<i class="${i === step ? 'now' : i < step ? 'done' : ''}"></i>`).join('');
+  explain({
+    title, kicker, onClose: () => pwLeaveCue(true), card: 'stroop',
+    html: `<div class="cue-stage" data-cue-page="${state.page}">
+      <div class="cue-progress" role="img" aria-label="${i18nT('Step {n} of {total}', { n: step + 1, total: CUE_PAGES.length })}">${dots}</div>${html}</div>`,
+  });
+  const box = pwEl('explain-body');
+  box.querySelectorAll('[data-cue]').forEach((button) => {
+    button.addEventListener('click', () => pwDoCue(button.dataset.cue));
+  });
+  // Keep the picture fixed on the same card and while fitting the model.
+  if (!action || pw.cue.region !== regions[0]) {
+    const sc = pw.app.scene;
+    hoverLabel(null);
+    sc.clearHighlights();
+    pw.cue.region = regions[0];
+    // Always score a new pose on an intact brain. A previous medial cut
+    // otherwise makes an interior patch appear visible from the home pose.
+    sc.setCut?.(null);
+    const vision = state.page === 'vision';
+    sc.setCortexStyle?.(vision && sc.anatomy === 'atlas' ? 'surface' : pw.cue.style);
+    const view = regions.length && sc.viewFor?.(regions, { focus: vision ? 0.04 : 0.15 });
+    if (vision && view) {
+      // Face both occipital poles together, as in the film, before cutting
+      // to the medial wall in the next step. Keep the fitted camera distance.
+      const d = view.pos.distanceTo(view.target);
+      view.pos.set(0.10, 0.05, -1).setLength(d).add(view.target);
+      view.cut = null;
+    }
+    if (view && sc.flyToPose) {
+      sc.flyToPose(view.pos, view.target, { duration: 1.1, ease: 'inOutCubic', fit: true });
+      sc.setCut?.(view.cut || null);
+    } else sc.resetView({ ifMoved: true });
+    for (const id of regions) sc.highlight(id, 1, vision ? 0x6aa8ff : PW_ACCENT, id === 'acc' ? 'dorsal' : null);
+  }
+  if (action === 'ink' || action === 'word') {
+    pwFocus(box.querySelector('[aria-pressed="true"]'));
+  } else {
+    const heading = pwEl('explain-title');
+    heading.tabIndex = -1;
+    pwFocus(heading);
+    heading.removeAttribute('tabindex');
+  }
+}
+
+function pwCueKey(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isDrawerOpen() || !pwEl('glossary-popover').hidden
+    || !pwEl('view-menu').hidden || pwEl('app').classList.contains('mode-menu-open')) return false;
+  if (e.repeat) return ['ArrowLeft', 'ArrowRight', 'd', 'f', 'j', 'k'].includes(e.key);
+  if (e.key === 'Escape') { pwLeaveCue(true); return true; }
+  if (e.key === 'ArrowLeft') { pwDoCue('back'); return true; }
+  if (e.key === 'ArrowRight') { pwDoCue('next'); return true; }
+  if (!pwEl('explain-body').querySelector('.cue-answer')) return false;
+  const color = LAB_COLORS.find((item) => item.key === e.key.toLowerCase());
+  if (!color) return false;
+  pwDoCue(color.id);
+  return true;
+}
+
 function pwIntro() {
   // One moment and one button. The other seven sit behind one quiet link: on desktop it opens the folded
   // panel; on phones (where the panel would cover the brain) it unfolds them as chips on the card.
@@ -20945,10 +21499,12 @@ function pwIntro() {
       <p class="pw-lede">${i18nT(`You glance across a room and know a face in under half a second. Press Start to see
       which parts join in.`)}</p>
       <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">${i18nT('Start')}</button></div>
+      <button class="link-btn pw-cue-open" id="pw-cue" type="button">${i18nT('Colour or word? You and AI')}</button>
       <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>${more}</button>${uiPanelHintHtml('pathways')}</div>
       <button class="link-btn pw-all-chips only-narrow" type="button" aria-expanded="false" aria-controls="pw-picks">${more}</button>
       <div class="pw-picks" id="pw-picks">${picks}</div>`,
   });
+  pwEl('pw-cue')?.addEventListener('click', pwOpenCue);
   const start = pwEl('pw-start');
   // Start redraws the card: focus goes on to the step's Next, not back to the page
   if (start) start.addEventListener('click', () => { pwSelect(PW_FIRST); pwFocus(pwEl('pw-next')); });
@@ -21093,6 +21649,7 @@ const PathwaysMode = {
   },
 
   exit(app) {
+    pwLeaveCue(false);
     pw.playing = false;
     pw.under = null;
     pw.external = null;
@@ -21131,6 +21688,11 @@ const PathwaysMode = {
 
   // after the camera moved: the current step's part named on the brain (one tag, its first part only)
   lateUpdate(dt, app) {
+    if (pw.cue) {
+      const id = pw.cue.region;
+      rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
+      return;
+    }
     const step = pw.pathway && pw.pathway.steps[pw.index];
     const id = step && step.region_ids && step.region_ids[0];
     rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
@@ -21138,6 +21700,7 @@ const PathwaysMode = {
 
   onPick(id, app) {
     if (!id) return;
+    if (pw.cue) { toast(pwPlainName(id)); return; }
     if (!pw.pathway) { const r = pwRegion(id); if (r) toast(i18nT('{name} — pick a moment to see it in a sequence.', { name: pwPlainName(id) })); return; }
     const i = pw.pathway.steps.findIndex((s) => s.region_ids.indexOf(id) >= 0);
     if (i >= 0) { pw.playing = false; pwSyncTransport(); pwGoTo(i, { force: true }); }
@@ -21158,6 +21721,7 @@ const PathwaysMode = {
     // events dispatched straight at window, where a capture listener has no head start.) Escape never
     // reaches here — panels.js takes it first — so the overlay can still be closed.
     if (labIsOpen()) return true;
+    if (pw.cue) return pwCueKey(e);
     if (e.key === 'ArrowLeft') { pw.playing = false; pwSyncTransport(); pwStepBy(-1); return true; }
     if (e.key === 'ArrowRight') { pw.playing = false; pwSyncTransport(); pwStepBy(1); return true; }
     if (e.key === ' ' || e.key === 'Spacebar') { pwTogglePlay(); return true; }
@@ -27959,7 +28523,9 @@ async function boot() {
   // land on the narrating mode (Atlas assumes you already know what you want), or, right after a
   // language switch, back where the reader was
   switchMode(resume && app.modes[resume.mode] ? resume.mode : 'pathways');
-  try { welcomeInit(app, switchMode); } catch (e) { console.warn('welcome', e); }
+  const stroopLink = new URLSearchParams(location.search).get('experiment') === 'stroop' && app.mode === PathwaysMode;
+  try { welcomeInit(app, switchMode, { skip: stroopLink }); } catch (e) { console.warn('welcome', e); }
+  if (stroopLink) pwOpenCue();
   if (resume) {
     if (resume.settings) uiOpenSettings();
     toast(i18nT('Language: English'), 3500);

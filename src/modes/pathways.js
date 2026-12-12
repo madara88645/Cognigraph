@@ -5,10 +5,12 @@ import { PATHWAYS } from '../data/pathways.js';
 import { REGIONS } from '../data/regions.js';
 import { MOD_BADGE_LABEL, MOD_WORDS, modTiming, modWorstBadge } from '../data/modulation.js';
 import { registerHowTabs } from '../data/howitworks.js';
-import { labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
+import { cueAdvance, cueBegin, CUE_PAGES } from '../learn/stroop-cues.js';
+import { pwCuePage } from './pathways-cues.js';
+import { LAB_COLORS, labCloseStroop, labIsOpen, labLoadMeasures, labMeasureUsable, labOpenStroop } from '../lab/stroop.js';
 import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { plpWords, plpHoldSeconds } from '../learn/plasticity-pace.js';
-import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml } from '../ui/panels.js';
+import { explain, setSidePanel, showTimeline, hoverLabel, toast, uiPanelDone, uiPanelHintHtml, isDrawerOpen } from '../ui/panels.js';
 import { rtagUpdate, rtagRemove } from '../ui/region-tag.js';
 import { i18nT, i18nK, i18nTK, i18nLang, i18nList, i18nDec, i18nLower } from '../lib/i18n.js';
 import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
@@ -30,6 +32,7 @@ const PW_TIER = {
 const PW_MEASURE_PATHWAYS = ['attention_shift', 'making_decision'];
 
 const pw = {
+  cue: null,          // the optional, untimed colour/word experiment
   under: null,        // the key of the view a hidden step turned to (scene.viewFor), or null (see pwFrameStep)
   pathway: null,      // the selected PATHWAYS entry
   index: 0,           // current step
@@ -417,6 +420,7 @@ function pwRenderPanel() {
     <div class="list" id="pw-list">${items}</div>
     ${steps}
     ${tiers}
+    <button type="button" class="text-btn pw-cue-open" id="pw-cue-panel">${pw.cue ? i18nT('Back to moments') : i18nT('Colour or word? You and AI')}</button>
     ${measure}
     <details class="more pw-links-more">
       <summary>${i18nT('More: keys and links to other modes')}</summary>
@@ -427,6 +431,10 @@ function pwRenderPanel() {
       slow for milliseconds and are marked as order only.`)}</p>
     </details>`);
 
+  body.querySelector('#pw-cue-panel').addEventListener('click', () => {
+    if (pw.cue) { uiPanelDone(); pwLeaveCue(true); }
+    else pwOpenCue();
+  });
   const tierBox = body.querySelector('#pw-show-tiers');
   if (tierBox) tierBox.addEventListener('change', () => { pw.showTiers = tierBox.checked; pwPaintTimelineChrome(); });
 
@@ -582,6 +590,7 @@ function pwSyncTrackAria() {
 function pwSelect(id) {
   const p = PATHWAYS.find((x) => x.id === id);
   if (!p) return;
+  pwLeaveCue(false);
   pw.pathway = p;
   pw.index = 0;
   pw.elapsed = 0;
@@ -836,6 +845,123 @@ function pwTogglePlay() {
 /** The one moment the opening card offers; every other moment is one link away. */
 const PW_FIRST = 'recognize_face';
 
+// This activity borrows the Pathways card and camera. Park any moment (and
+// its step) so that leaving mid-experiment always returns to the same place.
+export function pwOpenCue() {
+  if (!pw.app || pw.external || labIsOpen()) return;
+  if (!pw.cue) pw.cue = { pathway: pw.pathway, index: pw.index, style: pw.app.scene.cortexStyle };
+  pw.cue.state = cueBegin();
+  pw.pathway = null;
+  pw.under = null;
+  pw.playing = false;
+  pwSyncTransport();
+  showTimeline(false);
+  pwTimelineNote('');
+  uiPanelDone();
+  pwRenderPanel();
+  pwShowCue();
+}
+
+function pwLeaveCue(restore) {
+  if (!pw.cue) return;
+  pw.pathway = pw.cue.pathway;
+  pw.index = pw.cue.index;
+  pw.app.scene.setCortexStyle?.(pw.cue.style);
+  pw.under = null;
+  pw.cue = null;
+  rtagRemove();
+  pw.app.scene.clearHighlights();
+  pw.app.scene.setCut?.(null);
+  if (!restore) return;
+  pw.app.scene.resetView({ ifMoved: true });
+  showTimeline(!!pw.pathway);
+  pwRenderPanel();
+  pwBuildTimeline();
+  if (pw.pathway) pwGoTo(pw.index, { pulse: false, force: true });
+  else pwIntro();
+  pwFocus(pwEl('pw-cue') || pwEl('pw-next') || pwEl('pw-again'));
+}
+
+function pwDoCue(action) {
+  if (!pw.cue) return;
+  if (action === 'close') return pwLeaveCue(true);
+  if (action === 'timed') {
+    labOpenStroop(pw.app, () => {
+      if (!pw.cue) return;
+      pwRenderPanel();
+      pwFocus(pwEl('explain-body').querySelector('[data-cue="timed"]'));
+    });
+    return;
+  }
+  const next = cueAdvance(pw.cue.state, action);
+  if (next === pw.cue.state) return;
+  pw.cue.state = next;
+  pwShowCue(action);
+}
+
+function pwShowCue(action) {
+  const { state } = pw.cue;
+  const { title, kicker, html, regions = [] } = pwCuePage(state, pwLesionSet());
+  const step = CUE_PAGES.indexOf(state.page);
+  const dots = CUE_PAGES.map((id, i) => `<i class="${i === step ? 'now' : i < step ? 'done' : ''}"></i>`).join('');
+  explain({
+    title, kicker, onClose: () => pwLeaveCue(true), card: 'stroop',
+    html: `<div class="cue-stage" data-cue-page="${state.page}">
+      <div class="cue-progress" role="img" aria-label="${i18nT('Step {n} of {total}', { n: step + 1, total: CUE_PAGES.length })}">${dots}</div>${html}</div>`,
+  });
+  const box = pwEl('explain-body');
+  box.querySelectorAll('[data-cue]').forEach((button) => {
+    button.addEventListener('click', () => pwDoCue(button.dataset.cue));
+  });
+  // Keep the picture fixed on the same card and while fitting the model.
+  if (!action || pw.cue.region !== regions[0]) {
+    const sc = pw.app.scene;
+    hoverLabel(null);
+    sc.clearHighlights();
+    pw.cue.region = regions[0];
+    // Always score a new pose on an intact brain. A previous medial cut
+    // otherwise makes an interior patch appear visible from the home pose.
+    sc.setCut?.(null);
+    const vision = state.page === 'vision';
+    sc.setCortexStyle?.(vision && sc.anatomy === 'atlas' ? 'surface' : pw.cue.style);
+    const view = regions.length && sc.viewFor?.(regions, { focus: vision ? 0.04 : 0.15 });
+    if (vision && view) {
+      // Face both occipital poles together, as in the film, before cutting
+      // to the medial wall in the next step. Keep the fitted camera distance.
+      const d = view.pos.distanceTo(view.target);
+      view.pos.set(0.10, 0.05, -1).setLength(d).add(view.target);
+      view.cut = null;
+    }
+    if (view && sc.flyToPose) {
+      sc.flyToPose(view.pos, view.target, { duration: 1.1, ease: 'inOutCubic', fit: true });
+      sc.setCut?.(view.cut || null);
+    } else sc.resetView({ ifMoved: true });
+    for (const id of regions) sc.highlight(id, 1, vision ? 0x6aa8ff : PW_ACCENT, id === 'acc' ? 'dorsal' : null);
+  }
+  if (action === 'ink' || action === 'word') {
+    pwFocus(box.querySelector('[aria-pressed="true"]'));
+  } else {
+    const heading = pwEl('explain-title');
+    heading.tabIndex = -1;
+    pwFocus(heading);
+    heading.removeAttribute('tabindex');
+  }
+}
+
+function pwCueKey(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isDrawerOpen() || !pwEl('glossary-popover').hidden
+    || !pwEl('view-menu').hidden || pwEl('app').classList.contains('mode-menu-open')) return false;
+  if (e.repeat) return ['ArrowLeft', 'ArrowRight', 'd', 'f', 'j', 'k'].includes(e.key);
+  if (e.key === 'Escape') { pwLeaveCue(true); return true; }
+  if (e.key === 'ArrowLeft') { pwDoCue('back'); return true; }
+  if (e.key === 'ArrowRight') { pwDoCue('next'); return true; }
+  if (!pwEl('explain-body').querySelector('.cue-answer')) return false;
+  const color = LAB_COLORS.find((item) => item.key === e.key.toLowerCase());
+  if (!color) return false;
+  pwDoCue(color.id);
+  return true;
+}
+
 function pwIntro() {
   // One moment and one button. The other seven sit behind one quiet link: on desktop it opens the folded
   // panel; on phones (where the panel would cover the brain) it unfolds them as chips on the card.
@@ -848,10 +974,12 @@ function pwIntro() {
       <p class="pw-lede">${i18nT(`You glance across a room and know a face in under half a second. Press Start to see
       which parts join in.`)}</p>
       <div class="explain-actions"><button class="text-btn primary pw-start" type="button" id="pw-start">${i18nT('Start')}</button></div>
+      <button class="link-btn pw-cue-open" id="pw-cue" type="button">${i18nT('Colour or word? You and AI')}</button>
       <div class="only-wide"><button class="link-btn pw-all" type="button" data-open-panel>${more}</button>${uiPanelHintHtml('pathways')}</div>
       <button class="link-btn pw-all-chips only-narrow" type="button" aria-expanded="false" aria-controls="pw-picks">${more}</button>
       <div class="pw-picks" id="pw-picks">${picks}</div>`,
   });
+  pwEl('pw-cue')?.addEventListener('click', pwOpenCue);
   const start = pwEl('pw-start');
   // Start redraws the card: focus goes on to the step's Next, not back to the page
   if (start) start.addEventListener('click', () => { pwSelect(PW_FIRST); pwFocus(pwEl('pw-next')); });
@@ -1010,6 +1138,7 @@ export const PathwaysMode = {
   },
 
   exit(app) {
+    pwLeaveCue(false);
     pw.playing = false;
     pw.under = null;
     pw.external = null;
@@ -1048,6 +1177,11 @@ export const PathwaysMode = {
 
   // after the camera moved: the current step's part named on the brain (one tag, its first part only)
   lateUpdate(dt, app) {
+    if (pw.cue) {
+      const id = pw.cue.region;
+      rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
+      return;
+    }
     const step = pw.pathway && pw.pathway.steps[pw.index];
     const id = step && step.region_ids && step.region_ids[0];
     rtagUpdate(dt, app, id || null, id ? pwPlainName(id) : '');
@@ -1055,6 +1189,7 @@ export const PathwaysMode = {
 
   onPick(id, app) {
     if (!id) return;
+    if (pw.cue) { toast(pwPlainName(id)); return; }
     if (!pw.pathway) { const r = pwRegion(id); if (r) toast(i18nT('{name} — pick a moment to see it in a sequence.', { name: pwPlainName(id) })); return; }
     const i = pw.pathway.steps.findIndex((s) => s.region_ids.indexOf(id) >= 0);
     if (i >= 0) { pw.playing = false; pwSyncTransport(); pwGoTo(i, { force: true }); }
@@ -1075,6 +1210,7 @@ export const PathwaysMode = {
     // events dispatched straight at window, where a capture listener has no head start.) Escape never
     // reaches here — panels.js takes it first — so the overlay can still be closed.
     if (labIsOpen()) return true;
+    if (pw.cue) return pwCueKey(e);
     if (e.key === 'ArrowLeft') { pw.playing = false; pwSyncTransport(); pwStepBy(-1); return true; }
     if (e.key === 'ArrowRight') { pw.playing = false; pwSyncTransport(); pwStepBy(1); return true; }
     if (e.key === ' ' || e.key === 'Spacebar') { pwTogglePlay(); return true; }

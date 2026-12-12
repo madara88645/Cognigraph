@@ -7,7 +7,7 @@ import { initGlossary } from './ui/glossary.js';
 import { welcomeInit, welcomeClose } from './ui/welcome.js';
 import { uiCameraTools } from './ui/camera-tools.js';
 import { AtlasMode } from './modes/atlas.js';
-import { PathwaysMode } from './modes/pathways.js';
+import { PathwaysMode, pwOpenCue } from './modes/pathways.js';
 import { NeuronsMode } from './modes/neurons-ui.js';
 import { ScenarioMode } from './modes/scenario.js';
 import { LearnMode } from './modes/learn.js';
@@ -64,7 +64,9 @@ async function boot() {
   // land on the narrating mode (Atlas assumes you already know what you want), or, right after a
   // language switch, back where the reader was
   switchMode(resume && app.modes[resume.mode] ? resume.mode : 'pathways');
-  try { welcomeInit(app, switchMode); } catch (e) { console.warn('welcome', e); }
+  const stroopLink = new URLSearchParams(location.search).get('experiment') === 'stroop' && app.mode === PathwaysMode;
+  try { welcomeInit(app, switchMode, { skip: stroopLink }); } catch (e) { console.warn('welcome', e); }
+  if (stroopLink) pwOpenCue();
   if (resume) {
     if (resume.settings) uiOpenSettings();
     toast(i18nT('Language: English'), 3500);

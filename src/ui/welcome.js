@@ -1,4 +1,4 @@
-// First-run "Start here" card: three ways in and a way out. Shown once; the choice is remembered in
+// First-run "Start here" card: four ways in and a way out. Shown once; the choice is remembered in
 // localStorage (cg.welcome.v1 = 'done'). Reopened from About ("Show the start screen again") and Settings.
 // No top-level side effects: main.js calls welcomeInit() from boot().
 import { setPanelCollapsed, uiNarrow } from './panels.js';
@@ -21,7 +21,7 @@ function welRemember() {
   try { localStorage.setItem(WELCOME_KEY, 'done'); } catch (err) { /* private mode: it just shows again */ }
 }
 
-export function welcomeInit(app, switchMode) {
+export function welcomeInit(app, switchMode, { skip = false } = {}) {
   wel.app = app; wel.switchMode = switchMode;
   if (!wel.wired) {
     wel.wired = true;
@@ -31,6 +31,11 @@ export function welcomeInit(app, switchMode) {
       wel.switchMode('pathways');
       if (typeof pwOpen === 'function') pwOpen('recognize_face');
     });
+    on('welcome-cue', () => {
+      welcomeClose();
+      wel.switchMode('pathways');
+      if (typeof pwOpenCue === 'function') pwOpenCue();
+    });
     on('welcome-learn', () => { welcomeClose(false); wel.switchMode('plasticity'); });   // Plasticity keeps its panel closed
     on('welcome-predict', () => {
       welcomeClose(false);
@@ -39,7 +44,7 @@ export function welcomeInit(app, switchMode) {
     });
     on('welcome-skip', () => welcomeClose());
   }
-  if (!welcomeSeen()) welcomeOpen();
+  if (!skip && !welcomeSeen()) welcomeOpen();
 }
 
 export function welcomeOpen() {

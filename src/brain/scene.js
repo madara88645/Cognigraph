@@ -1486,9 +1486,18 @@ export async function createScene(canvas, opts = {}) {
       const hi = a.highlight.array, le = a.lesion.array, hc = a.hlColor.array;
       for (let k = 0; k < list.length; k++) {
         const i = list[k];
-        hi[i] = w; le[i] = lw;
+        // For the conflict example only, emphasise the dorsal portion of the
+        // ACC above the callosum. This soft teaching mask is in Colin27 scene
+        // coordinates. It never alters the parcellation, lesions or picking.
+        let strength = w;
+        if (hl?.dorsal) {
+          const y = a.position.getY(i), z = a.position.getZ(i);
+          const rise = 0.85 * (z - 0.37) * brainStep01(0.37, 0.58, z);
+          strength *= brainStep01(0.008, 0.086, y + rise);
+        }
+        hi[i] = strength; le[i] = lw;
         // premultiplied by the weight: the shader divides it back out (exact colour at the edge)
-        hc[i * 3] = col.r * w; hc[i * 3 + 1] = col.g * w; hc[i * 3 + 2] = col.b * w;
+        hc[i * 3] = col.r * strength; hc[i * 3 + 1] = col.g * strength; hc[i * 3 + 2] = col.b * strength;
       }
       dirtyGeos.add(h.geometry);
     }
@@ -2304,11 +2313,12 @@ export async function createScene(canvas, opts = {}) {
     setFocusStyle(style) { focusStyle = style === 'only' ? 'only' : 'context'; return focusStyle; },
     get focusStyle() { return focusStyle; },
 
-    highlight(id, weight = 1, colorHex = 0xf2a93b) {
+    highlight(id, weight = 1, colorHex = 0xf2a93b, portion = null) {
       if (!centroids.has(id)) return;
       const s = hlFor(id);
       s.target = Math.max(0, Math.min(1, weight));
       s.color.setHex(colorHex);
+      s.dorsal = studio && id === 'acc' && portion === 'dorsal';
       s.dirty = true;
     },
 
