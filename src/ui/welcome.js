@@ -1,4 +1,4 @@
-// First-run "Start here" card: two ways in and a way out. Shown once; the choice is remembered in
+// First-run "Start here" card: three ways in and a way out. Shown once; the choice is remembered in
 // localStorage (cg.welcome.v1 = 'done'). Reopened from About ("Show the start screen again") and Settings.
 // No top-level side effects: main.js calls welcomeInit() from boot().
 import { setPanelCollapsed, uiNarrow } from './panels.js';
@@ -32,6 +32,11 @@ export function welcomeInit(app, switchMode) {
       if (typeof pwOpen === 'function') pwOpen('recognize_face');
     });
     on('welcome-learn', () => { welcomeClose(false); wel.switchMode('plasticity'); });   // Plasticity keeps its panel closed
+    on('welcome-predict', () => {
+      welcomeClose(false);
+      wel.switchMode('plasticity');
+      wel.app.mode.compare();
+    });
     on('welcome-skip', () => welcomeClose());
   }
   if (!welcomeSeen()) welcomeOpen();

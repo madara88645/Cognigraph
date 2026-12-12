@@ -488,6 +488,74 @@ async function runSuite(page, label) {
     return p1 + ' areas on p1, ' + whole + ' in the whole story';
   })()`);
 
+  await step('layer choices and the clean view release control on reset', `(async () => {
+    window.switchMode('atlas');
+    const app = window.NeuroScope;
+    const { click, frames } = window.__smoke;
+    for (const layer of ['cut', 'deep', 'surface']) {
+      click('[data-layer="' + layer + '"]');
+      await frames(2);
+      if (app.scene.inspection !== layer) throw new Error('missed layer ' + layer);
+      if ((layer === 'cut') !== (app.scene.cut === 'left')) throw new Error('wrong cut for ' + layer);
+    }
+    click('#stage-focus');
+    if (!document.getElementById('app').classList.contains('stage-only')) throw new Error('focus mode did not open');
+    click('#stage-restore');
+    click('#stage-reset');
+    if (app.scene.inspection || document.querySelector('#app.stage-only')) throw new Error('view did not reset');
+    return true;
+  })()`);
+
+  await step('Neurons expands all four graphs at the paused time', `(async () => {
+    const { click, frames } = window.__smoke;
+    window.switchMode('neurons');
+    await frames(3);
+    const all = document.querySelector('#explain-panel [data-open-panel]');
+    if (all) all.click();
+    await frames(6);
+    click('#ns-pause');
+    const time = window.NeuroScope.neurons.t;
+    click('#ns-plot-expand');
+    await frames(3);
+    const graphs = [...document.querySelectorAll('#neuron-plots.ns-enlarged canvas')];
+    if (graphs.length !== 4 || graphs.some(c => c.offsetWidth < 8 || c.offsetHeight < 8)) throw new Error('missing graph');
+    if (time !== window.NeuroScope.neurons.t) throw new Error('paused time changed');
+    click('#ns-plot-expand');
+    if (document.querySelector('#neuron-plots.ns-enlarged')) throw new Error('graph did not shrink');
+    window.switchMode('atlas');
+    return graphs.length;
+  })()`);
+
+  await step('You and AI replays rates and music without overwriting the eight guesses', `(async () => {
+    window.switchMode('plasticity');
+    const home = document.getElementById('plas-home');
+    if (home && !home.hidden) home.click();
+    const act = name => window.__smoke.click('[data-act="pred-' + name + '"]');
+    const points = () => document.querySelector('.plc-plot polyline').getAttribute('points');
+    act('start');
+    for (let i = 0; i < 8; i++) {
+      act(i < 5 ? 'yes' : 'no');
+      if (document.querySelectorAll('.plc-plot circle').length !== i + 2) throw new Error('incorrect prediction count');
+      act('next');
+    }
+    const record = () => document.querySelector('.plc-table tbody tr').textContent;
+    const before = record();
+    act('slow');
+    const slow = points();
+    act('fast');
+    if (points() === slow) throw new Error('no rate change');
+    act('music');
+    const one = points();
+    act('repeat');
+    if (points() === one) throw new Error('no response to repeated skips');
+    act('back');
+    if (record() !== before) throw new Error('lost reader predictions');
+    act('home');
+    if (document.querySelector('#app.plas-comparing')) throw new Error('comparison still active');
+    window.switchMode('atlas');
+    return true;
+  })()`);
+
   await step('cortex slider and both quality settings', `(async () => {
     window.switchMode('atlas');
     await window.__smoke.frames(2);
@@ -572,7 +640,7 @@ async function runMobile(page, url) {
   const newErrors = page.errors.slice(before);
   if (newErrors.length) { ok = false; detail = (detail ? detail + ' | ' : '') + newErrors.join(' | '); }
   await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
-  return { name: 'mobile 375x700: all 5 modes, no horizontal overflow', ok, detail };
+  return { name: 'mobile 375x700: all 6 modes, no horizontal overflow', ok, detail };
 }
 
 /* ------------------------------------------------------------------ main */

@@ -1,6 +1,6 @@
 # CogniGraph
 
-An interactive, fully client-side 3D brain for learning cognitive neuroscience (v2 rewrite of CogniGraph). One HTML page plus one brain-model file, no backend; an LLM key is optional.
+Explore how people and simple artificial models learn with an interactive 3D brain. CogniGraph v2 runs in your browser. The standard build uses one HTML page and one brain-model file. An LLM key is optional.
 
 - **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation), one step at a time: each step names the brain areas in everyday words ("Face area", "Memory hub") with one plain sentence, you press *Next step* when you are ready, and ▶ plays at reading pace. The science names, timings and evidence are one click away under "More".
 - **Atlas** — 28 regions (13 cortical patches + 15 modelled structures), each with a one-line everyday description; function, connections, what breaks when damaged and famous cases sit under "More". *Switch off regions* lets you knock regions out.
@@ -12,6 +12,18 @@ An interactive, fully client-side 3D brain for learning cognitive neuroscience (
 **Optional LLM key.** Scenario and Plasticity can use your own [OpenRouter](https://openrouter.ai) key, entered in the app's *Settings* (gear icon) and kept only in this browser's localStorage; it is sent nowhere but `openrouter.ai`. Without a key, Scenario uses a local keyword heuristic and Plasticity offers its hand-written example stories (labelled "Simplified model", with how sure science is). Model output is always labelled as such ("Written by an AI, not evidence"; in Plasticity, "Written by an AI, not checked").
 
 First visit shows a skippable *Start here* card (remembered as `cg.welcome.v1`; About → "Show the start screen again"). Rendering quality and the see-through slider live under the eye button. On phones the six modes sit in one dropdown.
+
+## Try a learning experiment
+
+Choose **You and AI** from the first screen or **Plasticity**. Make eight predictions about a bell and food. For each round the app records your choice, reveals the outcome and updates one artificial neuron's estimate. After the fourth round the outcome changes. Compare your choices with the model's predictions and replay the same observations at three learning rates. The chart starts at 50% and shows each update. The table lists the predictions made before each outcome.
+
+**Try it with music** uses the same rule on an invented listening history. What should a model conclude if you skip one song? What if you skip the next three as well? The first five observations match, so you can see the cost of a quick reaction to a single exception. The exercise runs locally, requires no API key and reads no listening history. The brain regions illustrate hearing and reward. Only the artificial model uses the displayed equation.
+
+## Explore the full app
+
+- Use **Surface**, **Cutaway** and **Inner structures** on the start screen or in Atlas. Pick a region on the start screen to open its Atlas entry. In Atlas, turn on **Switch off regions** before choosing a region to simulate a lesion.
+- **H** hides the controls for an unobstructed view. **F** requests fullscreen on supported browsers. **Escape** or the return button restores the interface.
+- Open **Neurons → All controls** and expand the plots to see spikes, membrane variables, firing rates and the phase portrait. Pause to inspect the same samples at both sizes. On larger screens, move the panel by its handle or focus the handle and use the arrow keys.
 
 **The brain model.** The shape of the brain comes from two open brain atlases, 3D maps made from scans of real human brains (see *Credits* below; a small credit line over the brain opens to the full citation). On it sit 28 simplified teaching regions in invented colours: 13 areas on the outer layer and 15 deeper parts. The outer layer is solid until a deep part matters, then it turns into a see-through "glass" shell. If the model cannot load (for example when only `index.html` is copied somewhere), the app falls back to a simpler brain drawn by code and says so in its credit line and in How it works → Rendering.
 

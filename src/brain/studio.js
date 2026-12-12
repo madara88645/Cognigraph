@@ -212,11 +212,14 @@ export function studioSurface(part, vessels = false) {
         float open = uGlass * (1. - max(hit, les));
         // Keep the silhouette and sulci as landmarks through the shell. A
         // thin, dark face leaves the small inner structures in clear view.
-        float outline = pow(1. - facing, 4.);
-        vec3 shell = mix(vec3(.086, .103, .14), vec3(.80, .85, .96), outline) * (.37 + .63 * visible);
-        float a = (.022 + .49 * outline + .054 * visible) * (1. - uMedialFade * cgState.z);
+        float outline = pow(1. - facing, 2.85);
+        vec3 shell = mix(vec3(.07, .095, .15), vec3(.72, .85, 1.), outline) * (.52 + .48 * visible);
+        float a = (.026 + .57 * outline + .065 * visible) * (1. - uMedialFade * cgState.z);
         alpha = mix(1., a, open) * uFade;
         colour = mix(colour, shell, open);
+      #endif
+      #ifdef CG_CEREBELLUM
+        colour = mix(colour, vec3(.095, .116, .15) * (.58 + .42 * direct), uGlass * focus * (1. - les));
       #endif
       gl_FragColor = vec4(colour, alpha);
       #include <colorspace_fragment>

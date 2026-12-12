@@ -2466,7 +2466,9 @@ export async function createScene(canvas, opts = {}) {
      * structure is highlighted, lesioned or pulsing. 'surface' / 'glass' pin one look.
      */
     setCortexStyle(style) {
+      const wasPinned = cortexStyle === 'glass';
       cortexStyle = (style === 'surface' || style === 'glass') ? style : 'auto';
+      if (cortexStyle === 'surface' || (wasPinned && cortexStyle === 'auto')) glassHold = 0;
       return cortexStyle;
     },
     get cortexStyle() { return cortexStyle; },

@@ -7,7 +7,8 @@ Rules applied to every JS file:
   * local imports (from './x' or '../x') are removed (everything shares one scope)
   * CDN imports (from 'three', 'three/addons/...') are hoisted to the top and de-duplicated
   * a leading `export ` is stripped from declarations; `export { ... }` lines are dropped
-  * per-module authoring notes at the start of a file stay in src/
+  * per-module authoring notes and exported function docstrings stay in src/
+    (copyright and license notices always travel with the bundle)
 """
 import argparse, base64, re, sys, pathlib
 
@@ -43,15 +44,19 @@ def js_files():
     return [f for f in files if f.exists()]
 
 MULTILINE_IMPORT_RE = re.compile(r"""^[ \t]*import\s*\{[^}]*\}\s*from\s*['"]([^'"]+)['"]\s*;?[ \t]*$""", re.M)
+NOTICE_RE = re.compile(r"copyright|licen[sc]e|SPDX|@preserve|//!|©", re.I)
+# Keep API documentation in src/. Match only module-level documentation
+# immediately above an exported function, before removing export markers.
+FUNCTION_DOC_RE = re.compile(r"^/\*\*(?:(?!\*/).)*\*/[ \t]*\n(?=export (?:async )?function )", re.M | re.S)
 
 def process_js(path):
     cdn, body = [], []
     text = path.read_text(encoding="utf-8")
-    # Only leading line comments are candidates. Leave licence headers, strings,
-    # GLSL templates and all inline notes intact.
+    # Retain licence notices and inline notes.
     header = re.match(r"(?://[^\n]*\n)+", text)
-    if header and not re.search(r"copyright|licen[sc]e|SPDX|@preserve|//!|©", header[0], re.I):
+    if header and not NOTICE_RE.search(header[0]):
         text = text[header.end():]
+    text = FUNCTION_DOC_RE.sub(lambda m: m[0] if NOTICE_RE.search(m[0]) else "", text)
     # collapse multi-line `import { a,\n b } from '...'` onto one line so the per-line rules below see it
     text = MULTILINE_IMPORT_RE.sub(lambda m: "import {} from '{}';".format(
         "{" + " ".join(m.group(0).split("{", 1)[1].split("}", 1)[0].split()) + "}", m.group(1)), text)

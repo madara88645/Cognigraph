@@ -269,6 +269,15 @@ export function plvInit(scene, opts = {}) {
   plvBuildRings();
 }
 
+// The prediction exercise has no moving fibres. Detach their otherwise empty
+// group so the scene can finish its high-resolution frame and rest while reading.
+// Keep the geometry and buffers for the next story.
+export function plvSetStoryActive(active) {
+  if (!plv.root || !plv.scene || !!plv.root.parent === active) return;
+  if (active) plv.scene.addOverlay(plv.root);
+  else plv.scene.removeOverlay(plv.root);
+}
+
 export function plvDispose() {
   if (plv.cu) plvCloseupAbort();
   if (plv.root && plv.scene) plv.scene.removeOverlay(plv.root);

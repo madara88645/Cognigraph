@@ -789,11 +789,11 @@ function nsBuildPlotLayout() {
 function nsSetupPlots() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const prev = ns.plots || {};
-  // Size every canvas from its own CSS box, never from a fixed pixel guess. A canvas inside the
-  // closed "more plots" group measures 0 and is simply not drawn until it is opened again.
+  // Some engines report a nonzero size for closed details. Record samples anyway,
+  // then draw the window when the reader opens the group.
   const make = (id, key) => {
     const cv = nsEl(id);
-    if (!cv) return null;
+    if (!cv || cv.closest?.('details:not([open])')) return null;
     const box = cv.getBoundingClientRect();
     const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
     if (w < 8 || h < 8) return null;

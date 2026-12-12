@@ -47,9 +47,11 @@ async function boot() {
   const inspecting = () => document.getElementById('app').classList.contains('stage-only');
   app.scene.onPick((id, pos) => {
     if (inspecting()) return;
-    // A part touched on the welcome screen opens its actual Atlas entry.
-    // Never send this first click through the lesion switch.
-    if (id && welcomeClose(false)) {
+    // A part chosen on the welcome screen or while inspecting a layer
+    // before the first Pathways step opens the actual Atlas entry.
+    // Never send this first click through the lesion switch or take over a lesson.
+    const exploring = app.mode === PathwaysMode && app.scene.inspection && document.getElementById('pw-start');
+    if (id && (welcomeClose(false) || exploring)) {
       app.selection = id;
       switchMode('atlas');
       app.mode.reveal(app);

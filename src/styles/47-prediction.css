@@ -1,0 +1,114 @@
+/* The experiment shares the Plasticity stage and the model's existing rail. */
+#welcome-predict::before, .plc-start::before {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' fill='none' stroke='%23eeb9a4' stroke-width='1.6'%3E%3Cpath d='m6 6 12 6L6 18M6 6v12'/%3E%3Cg fill='%23141418'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='18' cy='12' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 21px;
+}
+.plc-start {
+  display: grid; grid-template-columns: auto 1fr auto; width: 100%; align-items: center;
+  column-gap: 12px; row-gap: 3px; text-align: left; padding: 13px; margin-block: 11px;
+  font: 600 15px/1.35 var(--font); color: var(--ink); cursor: pointer;
+  background: #eeb9a40a; border: 1px solid #eeb9a45e; border-radius: var(--radius);
+}
+.plc-start::before { content: ""; grid-row: 1 / 3; width: 24px; height: 24px; background-position: center; background-repeat: no-repeat; }
+.plc-start::after { content: "→"; grid-row: 1 / 3; grid-column: 3; color: var(--peach); font-size: 18px; }
+.plc-start small { font: 500 12.5px/1.4 var(--font); color: var(--ink-2); }
+.plc-start:hover { border-color: var(--peach); background: #eeb9a417; }
+#app.plas-comparing #panel-open { display: none; }
+#app.plas-comparing.plas-on .plas-card {
+  bottom: var(--foot); max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 40px);
+}
+.plc-body { color: var(--ink-2); font-size: var(--fs-md); line-height: 1.52; padding: 4px 7px 4px 4px; }
+.plc-head { display: flex; gap: 14px; align-items: center; font-size: 13px; margin-bottom: 22px; }
+.plc-head span { margin-left: auto; color: var(--peach); font-weight: 600; }
+.plc-head span:last-child { margin-left: 0; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.plc-head .link-btn { font-size: inherit; color: var(--ink-2); }
+.plc-title { color: var(--ink); font: 350 clamp(36px, 3.15vw, 60px)/1.05 var(--display); letter-spacing: -.036em; margin-bottom: 14px; text-wrap: balance; }
+.plc-title:focus { outline: none; }
+.plc-body strong { color: var(--ink); }
+.plc-guess, .plc-speeds, .plc-skips { display: flex; align-items: center; gap: 9px; margin-top: 18px; }
+.plc-guess button { font-size: 15px; flex: 1; height: 46px; }
+.plc-guess button:hover, .plc-body button[aria-pressed=true] { color: var(--peach); background: #eeb9a41c; border-color: var(--peach); }
+.plc-speeds { font-size: 13px; gap: 5px; flex-wrap: wrap; }
+.plc-skips button { flex: 1; min-height: 40px; }
+.plc-body > .link-btn { margin-right: 12px; }
+.plc-speeds span { margin-right: auto; }
+.plc-speeds button { padding: 5px 10px; min-height: 34px; }
+.plc-plot { margin: 20px 0; color: var(--peach); }
+.plc-plot figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--ink-2); font-size: 13px; }
+.plc-plot b { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 19px; color: var(--peach); }
+.plc-plot small { font-weight: 500; font-size: 14px; color: var(--ink-2); }
+.plc-plot svg { width: 100%; display: block; overflow: visible; }
+.plc-grid path { stroke: var(--line); }
+.plc-grid text { text-anchor: middle; font: 12px var(--font); fill: var(--ink-3); }
+.plc-grid .plc-shift { stroke: currentColor; stroke-opacity: .7; stroke-dasharray: 2 3; }
+.plc-grid .plc-shift + text { fill: currentColor; font-weight: 700; }
+.plc-body .plc-note { margin-block: 12px 6px; color: var(--ink-3); font-size: 12px; }
+.plc-body .plc-math { font-size: var(--fs-sm); margin-top: 12px; }
+.plc-math .plc-formula { font-variant-numeric: tabular-nums; padding-left: 12px; border-left: 1px solid var(--peach); }
+.plc-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink); text-align: center; }
+.plc-table tr { border-bottom: 1px solid var(--line); }
+.plc-table th { color: var(--ink-3); font-weight: 500; }
+.plc-table th:first-child { text-align: left; }
+.plc-table td, .plc-table th { padding: 4px 0; }
+.plc-table tbody tr:last-child { color: var(--peach); }
+.plc-body > .primary { margin-right: 12px; min-height: 42px; }
+.plc-body > .link-btn { padding-block: 9px; }
+@media (prefers-reduced-motion: no-preference) {
+  .plc-plot circle:last-child { animation: plc-point .42s ease-out; }
+  @keyframes plc-point { from { stroke: var(--peach); stroke-width: 10; stroke-opacity: .4; } to { stroke: var(--peach); stroke-width: 2; stroke-opacity: 0; } }
+}
+@media (max-width: 760px) {
+  #app.plas-on:not(.plas-story) .plas-card { max-height: 47dvh; }
+  #app.plas-comparing.plas-on .plas-card { bottom: 0; max-height: 55dvh; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .plc-body { font-size: 14px; padding: 5px 10px; }
+  .plc-title { font-size: 31px; margin-bottom: 8px; }
+  .plc-head { margin-bottom: 12px; font-size: 12px; gap: 9px; }
+  .plc-plot { margin-block: 11px; }
+  .plc-guess { margin-top: 10px; }
+  .plc-guess button { height: 40px; }
+  .plc-plot svg { max-height: 90px; }
+  .plc-table { font-size: clamp(10px, 3vw, 12px); }
+  .plc-speeds { font-size: 12px; }
+  .plc-speeds button { padding-inline: 8px; font-size: 12px; }
+  .plc-body .plc-note { margin-top: 8px; }
+  .plc-start { padding: 10px; }
+  #welcome .welcome-choices { margin-block: 7px 1px; }
+  #welcome .welcome-choice { padding-block: 7px; }
+  #welcome .welcome-choice::before { width: 34px; height: 34px; }
+  #welcome .welcome-choice { grid-template-columns: 34px 1fr; column-gap: 10px; }
+  #welcome .welcome-choice small { font-size: 12px; }
+}
+@media (min-width: 500px) and (max-width: 760px) and (max-height: 540px) {
+  #app.plas-on:not(.plas-story) .plas-card { bottom: var(--foot); max-height: var(--reading-h); }
+}
+.plc-record { color: var(--ink-2); font-size: 13px; }
+.plc-lesson { font-size: var(--fs-sm); color: var(--ink-2); }
+.plc-review .plc-title { font-size: clamp(30px, 2.5vw, 46px); }
+.plc-review .plc-plot { margin-block: 10px; }
+@media (max-width: 760px) {
+  .plc-review { font-size: 13.5px; }
+  .plc-review .plc-title { font-size: 26px; }
+  .plc-review .plc-head { margin-bottom: 7px; }
+  .plc-review .plc-speeds, .plc-skips { margin-top: 8px; }
+  .plc-review .plc-plot { margin-block: 7px; }
+  .plc-review .plc-plot svg { max-height: 74px; }
+  .plc-review .plc-grid text { font-size: 15px; }
+}
+
+/* A portrait tablet has room below the stage for the full speed control and graph. */
+@media (min-width: 761px) and (max-aspect-ratio: 9/10) {
+  #app.plas-comparing.panel-collapsed:not(.plas-story) { --stack-limit: 48dvh; }
+  .plc-body .plc-head { margin-bottom: 12px; }
+  .plc-body .plc-plot { margin-block: 10px; }
+  .plc-body .plc-plot svg { max-height: 110px; }
+  .plc-speeds, .plc-skips { margin-top: 10px; }
+}
+@media (max-height: 740px) and (max-width: 760px) {
+  .plc-head { margin-bottom: 6px; }
+  .plc-body { line-height: 1.4; }
+  .plc-title { font-size: 26px; }
+  .plc-body .plc-plot { margin-block: 7px; }
+  .plc-body .plc-plot svg { max-height: 66px; }
+  .plc-body .plc-grid text { font-size: 16px; }
+  .plc-body .plc-lesson { font-size: 13px; }
+}

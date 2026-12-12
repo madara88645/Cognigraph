@@ -18,9 +18,12 @@ import { llmDetectSensitive } from '../llm/classify-local.js';
 import { llmStoredKey, llmStoredModel } from '../llm/openrouter.js';
 import { pllStreamPlasticity, pllValidateScenario, pllMechPlain, pllPlainLine, pllMechSentence, PLL_MECHS } from '../llm/plasticity-llm.js';
 import { plmSimulate } from '../learn/plasticity-model.js';
+import { predictStart, predictAdvance } from '../learn/prediction.js';
+import { plcHtml } from './plasticity-compare.js';
+import { rtagRemove, rtagUpdate } from '../ui/region-tag.js';
 import { PLP_PACE, plpPages, plpFill, plpDir, plpHoldSeconds, plpWords, plpPageSeconds } from '../learn/plasticity-pace.js';
 import { scOpenSettings, scSandboxed, SC_REFUSALS } from './scenario.js';
-import { plvInit, plvDispose, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
+import { plvInit, plvDispose, plvSetStoryActive, plvUpdate, plvAddLink, plvClearLinks, plvSetWeight, plvSweep, plvSetAllActivity, plvSetVeil, plvSetActivity, plvShed, plvRing, plvCloseupStart, plvCloseupAbort, plvCloseupActive, plvCloseupNext, plvCloseupPrev, plvCloseupBack, plvCloseupStep, plvSetTags, plvShowTags, plv } from './plasticity-3d.js';
 import { pldOpen, pldShow, pldHide, pldClose, pldFrame, pldIsOn, pldSceneHidden, pldDropping, pldLate } from './plasticity-diagram.js';
 import { explain, setSidePanel, setPanelCollapsed, registerDrawerTab, openDrawer, toast, hoverLabel, uiFrameSync } from '../ui/panels.js';
 import { i18nT, i18nK, i18nTK, i18nN, i18nLang } from '../lib/i18n.js';
@@ -52,6 +55,7 @@ const plas = {
   pages: [],
   linkK: new Map(),      // link id -> plv index
   view: 'start',         // 'start' | 'writing' | 'page' | 'end'
+  comparison: null,      // optional exercise on the start screen, local to this visit
   page: 0, pt: 0, begun: false, learned: false, ringed: false, animDone: false, idle: 0, nudged: false,
   auto: false, hold: 0, hover: false,
   streaming: false, zoomUsed: false, zoom: null, ownOpen: false, notice: null, whatIf: null,
@@ -256,6 +260,7 @@ function plasEnsureChrome() {
     // an opened fold may sit below the card's scroll edge: bring what it revealed into view
     el.addEventListener('toggle', (e) => {
       const d = e.target;
+      if (plas.view === 'start') uiFrameSync();
       if (d && d.tagName === 'DETAILS' && d.open && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: plasReducedMotion() ? 'auto' : 'smooth' });
     }, true);
     plasOn(el, 'change', (e) => {
@@ -400,19 +405,80 @@ function plasSetChromeClass() {
   const appEl = plasEl('app');
   if (!appEl || !appEl.classList) return;
   appEl.classList.add('plas-on');
+  appEl.classList.toggle('plas-comparing', !!plas.comparison);
   appEl.classList.toggle('plas-story', plas.view !== 'start');
   if (plas.home) plas.home.hidden = plas.view === 'start';
   plasSyncSwitch();
   // A story's links run inside the brain, so the outer layer stays see-through for the whole story
   // instead of switching when the first page begins.
   const sc = plas.app && plas.app.scene;
-  if (sc && sc.setCortexStyle) sc.setCortexStyle(plas.view !== 'start' ? 'glass' : 'auto');
+  if (sc && sc.setCortexStyle) sc.setCortexStyle(plas.comparison
+    ? (plasCompareRegion() === 'nucleus_accumbens' ? 'glass' : 'surface') : plas.view !== 'start' ? 'glass' : 'auto');
+}
+
+function plasCompareRegion() {
+  const phase = plas.comparison.phase;
+  if (phase === 'review') return null;
+  return phase === 'feedback' ? 'nucleus_accumbens' : 'a1';
+}
+
+function plasEndCompare() {
+  if (!plas.comparison) return;
+  plas.comparison = null;
+  plvSetStoryActive(true);
+  rtagRemove();
+  const sc = plas.app.scene;
+  sc.clearHighlights();
+  sc.setFocusStyle('context');
+  sc.setCortexStyle('auto');
+  sc.setIdleRotate(!plas.reduced);
+}
+
+function plasCompare(action) {
+  if (action === 'home' || action === 'story') {
+    plasEndCompare();
+    if (action === 'story') plasPlayExample('bell');
+    else plasRenderCard();
+    const target = action === 'story' ? '.plas-next' : '[data-act="pred-start"]';
+    plas.card.querySelector(target)?.focus({ preventScroll: true });
+    return;
+  }
+  const sc = plas.app.scene;
+  if (action === 'start') {
+    if (plas.view !== 'start') plasGoHome();
+    plas.comparison = predictStart();
+    plvSetStoryActive(false);
+    plas.ownOpen = false;
+    setPanelCollapsed(true);
+    sc.resetView();
+    sc.setIdleRotate(false);
+    sc.setFocusStyle('only');
+  } else {
+    if (!plas.comparison) return;
+    plas.comparison = predictAdvance(plas.comparison, action);
+  }
+  const id = plasCompareRegion();
+  sc.clearHighlights();
+  if (id && !plasLesioned(id)) sc.highlight(id, 1, PLAS_ACCENT);
+  const replay = ['slow', 'normal', 'fast', 'once', 'repeat'].includes(action);
+  const body = plas.card.querySelector('.plc-body');
+  const scroll = replay ? body.scrollTop : 0;
+  const expanded = replay ? [...body.querySelectorAll('details[open]')].map(d => d.className) : [];
+  plasRenderCard();
+  const updated = plas.card.querySelector('.plc-body');
+  for (const d of updated.querySelectorAll('details')) if (expanded.includes(d.className)) d.open = true;
+  updated.scrollTop = scroll;
+  const next = replay ? `[data-act="pred-${action}"]` : '.plc-title';
+  const el = plas.card.querySelector(next);
+  if (!replay) el.tabIndex = -1;
+  el.focus({ preventScroll: true });
 }
 
 function plasOnCardClick(e) {
   const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
   if (!b || b.disabled) return;
   const act = b.dataset.act;
+  if (act.startsWith('pred-')) { plasCompare(act.slice(5)); return; }
   if (act === 'auto') return;              // the checkbox: handled on 'change'
   if (act === 'story') { plasPlayExample(b.dataset.arche); return; }
   if (act === 'own') { plas.ownOpen = !plas.ownOpen; plasRenderCard(); const i = plasEl('plas-input'); if (i && plas.ownOpen) i.focus(); return; }
@@ -441,7 +507,8 @@ function plasRenderCard() {
   plasSetChromeClass();
   let html = '';
   el.classList.remove('plas-learned');
-  if (plvCloseupActive() && plas.zoom) html = plasZoomHtml();
+  if (plas.comparison) html = plcHtml(plas.comparison);
+  else if (plvCloseupActive() && plas.zoom) html = plasZoomHtml();
   else if (plas.view === 'start') html = plasStartHtml();
   else if (plas.view === 'writing') html = plasWritingHtml();
   else if (plas.view === 'end') html = plasEndHtml();
@@ -504,6 +571,9 @@ function plasStartHtml() {
       ${n ? `<div class="plas-note${n.kind === 'refusal' ? ' plas-refusal' : ''}">${n.title ? `<strong>${plasEsc(n.title)}</strong> ` : ''}${plasEsc(n.text)}</div>` : ''}
       <h2 class="plas-title plas-hero">${i18nT('When you practise something, some connections in your brain get stronger and others weaker. Watch it happen.')}</h2>
       <div class="plas-choices">${cards}</div>
+      <button class="plc-start" type="button" data-act="pred-start">
+        <span>${i18nT('You and AI')}</span><small>${i18nT('Compare your predictions in eight rounds')}</small>
+      </button>
       <button class="plas-quiet plas-own-toggle" type="button" data-act="own" aria-expanded="${plas.ownOpen ? 'true' : 'false'}">${i18nT('Write your own…')} <span class="plas-small">${i18nT('(needs your own AI key)')}</span></button>
       ${own}
     </div>`;
@@ -1232,6 +1302,7 @@ function plasValidateTemplate(a) {
 export function plasPrefill(text) {
   const t = String(text == null ? '' : text).trim().slice(0, PLAS_MAX_INPUT);
   if (!t || !plas.app || plas.streaming) return false;
+  plasEndCompare();
   if (plas.view !== 'start') plasGoHome();
   plas.text = t;
   plas.ownOpen = true;
@@ -1424,6 +1495,7 @@ ${i18nT("η = 0.30 per round · a = the story's amount (0.1–1)")}</div>
 function plasOnKeyChange() { plasRenderPanel(); if (plas.view === 'start') plasRenderCard(); }
 
 export const PlasticityMode = {
+  compare() { plasCompare('start'); },
   id: 'plasticity',
   label: 'Plasticity',
   accent: PLAS_ACCENT,
@@ -1470,6 +1542,7 @@ export const PlasticityMode = {
   },
 
   exit(app) {
+    plasEndCompare();
     plasAbort();
     // the "no good surprise" experiment wrote the shared dopamine level: give it back before leaving
     plasWhatIfRestore();
@@ -1485,7 +1558,7 @@ export const PlasticityMode = {
     plas.zoom = null;
     for (const k of ['card', 'home', 'sw', 'row']) { const el = plas[k]; if (el && el.parentNode) el.parentNode.removeChild(el); plas[k] = null; }
     const appEl = plasEl('app');
-    if (appEl && appEl.classList) { appEl.classList.remove('plas-on'); appEl.classList.remove('plas-story'); }
+    if (appEl && appEl.classList) { appEl.classList.remove('plas-on'); appEl.classList.remove('plas-story'); appEl.classList.remove('plas-comparing'); }
     hoverLabel(null);
     const sc = app && app.scene;
     if (sc) {
@@ -1498,10 +1571,20 @@ export const PlasticityMode = {
     }
   },
 
-  update(dt) { plasUpdate(dt); plasDiagramFrame(dt); },
+  update(dt) {
+    if (plas.comparison) return;
+    plasUpdate(dt);
+    plasDiagramFrame(dt);
+  },
 
   /** After the camera moved: the diagram's 3D stage renders here and pins its words. */
-  lateUpdate(dt) { if (pldIsOn()) pldLate(dt); },
+  lateUpdate(dt) {
+    if (pldIsOn()) pldLate(dt);
+    if (plas.comparison) {
+      const id = plasCompareRegion();
+      rtagUpdate(dt, plas.app, id && !plasLesioned(id) ? id : null, id ? plasPlain(id) : '');
+    }
+  },
 
   /** main.js skips the 3D render while the diagram fully covers the brain (the scene still updates). */
   sceneHidden() { return pldSceneHidden(); },
@@ -1517,6 +1600,10 @@ export const PlasticityMode = {
   onHover(id, app, pos) { hoverLabel(id && !pldIsOn() ? plasPlain(id) + ' · ' + plasRegionName(id) : null, pos); },
 
   onKey(e) {
+    if (plas.comparison && e.key === 'Escape') {
+      plasCompare(plas.comparison.phase === 'music' ? 'back' : 'home');
+      return true;
+    }
     // (a focused button keeps its own Space / Enter: panels.js does not ask the mode for those)
     const fwd = e.key === 'ArrowRight' || e.key === ' ' || e.code === 'Space';
     if (plvCloseupActive() && plas.zoom) {

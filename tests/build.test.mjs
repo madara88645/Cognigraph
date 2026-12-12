@@ -40,3 +40,32 @@ test('build.py collapses multi-line local imports (no import survives)', () => {
   const html = readFileSync(path.join(root, 'dist/index.html'), 'utf8');
   assert.ok(!/^\s*import\s*\{[^}]*$/m.test(html), 'a multi-line import survived into the bundle');
 });
+
+test('build omits exported function docs but keeps notices, inline notes and shader text', () => {
+  const sample = [
+    '// SPDX-License-Identifier: MIT',
+    '/** Remove this API description. */',
+    'export function a() { /* keep the note */ }',
+    '/** Another\n * description. */',
+    'export async function b() {}',
+    '/** Copyright (c) the author */',
+    'export function c() {}',
+    'const shader = `',
+    '/** a shader description */',
+    'void main() {}',
+    '`;',
+  ].join('\n');
+  const result = execFileSync('python3', ['-B', '-c', [
+    'import build, sys',
+    'from unittest.mock import Mock',
+    'source = Mock()',
+    'source.read_text.return_value = sys.stdin.read()',
+    'print(build.process_js(source)[1])',
+  ].join('\n')], { cwd: root, input: sample, encoding: 'utf8' });
+  assert.doesNotMatch(result, /Remove this API|Another/);
+  assert.match(result, /SPDX-License-Identifier: MIT/);
+  assert.match(result, /function a\(\).*keep the note/);
+  assert.match(result, /async function b\(\)/);
+  assert.match(result, /Copyright \(c\) the author/);
+  assert.match(result, /a shader description/);
+});
