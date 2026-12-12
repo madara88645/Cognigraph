@@ -74,11 +74,23 @@
   </footer>
 
   <section id="neuron-plots" class="glass" hidden>
+    <div class="ns-plot-tools">
+      <button type="button" id="ns-plot-move" title="Drag to move the plots or use the arrow keys">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l3-3 3 3m-3-3v16m-3-3 3 3 3-3M5 7l-3 3 3 3m-3-3h16m-3-3 3 3-3 3"/></svg>Move plots
+      </button>
+      <button type="button" class="text-btn" id="ns-plot-pause">Pause</button>
+      <button type="button" class="text-btn" id="ns-plot-expand" aria-expanded="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-6 6m-2 8H3v-6m0 6 6-6"/></svg>
+        <span>Enlarge</span><span>Restore size</span>
+      </button>
+    </div>
     <div class="plot"><span class="plot-label">Spike raster</span><canvas id="plot-raster"></canvas></div>
     <details class="plot more-plots"><summary>More plots</summary>
+      <div class="ns-plot-grid">
       <div class="plot"><span class="plot-label">Membrane potential v (and u)</span><canvas id="plot-trace"></canvas></div>
       <div class="plot"><span class="plot-label">Population rate</span><canvas id="plot-rate"></canvas></div>
       <div class="plot advanced"><span class="plot-label">Phase portrait (v, u)</span><canvas id="plot-phase"></canvas></div>
+      </div>
     </details>
   </section>
 

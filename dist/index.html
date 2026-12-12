@@ -420,6 +420,7 @@ flex-direction: column; gap: 2px; padding: 6px; height: auto; border-radius: var
 background: #111218; border: 1px solid var(--line);
 box-shadow: var(--shadow); z-index: 45;
 }
+#app.mode-menu-open #topbar { z-index: 29; }
 #app.mode-menu-open #mode-switcher { display: flex; }
 .mode-pill { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 0; border: 0; background: transparent; padding: 9px 14px; border-radius: 2px; font-size: 16px; }
 .mode-pill .pill-desc { display: block; font: 400 var(--fs-xs)/1.3 var(--font); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
@@ -931,8 +932,8 @@ mask-image: linear-gradient(180deg, #000 calc(100% - 18px), rgba(0,0,0,0.15) 100
 #app[data-mode="neurons"] #neuron-plots canvas { height: 64px; }
 #app[data-mode="neurons"] #neuron-plots > div.plot { flex: 1 1 auto; }
 #app[data-mode="neurons"] #neuron-plots > div.plot > canvas { flex: 1 1 64px; height: auto; min-height: 64px; max-height: 150px; }
-#app[data-mode="neurons"] #neuron-plots #plot-rate { height: 58px; }
-#app[data-mode="neurons"] #neuron-plots #plot-phase { height: 78px; }
+#app[data-mode="neurons"] #neuron-plots:not(.ns-enlarged) #plot-rate { height: 58px; }
+#app[data-mode="neurons"] #neuron-plots:not(.ns-enlarged) #plot-phase { height: 78px; }
 #app[data-mode="neurons"] #neuron-plots .ns-more { flex: 0 0 auto; gap: 6px; }
 #app[data-mode="neurons"] #neuron-plots .ns-more > summary { cursor: pointer; padding: 1px 0; }
 #app[data-mode="neurons"] #neuron-plots .ns-more > summary:hover { color: var(--ink-2); }
@@ -1066,6 +1067,78 @@ max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 38px);
 #app.ask-on[data-mode="neurons"]:not(.nsg-guide) #neuron-plots {
 max-height: calc(64dvh - var(--topbar-h) - var(--foot) - 62px);
 }
+}
+.ns-plot-tools {
+position: absolute; z-index: 2; top: 4px; right: 8px;
+display: flex; align-items: center; gap: 8px;
+}
+.ns-plot-tools button {
+display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.3 var(--font);
+padding: 5px 8px; color: var(--ink-2); min-height: 30px;
+}
+.ns-plot-tools svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#ns-plot-move {
+background: none; border: none; margin-right: auto; padding-left: 0;
+cursor: grab; touch-action: none; user-select: none;
+}
+#ns-plot-move:active { cursor: grabbing; }
+#ns-plot-expand { color: var(--peach); }
+#ns-plot-expand[aria-expanded="true"] svg { transform: rotate(90deg); }
+#ns-plot-expand[aria-expanded="true"] span:first-of-type,
+#ns-plot-expand[aria-expanded="false"] span:last-of-type,
+#neuron-plots:not(.ns-enlarged) :is(#ns-plot-move, #ns-plot-pause), #app.nsg-guide .ns-plot-tools { display: none; }
+#app:not(.nsg-guide) #neuron-plots:not(.ns-enlarged) > div.plot .plot-label {
+flex-basis: 100%; padding-right: 86px; box-sizing: border-box; min-height: 25px;
+}
+#neuron-plots .ns-legend .swatch.e, .nsg-sw.e { background: #f5b74a; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged:not([hidden]) {
+position: fixed; z-index: 18; left: var(--plot-left, var(--edge)); top: var(--plot-top, calc(var(--topbar-h) + 30px));
+right: auto; bottom: auto; width: min(940px, calc(100vw - 2 * var(--edge)));
+max-height: calc(100dvh - var(--topbar-h) - 54px); padding: 0 22px 22px;
+gap: 20px; background: #101116; border-color: var(--line-2); border-radius: 6px;
+box-shadow: 0 34px 110px #000c; mask-image: none; overscroll-behavior: contain;
+}
+#app[data-mode="neurons"]:not(.panel-collapsed) #neuron-plots.ns-enlarged {
+width: min(940px, calc(100vw - 2 * var(--edge) - var(--panel-w) - 18px));
+}
+#neuron-plots.ns-enlarged .ns-plot-tools {
+position: sticky; inset: 0 0 auto; flex: none; padding-block: 10px;
+background: #101116; border-bottom: 1px solid var(--line);
+}
+#neuron-plots.ns-enlarged .ns-plot-tools button { min-height: 34px; font-size: 13px; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged > div.plot { flex: none; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged > div.plot > canvas {
+flex: none; height: clamp(120px, 27dvh, 300px); max-height: none;
+}
+#neuron-plots.ns-enlarged canvas {
+background-color: #08090c; background-image:
+linear-gradient(to right, #ffffff12 1px, transparent 1px),
+linear-gradient(#ffffff0e 1px, transparent 1px);
+background-size: 16.6666667% 100%, 100% 25%;
+}
+#neuron-plots.ns-enlarged .plot-label { color: var(--ink); }
+.ns-plot-grid { display: grid; gap: 9px; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged .ns-plot-grid {
+display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+}
+#neuron-plots.ns-enlarged .ns-more > summary { display: none; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged .ns-more canvas {
+height: clamp(110px, 20dvh, 240px); margin-top: auto;
+}
+.ns-enlarged .ns-plot-head { margin-bottom: 6px; gap: 4px 12px; }
+.ns-enlarged .ns-legend { font-size: 12px; }
+@media (max-width: 760px), (min-width: 761px) and (max-width: 1060px) {
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged .ns-plot-grid { grid-template-columns: 1fr; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged .ns-more canvas { height: clamp(84px, 11dvh, 128px); }
+}
+@media (max-width: 760px) {
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged:not([hidden]) {
+left: 8px; width: calc(100vw - 16px); top: calc(var(--topbar-h) + 16px);
+max-height: calc(100dvh - var(--topbar-h) - 32px); padding: 0 13px 16px; gap: 13px;
+}
+#app #neuron-plots.ns-enlarged #ns-plot-move { display: none; }
+#neuron-plots.ns-enlarged .ns-plot-tools { justify-content: space-between; }
+#app[data-mode="neurons"] #neuron-plots.ns-enlarged > div.plot > canvas { height: clamp(128px, 18dvh, 191px); }
 }
 
 /* ==== 40-scenario.css ==== */
@@ -1701,11 +1774,23 @@ user-select: none; -webkit-user-select: none;
   </footer>
 
   <section id="neuron-plots" class="glass" hidden>
+    <div class="ns-plot-tools">
+      <button type="button" id="ns-plot-move" title="Drag to move the plots or use the arrow keys">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l3-3 3 3m-3-3v16m-3-3 3 3 3-3M5 7l-3 3 3 3m-3-3h16m-3-3 3 3-3 3"/></svg>Move plots
+      </button>
+      <button type="button" class="text-btn" id="ns-plot-pause">Pause</button>
+      <button type="button" class="text-btn" id="ns-plot-expand" aria-expanded="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-6 6m-2 8H3v-6m0 6 6-6"/></svg>
+        <span>Enlarge</span><span>Restore size</span>
+      </button>
+    </div>
     <div class="plot"><span class="plot-label">Spike raster</span><canvas id="plot-raster"></canvas></div>
     <details class="plot more-plots"><summary>More plots</summary>
+      <div class="ns-plot-grid">
       <div class="plot"><span class="plot-label">Membrane potential v (and u)</span><canvas id="plot-trace"></canvas></div>
       <div class="plot"><span class="plot-label">Population rate</span><canvas id="plot-rate"></canvas></div>
       <div class="plot advanced"><span class="plot-label">Phase portrait (v, u)</span><canvas id="plot-phase"></canvas></div>
+      </div>
     </details>
   </section>
 
@@ -4508,6 +4593,10 @@ const I18N_TR_SHELL = {
   'Look through the cortex at the deeper structures': 'Korteksi saydamlaştır ve iç yapıları göster',
   'Hide interface (H)': 'Arayüzü gizle (H)',
   'Show interface': 'Arayüzü göster',
+  'Drag to move the plots or use the arrow keys': 'Grafikleri sürükleyerek veya ok tuşlarıyla taşı',
+  'Move plots': 'Grafikleri taşı',
+  'Enlarge': 'Büyüt',
+  'Restore size': 'Küçült',
   // ---- top bar and the six tabs (body.html)
   'cognitive neuroscience, explained': 'bilişsel sinirbilim, sade bir dille',
   'Show controls': 'Kontrolleri göster',
@@ -18801,6 +18890,54 @@ function nsgCard(view, s) {
   };
 }
 
+// ===================== modes/neurons-plots.js =====================
+function nsPlotWindow(width, now, span, previous) {
+  const scale = width / span;
+  const edge = Math.floor(now * scale);
+  const shift = previous == null || previous > edge ? width : Math.min(width, edge - previous);
+  return { edge, shift, x: t => width - 1 + Math.floor(t * scale) - edge };
+}
+
+/** Draw the new strip from time-stamped samples. A resize, an expanded
+ * details element or a paused recording can use exactly the same operation
+ * to reconstruct the entire plot. No screenshot scaling. */
+function nsPlotStrip(plot, now, span, times, draw) {
+  if (!plot) return;
+  const { cv, ctx, dpr } = plot, w = cv.width, h = cv.height;
+  const { edge, shift, x } = nsPlotWindow(w, now, span, plot.edge);
+  if (!shift && plot.time === now) return;
+  plot.edge = edge;
+  plot.time = now;
+  if (shift > 0 && shift < w) {
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(cv, -shift, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Refresh the partial column too. Several spikes can land in it before
+  // one pixel of simulation time has elapsed. Include a sample on its left
+  // so a line crossing the strip boundary has a continuous stroke.
+  const left = Math.max(0, w - shift - Math.ceil(2 * dpr));
+  ctx.clearRect(left, 0, w - left, h);
+  let first = times.length;
+  while (first && x(times[first - 1]) >= left - dpr) first--;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, 0, w - left, h);
+  ctx.clip();
+  ctx.lineWidth = Math.max(1, dpr);
+  ctx.lineJoin = 'round';
+  draw(ctx, h, dpr, Math.max(0, first - 1), k => x(times[k]));
+  ctx.restore();
+}
+
+/** Keep the entire title bar inside the stage, even after a viewport shrink. */
+function nsPlotPosition(x, y, w, h, vw, vh, top) {
+  return {
+    left: Math.round(Math.max(8, Math.min(vw - w - 8, x))),
+    top: Math.round(Math.max(top, Math.min(vh - h - 8, y))),
+  };
+}
+
 // ===================== modes/neurons-ui.js =====================
 
 const NS_ACCENT = 0xf2a93b;
@@ -18845,6 +18982,7 @@ const ns = {
   binT: 0, binE: 0, binI: 0,
   rateE: 0, rateI: 0,
   plots: null,
+  plotWindow: null,                        // folded state to restore when the plots shrink
   overlay: null, act: null, dummy: null, colE: null, colI: null, tmpCol: null,
   listeners: [],
   ro: null,                               // ResizeObserver on the plots container
@@ -19043,7 +19181,7 @@ function nsOverGuide() {
 /** Run or pause the network; the panel's button and the one by the disc always say the same thing. */
 function nsSetRunning(on) {
   ns.running = !!on;
-  for (const id of ['ns-toggle', 'ns-pause']) {
+  for (const id of ['ns-toggle', 'ns-pause', 'ns-plot-pause']) {
     const b = nsEl(id);
     if (!b) continue;
     b.textContent = ns.running ? i18nT('Pause') : i18nT('Resume');   // the label says the state; no aria-pressed on top of it
@@ -19301,6 +19439,7 @@ function nsChooseAll(save, render) {
 
 /** "Start the guide again" (on the card and at the top of All controls): fold the panel, back to step 1. */
 function nsRestartGuide() {
+  nsEnlargePlots(false);
   ns.full = false;
   setPanelCollapsed(true);           // programmatic: the reader's stored panel choice is left alone
   showNeuronPlots(false);
@@ -19416,7 +19555,7 @@ function nsFollow(i) {
   ns.highlight = nsClamp(i, 0, ns.net.N - 1);
   ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
   const t = ns.plots && ns.plots.trace;
-  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
+  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.edge = null; }
   nsSetFollowLabel();
   toast(ns.net.isExc[ns.highlight] ? i18nT('Following neuron #{n} (excitatory).', { n: ns.highlight }) : i18nT('Following neuron #{n} (inhibitory).', { n: ns.highlight }));
 }
@@ -19486,6 +19625,59 @@ function nsExplainAdvanced(k, v) {
 
 /* ---------- plots ---------- */
 
+function nsEnlargePlots(on) {
+  if (on === !!ns.plotWindow) return;
+  const box = nsEl('neuron-plots'), group = box.querySelector('.more-plots');
+  if (on) {
+    ns.plotWindow = { open: group.open, scroll: box.scrollTop };
+    group.open = true;
+  } else {
+    group.open = ns.plotWindow.open;
+    box.style.removeProperty('--plot-left');
+    box.style.removeProperty('--plot-top');
+  }
+  box.classList.toggle('ns-enlarged', on);
+  nsEl('ns-plot-expand').setAttribute('aria-expanded', String(on));
+  box.scrollTop = on ? 0 : ns.plotWindow.scroll;
+  if (!on) ns.plotWindow = null;
+  nsRelayoutPlots();
+}
+
+function nsMountPlotTools() {
+  const box = nsEl('neuron-plots'), handle = nsEl('ns-plot-move');
+  const place = (x, y) => {
+    const top = nsEl('topbar').getBoundingClientRect().bottom + 8;
+    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, innerHeight, top);
+    box.style.setProperty('--plot-left', pos.left + 'px');
+    box.style.setProperty('--plot-top', pos.top + 'px');
+  };
+  nsOn(nsEl('ns-plot-expand'), 'click', () => nsEnlargePlots(!ns.plotWindow));
+  nsOn(nsEl('ns-plot-pause'), 'click', () => nsSetRunning(!ns.running));
+  nsOn(handle, 'pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || !ns.plotWindow) return;
+    const r = box.getBoundingClientRect();
+    ns.plotWindow.grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+    handle.setPointerCapture(e.pointerId);
+  });
+  nsOn(handle, 'pointermove', e => {
+    const g = ns.plotWindow?.grab;
+    if (g && handle.hasPointerCapture(e.pointerId)) place(e.clientX - g.x, e.clientY - g.y);
+  });
+  nsOn(handle, 'lostpointercapture', () => { if (ns.plotWindow) ns.plotWindow.grab = null; });
+  nsOn(handle, 'keydown', e => {
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const r = box.getBoundingClientRect();
+    place(r.left + 32 * move[0], r.top + 32 * move[1]);
+  });
+  nsOn(window, 'resize', () => {
+    if (!ns.plotWindow) return;
+    box.style.removeProperty('--plot-left');
+    box.style.removeProperty('--plot-top');
+  });
+}
+
 /**
  * The plots container is short (it is bottom-bound so it can never reach the Explain card), so only
  * the raster and the membrane trace stay open. Population rate joins the phase portrait in the one
@@ -19537,7 +19729,7 @@ function nsSetupPlots() {
     const old = prev[key];
     if (old && old.cv === cv && old.dpr === dpr && cv.width === w && cv.height === h) return old;
     cv.width = w; cv.height = h;                                               // resizing clears it
-    return { cv, ctx: cv.getContext('2d'), acc: 0, lastT: ns.net ? ns.net.t : 0, dpr };
+    return { cv, ctx: cv.getContext('2d'), dpr };
   };
   ns.plots = {
     raster: make('plot-raster', 'raster'),
@@ -19550,6 +19742,7 @@ function nsSetupPlots() {
 /** Re-measure after anything that can change the container's box or its content height. */
 function nsRelayoutPlots() {
   nsSetupPlots();
+  nsPaintBand();
   nsUpdatePlotFade();
   ns.discNdc = null;                        // the stage changed size: re-measure the inset's anchor
 }
@@ -19616,105 +19809,34 @@ function nsSetFollowLabel() {
   el.textContent = ns.net.isExc[ns.highlight] ? i18nT('cell #{n} (excites)', { n: ns.highlight }) : i18nT('cell #{n} (calms)', { n: ns.highlight });
 }
 
-function nsScroll(p, dx) {
-  const { ctx, cv } = p;
-  const buf = p.buf || (p.buf = document.createElement('canvas'));
-  if (buf.width !== cv.width || buf.height !== cv.height) { buf.width = cv.width; buf.height = cv.height; }
-  const bctx = p.bctx || (p.bctx = buf.getContext('2d'));
-  bctx.globalCompositeOperation = 'copy';
-  bctx.drawImage(cv, 0, 0);
-  ctx.globalCompositeOperation = 'copy';
-  ctx.drawImage(buf, -dx, 0);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(cv.width - dx, 0, dx, cv.height);
-}
-
 function nsDrawStrips() {
   const net = ns.net;
   if (!net || !ns.plots) return;
-  const now = net.t;
-
-  // --- raster -------------------------------------------------------------------
-  const R = ns.plots.raster;
-  if (R && R.cv.width > 4) {
-    const w = R.cv.width, h = R.cv.height, dpr = R.dpr;
-    R.acc += (now - R.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(R.acc);
-    if (dx >= w) { R.ctx.clearRect(0, 0, w, h); R.acc = 0; R.lastT = now; }
-    else if (dx > 0) {
-      R.acc -= dx;
-      nsScroll(R, dx);
-      const t0 = R.lastT, span = Math.max(1e-6, now - t0);
-      const ctx = R.ctx;
-      const dotH = Math.max(1, Math.round(h / net.N));
-      for (let k = ns.spkT.length - 1; k >= 0; k--) {
-        const t = ns.spkT[k];
-        if (t <= t0) break;
-        if (t > now) continue;
-        const i = ns.spkI[k];
-        const x = w - dx + ((t - t0) / span) * dx;
-        ctx.fillStyle = net.isExc[i] ? NS_COL_E : NS_COL_I;
-        ctx.fillRect(x, (i / net.N) * h, Math.max(1, dpr), dotH);
-      }
-      R.lastT = now;
+  nsPlotStrip(ns.plots.raster, net.t, NS_WINDOW_MS, ns.spkT, (ctx, h, dpr, first, x) => {
+    const dotH = Math.max(1, Math.round(h / net.N));
+    for (let k = first; k < ns.spkT.length; k++) {
+      const i = ns.spkI[k];
+      ctx.fillStyle = net.isExc[i] ? NS_COL_E : NS_COL_I;
+      ctx.fillRect(x(k), Math.floor(i * h / net.N), Math.max(1, dpr), dotH);
     }
-  }
-
-  // --- membrane trace ------------------------------------------------------------
-  const T = ns.plots.trace;
-  if (T && T.cv.width > 4) {
-    const w = T.cv.width, h = T.cv.height, dpr = T.dpr;
-    T.acc += (now - T.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(T.acc);
-    if (dx >= w) { T.ctx.clearRect(0, 0, w, h); T.acc = 0; T.lastT = now; }
-    else if (dx > 0) {
-      T.acc -= dx;
-      nsScroll(T, dx);
-      const ctx = T.ctx, t0 = T.lastT;
-      let vmin = 1e9, vmax = -1e9, umin = 1e9, umax = -1e9, any = false;
-      for (let k = ns.trT.length - 1; k >= 0; k--) {
-        if (ns.trT[k] <= t0) break;
-        any = true;
-        vmin = Math.min(vmin, ns.trV[k]); vmax = Math.max(vmax, ns.trV[k]);
-        umin = Math.min(umin, ns.trU[k]); umax = Math.max(umax, ns.trU[k]);
-      }
-      if (any) {
-        const vy = (v) => h - ((nsClamp(v, -90, 35) + 90) / 125) * h * 0.92 - h * 0.04;
-        const uy = (u) => h - ((nsClamp(u, -25, 25) + 25) / 50) * h * 0.92 - h * 0.04;
-        ctx.lineWidth = Math.max(1, dpr);
-        ctx.strokeStyle = 'rgba(106,166,255,0.85)';
-        ctx.beginPath(); ctx.moveTo(w - dx, uy(umin)); ctx.lineTo(w - 0.5, uy(umax)); ctx.stroke();
-        ctx.strokeStyle = NS_COL_E;
-        ctx.beginPath(); ctx.moveTo(w - dx, vy(vmin)); ctx.lineTo(w - 0.5, vy(vmax)); ctx.stroke();
-      }
-      T.lastT = now;
-    }
-  }
-
-  // --- population rate -----------------------------------------------------------
-  const P = ns.plots.rate;
-  if (P && P.cv.width > 4) {
-    const w = P.cv.width, h = P.cv.height, dpr = P.dpr;
-    P.acc += (now - P.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(P.acc);
-    if (dx >= w) { P.ctx.clearRect(0, 0, w, h); P.acc = 0; P.lastT = now; P.prevE = undefined; }
-    else if (dx > 0) {
-      P.acc -= dx;
-      nsScroll(P, dx);
-      const ctx = P.ctx;
-      const top = 40;                                    // Hz at the top of the plot (values above it clip)
-      const y = (r) => h - nsClamp(r / top, 0, 1) * (h - 2) - 1;
-      ctx.lineWidth = Math.max(1, dpr);
-      if (P.prevE !== undefined) {
-        ctx.strokeStyle = 'rgba(106,166,255,0.9)';
-        ctx.beginPath(); ctx.moveTo(w - dx, y(P.prevI)); ctx.lineTo(w - 0.5, y(ns.rateI)); ctx.stroke();
-        ctx.strokeStyle = NS_COL_E;
-        ctx.beginPath(); ctx.moveTo(w - dx, y(P.prevE)); ctx.lineTo(w - 0.5, y(ns.rateE)); ctx.stroke();
-      }
-      P.prevE = ns.rateE; P.prevI = ns.rateI;
-      P.lastT = now;
-    }
-  }
+  });
+  const trace = (p, times, a, b, loA, hiA, loB, hiB) => {
+    nsPlotStrip(p, net.t, NS_WINDOW_MS, times, (ctx, h, dpr, first, x) => {
+      const line = (values, lo, hi, color) => {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (let k = first; k < times.length; k++) {
+          const f = nsClamp((values[k] - lo) / (hi - lo), 0, 1);
+          ctx.lineTo(x(k) + .5, h - dpr - f * (h - 2 * dpr));
+        }
+        ctx.stroke();
+      };
+      line(b, loB, hiB, NS_COL_I);
+      line(a, loA, hiA, NS_COL_E);
+    });
+  };
+  trace(ns.plots.trace, ns.trT, ns.trV, ns.trU, -90, 35, -25, 25);
+  trace(ns.plots.rate, ns.rtT, ns.rtE, ns.rtI, 0, 40, 0, 40);
 }
 
 function nsDrawPhase() {
@@ -19772,7 +19894,7 @@ function nsClearBuffers() {
       const p = ns.plots[k];
       if (!p) continue;
       p.ctx.clearRect(0, 0, p.cv.width, p.cv.height);
-      p.lastT = ns.net ? ns.net.t : 0; p.acc = 0; p.prevE = undefined; p.prevI = undefined;
+      p.edge = null; p.time = null;
     }
   }
 }
@@ -19804,7 +19926,7 @@ function nsDiscAnchor() {
   const H = (stage && stage.clientHeight) || window.innerHeight || 900;
   const bar = nsRect(nsEl('topbar'));
   const ex = nsRect(nsEl('explain-panel'));
-  const plots = nsRect(nsEl('neuron-plots'));
+  const plots = ns.plotWindow ? null : nsRect(nsEl('neuron-plots'));
   let top = (bar ? bar.bottom : 64) + 12;
   let bottom = H - 36;                        // the footer disclaimer
   let left = 0, right = W;
@@ -20310,6 +20432,7 @@ const NeuronsMode = {
     nsMountControls();
     nsRenderPanel();
     nsBuildPlotLayout();
+    nsMountPlotTools();
     nsAddLegends();
     nsSetupPlots();
     nsClearBuffers();
@@ -20349,6 +20472,7 @@ const NeuronsMode = {
   },
 
   exit(app) {
+    nsEnlargePlots(false);
     nsHypCancel('you left the mode mid-measurement');   // the network stops advancing while away
     nsClearStep();                                          // a dimmed group, a lit cell, the record
     const host = nsEl('app');
@@ -20447,6 +20571,11 @@ const NeuronsMode = {
   onHover() {},
 
   onKey(e) {
+    if (e.key === 'Escape' && ns.plotWindow) {
+      nsEnlargePlots(false);
+      nsFocus(nsEl('ns-plot-expand'));
+      return true;
+    }
     if (e.key === ' ' || e.key === 'Spacebar') {
       nsSetRunning(!ns.running);
       return true;

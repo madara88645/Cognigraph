@@ -5,6 +5,7 @@ import { NEURON_PRESETS, NEUROMOD_DEFS } from '../data/neuro.js';
 import { NEUROMOD_UI, neuroConfidenceBadge, registerHowTabs } from '../data/howitworks.js';
 import { createNetwork, nsimStep, nsimSanitize, resetNetwork, nsimBufferCap, nsimTrim, NSIM_DEFAULTS, NSIM_RANGES } from './neurons-core.js';
 import { explain, setSidePanel, showNeuronPlots, toast, uiPanelHintHtml, uiNarrow, setPanelCollapsed, isDrawerOpen } from '../ui/panels.js';
+import { nsPlotStrip, nsPlotPosition } from './neurons-plots.js';
 import { nsgCard, nsgDim, nsgRowAt, nsgLoadLevel, nsgSaveLevel, nsgStepBy, nsgBandWord, nsgChanged, nsgLitLine, NSG_OWN_KEYS, NSG_TOY } from './neurons-guide.js';
 import { askMount } from '../ui/ask.js';
 import { i18nT, i18nTC, i18nTK, i18nK, i18nN, i18nDec } from '../lib/i18n.js';
@@ -52,6 +53,7 @@ const ns = {
   binT: 0, binE: 0, binI: 0,
   rateE: 0, rateI: 0,
   plots: null,
+  plotWindow: null,                        // folded state to restore when the plots shrink
   overlay: null, act: null, dummy: null, colE: null, colI: null, tmpCol: null,
   listeners: [],
   ro: null,                               // ResizeObserver on the plots container
@@ -250,7 +252,7 @@ function nsOverGuide() {
 /** Run or pause the network; the panel's button and the one by the disc always say the same thing. */
 function nsSetRunning(on) {
   ns.running = !!on;
-  for (const id of ['ns-toggle', 'ns-pause']) {
+  for (const id of ['ns-toggle', 'ns-pause', 'ns-plot-pause']) {
     const b = nsEl(id);
     if (!b) continue;
     b.textContent = ns.running ? i18nT('Pause') : i18nT('Resume');   // the label says the state; no aria-pressed on top of it
@@ -508,6 +510,7 @@ function nsChooseAll(save, render) {
 
 /** "Start the guide again" (on the card and at the top of All controls): fold the panel, back to step 1. */
 function nsRestartGuide() {
+  nsEnlargePlots(false);
   ns.full = false;
   setPanelCollapsed(true);           // programmatic: the reader's stored panel choice is left alone
   showNeuronPlots(false);
@@ -623,7 +626,7 @@ function nsFollow(i) {
   ns.highlight = nsClamp(i, 0, ns.net.N - 1);
   ns.trT.length = 0; ns.trV.length = 0; ns.trU.length = 0;
   const t = ns.plots && ns.plots.trace;
-  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.lastT = ns.net.t; }
+  if (t) { t.ctx.clearRect(0, 0, t.cv.width, t.cv.height); t.edge = null; }
   nsSetFollowLabel();
   toast(ns.net.isExc[ns.highlight] ? i18nT('Following neuron #{n} (excitatory).', { n: ns.highlight }) : i18nT('Following neuron #{n} (inhibitory).', { n: ns.highlight }));
 }
@@ -693,6 +696,59 @@ function nsExplainAdvanced(k, v) {
 
 /* ---------- plots ---------- */
 
+function nsEnlargePlots(on) {
+  if (on === !!ns.plotWindow) return;
+  const box = nsEl('neuron-plots'), group = box.querySelector('.more-plots');
+  if (on) {
+    ns.plotWindow = { open: group.open, scroll: box.scrollTop };
+    group.open = true;
+  } else {
+    group.open = ns.plotWindow.open;
+    box.style.removeProperty('--plot-left');
+    box.style.removeProperty('--plot-top');
+  }
+  box.classList.toggle('ns-enlarged', on);
+  nsEl('ns-plot-expand').setAttribute('aria-expanded', String(on));
+  box.scrollTop = on ? 0 : ns.plotWindow.scroll;
+  if (!on) ns.plotWindow = null;
+  nsRelayoutPlots();
+}
+
+function nsMountPlotTools() {
+  const box = nsEl('neuron-plots'), handle = nsEl('ns-plot-move');
+  const place = (x, y) => {
+    const top = nsEl('topbar').getBoundingClientRect().bottom + 8;
+    const pos = nsPlotPosition(x, y, box.offsetWidth, box.offsetHeight, innerWidth, innerHeight, top);
+    box.style.setProperty('--plot-left', pos.left + 'px');
+    box.style.setProperty('--plot-top', pos.top + 'px');
+  };
+  nsOn(nsEl('ns-plot-expand'), 'click', () => nsEnlargePlots(!ns.plotWindow));
+  nsOn(nsEl('ns-plot-pause'), 'click', () => nsSetRunning(!ns.running));
+  nsOn(handle, 'pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || !ns.plotWindow) return;
+    const r = box.getBoundingClientRect();
+    ns.plotWindow.grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+    handle.setPointerCapture(e.pointerId);
+  });
+  nsOn(handle, 'pointermove', e => {
+    const g = ns.plotWindow?.grab;
+    if (g && handle.hasPointerCapture(e.pointerId)) place(e.clientX - g.x, e.clientY - g.y);
+  });
+  nsOn(handle, 'lostpointercapture', () => { if (ns.plotWindow) ns.plotWindow.grab = null; });
+  nsOn(handle, 'keydown', e => {
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const r = box.getBoundingClientRect();
+    place(r.left + 32 * move[0], r.top + 32 * move[1]);
+  });
+  nsOn(window, 'resize', () => {
+    if (!ns.plotWindow) return;
+    box.style.removeProperty('--plot-left');
+    box.style.removeProperty('--plot-top');
+  });
+}
+
 /**
  * The plots container is short (it is bottom-bound so it can never reach the Explain card), so only
  * the raster and the membrane trace stay open. Population rate joins the phase portrait in the one
@@ -744,7 +800,7 @@ function nsSetupPlots() {
     const old = prev[key];
     if (old && old.cv === cv && old.dpr === dpr && cv.width === w && cv.height === h) return old;
     cv.width = w; cv.height = h;                                               // resizing clears it
-    return { cv, ctx: cv.getContext('2d'), acc: 0, lastT: ns.net ? ns.net.t : 0, dpr };
+    return { cv, ctx: cv.getContext('2d'), dpr };
   };
   ns.plots = {
     raster: make('plot-raster', 'raster'),
@@ -757,6 +813,7 @@ function nsSetupPlots() {
 /** Re-measure after anything that can change the container's box or its content height. */
 function nsRelayoutPlots() {
   nsSetupPlots();
+  nsPaintBand();
   nsUpdatePlotFade();
   ns.discNdc = null;                        // the stage changed size: re-measure the inset's anchor
 }
@@ -823,105 +880,34 @@ function nsSetFollowLabel() {
   el.textContent = ns.net.isExc[ns.highlight] ? i18nT('cell #{n} (excites)', { n: ns.highlight }) : i18nT('cell #{n} (calms)', { n: ns.highlight });
 }
 
-function nsScroll(p, dx) {
-  const { ctx, cv } = p;
-  const buf = p.buf || (p.buf = document.createElement('canvas'));
-  if (buf.width !== cv.width || buf.height !== cv.height) { buf.width = cv.width; buf.height = cv.height; }
-  const bctx = p.bctx || (p.bctx = buf.getContext('2d'));
-  bctx.globalCompositeOperation = 'copy';
-  bctx.drawImage(cv, 0, 0);
-  ctx.globalCompositeOperation = 'copy';
-  ctx.drawImage(buf, -dx, 0);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(cv.width - dx, 0, dx, cv.height);
-}
-
 function nsDrawStrips() {
   const net = ns.net;
   if (!net || !ns.plots) return;
-  const now = net.t;
-
-  // --- raster -------------------------------------------------------------------
-  const R = ns.plots.raster;
-  if (R && R.cv.width > 4) {
-    const w = R.cv.width, h = R.cv.height, dpr = R.dpr;
-    R.acc += (now - R.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(R.acc);
-    if (dx >= w) { R.ctx.clearRect(0, 0, w, h); R.acc = 0; R.lastT = now; }
-    else if (dx > 0) {
-      R.acc -= dx;
-      nsScroll(R, dx);
-      const t0 = R.lastT, span = Math.max(1e-6, now - t0);
-      const ctx = R.ctx;
-      const dotH = Math.max(1, Math.round(h / net.N));
-      for (let k = ns.spkT.length - 1; k >= 0; k--) {
-        const t = ns.spkT[k];
-        if (t <= t0) break;
-        if (t > now) continue;
-        const i = ns.spkI[k];
-        const x = w - dx + ((t - t0) / span) * dx;
-        ctx.fillStyle = net.isExc[i] ? NS_COL_E : NS_COL_I;
-        ctx.fillRect(x, (i / net.N) * h, Math.max(1, dpr), dotH);
-      }
-      R.lastT = now;
+  nsPlotStrip(ns.plots.raster, net.t, NS_WINDOW_MS, ns.spkT, (ctx, h, dpr, first, x) => {
+    const dotH = Math.max(1, Math.round(h / net.N));
+    for (let k = first; k < ns.spkT.length; k++) {
+      const i = ns.spkI[k];
+      ctx.fillStyle = net.isExc[i] ? NS_COL_E : NS_COL_I;
+      ctx.fillRect(x(k), Math.floor(i * h / net.N), Math.max(1, dpr), dotH);
     }
-  }
-
-  // --- membrane trace ------------------------------------------------------------
-  const T = ns.plots.trace;
-  if (T && T.cv.width > 4) {
-    const w = T.cv.width, h = T.cv.height, dpr = T.dpr;
-    T.acc += (now - T.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(T.acc);
-    if (dx >= w) { T.ctx.clearRect(0, 0, w, h); T.acc = 0; T.lastT = now; }
-    else if (dx > 0) {
-      T.acc -= dx;
-      nsScroll(T, dx);
-      const ctx = T.ctx, t0 = T.lastT;
-      let vmin = 1e9, vmax = -1e9, umin = 1e9, umax = -1e9, any = false;
-      for (let k = ns.trT.length - 1; k >= 0; k--) {
-        if (ns.trT[k] <= t0) break;
-        any = true;
-        vmin = Math.min(vmin, ns.trV[k]); vmax = Math.max(vmax, ns.trV[k]);
-        umin = Math.min(umin, ns.trU[k]); umax = Math.max(umax, ns.trU[k]);
-      }
-      if (any) {
-        const vy = (v) => h - ((nsClamp(v, -90, 35) + 90) / 125) * h * 0.92 - h * 0.04;
-        const uy = (u) => h - ((nsClamp(u, -25, 25) + 25) / 50) * h * 0.92 - h * 0.04;
-        ctx.lineWidth = Math.max(1, dpr);
-        ctx.strokeStyle = 'rgba(106,166,255,0.85)';
-        ctx.beginPath(); ctx.moveTo(w - dx, uy(umin)); ctx.lineTo(w - 0.5, uy(umax)); ctx.stroke();
-        ctx.strokeStyle = NS_COL_E;
-        ctx.beginPath(); ctx.moveTo(w - dx, vy(vmin)); ctx.lineTo(w - 0.5, vy(vmax)); ctx.stroke();
-      }
-      T.lastT = now;
-    }
-  }
-
-  // --- population rate -----------------------------------------------------------
-  const P = ns.plots.rate;
-  if (P && P.cv.width > 4) {
-    const w = P.cv.width, h = P.cv.height, dpr = P.dpr;
-    P.acc += (now - P.lastT) * (w / NS_WINDOW_MS);
-    const dx = Math.floor(P.acc);
-    if (dx >= w) { P.ctx.clearRect(0, 0, w, h); P.acc = 0; P.lastT = now; P.prevE = undefined; }
-    else if (dx > 0) {
-      P.acc -= dx;
-      nsScroll(P, dx);
-      const ctx = P.ctx;
-      const top = 40;                                    // Hz at the top of the plot (values above it clip)
-      const y = (r) => h - nsClamp(r / top, 0, 1) * (h - 2) - 1;
-      ctx.lineWidth = Math.max(1, dpr);
-      if (P.prevE !== undefined) {
-        ctx.strokeStyle = 'rgba(106,166,255,0.9)';
-        ctx.beginPath(); ctx.moveTo(w - dx, y(P.prevI)); ctx.lineTo(w - 0.5, y(ns.rateI)); ctx.stroke();
-        ctx.strokeStyle = NS_COL_E;
-        ctx.beginPath(); ctx.moveTo(w - dx, y(P.prevE)); ctx.lineTo(w - 0.5, y(ns.rateE)); ctx.stroke();
-      }
-      P.prevE = ns.rateE; P.prevI = ns.rateI;
-      P.lastT = now;
-    }
-  }
+  });
+  const trace = (p, times, a, b, loA, hiA, loB, hiB) => {
+    nsPlotStrip(p, net.t, NS_WINDOW_MS, times, (ctx, h, dpr, first, x) => {
+      const line = (values, lo, hi, color) => {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (let k = first; k < times.length; k++) {
+          const f = nsClamp((values[k] - lo) / (hi - lo), 0, 1);
+          ctx.lineTo(x(k) + .5, h - dpr - f * (h - 2 * dpr));
+        }
+        ctx.stroke();
+      };
+      line(b, loB, hiB, NS_COL_I);
+      line(a, loA, hiA, NS_COL_E);
+    });
+  };
+  trace(ns.plots.trace, ns.trT, ns.trV, ns.trU, -90, 35, -25, 25);
+  trace(ns.plots.rate, ns.rtT, ns.rtE, ns.rtI, 0, 40, 0, 40);
 }
 
 function nsDrawPhase() {
@@ -979,7 +965,7 @@ function nsClearBuffers() {
       const p = ns.plots[k];
       if (!p) continue;
       p.ctx.clearRect(0, 0, p.cv.width, p.cv.height);
-      p.lastT = ns.net ? ns.net.t : 0; p.acc = 0; p.prevE = undefined; p.prevI = undefined;
+      p.edge = null; p.time = null;
     }
   }
 }
@@ -1011,7 +997,7 @@ function nsDiscAnchor() {
   const H = (stage && stage.clientHeight) || window.innerHeight || 900;
   const bar = nsRect(nsEl('topbar'));
   const ex = nsRect(nsEl('explain-panel'));
-  const plots = nsRect(nsEl('neuron-plots'));
+  const plots = ns.plotWindow ? null : nsRect(nsEl('neuron-plots'));
   let top = (bar ? bar.bottom : 64) + 12;
   let bottom = H - 36;                        // the footer disclaimer
   let left = 0, right = W;
@@ -1517,6 +1503,7 @@ export const NeuronsMode = {
     nsMountControls();
     nsRenderPanel();
     nsBuildPlotLayout();
+    nsMountPlotTools();
     nsAddLegends();
     nsSetupPlots();
     nsClearBuffers();
@@ -1556,6 +1543,7 @@ export const NeuronsMode = {
   },
 
   exit(app) {
+    nsEnlargePlots(false);
     nsHypCancel('you left the mode mid-measurement');   // the network stops advancing while away
     nsClearStep();                                          // a dimmed group, a lit cell, the record
     const host = nsEl('app');
@@ -1654,6 +1642,11 @@ export const NeuronsMode = {
   onHover() {},
 
   onKey(e) {
+    if (e.key === 'Escape' && ns.plotWindow) {
+      nsEnlargePlots(false);
+      nsFocus(nsEl('ns-plot-expand'));
+      return true;
+    }
     if (e.key === ' ' || e.key === 'Spacebar') {
       nsSetRunning(!ns.running);
       return true;

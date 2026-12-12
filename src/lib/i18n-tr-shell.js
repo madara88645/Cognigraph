@@ -13,6 +13,10 @@ export const I18N_TR_SHELL = {
   'Look through the cortex at the deeper structures': 'Korteksi saydamlaştır ve iç yapıları göster',
   'Hide interface (H)': 'Arayüzü gizle (H)',
   'Show interface': 'Arayüzü göster',
+  'Drag to move the plots or use the arrow keys': 'Grafikleri sürükleyerek veya ok tuşlarıyla taşı',
+  'Move plots': 'Grafikleri taşı',
+  'Enlarge': 'Büyüt',
+  'Restore size': 'Küçült',
   // ---- top bar and the six tabs (body.html)
   'cognitive neuroscience, explained': 'bilişsel sinirbilim, sade bir dille',
   'Show controls': 'Kontrolleri göster',
