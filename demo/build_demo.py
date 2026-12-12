@@ -120,7 +120,7 @@ def build_tour(out, resources=None, single=None):
     html = html.replace("<!-- libraries -->", head + "\n" + fonts)
     html = html.replace("/* styles */", (HERE / "studio.css").read_text(encoding="utf8"))
     html = html.replace("/* tour */", "\n".join(imports) + "\n" + "\n\n".join(chunks))
-    (out / "index.html").write_text(html, encoding="utf8")
+    (out / "tour.html").write_text(html, encoding="utf8")
     if single:
         # A downloaded copy should have no broken links or requests, including file://.
         mesh = (out / "brain-mesh.js").read_text(encoding="ascii")
@@ -128,7 +128,7 @@ def build_tour(out, resources=None, single=None):
         html = re.sub(r'<a [^>]*href="app.html"[^>]*>.*?</a>', "", html, flags=re.DOTALL)
         single.parent.mkdir(parents=True, exist_ok=True)
         single.write_text(html, encoding="utf8")
-    print(f"wrote {out / 'index.html'}")
+    print(f"wrote {out / 'tour.html'}")
 
 
 def main():
@@ -150,6 +150,9 @@ def main():
     if args.resources:
         pack_app(out, args.resources, args.single_app)
     build_tour(out, args.resources, args.single)
+    # A bare preview URL must always open all six modes. Keep previously shared
+    # /app.html links working, including file:// and servers without redirects.
+    (out / "index.html").write_bytes((out / "app.html").read_bytes())
 
 
 if __name__ == "__main__":

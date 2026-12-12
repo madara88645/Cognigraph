@@ -542,6 +542,48 @@ transform: translateY(-50%); display: flex; flex-direction: column; align-items:
 #stage-reset { position: relative; }
 #stage-reset::before { content: ""; position: absolute; top: -12px; width: 19px; height: 1px; background: var(--line); }
 #stage-orbit[aria-pressed=true] { color: var(--peach); background: #eeb9a410; }
+#brain-layers {
+display: none; position: absolute; z-index: 14; left: 50%; bottom: var(--foot);
+transform: translateX(-50%); gap: 3px; padding: 3px;
+background: #0c0d11e8; border: 1px solid #ffffff24; border-radius: 6px;
+}
+#app:is(.welcome-on, [data-mode="atlas"], [data-mode="pathways"]:has(#pw-start)) #brain-layers { display: flex; }
+#brain-layers button {
+border: 0; background: transparent; border-radius: 3px; padding: 0 17px;
+height: 39px; cursor: pointer; display: inline-flex; align-items: center; gap: 9px;
+color: var(--ink-2); white-space: nowrap; font: 600 13px/1 var(--font);
+}
+#brain-layers svg {
+width: 23px; height: 23px; stroke: currentColor; fill: none;
+stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
+}
+#brain-layers button:hover { background: #ffffff0d; color: white; }
+#brain-layers button[aria-pressed="true"] { color: var(--peach); background: #eeb9a41c; }
+@media (prefers-reduced-motion: no-preference) {
+#brain-layers button { transition: color .18s, background-color .18s; }
+}
+@media (max-width: 1080px) {
+#brain-layers button { padding-inline: 12px; font-size: 12.5px; gap: 6px; }
+#brain-layers svg { width: 20px; height: 20px; }
+}
+@media (max-width: 760px) {
+#app:not(.panel-collapsed) #brain-layers { display: none; }
+#brain-layers { padding: 2px; gap: 2px; }
+#brain-layers button { padding-inline: 10px; height: 36px; }
+}
+@media (max-width: 370px), (max-height: 540px), (min-width: 761px) and (max-width: 930px) {
+#brain-layers button { height: 34px; padding-inline: 10px; }
+#brain-layers svg { display: none; }
+}
+@media (max-height: 510px) {
+#app #stage-tools { gap: 0; }
+#app #stage-tools .icon-btn { height: 34px; }
+}
+#stage-restore {
+position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px;
+font-size: 13px; color: var(--ink-2); background: #090a0dcc; z-index: 18;
+}
+#app.stage-only > :not(#stage, #stage-restore, #webgl-lost) { visibility: hidden; pointer-events: none; }
 #stage-fit[aria-pressed=false] svg:last-child, #stage-fit[aria-pressed=true] svg:first-child { display: none; }
 #app:not(.panel-collapsed) #stage-tools, #app.plas-story #stage-tools, #app[data-mode="neurons"] #stage-tools { display: none; }
 @media (min-width: 1100px) {
@@ -564,7 +606,7 @@ transform: translateY(-50%); display: flex; flex-direction: column; align-items:
 #stage-tools svg { width: 18px; height: 18px; }
 #stage-tools #stage-plus, #stage-tools #stage-minus, #stage-scale, #stage-reset::before { display: none; }
 #app:not(.plas-story) .brain-credit:not([open]) {
-left: var(--edge); right: auto; top: calc(var(--topbar-h) + 23px); text-align: left; max-width: calc(100vw - 186px);
+left: var(--edge); right: auto; top: calc(var(--topbar-h) + 23px); text-align: left; max-width: calc(100vw - 220px);
 }
 #app:not(.plas-story) .brain-credit[open] { top: calc(var(--topbar-h) + 23px); text-align: left; }
 #app #view-controls { top: calc(var(--topbar-h) + 13px); right: 15px; }
@@ -664,6 +706,9 @@ position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
 background: var(--glass);
 }
 }
+.atlas-tools { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+.atlas-tools .atlas-lesion-mode-on { color: var(--ink-2); }
+.atlas-tools .atlas-lesion-mode-on:hover { color: var(--danger-ink); }
 
 /* ==== 20-pathways.css ==== */
 .pw-item, .pw-step { align-items: flex-start; }
@@ -1602,6 +1647,18 @@ user-select: none; -webkit-user-select: none;
 
   <canvas id="stage" aria-label="3D brain" tabindex="-1"></canvas>
   <div id="hover-label" hidden></div>
+  <div id="brain-layers" role="group" aria-label="Brain layers">
+    <button type="button" data-layer="surface" aria-pressed="true" title="View the entire outer surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M2.4 13C5 13 5 9 9 10s4-4 6-4M8 19c-2-4 3-7 6-6s3-3 6.2-3M13 18c0-2 3-3 6-2"/></svg>Surface
+    </button>
+    <button type="button" data-layer="cut" aria-pressed="false" title="Lift the left hemisphere to see the inner surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18c-3 1-6 0-6-4 0-5 4-9 10-9 6 0 10 4 10 9 0 3-2 5-5 5-2 0-4-1-5-4h3c2 0 2-5-3-5s-5 4-4 8Z"/><path d="M5 14c0-9 14-9 14 0M10 14c-1 3 0 5 2 7"/></svg>Cutaway
+    </button>
+    <button type="button" data-layer="deep" aria-pressed="false" title="Look through the cortex at the deeper structures">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="1.4 3" d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M7 14c-2-4 4-7 8-5 3 1 3 5 1 6-2 2-5 1-5 0s4 0 4-2-4-3-6 0Z"/></svg>Inner structures
+    </button>
+  </div>
+  <button type="button" class="text-btn" id="stage-restore" hidden>Show interface</button>
 
   <aside id="side-panel" class="glass" aria-label="Controls">
     <button id="side-panel-toggle" class="icon-btn" type="button" title="Hide controls" aria-label="Hide controls">‹</button>
@@ -1620,6 +1677,7 @@ user-select: none; -webkit-user-select: none;
     <button type="button" class="icon-btn" id="stage-minus" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
     <button type="button" class="icon-btn" id="stage-reset" title="Reset camera (R)" aria-label="Reset camera (R)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4.5 10a8 8 0 1 1 .5 6"/></svg></button>
     <button type="button" class="icon-btn" id="stage-orbit" title="Rotate automatically" aria-label="Rotate automatically" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 16 0M4 14a8.2 8.2 0 0 0 16 0M7 12c3-3 9-4 13-3 6 1-1 6-9 7S-2 16 5 12m-1-3 2 3-3 2"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-focus" title="Hide interface (H)" aria-label="Hide interface (H)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9l5-5h8l5 5v6l-5 5H8l-5-5Z"/><circle cx="12" cy="12" r="4"/></svg></button>
     <button type="button" class="icon-btn" id="stage-fit" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></svg></button>
   </div>
 
@@ -4441,6 +4499,15 @@ const I18N_TR_SCENARIO = {
 
 // ===================== lib/i18n-tr-shell.js =====================
 const I18N_TR_SHELL = {
+  'Brain layers': 'Beyin katmanları',
+  'Surface': 'Yüzey',
+  'Cutaway': 'Kesit',
+  'Inner structures': 'İç yapılar',
+  'View the entire outer surface': 'Beynin dış yüzeyini göster',
+  'Lift the left hemisphere to see the inner surface': 'İç yüzeyi görmek için sol yarımküreyi kaldır',
+  'Look through the cortex at the deeper structures': 'Korteksi saydamlaştır ve iç yapıları göster',
+  'Hide interface (H)': 'Arayüzü gizle (H)',
+  'Show interface': 'Arayüzü göster',
   // ---- top bar and the six tabs (body.html)
   'cognitive neuroscience, explained': 'bilişsel sinirbilim, sade bir dille',
   'Show controls': 'Kontrolleri göster',
@@ -12092,8 +12159,11 @@ function tourEase(t) {
 
 /** Frame the same lateral pose in the app's measured reading area. The field
  * of view belongs to the whole canvas, zoom and the inset to the camera. */
-function portraitPose(points, height, free, zoom, fov) {
-  const yaw = 83 * Math.PI / 180, pitch = 13 * Math.PI / 180;
+function portraitPose(points, height, free, zoom, fov, layer) {
+  // +X is the anatomical left. A nearly orthogonal view shows the medial
+  // wall of the right hemisphere when the left one is lifted away.
+  const [azimuth, elevation] = layer === 'cut' ? [90, 3] : layer === 'deep' ? [66, 12] : [83, 13];
+  const yaw = azimuth * Math.PI / 180, pitch = elevation * Math.PI / 180;
   const half = Math.tan(fov / 2) * free.h / height / zoom;
   const fit = tourFit(points, yaw, pitch, free.w / free.h, 2 * Math.atan(half));
   return { yaw, pitch, ...fit };
@@ -13010,6 +13080,9 @@ async function createScene(canvas, opts = {}) {
   // hemisphere's medial wall faces the camera as a solid, shaded surface. Midline structures stay
   // and turn a quiet neutral (see brainWriteStructure) instead of the near-black of a fissure.
   let cutSide = null;
+  // The manual layer chooser is independent of the auto-cut and auto-glass
+  // used by lessons. A camera cue from a lesson always takes ownership back.
+  let inspection = null;
   const cutHidden = [];      // structure meshes the cut hid (restored exactly, nothing else touched)
   const cutWho = new Map();  // structure mesh -> 'left' | 'right' | 'mid'
   for (const [, st] of brain.structures) for (const m of st.meshes) {
@@ -13617,7 +13690,8 @@ async function createScene(canvas, opts = {}) {
     }
     mat.color.lerp(lesGrey, lw);
     const glassNow = brainGlassLevel();
-    const ghost = id === 'cerebellum' ? back * glassNow * 0.55 : back * glassNow * 0.78;
+    const behind = studio && inspection === 'deep' ? .79 * (1 - w) * (1 - lw) : 0;
+    const ghost = id === 'cerebellum' ? glassNow * Math.max(back * .55, behind) : back * glassNow * .78;
     // Deep-part focus ('only'): every other deep part goes, the cerebellum keeps a faint shape.
     // A switched-off part stays: it is state the reader made.
     let hide = 0;
@@ -13668,6 +13742,50 @@ async function createScene(canvas, opts = {}) {
     if (brain.structures.has(id)) brainWriteStructure(id); else brainWritePatch(id);
   }
 
+  // Only the near hemisphere lifts. Reuse the atlas geometry, lighting,
+  // picking data and depth mask. The far side keeps writing opaque depth.
+  const nearIndex = brain.hemispheres.findIndex(h => h.side === 'left');
+  const nearShell = hemiMeshes[nearIndex];
+  const peelAlpha = { value: 1 };
+  let peelMaterial = null, peel = 0, peeling = false;
+  function brainLift(dt) {
+    if (!peeling) return;
+    const to = inspection === 'cut' ? 1 : 0;
+    const step = host?.classList.contains('reduced-motion') ? 1 : dt / .72;
+    peel += Math.sign(to - peel) * Math.min(Math.abs(to - peel), step);
+    const amount = tourEase(peel);
+    peeling = Math.abs(peel - to) > 1e-6;
+    if (!peeling) peel = to;
+    if (peeling && !peelMaterial) {
+      peelMaterial = brain.cortexMaterial.clone();
+      peelMaterial.transparent = true;
+      peelMaterial.depthWrite = false;
+      peelMaterial.customProgramCacheKey = () => 'colin27-lift';
+      peelMaterial.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, cortexUniforms, { uFade: peelAlpha });
+        Object.assign(shader, studioSurface('cortex', !!cortexUniforms.uPaths));
+      };
+    }
+    nearShell.material = peeling ? peelMaterial : brain.cortexMaterial;
+    nearShell.visible = cortexOpacity > .015 && (peeling || cutSide !== 'left');
+    nearShell.position.x = peeling ? .16 * amount : 0;
+    if (peeling) {
+      peelAlpha.value = cortexUniforms.uFade.value * (1 - amount);
+      prepasses[nearIndex].visible = true;
+    }
+    touchScene();
+  }
+  function brainEndInspection() {
+    if (!inspection) return;
+    inspection = null;
+    glassHold = 0;
+    brainApplyCut(null);
+    if (peel || peeling) {
+      peel = 0;
+      brainLift(0);
+    }
+  }
+
   /* -------------------------------------------------------- surface / glass state */
   let cortexStyle = 'auto';   // 'auto' | 'surface' | 'glass'
   let cortexOpacity = 1;
@@ -13677,6 +13795,7 @@ async function createScene(canvas, opts = {}) {
 
   /** Does anything on screen need to be seen THROUGH the cortex right now? */
   function brainWantsGlass() {
+    if (inspection) return inspection === 'deep';
     if (cortexStyle === 'glass') return true;
     if (cortexStyle === 'surface') return false;
     // Only what is in focus calls the glass: a faint after-glow (Pathways keeps earlier steps lit at
@@ -13826,7 +13945,7 @@ async function createScene(canvas, opts = {}) {
       if (!portraitPoints) portraitPoints = new Float32Array(brainFitPoints().flatMap(q => q.p.toArray()));
       const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
       const { free, zoom } = bvfFit(W, H, insetTarget);
-      const fit = portraitPose(portraitPoints, H, free, zoom, THREE.MathUtils.degToRad(camera.fov));
+      const fit = portraitPose(portraitPoints, H, free, zoom, THREE.MathUtils.degToRad(camera.fov), inspection);
       homeRadius = fit.distance;
       const { yaw, pitch } = fit, cp = Math.cos(pitch);
       const axis = new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -14375,6 +14494,7 @@ async function createScene(canvas, opts = {}) {
     },
 
     flyTo(target, options = {}) {
+      brainEndInspection();
       brainApplyCut(null);
       const duration = options.duration != null ? options.duration : 0.85;
       const p = (typeof target === 'string') ? api.centroid(target) : target.clone();
@@ -14455,12 +14575,27 @@ async function createScene(canvas, opts = {}) {
      * (picking skips them), null restores the whole brain. viewFor() asks for it (view.cut) for a
      * medial-wall region; resetView() and flyTo() clear it, so it never leaks into another view.
      */
-    setCut(side) { brainApplyCut(side); return cutSide; },
+    setCut(side) { brainEndInspection(); brainApplyCut(side); return cutSide; },
+    get inspection() { return inspection; },
+    inspectLayer(layer) {
+      if (!['surface', 'cut', 'deep'].includes(layer)) return;
+      inspection = layer;
+      glassHold = 0;
+      api.setCortexOpacity(1);
+      brainApplyCut(layer === 'cut' ? 'left' : null);
+      peeling = studio && !!nearShell && (peel > 0 || layer === 'cut');
+      const home = brainHomePose(camera.aspect);
+      brainNoteInteraction();
+      brainStartFly(home.pos, home.target, .86, 'inOutCubic');
+      atHome = true;
+      touchScene();
+    },
     /** World-space samples for the separate Plasticity story camera. Read-only. */
     shellPoints() { return brainFitPoints().map(q => q.p); },
     get cut() { return cutSide; },
 
     flyToPose(pos, target, options = {}) {
+      brainEndInspection();
       const duration = options.duration != null ? options.duration : 0.85;
       brainNoteInteraction();
       atHome = false;
@@ -14469,6 +14604,8 @@ async function createScene(canvas, opts = {}) {
 
     /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
     resetView(options = {}) {
+      if (inspection) atHome = false;
+      brainEndInspection();
       brainApplyCut(null);
       if (options.ifMoved && atHome && !fly) return;
       brainNoteInteraction();
@@ -14643,7 +14780,7 @@ async function createScene(canvas, opts = {}) {
         }
       }
       // focus (the rest greys out) and glass (the shell clears) ease in and out
-      const kf = 1 - Math.exp(-dt * BRAIN_GLASS_RATE);
+      const kf = host?.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * BRAIN_GLASS_RATE);
       const focusMoving = Math.abs(focusAmt - wantFocus) > 0.002;
       focusAmt = focusMoving ? focusAmt + (wantFocus - focusAmt) * kf : wantFocus;
       cortexUniforms.uFocus.value = focusAmt;
@@ -14661,6 +14798,7 @@ async function createScene(canvas, opts = {}) {
         depthDirty = true;
       } else glassAmt = glassTarget;
       brainApplyShell();
+      brainLift(dt);
       const glassMoving = brainGlassLevel() !== glassBefore || cortexOpacity !== lastWrittenOpacity;
       lastWrittenOpacity = cortexOpacity;
 
@@ -14899,9 +15037,15 @@ function studioSurface(part, vessels = false) {
       vec4 tissue = texture(uGrain, cgP * .612 + clouds.rgb * .018);
       vec4 fibers = texture(uGrain, cgP * 1.84 + tissue.xyz * .015);
       vec4 fine = texture(uGrain, cgP * 4.84);
+      // Match texture bandwidth to projected size. Finer striations resolve
+      // as the viewer moves closer and stay fixed to the anatomical surface.
+      float closeUp = 1. - smoothstep(.0012, .0045, px);
+      vec4 micro = texture(uGrain, cgP * 10.6 + fibers.yxz * .019);
       float textureTone = (clouds.b - .5) * .26 + (tissue.r - .5) * .16
                         + (fibers.g - .5) * .115 + (fine.b - .5) * .17;
-      float bump = .00185 * (tissue.b - .5) + .00079 * (fibers.r - .5) + .00053 * (fine.g - .5);
+      textureTone += closeUp * (.13 * (micro.g - .5) + .11 * (fine.r - .5));
+      float bump = .00162 * (tissue.b - .5) + .00072 * (fibers.r - .5)
+                 + .00042 * (fine.g - .5) + .00016 * closeUp * (micro.b - .5);
       vec3 blood = vec3(0.);
       #ifdef CG_DETAIL
         blood = tracery(cgP, px);
@@ -14921,7 +15065,7 @@ function studioSurface(part, vessels = false) {
         // Honour explicit teaching tints, overlays, lesions and the medial cut.
         float tintAmount = uTintMix * (1. - uFocus) * (1. - seam) * step(.001, length(cgTint.rgb));
         reflectance = mix(reflectance, cgTint.rgb, tintAmount);
-        crease = .70 + .37 * smoothstep(.04, .64, cgState.w);
+        crease = .64 + .43 * smoothstep(.04, .64, cgState.w);
         float reveal = max(cgState.z * uCutOpen, hit * .82);
         visible = mix(visible, max(visible, .74), reveal);
         sky = normalize(mix(sky, n, reveal));
@@ -14969,14 +15113,16 @@ function studioSurface(part, vessels = false) {
                  + vec3(.56, .23, .14) * max(dot(side, n), 0.) * visible;
       float specular = max(dot(normalize(key + v), n), 0.);
       float rimSpec = max(dot(normalize(rim + v), n), 0.);
-      float sheen = .128 * pow(specular, 17.) + .34 * pow(specular, 122.);
+      float sheen = .097 * pow(specular, 18.) + (.27 + .21 * (fine.r - .5)) * pow(specular, 122.);
       vec3 spec = vec3(1., .98, .95) * sheen * keySky;
       spec += vec3(.52, .75, 1.) * (pow(rimSpec, 29.) * .23 + .46 * pow(rimSpec, 132.)) * rimSky;
       spec += vec3(.26, .32, .44) * fresnel * (.16 + edge) * visible;
       float focus = uFocus * (1. - hit);
       reflectance = mix(reflectance, accent * 1.14, hit);
-      vec3 colour = (light * reflectance * crease + spec) * occlusion * (1. - .34 * focus);
-      colour += vec3(.021, .0064, .0038) * (1. - visible);
+      vec3 colour = (light * reflectance * crease + spec) * occlusion * (1. - .38 * focus);
+      // Warm bounce just inside a fold, blue grazing light on the far rim.
+      colour += vec3(.014, .0045, .003) * (1. - visible);
+      colour += vec3(.042, .098, .17) * fresnel * edge * rimSky * occlusion;
       colour += accent * hit * (.102 + .08 * fresnel);
       #ifdef CG_CORTEX
         colour *= 1. + uHiPulse * hit;
@@ -14989,8 +15135,11 @@ function studioSurface(part, vessels = false) {
       }
       #ifdef CG_CORTEX
         float open = uGlass * (1. - max(hit, les));
-        vec3 shell = mix(vec3(.14, .153, .18), vec3(.77, .845, .92), fresnel) * (.5 + .5 * visible);
-        float a = (.046 + .375 * fresnel + .052 * visible) * (1. - uMedialFade * cgState.z);
+        // Keep the silhouette and sulci as landmarks through the shell. A
+        // thin, dark face leaves the small inner structures in clear view.
+        float outline = pow(1. - facing, 4.);
+        vec3 shell = mix(vec3(.086, .103, .14), vec3(.80, .85, .96), outline) * (.37 + .63 * visible);
+        float a = (.022 + .49 * outline + .054 * visible) * (1. - uMedialFade * cgState.z);
         alpha = mix(1., a, open) * uFade;
         colour = mix(colour, shell, open);
       #endif
@@ -15604,10 +15753,37 @@ function askMount(app) {
 }
 
 // ===================== ui/camera-tools.js =====================
+
+// Direct controls for the same orbit target that pointer and touch gestures use.
 function uiCameraTools(app) {
   const id = s => document.getElementById('stage-' + s);
   const rail = id('tools'), scale = id('scale'), orbit = id('orbit'), full = id('fit');
   const view = app.scene;
+  const root = document.getElementById('app');
+  const focus = id('focus'), restore = id('restore');
+  const layers = document.getElementById('brain-layers');
+  const buttons = layers ? [...layers.querySelectorAll('button')] : [];
+  const slider = document.getElementById('cortex-opacity');
+  const isolated = () => !!root?.classList.contains('stage-only');
+  const clean = on => {
+    if (!restore || on === isolated()) return;
+    root.classList.toggle('stage-only', on);
+    restore.hidden = !on;
+    hoverLabel(null);
+    uiFrameSync();
+    (on ? restore : focus).focus({ preventScroll: true });
+  };
+  if (focus) focus.onclick = () => clean(true);
+  if (restore) restore.onclick = () => {
+    clean(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+  for (const button of buttons) button.onclick = () => {
+    if (app.mode?.clearSelection) app.mode.clearSelection(app);
+    slider.value = '1';
+    view.inspectLayer(button.dataset.layer);
+    hoverLabel(null);
+  };
   const stop = () => { if (view.orbit) view.setOrbit(false); };
   id('plus').onclick = () => view.zoomBy(1.19);
   id('minus').onclick = () => view.zoomBy(1 / 1.19);
@@ -15622,6 +15798,7 @@ function uiCameraTools(app) {
   };
   document.addEventListener('fullscreenchange', () => {
     full.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+    clean(!!document.fullscreenElement);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   const shortcuts = new Map([['+', 'plus'], ['=', 'plus'], ['-', 'minus'], ['f', 'fit'], ['d', 'orbit']]);
@@ -15630,6 +15807,11 @@ function uiCameraTools(app) {
         e.target?.closest?.('input,select,textarea,[contenteditable=true]') ||
         !document.getElementById('how-drawer').hidden || !document.getElementById('lab-overlay').hidden) return;
     const key = e.key.toLowerCase();
+    if (key === 'h' && focus && !e.repeat) {
+      e.preventDefault();
+      (isolated() ? restore : focus).click();
+      return;
+    }
     const action = shortcuts.get(key);
     if (action && !id(action).hidden) {
       e.preventDefault();
@@ -15637,8 +15819,13 @@ function uiCameraTools(app) {
     }
     if (key === 'escape') stop();
   });
-  let lastScale, lastOrbit;
+  let lastScale, lastOrbit, lastLayer;
   return () => {
+    const layer = view.cut ? 'cut' : view.inspection === 'deep' || view.glass >= .5 ? 'deep' : 'surface';
+    if (lastLayer !== layer) {
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.layer === layer));
+      lastLayer = layer;
+    }
     const value = Math.round(100 * view.viewScale);
     if (value !== lastScale) {
       scale.textContent = document.documentElement.lang === 'tr' ? '%' + value : value + '%';
@@ -15988,6 +16175,10 @@ function uiFrameSync() {
   uiFrameQueued = true;
   const run = () => {
     uiFrameQueued = false;
+    if ($('app').classList.contains('stage-only')) {
+      appRef.scene.setViewInset({ top: 36, left: 8, right: 8, bottom: 36 }, { instant: $('app').classList.contains('reduced-motion') });
+      return;
+    }
     const id = uiModeId();
     const side = $('side-panel');
     const welcome = uiBox($('welcome'));
@@ -16001,6 +16192,13 @@ function uiFrameSync() {
       toolbar: uiNarrow() ? uiBox($('stage-tools')) || uiBox($('view-controls')) : null,
       foot: uiNarrow() ? null : uiBox($('view-controls')),
     }) : null;
+    const layers = $('brain-layers');
+    if (inset && layers && layers.offsetHeight) {
+      const mid = (window.innerWidth + inset.left - inset.right) / 2;
+      layers.style.left = mid + 'px';
+      layers.style.bottom = inset.bottom + 'px';
+      inset.bottom += layers.offsetHeight + 5;
+    }
     // reduced motion: the brain jumps to its new frame instead of sliding there
     const still = uiFrameFirst || $('app').classList.contains('reduced-motion');
     appRef.scene.setViewInset(inset, { instant: still });
@@ -16034,7 +16232,10 @@ function initUI(app, switchMode) {
   $('how-close').addEventListener('click', closeDrawer);
   $('settings-btn').addEventListener('click', () => uiOpenSettings());
   $('quality-toggle').addEventListener('change', (e) => { app.quality = e.target.value; app.scene.setQuality(app.quality); });
-  $('cortex-opacity').addEventListener('input', (e) => app.scene.setCortexOpacity(parseFloat(e.target.value)));
+  $('cortex-opacity').addEventListener('input', (e) => {
+    if (app.scene.inspection === 'deep') app.scene.resetView();
+    app.scene.setCortexOpacity(parseFloat(e.target.value));
+  });
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
@@ -16075,7 +16276,7 @@ function initUI(app, switchMode) {
       new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
       // the free area the brain is framed in follows the chrome round it
       const ro = new ResizeObserver(() => uiFrameSync());
-      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline', 'welcome', 'stage-tools']) if ($(k)) ro.observe($(k));
+      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline', 'welcome', 'stage-tools', 'brain-layers']) if ($(k)) ro.observe($(k));
     }
   } catch (err) { /* old browser: the CSS fallback height is used */ }
   let narrow = uiNarrow();
@@ -16106,6 +16307,11 @@ function uiEscapeToMode(open) {
 }
 
 function onKey(e) {
+  if ($('app').classList.contains('stage-only')) {
+    if (e.key === 'Escape') { $('stage-restore').click(); e.preventDefault(); }
+    else if (e.key.toLowerCase() === 'r') appRef.scene.resetView();
+    return;
+  }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (e.key === 'Escape') {
     // close the topmost thing only; Escape never opens anything
@@ -16130,7 +16336,7 @@ function onKey(e) {
   // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
   if (/^[1-9]$/.test(e.key)) {
     const pill = document.querySelectorAll('.mode-pill')[parseInt(e.key, 10) - 1];
-    if (pill && pill.dataset.mode) return switchModeFn(pill.dataset.mode);
+    if (pill && pill.dataset.mode) { uiCloseWelcome(); return switchModeFn(pill.dataset.mode); }
   }
   if (e.key === '?') return openDrawer();
   if (e.key === 'r' || e.key === 'R') return appRef.scene.resetView();
@@ -17244,7 +17450,10 @@ function atlasIntroCard(app) {
     html: [
       `<p class="pw-lede">${i18nT('Each colour marks a part. Tap one to see what it helps with.')}</p>`,
       `<p class="muted atlas-how">${i18nT('Drag to turn it<span class="only-wide">, scroll to zoom</span>')}</p>`,
+      '<div class="atlas-tools">',
       `<button class="link-btn atlas-all-parts" type="button" data-open-panel>${i18nT('See all {n} parts', { n: REGIONS.length })}</button>`,
+      atlasLesionMode ? '' : `<button class="link-btn atlas-lesion-mode-on" type="button" aria-keyshortcuts="L" title="${i18nT('Click a region to see what breaks (L)')}">${i18nT('Switch off regions')}</button>`,
+      '</div>',
       uiPanelHintHtml('atlas'),
       atlasLesionLine(app),
       `<details class="more"><summary>${i18nT('More: about this model')}</summary>`,
@@ -17444,7 +17653,12 @@ const AtlasMode = {
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
-      if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
+      if (e.target.closest('.atlas-lesion-mode-on, .atlas-lesion-mode-off')) {
+        const on = !!e.target.closest('.atlas-lesion-mode-on');
+        atlasSetLesionMode(on, app);
+        atlasFocusCard(on ? '.atlas-lesion-mode-off' : (app.selection ? '.atlas-more-btn' : '.atlas-lesion-mode-on'));
+        return;
+      }
       if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
       if (e.target.closest('.atlas-about')) { e.preventDefault(); openDrawer('rendering'); return; }
       if (e.target.closest('.atlas-ask')) { e.preventDefault(); askTogglePanel(true); return; }
@@ -17490,6 +17704,13 @@ const AtlasMode = {
   },
 
   update(dt, app) { atlasPaintView(app); },
+
+  clearSelection(app) {
+    if (app.selection) atlasWholeBrain(app);
+  },
+  reveal(app) {
+    if (app.selection) atlasFly(app.selection, app, true);
+  },
 
   // after the camera moved: the chosen part's name on the brain, and "Show it again" when it is turned away
   lateUpdate(dt, app) {
@@ -27980,8 +28201,20 @@ async function boot() {
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
   try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
 
-  app.scene.onPick((id, pos) => app.mode && app.mode.onPick && app.mode.onPick(id, app, pos));
-  app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));
+  const inspecting = () => document.getElementById('app').classList.contains('stage-only');
+  app.scene.onPick((id, pos) => {
+    if (inspecting()) return;
+    // A part touched on the welcome screen opens its actual Atlas entry.
+    // Never send this first click through the lesion switch.
+    if (id && welcomeClose(false)) {
+      app.selection = id;
+      switchMode('atlas');
+      app.mode.reveal(app);
+      return;
+    }
+    app.mode?.onPick?.(id, app, pos);
+  });
+  app.scene.onHover((id, pos) => { if (!inspecting()) app.mode?.onHover?.(id, app, pos); });
 
   // land on the narrating mode (Atlas assumes you already know what you want), or, right after a
   // language switch, back where the reader was

@@ -4,7 +4,7 @@ import { createScene } from './brain/scene.js';
 import { initUI, setModeChrome, explain, toast, uiOpenSettings } from './ui/panels.js';
 import { i18nInit, i18nT } from './lib/i18n.js';
 import { initGlossary } from './ui/glossary.js';
-import { welcomeInit } from './ui/welcome.js';
+import { welcomeInit, welcomeClose } from './ui/welcome.js';
 import { uiCameraTools } from './ui/camera-tools.js';
 import { AtlasMode } from './modes/atlas.js';
 import { PathwaysMode } from './modes/pathways.js';
@@ -44,8 +44,20 @@ async function boot() {
   try { if (typeof scRegisterSettings === 'function') scRegisterSettings(); } catch (e) { console.warn('settings tab', e); }
   try { if (typeof plasRegisterHowTab === 'function') plasRegisterHowTab(); } catch (e) { console.warn('plasticity tab', e); }
 
-  app.scene.onPick((id, pos) => app.mode && app.mode.onPick && app.mode.onPick(id, app, pos));
-  app.scene.onHover((id, pos) => app.mode && app.mode.onHover && app.mode.onHover(id, app, pos));
+  const inspecting = () => document.getElementById('app').classList.contains('stage-only');
+  app.scene.onPick((id, pos) => {
+    if (inspecting()) return;
+    // A part touched on the welcome screen opens its actual Atlas entry.
+    // Never send this first click through the lesion switch.
+    if (id && welcomeClose(false)) {
+      app.selection = id;
+      switchMode('atlas');
+      app.mode.reveal(app);
+      return;
+    }
+    app.mode?.onPick?.(id, app, pos);
+  });
+  app.scene.onHover((id, pos) => { if (!inspecting()) app.mode?.onHover?.(id, app, pos); });
 
   // land on the narrating mode (Atlas assumes you already know what you want), or, right after a
   // language switch, back where the reader was

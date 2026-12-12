@@ -545,7 +545,10 @@ function atlasIntroCard(app) {
     html: [
       `<p class="pw-lede">${i18nT('Each colour marks a part. Tap one to see what it helps with.')}</p>`,
       `<p class="muted atlas-how">${i18nT('Drag to turn it<span class="only-wide">, scroll to zoom</span>')}</p>`,
+      '<div class="atlas-tools">',
       `<button class="link-btn atlas-all-parts" type="button" data-open-panel>${i18nT('See all {n} parts', { n: REGIONS.length })}</button>`,
+      atlasLesionMode ? '' : `<button class="link-btn atlas-lesion-mode-on" type="button" aria-keyshortcuts="L" title="${i18nT('Click a region to see what breaks (L)')}">${i18nT('Switch off regions')}</button>`,
+      '</div>',
       uiPanelHintHtml('atlas'),
       atlasLesionLine(app),
       `<details class="more"><summary>${i18nT('More: about this model')}</summary>`,
@@ -745,7 +748,12 @@ export const AtlasMode = {
     // connection chips inside the Explain card select the connected region
     atlasChipHandler = (e) => {
       if (e.target.closest('.atlas-lesion-all')) { e.preventDefault(); atlasResetLesions(app); return; }
-      if (e.target.closest('.atlas-lesion-mode-off')) { e.preventDefault(); atlasSetLesionMode(false, app); return; }
+      if (e.target.closest('.atlas-lesion-mode-on, .atlas-lesion-mode-off')) {
+        const on = !!e.target.closest('.atlas-lesion-mode-on');
+        atlasSetLesionMode(on, app);
+        atlasFocusCard(on ? '.atlas-lesion-mode-off' : (app.selection ? '.atlas-more-btn' : '.atlas-lesion-mode-on'));
+        return;
+      }
       if (e.target.closest('.atlas-more-btn')) { e.preventDefault(); atlasToggleMore(app); return; }
       if (e.target.closest('.atlas-about')) { e.preventDefault(); openDrawer('rendering'); return; }
       if (e.target.closest('.atlas-ask')) { e.preventDefault(); askTogglePanel(true); return; }
@@ -791,6 +799,13 @@ export const AtlasMode = {
   },
 
   update(dt, app) { atlasPaintView(app); },
+
+  clearSelection(app) {
+    if (app.selection) atlasWholeBrain(app);
+  },
+  reveal(app) {
+    if (app.selection) atlasFly(app.selection, app, true);
+  },
 
   // after the camera moved: the chosen part's name on the brain, and "Show it again" when it is turned away
   lateUpdate(dt, app) {

@@ -17,8 +17,9 @@ python3 demo/build_demo.py
 python3 -m http.server 8765 --directory demo-dist
 ```
 
-Open `http://localhost:8765/` for the tour or `http://localhost:8765/app.html`
-for the full app. The standard `dist/` build always opens the full app.
+Open `http://localhost:8765/` for the full app. The previous address
+`/app.html` still works. The optional five-stop tour lives at `/tour.html`.
+The standard `dist/` build always opens the full app.
 Keep the generated `brain-mesh.js` alongside the HTML. These normal builds
 load Three.js and the fonts from the CDNs listed in the project contract.
 

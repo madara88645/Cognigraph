@@ -126,3 +126,6 @@ button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); bac
   }
 }
 
+.atlas-tools { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+.atlas-tools .atlas-lesion-mode-on { color: var(--ink-2); }
+.atlas-tools .atlas-lesion-mode-on:hover { color: var(--danger-ink); }

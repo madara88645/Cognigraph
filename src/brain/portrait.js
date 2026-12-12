@@ -29,8 +29,11 @@ export function tourEase(t) {
 
 /** Frame the same lateral pose in the app's measured reading area. The field
  * of view belongs to the whole canvas, zoom and the inset to the camera. */
-export function portraitPose(points, height, free, zoom, fov) {
-  const yaw = 83 * Math.PI / 180, pitch = 13 * Math.PI / 180;
+export function portraitPose(points, height, free, zoom, fov, layer) {
+  // +X is the anatomical left. A nearly orthogonal view shows the medial
+  // wall of the right hemisphere when the left one is lifted away.
+  const [azimuth, elevation] = layer === 'cut' ? [90, 3] : layer === 'deep' ? [66, 12] : [83, 13];
+  const yaw = azimuth * Math.PI / 180, pitch = elevation * Math.PI / 180;
   const half = Math.tan(fov / 2) * free.h / height / zoom;
   const fit = tourFit(points, yaw, pitch, free.w / free.h, 2 * Math.atan(half));
   return { yaw, pitch, ...fit };

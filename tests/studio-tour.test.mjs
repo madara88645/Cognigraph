@@ -82,7 +82,7 @@ test('the reading column, right library, rail and bottom controls leave the corr
   assert.deepEqual(uiFreeInset(landscape), { top: 102, right: 0, bottom: 94, left: 323 });
 });
 
-test('the home camera uses the measured crop and the full canvas field of view only once', () => {
+for (const layer of ['surface', 'cut', 'deep']) test(layer + ' camera uses the measured crop and the full canvas field of view only once', () => {
   const points = [-.81, .6, .64, .9, .48, -.64, .3, -.94, -.7, -.25, .01, 1.15, .04, .35, -1.15];
   for (const [w, h, inset] of [
     [1440, 900, { left: 449, right: 412, top: 90, bottom: 65 }],
@@ -90,7 +90,8 @@ test('the home camera uses the measured crop and the full canvas field of view o
     [375, 700, { top: 102, bottom: 319 }],
   ]) {
     const { free, zoom } = bvfFit(w, h, inset);
-    const fit = portraitPose(points, h, free, zoom, 40 * rad);
+    const fit = portraitPose(points, h, free, zoom, 40 * rad, layer);
+    assert.equal(fit.yaw, { surface: 83, cut: 90, deep: 66 }[layer] * Math.PI / 180);
     const a = Math.cos(fit.yaw), b = Math.sin(fit.yaw), c = Math.cos(fit.pitch), s = Math.sin(fit.pitch);
     const f = .5 * h * zoom / Math.tan(20 * rad);
     let coverage = 0;

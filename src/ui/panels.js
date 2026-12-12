@@ -82,6 +82,10 @@ export function uiFrameSync() {
   uiFrameQueued = true;
   const run = () => {
     uiFrameQueued = false;
+    if ($('app').classList.contains('stage-only')) {
+      appRef.scene.setViewInset({ top: 36, left: 8, right: 8, bottom: 36 }, { instant: $('app').classList.contains('reduced-motion') });
+      return;
+    }
     const id = uiModeId();
     const side = $('side-panel');
     const welcome = uiBox($('welcome'));
@@ -95,6 +99,13 @@ export function uiFrameSync() {
       toolbar: uiNarrow() ? uiBox($('stage-tools')) || uiBox($('view-controls')) : null,
       foot: uiNarrow() ? null : uiBox($('view-controls')),
     }) : null;
+    const layers = $('brain-layers');
+    if (inset && layers && layers.offsetHeight) {
+      const mid = (window.innerWidth + inset.left - inset.right) / 2;
+      layers.style.left = mid + 'px';
+      layers.style.bottom = inset.bottom + 'px';
+      inset.bottom += layers.offsetHeight + 5;
+    }
     // reduced motion: the brain jumps to its new frame instead of sliding there
     const still = uiFrameFirst || $('app').classList.contains('reduced-motion');
     appRef.scene.setViewInset(inset, { instant: still });
@@ -128,7 +139,10 @@ export function initUI(app, switchMode) {
   $('how-close').addEventListener('click', closeDrawer);
   $('settings-btn').addEventListener('click', () => uiOpenSettings());
   $('quality-toggle').addEventListener('change', (e) => { app.quality = e.target.value; app.scene.setQuality(app.quality); });
-  $('cortex-opacity').addEventListener('input', (e) => app.scene.setCortexOpacity(parseFloat(e.target.value)));
+  $('cortex-opacity').addEventListener('input', (e) => {
+    if (app.scene.inspection === 'deep') app.scene.resetView();
+    app.scene.setCortexOpacity(parseFloat(e.target.value));
+  });
   $('reset-view').addEventListener('click', () => app.scene.resetView());
   $('webgl-reload').addEventListener('click', () => location.reload());
   $('view-btn').addEventListener('click', () => uiToggleViewMenu());
@@ -169,7 +183,7 @@ export function initUI(app, switchMode) {
       new ResizeObserver(() => $('app').style.setProperty('--explain-h', ex.offsetHeight + 'px')).observe(ex);
       // the free area the brain is framed in follows the chrome round it
       const ro = new ResizeObserver(() => uiFrameSync());
-      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline', 'welcome', 'stage-tools']) if ($(k)) ro.observe($(k));
+      for (const k of ['topbar', 'explain-panel', 'side-panel', 'timeline', 'welcome', 'stage-tools', 'brain-layers']) if ($(k)) ro.observe($(k));
     }
   } catch (err) { /* old browser: the CSS fallback height is used */ }
   let narrow = uiNarrow();
@@ -200,6 +214,11 @@ export function uiEscapeToMode(open) {
 }
 
 function onKey(e) {
+  if ($('app').classList.contains('stage-only')) {
+    if (e.key === 'Escape') { $('stage-restore').click(); e.preventDefault(); }
+    else if (e.key.toLowerCase() === 'r') appRef.scene.resetView();
+    return;
+  }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (e.key === 'Escape') {
     // close the topmost thing only; Escape never opens anything
@@ -224,7 +243,7 @@ function onKey(e) {
   // number keys follow the visual pill order (1 Pathways … 5 Plasticity, 6 Quiz), read from the DOM
   if (/^[1-9]$/.test(e.key)) {
     const pill = document.querySelectorAll('.mode-pill')[parseInt(e.key, 10) - 1];
-    if (pill && pill.dataset.mode) return switchModeFn(pill.dataset.mode);
+    if (pill && pill.dataset.mode) { uiCloseWelcome(); return switchModeFn(pill.dataset.mode); }
   }
   if (e.key === '?') return openDrawer();
   if (e.key === 'r' || e.key === 'R') return appRef.scene.resetView();

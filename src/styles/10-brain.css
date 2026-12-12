@@ -70,6 +70,51 @@
 #stage-reset { position: relative; }
 #stage-reset::before { content: ""; position: absolute; top: -12px; width: 19px; height: 1px; background: var(--line); }
 #stage-orbit[aria-pressed=true] { color: var(--peach); background: #eeb9a410; }
+
+/* The section controls follow the centre of the free projection, including
+   under a stacked portrait layout. A running lesson owns its own camera. */
+#brain-layers {
+  display: none; position: absolute; z-index: 14; left: 50%; bottom: var(--foot);
+  transform: translateX(-50%); gap: 3px; padding: 3px;
+  background: #0c0d11e8; border: 1px solid #ffffff24; border-radius: 6px;
+}
+#app:is(.welcome-on, [data-mode="atlas"], [data-mode="pathways"]:has(#pw-start)) #brain-layers { display: flex; }
+#brain-layers button {
+  border: 0; background: transparent; border-radius: 3px; padding: 0 17px;
+  height: 39px; cursor: pointer; display: inline-flex; align-items: center; gap: 9px;
+  color: var(--ink-2); white-space: nowrap; font: 600 13px/1 var(--font);
+}
+#brain-layers svg {
+  width: 23px; height: 23px; stroke: currentColor; fill: none;
+  stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
+}
+#brain-layers button:hover { background: #ffffff0d; color: white; }
+#brain-layers button[aria-pressed="true"] { color: var(--peach); background: #eeb9a41c; }
+@media (prefers-reduced-motion: no-preference) {
+  #brain-layers button { transition: color .18s, background-color .18s; }
+}
+@media (max-width: 1080px) {
+  #brain-layers button { padding-inline: 12px; font-size: 12.5px; gap: 6px; }
+  #brain-layers svg { width: 20px; height: 20px; }
+}
+@media (max-width: 760px) {
+  #app:not(.panel-collapsed) #brain-layers { display: none; }
+  #brain-layers { padding: 2px; gap: 2px; }
+  #brain-layers button { padding-inline: 10px; height: 36px; }
+}
+@media (max-width: 370px), (max-height: 540px), (min-width: 761px) and (max-width: 930px) {
+  #brain-layers button { height: 34px; padding-inline: 10px; }
+  #brain-layers svg { display: none; }
+}
+@media (max-height: 510px) {
+  #app #stage-tools { gap: 0; }
+  #app #stage-tools .icon-btn { height: 34px; }
+}
+#stage-restore {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px;
+  font-size: 13px; color: var(--ink-2); background: #090a0dcc; z-index: 18;
+}
+#app.stage-only > :not(#stage, #stage-restore, #webgl-lost) { visibility: hidden; pointer-events: none; }
 #stage-fit[aria-pressed=false] svg:last-child, #stage-fit[aria-pressed=true] svg:first-child { display: none; }
 #app:not(.panel-collapsed) #stage-tools, #app.plas-story #stage-tools, #app[data-mode="neurons"] #stage-tools { display: none; }
 @media (min-width: 1100px) {
@@ -92,7 +137,7 @@
   #stage-tools svg { width: 18px; height: 18px; }
   #stage-tools #stage-plus, #stage-tools #stage-minus, #stage-scale, #stage-reset::before { display: none; }
   #app:not(.plas-story) .brain-credit:not([open]) {
-    left: var(--edge); right: auto; top: calc(var(--topbar-h) + 23px); text-align: left; max-width: calc(100vw - 186px);
+    left: var(--edge); right: auto; top: calc(var(--topbar-h) + 23px); text-align: left; max-width: calc(100vw - 220px);
   }
   #app:not(.plas-story) .brain-credit[open] { top: calc(var(--topbar-h) + 23px); text-align: left; }
   #app #view-controls { top: calc(var(--topbar-h) + 13px); right: 15px; }

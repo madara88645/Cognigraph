@@ -4,6 +4,15 @@
 // whitespace collapsed; values are plain everyday Turkish addressing the reader as "sen".
 // Only a plain object literal: no top-level calls.
 export const I18N_TR_SHELL = {
+  'Brain layers': 'Beyin katmanları',
+  'Surface': 'Yüzey',
+  'Cutaway': 'Kesit',
+  'Inner structures': 'İç yapılar',
+  'View the entire outer surface': 'Beynin dış yüzeyini göster',
+  'Lift the left hemisphere to see the inner surface': 'İç yüzeyi görmek için sol yarımküreyi kaldır',
+  'Look through the cortex at the deeper structures': 'Korteksi saydamlaştır ve iç yapıları göster',
+  'Hide interface (H)': 'Arayüzü gizle (H)',
+  'Show interface': 'Arayüzü göster',
   // ---- top bar and the six tabs (body.html)
   'cognitive neuroscience, explained': 'bilişsel sinirbilim, sade bir dille',
   'Show controls': 'Kontrolleri göster',

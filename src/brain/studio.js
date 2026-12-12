@@ -112,9 +112,15 @@ export function studioSurface(part, vessels = false) {
       vec4 tissue = texture(uGrain, cgP * .612 + clouds.rgb * .018);
       vec4 fibers = texture(uGrain, cgP * 1.84 + tissue.xyz * .015);
       vec4 fine = texture(uGrain, cgP * 4.84);
+      // Match texture bandwidth to projected size. Finer striations resolve
+      // as the viewer moves closer and stay fixed to the anatomical surface.
+      float closeUp = 1. - smoothstep(.0012, .0045, px);
+      vec4 micro = texture(uGrain, cgP * 10.6 + fibers.yxz * .019);
       float textureTone = (clouds.b - .5) * .26 + (tissue.r - .5) * .16
                         + (fibers.g - .5) * .115 + (fine.b - .5) * .17;
-      float bump = .00185 * (tissue.b - .5) + .00079 * (fibers.r - .5) + .00053 * (fine.g - .5);
+      textureTone += closeUp * (.13 * (micro.g - .5) + .11 * (fine.r - .5));
+      float bump = .00162 * (tissue.b - .5) + .00072 * (fibers.r - .5)
+                 + .00042 * (fine.g - .5) + .00016 * closeUp * (micro.b - .5);
       vec3 blood = vec3(0.);
       #ifdef CG_DETAIL
         blood = tracery(cgP, px);
@@ -134,7 +140,7 @@ export function studioSurface(part, vessels = false) {
         // Honour explicit teaching tints, overlays, lesions and the medial cut.
         float tintAmount = uTintMix * (1. - uFocus) * (1. - seam) * step(.001, length(cgTint.rgb));
         reflectance = mix(reflectance, cgTint.rgb, tintAmount);
-        crease = .70 + .37 * smoothstep(.04, .64, cgState.w);
+        crease = .64 + .43 * smoothstep(.04, .64, cgState.w);
         float reveal = max(cgState.z * uCutOpen, hit * .82);
         visible = mix(visible, max(visible, .74), reveal);
         sky = normalize(mix(sky, n, reveal));
@@ -182,14 +188,16 @@ export function studioSurface(part, vessels = false) {
                  + vec3(.56, .23, .14) * max(dot(side, n), 0.) * visible;
       float specular = max(dot(normalize(key + v), n), 0.);
       float rimSpec = max(dot(normalize(rim + v), n), 0.);
-      float sheen = .128 * pow(specular, 17.) + .34 * pow(specular, 122.);
+      float sheen = .097 * pow(specular, 18.) + (.27 + .21 * (fine.r - .5)) * pow(specular, 122.);
       vec3 spec = vec3(1., .98, .95) * sheen * keySky;
       spec += vec3(.52, .75, 1.) * (pow(rimSpec, 29.) * .23 + .46 * pow(rimSpec, 132.)) * rimSky;
       spec += vec3(.26, .32, .44) * fresnel * (.16 + edge) * visible;
       float focus = uFocus * (1. - hit);
       reflectance = mix(reflectance, accent * 1.14, hit);
-      vec3 colour = (light * reflectance * crease + spec) * occlusion * (1. - .34 * focus);
-      colour += vec3(.021, .0064, .0038) * (1. - visible);
+      vec3 colour = (light * reflectance * crease + spec) * occlusion * (1. - .38 * focus);
+      // Warm bounce just inside a fold, blue grazing light on the far rim.
+      colour += vec3(.014, .0045, .003) * (1. - visible);
+      colour += vec3(.042, .098, .17) * fresnel * edge * rimSky * occlusion;
       colour += accent * hit * (.102 + .08 * fresnel);
       #ifdef CG_CORTEX
         colour *= 1. + uHiPulse * hit;
@@ -202,8 +210,11 @@ export function studioSurface(part, vessels = false) {
       }
       #ifdef CG_CORTEX
         float open = uGlass * (1. - max(hit, les));
-        vec3 shell = mix(vec3(.14, .153, .18), vec3(.77, .845, .92), fresnel) * (.5 + .5 * visible);
-        float a = (.046 + .375 * fresnel + .052 * visible) * (1. - uMedialFade * cgState.z);
+        // Keep the silhouette and sulci as landmarks through the shell. A
+        // thin, dark face leaves the small inner structures in clear view.
+        float outline = pow(1. - facing, 4.);
+        vec3 shell = mix(vec3(.086, .103, .14), vec3(.80, .85, .96), outline) * (.37 + .63 * visible);
+        float a = (.022 + .49 * outline + .054 * visible) * (1. - uMedialFade * cgState.z);
         alpha = mix(1., a, open) * uFade;
         colour = mix(colour, shell, open);
       #endif

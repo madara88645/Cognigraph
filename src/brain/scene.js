@@ -914,6 +914,9 @@ export async function createScene(canvas, opts = {}) {
   // hemisphere's medial wall faces the camera as a solid, shaded surface. Midline structures stay
   // and turn a quiet neutral (see brainWriteStructure) instead of the near-black of a fissure.
   let cutSide = null;
+  // The manual layer chooser is independent of the auto-cut and auto-glass
+  // used by lessons. A camera cue from a lesson always takes ownership back.
+  let inspection = null;
   const cutHidden = [];      // structure meshes the cut hid (restored exactly, nothing else touched)
   const cutWho = new Map();  // structure mesh -> 'left' | 'right' | 'mid'
   for (const [, st] of brain.structures) for (const m of st.meshes) {
@@ -1521,7 +1524,8 @@ export async function createScene(canvas, opts = {}) {
     }
     mat.color.lerp(lesGrey, lw);
     const glassNow = brainGlassLevel();
-    const ghost = id === 'cerebellum' ? back * glassNow * 0.55 : back * glassNow * 0.78;
+    const behind = studio && inspection === 'deep' ? .79 * (1 - w) * (1 - lw) : 0;
+    const ghost = id === 'cerebellum' ? glassNow * Math.max(back * .55, behind) : back * glassNow * .78;
     // Deep-part focus ('only'): every other deep part goes, the cerebellum keeps a faint shape.
     // A switched-off part stays: it is state the reader made.
     let hide = 0;
@@ -1572,6 +1576,50 @@ export async function createScene(canvas, opts = {}) {
     if (brain.structures.has(id)) brainWriteStructure(id); else brainWritePatch(id);
   }
 
+  // Only the near hemisphere lifts. Reuse the atlas geometry, lighting,
+  // picking data and depth mask. The far side keeps writing opaque depth.
+  const nearIndex = brain.hemispheres.findIndex(h => h.side === 'left');
+  const nearShell = hemiMeshes[nearIndex];
+  const peelAlpha = { value: 1 };
+  let peelMaterial = null, peel = 0, peeling = false;
+  function brainLift(dt) {
+    if (!peeling) return;
+    const to = inspection === 'cut' ? 1 : 0;
+    const step = host?.classList.contains('reduced-motion') ? 1 : dt / .72;
+    peel += Math.sign(to - peel) * Math.min(Math.abs(to - peel), step);
+    const amount = tourEase(peel);
+    peeling = Math.abs(peel - to) > 1e-6;
+    if (!peeling) peel = to;
+    if (peeling && !peelMaterial) {
+      peelMaterial = brain.cortexMaterial.clone();
+      peelMaterial.transparent = true;
+      peelMaterial.depthWrite = false;
+      peelMaterial.customProgramCacheKey = () => 'colin27-lift';
+      peelMaterial.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, cortexUniforms, { uFade: peelAlpha });
+        Object.assign(shader, studioSurface('cortex', !!cortexUniforms.uPaths));
+      };
+    }
+    nearShell.material = peeling ? peelMaterial : brain.cortexMaterial;
+    nearShell.visible = cortexOpacity > .015 && (peeling || cutSide !== 'left');
+    nearShell.position.x = peeling ? .16 * amount : 0;
+    if (peeling) {
+      peelAlpha.value = cortexUniforms.uFade.value * (1 - amount);
+      prepasses[nearIndex].visible = true;
+    }
+    touchScene();
+  }
+  function brainEndInspection() {
+    if (!inspection) return;
+    inspection = null;
+    glassHold = 0;
+    brainApplyCut(null);
+    if (peel || peeling) {
+      peel = 0;
+      brainLift(0);
+    }
+  }
+
   /* -------------------------------------------------------- surface / glass state */
   let cortexStyle = 'auto';   // 'auto' | 'surface' | 'glass'
   let cortexOpacity = 1;
@@ -1581,6 +1629,7 @@ export async function createScene(canvas, opts = {}) {
 
   /** Does anything on screen need to be seen THROUGH the cortex right now? */
   function brainWantsGlass() {
+    if (inspection) return inspection === 'deep';
     if (cortexStyle === 'glass') return true;
     if (cortexStyle === 'surface') return false;
     // Only what is in focus calls the glass: a faint after-glow (Pathways keeps earlier steps lit at
@@ -1730,7 +1779,7 @@ export async function createScene(canvas, opts = {}) {
       if (!portraitPoints) portraitPoints = new Float32Array(brainFitPoints().flatMap(q => q.p.toArray()));
       const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
       const { free, zoom } = bvfFit(W, H, insetTarget);
-      const fit = portraitPose(portraitPoints, H, free, zoom, THREE.MathUtils.degToRad(camera.fov));
+      const fit = portraitPose(portraitPoints, H, free, zoom, THREE.MathUtils.degToRad(camera.fov), inspection);
       homeRadius = fit.distance;
       const { yaw, pitch } = fit, cp = Math.cos(pitch);
       const axis = new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -2279,6 +2328,7 @@ export async function createScene(canvas, opts = {}) {
     },
 
     flyTo(target, options = {}) {
+      brainEndInspection();
       brainApplyCut(null);
       const duration = options.duration != null ? options.duration : 0.85;
       const p = (typeof target === 'string') ? api.centroid(target) : target.clone();
@@ -2359,12 +2409,27 @@ export async function createScene(canvas, opts = {}) {
      * (picking skips them), null restores the whole brain. viewFor() asks for it (view.cut) for a
      * medial-wall region; resetView() and flyTo() clear it, so it never leaks into another view.
      */
-    setCut(side) { brainApplyCut(side); return cutSide; },
+    setCut(side) { brainEndInspection(); brainApplyCut(side); return cutSide; },
+    get inspection() { return inspection; },
+    inspectLayer(layer) {
+      if (!['surface', 'cut', 'deep'].includes(layer)) return;
+      inspection = layer;
+      glassHold = 0;
+      api.setCortexOpacity(1);
+      brainApplyCut(layer === 'cut' ? 'left' : null);
+      peeling = studio && !!nearShell && (peel > 0 || layer === 'cut');
+      const home = brainHomePose(camera.aspect);
+      brainNoteInteraction();
+      brainStartFly(home.pos, home.target, .86, 'inOutCubic');
+      atHome = true;
+      touchScene();
+    },
     /** World-space samples for the separate Plasticity story camera. Read-only. */
     shellPoints() { return brainFitPoints().map(q => q.p); },
     get cut() { return cutSide; },
 
     flyToPose(pos, target, options = {}) {
+      brainEndInspection();
       const duration = options.duration != null ? options.duration : 0.85;
       brainNoteInteraction();
       atHome = false;
@@ -2373,6 +2438,8 @@ export async function createScene(canvas, opts = {}) {
 
     /** Ease back to the home pose. {ifMoved: true} does nothing when the camera is already home (idle drift aside). */
     resetView(options = {}) {
+      if (inspection) atHome = false;
+      brainEndInspection();
       brainApplyCut(null);
       if (options.ifMoved && atHome && !fly) return;
       brainNoteInteraction();
@@ -2547,7 +2614,7 @@ export async function createScene(canvas, opts = {}) {
         }
       }
       // focus (the rest greys out) and glass (the shell clears) ease in and out
-      const kf = 1 - Math.exp(-dt * BRAIN_GLASS_RATE);
+      const kf = host?.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * BRAIN_GLASS_RATE);
       const focusMoving = Math.abs(focusAmt - wantFocus) > 0.002;
       focusAmt = focusMoving ? focusAmt + (wantFocus - focusAmt) * kf : wantFocus;
       cortexUniforms.uFocus.value = focusAmt;
@@ -2565,6 +2632,7 @@ export async function createScene(canvas, opts = {}) {
         depthDirty = true;
       } else glassAmt = glassTarget;
       brainApplyShell();
+      brainLift(dt);
       const glassMoving = brainGlassLevel() !== glassBefore || cortexOpacity !== lastWrittenOpacity;
       lastWrittenOpacity = cortexOpacity;
 

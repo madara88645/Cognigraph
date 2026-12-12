@@ -20,6 +20,18 @@
 
   <canvas id="stage" aria-label="3D brain" tabindex="-1"></canvas>
   <div id="hover-label" hidden></div>
+  <div id="brain-layers" role="group" aria-label="Brain layers">
+    <button type="button" data-layer="surface" aria-pressed="true" title="View the entire outer surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M2.4 13C5 13 5 9 9 10s4-4 6-4M8 19c-2-4 3-7 6-6s3-3 6.2-3M13 18c0-2 3-3 6-2"/></svg>Surface
+    </button>
+    <button type="button" data-layer="cut" aria-pressed="false" title="Lift the left hemisphere to see the inner surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18c-3 1-6 0-6-4 0-5 4-9 10-9 6 0 10 4 10 9 0 3-2 5-5 5-2 0-4-1-5-4h3c2 0 2-5-3-5s-5 4-4 8Z"/><path d="M5 14c0-9 14-9 14 0M10 14c-1 3 0 5 2 7"/></svg>Cutaway
+    </button>
+    <button type="button" data-layer="deep" aria-pressed="false" title="Look through the cortex at the deeper structures">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="1.4 3" d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M7 14c-2-4 4-7 8-5 3 1 3 5 1 6-2 2-5 1-5 0s4 0 4-2-4-3-6 0Z"/></svg>Inner structures
+    </button>
+  </div>
+  <button type="button" class="text-btn" id="stage-restore" hidden>Show interface</button>
 
   <aside id="side-panel" class="glass" aria-label="Controls">
     <button id="side-panel-toggle" class="icon-btn" type="button" title="Hide controls" aria-label="Hide controls">‹</button>
@@ -38,6 +50,7 @@
     <button type="button" class="icon-btn" id="stage-minus" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
     <button type="button" class="icon-btn" id="stage-reset" title="Reset camera (R)" aria-label="Reset camera (R)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4.5 10a8 8 0 1 1 .5 6"/></svg></button>
     <button type="button" class="icon-btn" id="stage-orbit" title="Rotate automatically" aria-label="Rotate automatically" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 16 0M4 14a8.2 8.2 0 0 0 16 0M7 12c3-3 9-4 13-3 6 1-1 6-9 7S-2 16 5 12m-1-3 2 3-3 2"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-focus" title="Hide interface (H)" aria-label="Hide interface (H)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9l5-5h8l5 5v6l-5 5H8l-5-5Z"/><circle cx="12" cy="12" r="4"/></svg></button>
     <button type="button" class="icon-btn" id="stage-fit" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></svg></button>
   </div>
 
