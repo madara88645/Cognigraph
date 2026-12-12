@@ -1,35 +1,43 @@
-# Contributing
+# Contributing to CogniGraph
 
-CogniGraph v2 is a static, client-side app: ES modules in `src/` are concatenated by `build.py` into one file, `dist/index.html`. No backend, no npm, no `.env`.
+The browser runs the entire application. Python combines the modules in `src/` and packages the selected anatomical model. The checked-in files in `dist/` are what Vercel serves.
 
-## Setup
+## Work locally
 
-You need Python 3 (stdlib only) and Node 22 (for tests). Nothing to install.
+Use Python 3.12 and Node.js 22 to match [CI](.github/workflows/v2-build-test.yml). Both the standard build and the unit tests use the runtimes’ built-in libraries.
 
-```bash
-python3 build.py                                   # src/ -> dist/index.html
-node --test 'tests/*.test.mjs'                     # unit tests
-python3 -m http.server 8765 --directory dist       # open http://localhost:8765
+```sh
+python3 build.py
+node --test 'tests/*.test.mjs'
+python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 ```
 
-## Rules
+Open [the local app](http://127.0.0.1:8765/). The standard build loads Three.js and fonts over the network. See [the offline build guide](demo/README.md#optional-offline-copies) when you need a standalone file.
 
-- Read [CONTRACTS.md](CONTRACTS.md) first. After the build all JS shares **one scope**: give top-level names a unique prefix, keep top-level side effects in `src/main.js` only, use only the allowed CDNs (three@0.170.0 from `cdn.jsdelivr.net`, Google Fonts), and add no dependencies.
-- **Commit the rebuilt `dist/index.html`** with every `src/` change. CI rebuilds it and fails if the committed file is stale.
-- Keep the honesty features (evidence tiers, "not evidence" badges, the educational disclaimer). UI copy is English.
-- `legacy/` is the retired v1 backend. Do not change it.
+## Find the right module
 
-## Layout
+| Path | Responsibility |
+| --- | --- |
+| `src/head.html`, `src/body.html`, `src/styles/` | Page shell and responsive layouts |
+| `src/main.js`, `src/ui/` | Entry point, mode switching, camera controls, panels and glossary |
+| `src/brain/`, `src/assets/` | Three.js scene, materials, anatomy, picking and model data |
+| `src/modes/` | Pathways, Atlas, Neurons, Scenario, Plasticity and Quiz |
+| `src/learn/`, `src/lab/` | Learning models, quiz scheduling and the timed Stroop lab |
+| `src/data/`, `src/lib/` | Scientific content, translations and shared utilities |
+| `src/llm/` | Local keyword matching and optional OpenRouter clients |
+| `demo/`, `tools/` | Separate tour, standalone packaging and offline model preparation |
+| `tests/` | Node tests and the optional browser smoke test |
 
-| Path | Role |
-|------|------|
-| `src/head.html`, `src/body.html`, `src/styles/` | Page shell and CSS |
-| `src/main.js` | Entry point: scene, modes, wiring |
-| `src/brain/` | Three.js brain and parcellation |
-| `src/modes/` | Pathways, Atlas, Neurons, Scenario, Learn |
-| `src/data/` | Regions, pathways, glossary, neuromodulation content |
-| `src/llm/` | Local scenario heuristic and the optional OpenRouter client (key in browser localStorage) |
-| `src/learn/`, `src/lab/`, `src/ui/` | Quiz/Leitner, Stroop lab, shared panels |
-| `tests/` | `node --test` unit tests; `tests/smoke/` is a local-only browser smoke test |
+## Before you submit
 
-Agent-specific notes are in [AGENTS.md](AGENTS.md).
+- Read [the module contracts](CONTRACTS.md). The build gives all JavaScript one shared scope. Prefix top-level names and keep startup side effects in `src/main.js`.
+- Keep the standard build dependency-free. Its allowed CDNs serve Three.js 0.170.0 from jsDelivr and fonts from Google Fonts.
+- Preserve evidence levels, AI labels, fallback messages and the educational disclaimer. Keep local features usable without an API key. Never include a real key in a test, log, screenshot or commit.
+- English source strings act as translation keys. Keep existing strings stable and add Turkish entries in the matching `src/lib/i18n-tr-*.js` table for new copy.
+- Add tests for the behaviour you change. For UI work, check English and Turkish, a desktop viewport and a narrow phone. Switch away from the changed mode and back. Check focus, keyboard controls, overflow and the browser console.
+- Rebuild after any `src/` change. Include both `dist/index.html` and `dist/brain-mesh.js` if they changed. After committing, run the build again and verify `git diff --exit-code -- dist/index.html dist/brain-mesh.js`.
+- Keep `legacy/` untouched. It contains the retired v1 backend.
+
+For the optional browser suite, run `node tests/smoke/smoke.mjs` with desktop Chrome. Set `CG_CHROME` to the browser executable if it lives outside the default macOS path. The suite exercises both HTTP and local files and requires working WebGL and CDN access.
+
+See [the anatomical asset notices](ASSETS-LICENSE.md) before changing model data or publishing derived assets.

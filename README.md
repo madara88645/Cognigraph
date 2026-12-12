@@ -1,67 +1,108 @@
-# CogniGraph
+# <img src="src/assets/cognigraph.svg" width="36" alt=""> CogniGraph
 
-Explore how people and simple artificial models learn with an interactive 3D brain. CogniGraph v2 runs in your browser. The standard build uses one HTML page and one brain-model file. An LLM key is optional.
+**An interactive 3D brain for exploring perception, memory and learning.** Trace a thought through the brain, watch simulated neurons fire and test how a small AI model learns from feedback.
 
-- **Pathways** — eight everyday moments (recognising a face, recalling a word, a fear response, making a decision, reading a sentence, learning a motor skill, shifting attention, sleep consolidation), one step at a time: each step names the brain areas in everyday words ("Face area", "Memory hub") with one plain sentence, you press *Next step* when you are ready, and ▶ plays at reading pace. The science names, timings and evidence are one click away under "More".
-- **Atlas** — 28 regions (13 cortical patches + 15 modelled structures), each with a one-line everyday description; function, connections, what breaks when damaged and famous cases sit under "More". *Switch off regions* lets you knock regions out.
-- **Neurons** — 150 Izhikevich point neurons running live, with six neuromodulator sliders that say exactly what they change and how well-supported that mapping is.
-- **Scenario** — describe a moment ("I recognised a friend in a crowd") and see which brain areas join in, in order, with a one-line "brain chemistry" summary; *Play it on the brain* replays it at reading pace.
-- **Plasticity** — pick a story ("Learning a new name", "Riding a bike") or say what you are learning, and step through it one page at a time: each page has one plain sentence, the connections it changes grow or fade in 3D, and you press Next when you are ready. The science words are one tap away under "More", an optional zoom shows one connection up close (sending cell, gap, receivers) step by step, and the end card asks "What if there's no good surprise?". A language model can write the story from your own words; the app's own soft-bounded weight model computes every number, and Atlas lesions or the dopamine/stress sliders in "Details for the curious" change the outcome.
-- **Quiz** — short questions drawn from the app's own data, with Leitner-box repetition stored in your browser.
+[**Open CogniGraph**](https://cognigraph-tau.vercel.app/) · [Try Colour or word?](https://cognigraph-tau.vercel.app/?experiment=stroop) · [Run locally](#run-locally) · [Build an offline copy](demo/README.md#optional-offline-copies)
 
-**Optional LLM key.** Scenario and Plasticity can use your own [OpenRouter](https://openrouter.ai) key, entered in the app's *Settings* (gear icon) and kept only in this browser's localStorage; it is sent nowhere but `openrouter.ai`. Without a key, Scenario uses a local keyword heuristic and Plasticity offers its hand-written example stories (labelled "Simplified model", with how sure science is). Model output is always labelled as such ("Written by an AI, not evidence"; in Plasticity, "Written by an AI, not checked").
+[![CogniGraph’s start screen with the 3D cortex, six mode tabs and controls for viewing the surface, a cutaway and inner structures](media/cognigraph.webp)](https://cognigraph-tau.vercel.app/)
 
-First visit shows a skippable *Start here* card (remembered as `cg.welcome.v1`; About → "Show the start screen again"). Rendering quality and the see-through slider live under the eye button. On phones the six modes sit in one dropdown.
+CogniGraph runs in your browser, in English or Turkish. You can explore all six modes without an account or an API key.
 
-## Try a learning experiment
+## Start with a familiar face
 
-Choose **You and AI** from the first screen or **Plasticity**. Make eight predictions about a bell and food. For each round the app records your choice, reveals the outcome and updates one artificial neuron's estimate. After the fourth round the outcome changes. Compare your choices with the model's predictions and replay the same observations at three learning rates. The chart starts at 50% and shows each update. The table lists the predictions made before each outcome.
+1. Choose **Watch a moment** on the start screen. Follow the steps from seeing a face to recognising a friend. Select **More** to see the scientific names and evidence behind a step.
+2. Open **Atlas** and select a highlighted area. Explore its connections, then try **Switch off regions**. Go back to **Pathways** and look for the steps affected by your change.
+3. Restore the region. In **Scenario**, type *I spot a friend in a crowd.* Play the proposed sequence on the brain and compare it with the guided pathway.
 
-**Try it with music** uses the same rule on an invented listening history. What should a model conclude if you skip one song? What if you skip the next three as well? The first five observations match, so you can see the cost of a quick reaction to a single exception. The exercise runs locally, requires no API key and reads no listening history. The brain regions illustrate hearing and reward. Only the artificial model uses the displayed equation.
+On a phone, tap the current mode at the top to switch views. To bring the start screen back, open **? → About → Show the start screen again**.
 
-## Explore the full app
+## Six ways to explore
 
-- Use **Surface**, **Cutaway** and **Inner structures** on the start screen or in Atlas. Pick a region on the start screen to open its Atlas entry. In Atlas, turn on **Switch off regions** before choosing a region to simulate a lesion.
-- **H** hides the controls for an unobstructed view. **F** requests fullscreen on supported browsers. **Escape** or the return button restores the interface.
-- Open **Neurons → All controls** and expand the plots to see spikes, membrane variables, firing rates and the phase portrait. Pause to inspect the same samples at both sizes. On larger screens, move the panel by its handle or focus the handle and use the arrow keys.
+| Mode | What you can do |
+| --- | --- |
+| **Pathways** | Step through eight everyday experiences, from reading a sentence to learning a movement. Play them at reading pace or advance by hand. |
+| **Atlas** | Rotate the brain, look inside and select any of 28 teaching regions. Simulate a lesion and see which pathways and learning connections depend on that region. |
+| **Neurons** | Adjust the input to 150 simulated Izhikevich neurons. Open **All controls**, expand the four live plots and pause to inspect the spikes, firing rates and state of a cell. |
+| **Scenario** | Describe an event in your own words. Inspect the proposed sequence of regions, replay it and check how it was generated. |
+| **Plasticity** | Follow a learning story on the brain or in a wiring diagram. Compare connection strengths before and after practice, then zoom in on a synapse in the brain view. |
+| **Quiz** | Answer questions drawn from the same material. A Leitner system keeps track of which questions to revisit in this browser. |
 
-**The brain model.** The shape of the brain comes from two open brain atlases, 3D maps made from scans of real human brains (see *Credits* below; a small credit line over the brain opens to the full citation). On it sit 28 simplified teaching regions in invented colours: 13 areas on the outer layer and 15 deeper parts. The outer layer is solid until a deep part matters, then it turns into a see-through "glass" shell. If the model cannot load (for example when only `index.html` is copied somewhere), the app falls back to a simpler brain drawn by code and says so in its credit line and in How it works → Rendering.
+| Activity in a spiking network | Learning from an outcome |
+| --- | --- |
+| [![The Neurons simulation with its input controls and live plots](media/neurons.webp)](media/neurons.webp) | [![A comparison of eight predictions with the changing estimate of a single artificial neuron](media/predictions.webp)](media/predictions.webp) |
 
-Every technical term is clickable, and the **How it works** drawer (?) separates physiology from metaphor.
+## How do the brain and AI learn?
 
-> Educational simulation. Not medical software. Regions are simplified hubs, not the whole story.
+**[Colour or word?](https://cognigraph-tau.vercel.app/?experiment=stroop)** shows the word *RED* printed in blue. Name the ink, then read the word. The card stays the same. The instruction changes which answer is right. Follow the brain areas involved in seeing the card and resolving the conflict, then teach a model to choose between two cues. Switch the training labels and retest the original card.
 
-## Run
+The model receives the word and ink colour as separate inputs. Two learned scores determine which cue it follows. It has no image recognition system. This activity is untimed. A separate, optional Stroop test measures reaction time.
 
-Open `dist/index.html` in a browser (needs internet for Three.js from jsdelivr and fonts), or serve `dist/`. Keep `dist/brain-mesh.js` next to it: that file is the brain model (about 1.8 MB). Without it you get the fallback brain.
+**You and AI** asks you to predict whether food will follow a bell. After four rounds the pattern changes. A single artificial neuron starts at 50% and updates its estimate after each outcome. Replay the eight rounds at **Slow**, **Medium** and **Fast** to see how the learning rate affects its response to the change.
 
-```bash
-python3 -m http.server 8765 --directory dist
+Both activities run locally. The examples train the models. Your answers are kept separate so you can compare your choices with the models’ predictions. The equations describe the artificial models. The highlighted brain areas illustrate related biological processes.
+
+[Two-cue model](src/learn/stroop-cues.js) · [Prediction model](src/learn/prediction.js) · [Plasticity model](src/learn/plasticity-model.js) · [Spiking network](src/modes/neurons-core.js)
+
+## Moving around
+
+Drag to orbit. Pinch or scroll to zoom. The start screen and Atlas offer **Surface**, **Cutaway** and **Inner structures**. The eye menu controls rendering quality and cortical opacity.
+
+| Keys | Action |
+| --- | --- |
+| `+` / `−` · `R` | Zoom in or out · reset the camera |
+| `D` · `H` · `F` | Toggle rotation · hide controls · enter fullscreen where supported |
+| `Esc` · `?` | Leave a focused view or stop rotation · open **How it works** |
+| `1`–`6` | Switch modes in tab order. During a quiz, the answer keys take priority. |
+
+On a wide screen, drag the expanded plot panel by its handle, or focus the handle and move it with the arrow keys. **Settings → Language** switches between English and Türkçe.
+
+## What the simulation represents
+
+CogniGraph is an educational simulation. It cannot measure an individual’s brain activity, diagnose a condition or predict the effects of an injury. A highlighted route is a simplified account of a process that can involve many overlapping networks. The evidence notes and **How it works** drawer explain the assumptions behind each view.
+
+The default surface is an estimate derived from the [Colin27 2008 single-subject template](https://www.bic.mni.mcgill.ca/ServicesAtlases/Colin27Highres) © 1993–2009 Louis Collins, McGill University. It mirrors one hemisphere. The small vessels, texture and cerebellar bands are illustrative. The compact edition uses the MNI ICBM 2009b template.
+
+- The **Allen Human Reference Atlas – 3D (2020)**, © 2019 Allen Institute for Brain Science, supplies the cortical labels, brainstem, cerebellum and most deep structures (Ding et al., RRID:SCR_017764).
+- **[MASSP 2.0](https://doi.org/10.21942/uva.27291579.v2)** supplies the ventral tegmental area and raphe nuclei (Bazin, Forstmann, Alkemade and Miletic, 2024).
+
+Both atlases are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The 28 regions comprise 13 cortical patches and 15 internal structures. The locations of V4, MT/V5 and the fusiform face area are approximate. The locus coeruleus is a hand-placed marker. See [data licences, citations and modifications](ASSETS-LICENSE.md) for the full terms.
+
+## Run locally
+
+The checked-in version is ready to serve. Use a WebGL 2 browser with hardware acceleration enabled for the best experience.
+
+```sh
+git clone https://github.com/madara88645/Cognigraph.git
+cd Cognigraph
+python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 ```
 
-## Develop
+Open [localhost:8765](http://127.0.0.1:8765/). Keep `dist/index.html` and `dist/brain-mesh.js` together. The second file contains the detailed brain model, about 3.4 MiB. If it fails to load, the app identifies the fallback schematic in the model credit. Add `?brain=procedural` to try it deliberately.
 
-Run the standard-library build to combine the modules in `src/` into `dist/index.html` and package the selected anatomical model as `dist/brain-mesh.js`. Commit both files. CI compares them with a fresh build.
+The standard build fetches [Three.js r170](https://threejs.org/) from jsDelivr and fonts from Google Fonts. For a classroom without connectivity, [build a self-contained HTML file](demo/README.md#optional-offline-copies). The [five-stop tour](demo/README.md) is an optional introduction. The normal entry point always opens the full application.
 
-```bash
-python3 build.py && node --test 'tests/*.test.mjs'
+### Privacy and optional language models
+
+Settings, quiz progress and optional timed-test results stay in browser storage. Scenario uses a local keyword matcher by default. Plasticity includes hand-written stories.
+
+You can add your own [OpenRouter](https://openrouter.ai/) key in **Settings** to generate scenarios and learning stories or ask about the current view. The browser stores the key in `localStorage` and sends it only to OpenRouter. Requests include the relevant input and context, which a model provider may process. Avoid sensitive information and remove the key on a shared computer. Generated text is labelled in the app. CogniGraph calculates the changes in connection strength locally.
+
+## Develop and verify
+
+Use Python 3.12 and Node.js 22 to match CI. The standard build uses the Python standard library. The unit tests run without a network or API key.
+
+```sh
+python3 build.py
+node --test 'tests/*.test.mjs'
+git diff --exit-code -- dist/index.html dist/brain-mesh.js
 ```
 
-The default build uses a high-detail reconstruction of Colin27. For the smaller ICBM model, run `python3 build.py --compact --out /tmp/cognigraph-compact`. See the [interactive tour and offline builds](demo/README.md) for the five-stop camera tour, self-contained editions, controls and model preparation.
+The last command checks that the committed build is current. When you edit `src/`, rebuild and include the generated changes in your commit. For a smaller build in a separate directory, run `python3 build.py --compact --out /tmp/cognigraph-compact`.
 
-`CONTRACTS.md` documents the build model, file ownership and the Scene / Mode / UI APIs. `research/` holds the content research and the plan the build followed.
+The optional [browser smoke test](tests/smoke/smoke.mjs) runs a local server and drives Chrome. It needs WebGL and internet access for the standard build. Set `CG_CHROME` to your Chrome or Chromium executable outside the default macOS location.
 
-Browser smoke test (local only, needs a real Chrome — not part of `node --test` or CI): `node tests/smoke/smoke.mjs`.
+```sh
+CG_CHROME=/usr/bin/chromium node tests/smoke/smoke.mjs
+```
 
-## Credits
-
-Built with [three.js](https://threejs.org/) (r170). The default cortex is an estimate from the [Colin27 2008 single-subject template](https://www.bic.mni.mcgill.ca/ServicesAtlases/Colin27Highres), © 1993–2009 Louis Collins, McGill University. The two sides share a mirrored surface. The fine vessels are illustrative. The compact edition uses the MNI ICBM 2009b template.
-
-Two open atlases provide the educational labels and underlying structures under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-- **Allen Human Reference Atlas – 3D, 2020**, © 2019 Allen Institute for Brain Science (Ding et al. 2020, RRID:SCR_017764): the cortical region labels, cerebellum, brainstem and most deep structures.
-- **MASSP 2.0** (Bazin, Forstmann, Alkemade, Miletic 2024, doi:10.21942/uva.27291579.v2): the VTA and the raphe nuclei.
-
-The preparation scripts in `tools/` and `demo/` extract, smooth, simplify and relabel the meshes. V4, MT/V5 and the FFA are coordinate-based, and the locus coeruleus is a hand-placed marker. Full notices and the list of changes are in [ASSETS-LICENSE.md](ASSETS-LICENSE.md).
-
-If the mesh cannot load, the app falls back to a procedural brain. Its positions are proportional, not MNI coordinates. To force it, add `?brain=procedural` to the URL.
+[Contributing](CONTRIBUTING.md) · [Architecture and module contracts](CONTRACTS.md) · [Model preparation](demo/README.md#preparing-the-model) · [MIT code licence](LICENSE) · [Anatomical asset terms](ASSETS-LICENSE.md)
