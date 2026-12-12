@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   lqItems, lqItemIds, lqItem, lqQuestion, lqFirstSentence, lqShortName,
   lqRegionRoleId, lqLesionId, lqStepId, lqTermId, lqSeenTerms, lqSeenTermItems,
-  LQ_OPTIONS, LQ_SEEN_STORAGE,
+  LQ_OPTIONS, LQ_SEEN_STORAGE, lqPlainName, lqMaskName,
 } from '../src/learn/quiz.js';
 import { REGIONS } from '../src/data/regions.js';
 import { PATHWAYS } from '../src/data/pathways.js';
@@ -87,22 +87,40 @@ test('the answer to a region question is the region, and it carries the id for t
   const r = REGIONS.find((x) => x.id === 'ffa');
   const q = lqQuestion(lqRegionRoleId('ffa'), SEED);
   assert.equal(q.type, 'region_role');
-  assert.equal(q.prompt, r.one_liner);
-  assert.equal(q.options[q.answer], r.name);
+  assert.equal(q.prompt, lqMaskName(r.plain, lqPlainName(r), 'this part'), 'the prompt is the plain line');
+  assert.equal(q.options[q.answer], 'Face area', 'options lead with the plain name the rest of the app uses');
+  assert.equal(q.subs[q.answer], 'FFA', 'the science name rides along, small');
   assert.equal(q.regionId, 'ffa');
-  assert.equal(q.source.title, r.name);
+  assert.equal(q.source.title, 'Face area');
+  assert.equal(q.source.sub, r.name);
+});
+
+test('region questions speak plain words: no textbook names as options, no jargon lines up front, no give-away', () => {
+  const sci = new Set(REGIONS.map((r) => r.name));
+  for (const id of lqItemIds()) {
+    const q = lqQuestion(id, SEED);
+    if (q.type === 'term') continue;
+    for (const o of q.options) assert.ok(!sci.has(o), 'textbook name as an option in ' + id + ': ' + o);
+    for (const l of q.source.lines) assert.ok(!/^(Group|Connects with):/.test(l), 'jargon line up front in ' + id);
+    if (q.type === 'region_role') {
+      const a = q.options[q.answer].toLowerCase();
+      assert.ok(q.prompt.toLowerCase().indexOf(a) < 0, 'the prompt names its own answer: ' + id);
+    }
+  }
 });
 
 test('a lesion question asks about one region and never names it in a wrong option', () => {
   for (const r of REGIONS) {
     const q = lqQuestion(lqLesionId(r.id), SEED);
     if (!q) continue;
-    assert.equal(q.options[q.answer], lqFirstSentence(r.lesion_effects), r.id);
-    assert.ok(q.prompt.indexOf(r.name) >= 0, 'the prompt names the region: ' + r.id);
+    assert.equal(q.options[q.answer], lqFirstSentence(r.lesion_plain || r.lesion_effects), r.id);
+    assert.ok(q.prompt.indexOf(lqPlainName(r).toLowerCase()) >= 0, 'the prompt names the region: ' + r.id);
     const short = lqShortName(r.name).toLowerCase();
+    const plain = lqPlainName(r).toLowerCase();
     q.options.forEach((o, i) => {
       if (i === q.answer) return;
       assert.equal(o.toLowerCase().indexOf(short), -1, 'distractor leaks "' + short + '" in ' + r.id);
+      assert.equal(o.toLowerCase().indexOf(plain), -1, 'distractor leaks "' + plain + '" in ' + r.id);
     });
   }
 });
@@ -112,14 +130,14 @@ test('"what comes next" asks about the step after the one it shows, and only ins
   const q = lqQuestion(lqStepId(p.id, 0), SEED);
   const nextRegion = REGIONS.find((r) => r.id === p.steps[1].region_ids[0]);
   assert.equal(q.type, 'next_step');
-  assert.equal(q.options[q.answer], nextRegion.name);
+  assert.equal(q.options[q.answer], lqPlainName(nextRegion));
   assert.equal(q.regionId, nextRegion.id);
   assert.ok(q.prompt.indexOf(p.title) >= 0);
   // the region that is actually next must not also appear as a distractor under another step's name
   const wrong = q.options.filter((_, i) => i !== q.answer);
   for (const id of p.steps[1].region_ids) {
-    const name = (REGIONS.find((r) => r.id === id) || {}).name;
-    if (name) assert.equal(wrong.indexOf(name), -1, 'a next-step region was offered as wrong: ' + id);
+    const r = REGIONS.find((x) => x.id === id);
+    if (r) assert.equal(wrong.indexOf(lqPlainName(r)), -1, 'a next-step region was offered as wrong: ' + id);
   }
   assert.equal(lqQuestion(lqStepId(p.id, p.steps.length - 1), SEED), null, 'the last step has no "next"');
 });

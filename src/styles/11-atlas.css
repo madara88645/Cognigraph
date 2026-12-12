@@ -12,7 +12,7 @@
 }
 
 .atlas-list { display: block; }
-.atlas-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.atlas-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 /* Rows whose name was shortened keep the full one for screen readers; sighted users get it
    from the row's title attribute and from the Explain card heading. */
 .atlas-full {
@@ -34,13 +34,98 @@
 .atlas-h { font: 600 11px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 5px; }
 .atlas-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .atlas-chip {
-  font: 500 12px var(--font); color: var(--ink-2); background: rgba(255,255,255,0.05);
-  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+  font: 500 12.5px var(--font); color: var(--ink-2); background: rgba(255,255,255,0.04);
+  border: 1px solid var(--line); border-radius: 2px; padding: 3px 10px; cursor: pointer;
   transition: border-color .18s, color .18s, background .18s;
 }
-button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.09); }
+button.atlas-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.07); }
 .atlas-chip.is-plain { cursor: default; color: var(--ink-3); border-style: dashed; }
 
 .atlas-evidence { margin: 8px 0 2px; }
 .atlas-evidence summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .atlas-evidence[open] summary { color: var(--accent); }
+
+/* one name per row; a search that matched only the textbook name shows it as a small grey line */
+.atlas-names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.atlas-hit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.3; color: var(--ink-3); }
+/* one accent: the chosen row's dot takes the colour of the highlight on the brain */
+.list-item.active .dot { background: var(--accent); }
+
+/* "N switched off · Switch all back on" on every Atlas card while anything is off */
+.atlas-lesion-line { margin: 10px 0 2px; font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* opening card: how to move the brain, one quiet line */
+.atlas-how { margin: -2px 0 8px; font-size: var(--fs-sm); }
+
+/* ---- region card: one name, one sentence, "Tell me more" ---- */
+#explain-panel[data-card^="region"] #explain-title { font-size: var(--fs-xl); line-height: 1.04; margin-bottom: 10px; }
+#explain-panel[data-card^="region"] #explain-ask { display: none; }   /* Ask lives in "How we know" */
+#explain-body .atlas-sub { margin: -4px 0 8px; font-size: var(--fs-sm); color: var(--ink-3); }
+#explain-body .atlas-lede { font-size: 15.5px; line-height: 1.5; color: var(--ink); margin: 0 0 6px; }
+#explain-body .atlas-view { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.atlas-actions { margin: 12px 0 2px; }
+#explain-panel .atlas-actions .text-btn.atlas-more-btn {
+  display: inline-flex; align-items: center; border-color: var(--line-2); background: transparent;
+  color: var(--ink); font-size: 14px; padding: 10px 15px; gap: 10px;
+}
+#explain-panel .atlas-actions .text-btn.atlas-more-btn:hover { border-color: var(--peach); background: #eeb9a40c; }
+#explain-panel .atlas-more-btn .atlas-chev { color: var(--accent); }
+.atlas-more-quiet { display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--ink-2); font-size: var(--fs-sm); padding: 7px 6px; }
+.atlas-more-quiet:hover { color: var(--ink); }
+.atlas-chev { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .atlas-chev { transition: transform .15s; } }
+.atlas-more-btn[aria-expanded="true"] .atlas-chev { transform: rotate(180deg); }
+/* the reader's own state (switching off is on, N off) under a hairline */
+.atlas-state { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
+.atlas-state .atlas-lesion-line { margin: 8px 0 0; }
+
+/* "Tell me more" open: the card grows upward to the top bar; only the tab page scrolls */
+#explain-panel[data-card="region-open"] {
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 46px);
+}
+/* with a key saved the Ask bar lifts the card by its own height, so the ceiling comes down by as much */
+#app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 58px - var(--ask-h, 60px)); }
+#explain-panel[data-card="region-open"] #explain-body { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-width: none; }
+#explain-panel[data-card="region-open"] .atlas-tabs { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+#explain-panel[data-card="region-open"] .ui-tabpanel > :last-child { margin-bottom: 0; }
+.atlas-tabs .ui-tabpanel { font-size: 14.5px; color: var(--ink-2); }
+.atlas-tabs .ui-tabpanel .muted { font-size: var(--fs-sm); }
+.atlas-tabs .atlas-h { font: 500 var(--fs-xs) var(--font); letter-spacing: 0; text-transform: none; color: var(--ink-3); margin: 12px 0 6px; }
+.atlas-tabs .atlas-view { margin: -4px 0 10px; }
+.atlas-tab-act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 10px 0; }
+.atlas-tab-act .text-btn { padding: 7px 14px; font-size: var(--fs-sm); }
+.atlas-kv { grid-template-columns: auto 1fr; gap: 6px 14px; }
+
+/* switched-off card: the badge by the ✕, one honest muted line, "Switch back on" then the quiet "Tell me more" */
+#explain-badge.atlas-off-badge { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: 600; padding: 2px 8px; }
+#explain-body .atlas-quiet { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+
+/* ---- phones: the region card is the bottom sheet ---- */
+@media (max-width: 760px) {
+  #explain-panel[data-card^="region"] { padding-top: 10px; }
+  /* a grab handle, for looks only: "Tell me more" is the real control */
+  #explain-panel[data-card^="region"]::before {
+    content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: rgba(255,255,255,0.25);
+  }
+  #explain-panel[data-card^="region"].has-close .explain-head { top: 20px; }
+  #explain-panel[data-card^="region"] #explain-title { font-size: 32px; }
+  /* open: the sheet grows to fit, up to 62vh, and scrolls as one; the tab row stays at the top of it */
+  #explain-panel[data-card="region-open"] { display: block; overflow-y: auto; max-height: 62vh; }
+  /* the Ask bar's own phone rule (two ids) would hold the open sheet at 38vh: out-rank it */
+  #app.ask-on #explain-panel[data-card="region-open"] { max-height: calc(62vh - 12px - var(--ask-h, 60px)); }
+  #explain-panel[data-card="region-open"] #explain-body,
+  #explain-panel[data-card="region-open"] .atlas-tabs { display: block; }
+  #explain-panel[data-card="region-open"] .ui-tabpanel { overflow: visible; }
+  #explain-panel[data-card="region-open"] .ui-tablist {
+    position: sticky; top: -24px; z-index: 1; margin-top: 10px; padding-top: 4px;
+    /* the sheet's own bone, so text scrolling under it is hidden */
+    background: var(--glass);
+  }
+}
+
+.atlas-tools { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+.atlas-tools .atlas-lesion-mode-on { color: var(--ink-2); }
+.atlas-tools .atlas-lesion-mode-on:hover { color: var(--danger-ink); }

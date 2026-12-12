@@ -13,9 +13,11 @@ import { REGIONS } from '../data/regions.js';
 import { registerHowTabs } from '../data/howitworks.js';
 import { askRegionRecord } from '../llm/ask.js';
 import { askSetContext, askMount } from '../ui/ask.js';
-import { explain, setSidePanel, toast, hoverLabel } from '../ui/panels.js';
+import { explain, setSidePanel, toast, hoverLabel, uiPanelDone } from '../ui/panels.js';
+import { i18nT } from '../lib/i18n.js';
+import { i18nRegionName } from '../lib/i18n-data.js';
 
-const LR_ACCENT = 0x7ed69a;
+const LR_ACCENT = 0xf2a93b;
 /** Fixed, so an item you missed comes back as the same question rather than a fresh roll of the dice. */
 const LR_SEED = 20260906;
 
@@ -85,12 +87,12 @@ function lrWhenNext() {
   }
   if (!isFinite(soonest)) return '';
   const ms = soonest - lrNow();
-  if (ms <= 0) return 'now';
+  if (ms <= 0) return i18nT('now');
   const h = ms / 3600000;
-  if (h < 1) return 'in ' + Math.max(1, Math.round(ms / 60000)) + ' minutes';
-  if (h < 24) return 'in ' + Math.round(h) + ' hour' + (Math.round(h) === 1 ? '' : 's');
+  if (h < 1) return i18nT('in {n} minutes', { n: Math.max(1, Math.round(ms / 60000)) });
+  if (h < 24) return Math.round(h) === 1 ? i18nT('in {n} hour', { n: 1 }) : i18nT('in {n} hours', { n: Math.round(h) });
   const d = Math.round(h / 24);
-  return 'in ' + d + ' day' + (d === 1 ? '' : 's');
+  return d === 1 ? i18nT('in {n} day', { n: 1 }) : i18nT('in {n} days', { n: d });
 }
 
 /* ---------- side panel ---------- */
@@ -102,39 +104,35 @@ function lrRenderPanel() {
   const seenN = lqSeenTerms().length;
 
   const body = setSidePanel(`
-    <div class="panel-title">Learn</div>
-    <div class="panel-sub">Questions built from the regions, pathways and glossary you have been reading.</div>
+    <div class="panel-title">${i18nT('Quiz')}</div>
+    <div class="panel-sub">${i18nT('A quick check on what stuck.')}</div>
 
-    <div class="lr-queue" id="lr-queue">
-      <span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>
-    </div>
+    <div class="lr-queue" id="lr-queue">${lrQueueHtml(due)}</div>
     <div class="lr-actions">
-      <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? 'Skip to next' : 'Start'}</button>
+      <button class="text-btn primary" id="lr-start" type="button">${lrn.current ? i18nT('Skip to next') : i18nT('Start')}</button>
     </div>
 
-    <h3>Boxes</h3>
-    <div class="lr-progress mono" id="lr-progress">Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}</div>
-    <p class="muted">Right moves an item up a box (box 2 comes back tomorrow, box 3 in four days). Wrong sends it to box 1.</p>
+    <details class="more">
+      <summary>${i18nT('How this works')}</summary>
+      <p class="muted">${due === 1 ? i18nT('{n} question is due.', { n: due }) : i18nT('{n} questions are due.', { n: due })}</p>
+      <div class="lr-progress mono" id="lr-progress">${lrBoxLine(counts)}</div>
+      <p class="muted">${i18nT('Right answers come back less often: box 2 tomorrow, box 3 in four days. Wrong answers go back to box 1 and come back this session.')}</p>
+      <label class="toggle-row lr-toggle">
+        <span>${seenN ? i18nT('Terms you looked up first ({n})', { n: seenN }) : i18nT('Terms you looked up first')}</span>
+        <input type="checkbox" id="lr-filter"${lrn.filter ? ' checked' : ''}${seenN ? '' : ' disabled'}>
+      </label>
+      <p class="muted">${seenN
+        ? i18nT('Puts the glossary terms you opened at the front of the queue.')
+        : i18nT('Click a dotted term anywhere in the app and it shows up here.')}</p>
+      <p class="muted">${i18nT('Kept in this browser only, under <span class="mono">{key}</span>.', { key: lrEsc(LT_STORAGE) })}${lrn.saved ? '' : ' ' + i18nT('This browser refused to store it, so it will not survive a reload.')}</p>
+      <button class="text-btn" id="lr-reset" type="button">${i18nT('Reset progress')}</button>
+    </details>`);
 
-    <h3>Filter</h3>
-    <label class="toggle-row lr-toggle">
-      <span>Terms you looked up first${seenN ? ' (' + seenN + ')' : ''}</span>
-      <input type="checkbox" id="lr-filter"${lrn.filter ? ' checked' : ''}${seenN ? '' : ' disabled'}>
-    </label>
-    <p class="muted">${seenN
-      ? 'Puts the glossary terms you opened at the front of the queue.'
-      : 'Click a dotted term anywhere in the app and it shows up here.'}</p>
-
-    <h3>Progress</h3>
-    <p class="muted">Kept in this browser only, under <span class="mono">${lrEsc(LT_STORAGE)}</span>.${lrn.saved ? '' : ' This browser refused to store it, so it will not survive a reload.'}</p>
-    <button class="text-btn" id="lr-reset" type="button">Reset progress</button>`);
-
-  lrOn(lrEl('lr-start'), 'click', () => lrNextQuestion(), 'panel');
+  lrOn(lrEl('lr-start'), 'click', () => { uiPanelDone(); lrNextQuestion(); }, 'panel');
   lrOn(lrEl('lr-filter'), 'change', (e) => {
     lrn.filter = !!e.target.checked;
     lrRenderPanel();
-    toast(lrn.filter ? 'Terms you looked up come first.' : 'Back to the full queue.');
+    toast(lrn.filter ? i18nT('Terms you looked up come first.') : i18nT('Back to the full queue.'));
   }, 'panel');
   lrOn(lrEl('lr-reset'), 'click', () => {
     ltClear();
@@ -143,20 +141,31 @@ function lrRenderPanel() {
     lrn.answered = null;
     lrRenderPanel();
     lrIntro();
-    toast('Boxes cleared. Nothing else was stored.');
+    toast(i18nT('Boxes cleared. Nothing else was stored.'));
   }, 'panel');
   return body;
+}
+
+/** One question at a time: a big "139 questions ready" only made the quiz look like homework. */
+function lrQueueHtml(due) {
+  return due > 0
+    ? `<span class="lr-queue-label">${i18nT('Questions are ready, one at a time.')}</span>`
+    : `<span class="lr-queue-label">${i18nT('Nothing due right now.')}</span>`;
+}
+
+/** "Box 1: 3 · Box 2: 0 · Box 3: 1". */
+function lrBoxLine(counts) {
+  return i18nT('Box 1: {a} · Box 2: {b} · Box 3: {c}', { a: counts[1], b: counts[2], c: counts[3] });
 }
 
 function lrRefreshPanelNumbers() {
   const counts = ltCounts(lrn.state, lrPool());
   const prog = lrEl('lr-progress');
-  if (prog) prog.textContent = `Box 1: ${counts[1]} · Box 2: ${counts[2]} · Box 3: ${counts[3]}`;
+  if (prog) prog.textContent = lrBoxLine(counts);
   const q = lrEl('lr-queue');
   if (q) {
     const due = lrDueIds().length;
-    q.innerHTML = `<span class="lr-queue-n mono">${due}</span>
-      <span class="lr-queue-label">${due === 1 ? 'question ready' : 'questions ready'}</span>`;
+    q.innerHTML = lrQueueHtml(due);
   }
 }
 
@@ -164,21 +173,27 @@ function lrRefreshPanelNumbers() {
 
 function lrIntro() {
   explain({
-    title: 'Ask yourself, not the app',
-    badge: 'Simplified',
+    title: i18nT('Quick self-test'),
+    badge: i18nT('Simplified'),
     badgeClass: 'mid',
     html: `
-      <p>Four choices, built from the same region cards, pathways and glossary the rest of the app shows.
-      Every question names the record it came from once you have answered.</p>
-      <details class="lr-fold"><summary>How the boxes work</summary>
-        <p>Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to
-        box 2 (tomorrow), then box 3 (four days).</p>
-        <p>Get it wrong and it goes back to box 1, which means it comes back this session. That is the
-        whole system — there is no score to protect.</p>
+      <p>${i18nT(`Four-choice questions about the brain areas, moments and words in this app. Press <strong>Start</strong>
+      when you are ready.`)}</p>
+      <button class="text-btn primary only-narrow" type="button" data-open-panel>${i18nT('Open the quiz')}</button>
+      <details class="more"><summary>${i18nT('How the boxes work')}</summary>
+        <p>${i18nT(`Three boxes. A new item sits in box 1 and is asked straight away; get it right and it moves to
+        box 2 (tomorrow), then box 3 (four days).`)}</p>
+        <p>${i18nT(`Get it wrong and it goes back to box 1, which means it comes back this session. That is the
+        whole system — there is no score to protect.`)}</p>
       </details>
-      <div class="note">A four-choice question can only check recognition. Being able to pick the right
-      option is not the same as understanding the mechanism.</div>`,
+      <div class="note">${i18nT(`A four-choice question can only check recognition. Being able to pick the right
+      option is not the same as understanding the mechanism.`)}</div>`,
   });
+}
+
+/** Keyboard hints only where there is likely a keyboard (a fine pointer that can hover). */
+function lrHasKeyboard() {
+  try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (err) { return false; }
 }
 
 /** Options are a list of buttons; the number in front of each is also its keyboard shortcut. */
@@ -188,7 +203,7 @@ function lrOptionsHtml(q) {
       ? (i === q.answer ? ' lr-right' : (i === lrn.answered.picked ? ' lr-wrong' : ' lr-dim'))
       : '';
     return `<button class="lr-opt${state}" type="button" data-i="${i}"${lrn.answered ? ' disabled' : ''}>
-      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}</span>
+      <span class="lr-key mono">${i + 1}</span><span class="lr-opt-text">${lrEsc(opt)}${q.subs && q.subs[i] ? `<span class="lr-opt-sub">${lrEsc(q.subs[i])}</span>` : ''}</span>
     </button>`;
   }).join('');
 }
@@ -196,13 +211,15 @@ function lrOptionsHtml(q) {
 function lrSourceHtml(q) {
   const src = q.source || {};
   const lines = (src.lines || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
+  const more = (src.more || []).filter(Boolean).map((l) => `<p>${lrEsc(l)}</p>`).join('');
   return `
     <div class="lr-source">
       <div class="lr-source-head">
-        <span class="lr-source-title">${lrEsc(src.title || '')}</span>
-        <span class="badge mid">${lrEsc(src.badge || 'from this app’s data')}</span>
+        <span class="lr-source-title">${lrEsc(src.title || '')}${src.sub ? `<span class="lr-source-sub">${lrEsc(src.sub)}</span>` : ''}</span>
+        <span class="badge mid">${lrEsc(src.badge || i18nT('from this app’s data'))}</span>
       </div>
       ${lines}
+      ${more ? `<details class="more"><summary>${i18nT('More')}</summary>${more}</details>` : ''}
     </div>`;
 }
 
@@ -213,23 +230,24 @@ function lrPaintCard() {
   const a = lrn.answered;
   const verdict = a
     ? `<div class="lr-verdict ${a.correct ? 'lr-verdict-right' : 'lr-verdict-wrong'}">
-         ${a.correct ? 'Correct.' : 'Not this time.'}
-         <span class="muted">${a.correct ? 'It moves up a box.' : 'It goes back to box 1 and returns later.'}</span>
+         ${a.correct ? i18nT('Correct.') : i18nT('Not this time.')}
+         <span class="muted">${a.correct ? i18nT('It moves up a box.') : i18nT('It goes back to box 1 and returns later.')}</span>
        </div>`
     : '';
 
   explain({
     title: q.kicker,
-    badge: 'Simplified',
+    badge: i18nT('Simplified'),
     badgeClass: 'mid',
     html: `
       <div class="lr-card" data-nolink>
         <p class="lr-prompt">${lrEsc(q.prompt)}</p>
+        ${q.promptSub ? `<p class="muted lr-prompt-sub">${lrEsc(q.promptSub)}</p>` : ''}
         <div class="lr-options" id="lr-options">${lrOptionsHtml(q)}</div>
         ${verdict}
         ${a ? lrSourceHtml(q) : ''}
-        ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">Next</button>
-               <span class="muted lr-hint">or press ↵</span></div>` : `<p class="muted lr-hint">Press 1–4, or click.</p>`}
+        ${a ? `<div class="lr-next-row"><button class="text-btn primary" id="lr-next" type="button">${i18nT('Next')}</button>
+               ${lrHasKeyboard() ? `<span class="muted lr-hint">${i18nT('or press ↵')}</span>` : ''}</div>` : (lrHasKeyboard() ? `<p class="muted lr-hint">${i18nT('Press 1–4, or click.')}</p>` : '')}
       </div>`,
   });
 
@@ -251,21 +269,21 @@ function lrNextQuestion() {
   if (!id) {
     lrn.current = null;
     explain({
-      title: 'Nothing due right now',
-      html: `<p>Every item you have seen is waiting in box 2 or box 3. The next one is due ${lrEsc(lrWhenNext())}.</p>
-        <p class="muted">Nothing to do about that — go and read something instead, or reset the boxes in the panel.</p>`,
+      title: i18nT('Nothing due right now'),
+      html: `<p>${i18nT('Every item you have seen is waiting in box 2 or box 3. The next one is due {when}.', { when: lrEsc(lrWhenNext()) })}</p>
+        <p class="muted">${i18nT('Nothing to do about that — go and read something instead, or reset the boxes in the panel.')}</p>`,
     });
     lrRefreshPanelNumbers();
     return;
   }
   const q = lqQuestion(id, LR_SEED);
-  if (!q) { toast('That item could not be turned into a question.'); return; }
+  if (!q) { toast(i18nT('That item could not be turned into a question.')); return; }
   lrn.current = q;
   if (lrn.app && lrn.app.scene) lrn.app.scene.clearHighlights();
   lrPaintCard();
   lrRefreshPanelNumbers();
   const start = lrEl('lr-start');
-  if (start) start.textContent = 'Skip to next';
+  if (start) start.textContent = i18nT('Skip to next');
 }
 
 function lrAnswer(i) {
@@ -294,7 +312,7 @@ function lrShowRegion(id) {
   } catch (err) { /* a region with no 3D geometry just does not light up */ }
   if (typeof askSetContext === 'function' && region) {
     const rec = askRegionRecord(id);
-    if (rec) askSetContext({ label: region.name, records: [rec] });
+    if (rec) askSetContext({ label: i18nRegionName(region), records: [rec] });
   }
 }
 
@@ -336,7 +354,7 @@ function lrRemoveKeys() {
 
 export const LearnMode = {
   id: 'learn',
-  label: 'Learn',
+  label: 'Quiz',
   accent: LR_ACCENT,
 
   enter(app) {
@@ -361,12 +379,12 @@ export const LearnMode = {
   onPick(id, app) {
     if (!id) return;
     const r = REGIONS.find((x) => x.id === id);
-    if (r) toast(r.name + ' — answer the question to see where it lights up.');
+    if (r) toast(i18nT('{name} — answer the question to see where it lights up.', { name: i18nRegionName(r) }));
   },
 
   onHover(id, app, pos) {
     const r = id ? REGIONS.find((x) => x.id === id) : null;
-    hoverLabel(r ? r.name : null, pos);
+    hoverLabel(r ? i18nRegionName(r) : null, pos);
   },
 
   onKey() { return false; },   // 1-4 and Enter are handled in the capture phase, above

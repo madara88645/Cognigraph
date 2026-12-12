@@ -1,73 +1,128 @@
 <div id="app" data-mode="pathways">
   <header id="topbar" class="glass">
-    <div class="brand"><button id="panel-open" class="icon-btn" title="Show panel">☰</button><span class="brand-mark"></span><span class="brand-name">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
+    <div class="brand"><img class="brand-mark" alt="" src="{{cognigraph-mark}}"><span class="brand-name" lang="en">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
+    <button id="mode-menu-btn" class="mode-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mode-switcher"><span id="mode-menu-label">Pathways</span><span class="mode-menu-caret" aria-hidden="true">▾</span></button>
     <nav id="mode-switcher" aria-label="Mode">
-      <button class="mode-pill" data-mode="pathways" title="Cognitive pathway journeys (1)">Pathways</button>
-      <button class="mode-pill" data-mode="atlas" title="Explore the atlas (2)">Atlas</button>
-      <button class="mode-pill" data-mode="neurons" title="Parametric neuron simulation (3)">Neurons</button>
-      <button class="mode-pill" data-mode="scenario" title="Describe a scenario, watch the brain respond (4)">Scenario</button>
-      <button class="mode-pill" data-mode="learn" title="Quiz yourself; missed items come back later (5)">Learn</button>
+      <button class="mode-pill" type="button" data-mode="pathways" title="Watch an everyday moment, step by step (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
+      <button class="mode-pill" type="button" data-mode="atlas" title="Click any part to see what it does (2)"><span class="pill-name">Atlas</span><small class="pill-desc">Click any part to see what it does</small></button>
+      <button class="mode-pill" type="button" data-mode="neurons" title="Watch simple model cells fire together (3)"><span class="pill-name">Neurons</span><small class="pill-desc">Watch simple model cells fire together</small></button>
+      <button class="mode-pill" type="button" data-mode="scenario" title="Type a moment, see which parts join in (4)"><span class="pill-name">Scenario</span><small class="pill-desc">Type a moment, see which parts join in</small></button>
+      <button class="mode-pill" type="button" data-mode="plasticity" title="Watch practice reshape connections (5)"><span class="pill-name">Plasticity</span><small class="pill-desc">Watch practice reshape connections</small></button>
+      <span class="mode-sep" aria-hidden="true"></span>
+      <button class="mode-pill mode-pill--quiet" type="button" data-mode="learn" title="Test yourself on what you have seen (6)"><span class="pill-name">Quiz</span><small class="pill-desc">Test yourself on what you have seen</small></button>
     </nav>
     <div class="topbar-right">
-      <label class="quality" title="Rendering quality">
-        <span>Quality</span>
-        <select id="quality-toggle"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select>
-      </label>
-      <button id="help-btn" class="icon-btn" title="How this simulation works (?)">?</button>
+      <button id="panel-open" class="icon-btn" type="button" title="Show controls" aria-label="Show controls"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button id="help-btn" class="icon-btn" type="button" title="How it works (?)" aria-label="How it works">?</button>
     </div>
   </header>
 
-  <canvas id="stage" aria-label="3D brain"></canvas>
+  <canvas id="stage" aria-label="3D brain" tabindex="-1"></canvas>
   <div id="hover-label" hidden></div>
+  <div id="brain-layers" role="group" aria-label="Brain layers">
+    <button type="button" data-layer="surface" aria-pressed="true" title="View the entire outer surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M2.4 13C5 13 5 9 9 10s4-4 6-4M8 19c-2-4 3-7 6-6s3-3 6.2-3M13 18c0-2 3-3 6-2"/></svg>Surface
+    </button>
+    <button type="button" data-layer="cut" aria-pressed="false" title="Lift the left hemisphere to see the inner surface">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18c-3 1-6 0-6-4 0-5 4-9 10-9 6 0 10 4 10 9 0 3-2 5-5 5-2 0-4-1-5-4h3c2 0 2-5-3-5s-5 4-4 8Z"/><path d="M5 14c0-9 14-9 14 0M10 14c-1 3 0 5 2 7"/></svg>Cutaway
+    </button>
+    <button type="button" data-layer="deep" aria-pressed="false" title="Look through the cortex at the deeper structures">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="1.4 3" d="M9 19c-3 2-7 0-7-4 0-5 4-10 10-10 6 0 10 4 10 9 0 3-2 5-5 5-3 0-4-2-8 0Z"/><path d="M7 14c-2-4 4-7 8-5 3 1 3 5 1 6-2 2-5 1-5 0s4 0 4-2-4-3-6 0Z"/></svg>Inner structures
+    </button>
+  </div>
+  <button type="button" class="text-btn" id="stage-restore" hidden>Show interface</button>
 
-  <aside id="side-panel" class="glass">
-    <button id="side-panel-toggle" class="icon-btn" title="Collapse panel">‹</button>
+  <aside id="side-panel" class="glass" aria-label="Controls">
+    <button id="side-panel-toggle" class="icon-btn" type="button" title="Hide controls" aria-label="Hide controls">‹</button>
     <div id="side-panel-body"></div>
   </aside>
 
-  <section id="explain-panel" class="glass" aria-live="polite">
-    <div class="explain-head"><span class="explain-kicker">Explain this</span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" hidden title="Ask about this (needs an OpenRouter key)">Ask</button></span></div>
+  <section id="explain-panel" class="glass" aria-live="polite" aria-label="Explain">
+    <div class="explain-head"><span class="explain-kicker"></span><span class="explain-head-right"><span id="explain-badge" class="badge" hidden></span><button id="explain-ask" class="text-btn" type="button" hidden title="Ask about this (needs your own AI key)">Ask</button><button id="explain-close" class="explain-close" type="button" hidden aria-label="Back to whole brain" title="Whole brain (Esc)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
     <h2 id="explain-title">Welcome</h2>
     <div id="explain-body"><p>Drag to rotate, scroll to zoom, click a region.</p></div>
   </section>
 
-  <div id="view-controls" class="glass">
-    <label title="Cortex opacity"><span>Cortex</span><input id="cortex-opacity" type="range" min="0" max="1" step="0.01" value="0.63"></label>
-    <button id="reset-view" class="text-btn" title="Reset camera (R)">Reset view</button>
+  <div id="stage-tools" role="group" aria-label="View options">
+    <button type="button" class="icon-btn" id="stage-plus" title="Zoom in" aria-label="Zoom in"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+    <span id="stage-scale" aria-hidden="true"></span>
+    <button type="button" class="icon-btn" id="stage-minus" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-reset" title="Reset camera (R)" aria-label="Reset camera (R)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4.5 10a8 8 0 1 1 .5 6"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-orbit" title="Rotate automatically" aria-label="Rotate automatically" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 16 0M4 14a8.2 8.2 0 0 0 16 0M7 12c3-3 9-4 13-3 6 1-1 6-9 7S-2 16 5 12m-1-3 2 3-3 2"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-focus" title="Hide interface (H)" aria-label="Hide interface (H)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9l5-5h8l5 5v6l-5 5H8l-5-5Z"/><circle cx="12" cy="12" r="4"/></svg></button>
+    <button type="button" class="icon-btn" id="stage-fit" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6m6 0h6v-6"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></svg></button>
+  </div>
+
+  <div id="view-controls">
+    <button id="view-btn" class="icon-btn view-btn" type="button" title="View: see-through, quality, reset" aria-label="View options" aria-expanded="false" aria-controls="view-menu"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <div id="view-menu" class="glass" hidden role="group" aria-label="View options">
+      <label class="vm-row" title="Slide left to make the outer layer see-through and show the deep parts"><span>See-through outer layer</span><input id="cortex-opacity" type="range" min="0" max="1" step="0.01" value="1" aria-label="Outer layer opacity"></label>
+      <label class="vm-row"><span>Picture quality</span><select id="quality-toggle" aria-label="Rendering quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+      <button id="reset-view" class="text-btn" type="button" title="Reset camera (R)">Reset view</button>
+    </div>
   </div>
 
   <footer id="timeline" class="glass" hidden>
     <div class="transport">
-      <button id="tl-prev" class="icon-btn" title="Previous step (←)">⏮</button>
-      <button id="tl-play" class="icon-btn" title="Play / pause (space)">▶</button>
-      <button id="tl-next" class="icon-btn" title="Next step (→)">⏭</button>
+      <button id="tl-prev" class="icon-btn" type="button" title="Previous step (←)" aria-label="Previous step">⏮</button>
+      <button id="tl-play" class="icon-btn" type="button" title="Play (space)" aria-label="Play">▶</button>
+      <button id="tl-next" class="icon-btn" type="button" title="Next step (→)" aria-label="Next step">⏭</button>
     </div>
-    <div id="timeline-track" role="slider" aria-label="Pathway timeline"></div>
+    <div id="timeline-track" role="slider" tabindex="0" aria-label="Steps" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1"></div>
     <div id="timeline-readout" class="mono">0 ms</div>
   </footer>
 
   <section id="neuron-plots" class="glass" hidden>
+    <div class="ns-plot-tools">
+      <button type="button" id="ns-plot-move" title="Drag to move the plots or use the arrow keys">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5l3-3 3 3m-3-3v16m-3-3 3 3 3-3M5 7l-3 3 3 3m-3-3h16m-3-3 3 3-3 3"/></svg>Move plots
+      </button>
+      <button type="button" class="text-btn" id="ns-plot-pause">Pause</button>
+      <button type="button" class="text-btn" id="ns-plot-expand" aria-expanded="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-6 6m-2 8H3v-6m0 6 6-6"/></svg>
+        <span>Enlarge</span><span>Restore size</span>
+      </button>
+    </div>
     <div class="plot"><span class="plot-label">Spike raster</span><canvas id="plot-raster"></canvas></div>
-    <div class="plot"><span class="plot-label">Membrane potential v (and u)</span><canvas id="plot-trace"></canvas></div>
-    <div class="plot"><span class="plot-label">Population rate</span><canvas id="plot-rate"></canvas></div>
-    <details class="plot advanced"><summary>Advanced: phase portrait (v, u)</summary><canvas id="plot-phase"></canvas></details>
+    <details class="plot more-plots"><summary>More plots</summary>
+      <div class="ns-plot-grid">
+      <div class="plot"><span class="plot-label">Membrane potential v (and u)</span><canvas id="plot-trace"></canvas></div>
+      <div class="plot"><span class="plot-label">Population rate</span><canvas id="plot-rate"></canvas></div>
+      <div class="plot advanced"><span class="plot-label">Phase portrait (v, u)</span><canvas id="plot-phase"></canvas></div>
+      </div>
+    </details>
   </section>
 
-  <div id="glossary-popover" class="glass" hidden role="dialog">
+  <div id="glossary-popover" class="glass" hidden role="dialog" aria-labelledby="gp-term">
     <div class="gp-term" id="gp-term"></div>
     <div class="gp-def" id="gp-def"></div>
-    <button class="text-btn" id="gp-more">Open full glossary</button>
+    <button class="text-btn" id="gp-more" type="button">Open full glossary</button>
   </div>
 
-  <aside id="how-drawer" class="glass" hidden>
-    <div class="drawer-head"><h2>How this simulation works</h2><button id="how-close" class="icon-btn" title="Close (Esc)">×</button></div>
-    <nav id="how-tabs"></nav>
+  <div id="welcome" class="glass" role="dialog" aria-modal="false" aria-labelledby="welcome-title" hidden>
+    <p class="welcome-kicker">Start here</p>
+    <h2 id="welcome-title">A brain you can watch at work</h2>
+    <p class="welcome-lede">Pick one to start. You can switch any time from the bar at the top.</p>
+    <div class="welcome-choices">
+      <button class="welcome-choice" id="welcome-watch" type="button"><span>Watch a moment</span><small>Recognising a friend's face, step by step</small></button>
+      <button class="welcome-choice" id="welcome-cue" type="button"><span>Colour or word? You and AI</span><small>See how a rule changes the answer</small></button>
+      <button class="welcome-choice" id="welcome-learn" type="button"><span>Watch practice change the brain</span><small>Connections changing as you learn</small></button>
+      <button class="welcome-choice" id="welcome-predict" type="button"><span>You and AI</span><small>Compare your predictions in eight rounds</small></button>
+    </div>
+    <button class="text-btn welcome-skip" id="welcome-skip" type="button">Just let me look around</button>
+    <p class="disclaimer">Educational simulation, not medical software. Brain areas are simplified.</p>
+  </div>
+
+  <aside id="how-drawer" class="glass" hidden aria-labelledby="how-title">
+    <div class="drawer-head"><h2 id="how-title">How it works</h2><button id="how-close" class="icon-btn" type="button" title="Close (Esc)" aria-label="Close">×</button></div>
+    <nav id="how-tabs" aria-label="Topics"></nav>
     <div id="how-body"></div>
   </aside>
 
   <div id="ask-panel" class="glass" hidden></div>
   <div id="lab-overlay" class="glass" hidden></div>
   <div id="disclaimer">Educational simulation. Not medical software. Regions are simplified hubs, not the whole story.</div>
-  <div id="toast" hidden></div>
-  <div id="webgl-lost" class="glass" hidden>WebGL context was lost. <button id="webgl-reload" class="text-btn">Reload</button></div>
+  <div id="toast" hidden role="status"></div>
+  <div id="webgl-lost" class="glass" hidden>WebGL context was lost. <button id="webgl-reload" class="text-btn" type="button">Reload</button></div>
 </div>

@@ -59,7 +59,7 @@ test('no module outside main.js touches document, window, localStorage, fetch, l
   // with every one of those globals set to a value that throws the instant it is read or called.
   // If loading throws, something ran at module-eval time instead of inside a function.
   assert.doesNotThrow(() => {
-    loadFullScope(['PathwaysMode', 'AtlasMode', 'NeuronsMode', 'ScenarioMode', 'LearnMode'], {
+    loadFullScope(['PathwaysMode', 'AtlasMode', 'NeuronsMode', 'ScenarioMode', 'LearnMode', 'PlasticityMode'], {
       document: new Proxy({}, { get(t, k) { throw new Error(`document.${String(k)} touched at load time`); } }),
       window: new Proxy({}, { get(t, k) { throw new Error(`window.${String(k)} touched at load time`); } }),
       localStorage: new Proxy({}, { get(t, k) { throw new Error(`localStorage.${String(k)} touched at load time`); } }),
@@ -89,4 +89,24 @@ test('`new THREE.` never appears outside a function body in any bundled source f
     }
   }
   assert.deepEqual(offenders, [], `possible top-level 'new THREE.' usage:\n${offenders.join('\n')}`);
+});
+
+test('Plasticity: no console.* call in the LLM client or the mode mentions the key', () => {
+  for (const rel of ['src/llm/plasticity-llm.js', 'src/modes/plasticity.js', 'src/modes/plasticity-3d.js']) {
+    const text = readFileSync(path.join(root, rel), 'utf8');
+    const calls = text.match(/console\.[a-z]+\([^\n]*/g) || [];
+    for (const c of calls) assert.ok(!/key|authori[sz]ation|bearer/i.test(c), `${rel} logs something key-related: ${c}`);
+  }
+});
+
+test('`stream: true` (streamed completions) appears only in the Plasticity LLM client', () => {
+  const offenders = [];
+  for (const d of ['lib', 'data', 'llm', 'lab', 'learn', 'brain', 'ui', 'modes']) {
+    const dir = path.join(root, 'src', d);
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+      if (/\bstream\s*:\s*true\b/.test(readFileSync(path.join(dir, f), 'utf8')) && `${d}/${f}` !== 'llm/plasticity-llm.js') offenders.push(`${d}/${f}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  assert.ok(/\bstream\s*:\s*true\b/.test(readFileSync(path.join(root, 'src/llm/plasticity-llm.js'), 'utf8')), 'plasticity-llm.js no longer streams');
 });

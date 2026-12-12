@@ -1,0 +1,133 @@
+/* Untimed colour/word experiment. The stimulus stays in the same place
+   during both tasks. Do not suggest an answer through the button colours. */
+#pw-cue-panel { display: block; width: 100%; margin: 15px 0 8px; }
+#explain-panel:has(.pw-start) #pw-cue { display: block; padding: 7px 0; color: var(--peach); }
+#explain-panel[data-card="stroop"] .explain-kicker { display: flex; letter-spacing: .1em; }
+#explain-panel[data-card="stroop"] .explain-head::before { display: none; }
+#explain-panel[data-card="stroop"] .explain-head { flex-wrap: nowrap; margin-bottom: 13px; }
+#explain-panel[data-card="stroop"] .explain-close { width: 36px; height: 36px; }
+#explain-panel[data-card="stroop"] #explain-title { font-size: clamp(34px, 3.1vw, 52px); margin: 0 0 14px; }
+#explain-panel[data-card="stroop"] #explain-title:focus { outline: none; }
+#explain-panel[data-card="stroop"] .cue-stage p { line-height: 1.52; text-wrap: pretty; margin: 8px 0; }
+.cue-progress { display: flex; gap: 5px; margin-bottom: 17px; }
+.cue-progress i { flex: 1; height: 2px; background: var(--line); }
+.cue-progress .done { background: var(--ink-3); }
+.cue-progress .now { background: var(--peach); }
+.cue-stimulus {
+  font: 800 clamp(57px,5vw,80px)/1 var(--font); letter-spacing: -.048em; text-align: center;
+  background: #08090c; padding: 28px 2px; border: 1px solid var(--line); margin: 0 0 16px;
+}
+.cue-stimulus.cue-small { font-size: clamp(29px,2.4vw,43px); padding: 12px 2px; }
+.cue-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cue-stage .text-btn { min-height: 44px; min-width: 0; padding: 9px 12px; line-height: 1.3; }
+.cue-stage .cue-answer { display: flex; align-items: center; justify-content: flex-start; gap: 12px; font-size: 14px; }
+.cue-answer kbd { color: var(--ink-3); font: 500 11px/20px var(--font); width: 21px; border: 1px solid var(--line-2); }
+.cue-stage .cue-answer:hover { border-color: var(--ink-3); background: #ffffff14; }
+.cue-response { min-height: 96px; display: grid; align-content: space-between; }
+.cue-yes { color: var(--ok); }
+.cue-no { color: var(--danger-ink); }
+.cue-stage .cue-note, .cue-detail, .cue-labels { color: var(--ink-3); font-size: var(--fs-sm); }
+.cue-detail cite { font-size: var(--fs-xs); }
+.cue-nav, .cue-pair, .cue-primers > div, .cue-toggle, .cue-split { display: flex; align-items: center; gap: 8px; }
+.cue-nav { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+.cue-nav .cue-back { background: none; border-color: transparent; color: var(--ink-2); padding-inline: 4px; }
+.cue-nav .cue-back:hover { color: var(--peach); }
+.cue-nav .primary { flex: 1 1 auto; }
+.cue-stage .cue-pair, .cue-primers > div { border: 1px solid var(--line); padding: 10px; text-align: center; }
+.cue-pair > :is(div,strong), .cue-primers > div > :is(div,strong) { flex: 1; }
+.cue-pair > span, .cue-primers > div > span { color: var(--peach); }
+:is(.cue-pair,.cue-primers) .cue-stimulus.cue-small { font-size: clamp(24px,1.9vw,32px); margin: 0; padding: 7px 0; background: none; border: 0; }
+.cue-pair strong { font-size: var(--fs-sm); color: var(--ink); font-weight: 650; text-wrap: balance; }
+.cue-scale { margin: 16px 0; }
+.cue-split { justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--peach); font-size: var(--fs-sm); }
+.cue-split > span:last-child { color: #a7ccff; }
+.cue-track { height: 5px; background: #a7ccff; margin-top: 6px; }
+.cue-track i { display: block; height: 100%; background: var(--peach); border-right: 2px solid var(--bg); }
+.cue-labels { margin: 14px 0 6px; }
+.cue-toggle { gap: 0; }
+.cue-toggle .text-btn { flex: 1; border-radius: 0; }
+.cue-toggle [aria-pressed="true"] { color: var(--ink); border-color: var(--peach); background: #eeb9a41c; }
+#explain-panel .cue-detail { margin-top: 12px; }
+.cue-primers > div { padding-block: 4px; }
+.cue-primers > div + div { border-top: 0; }
+@media (min-width:761px) {
+  #explain-panel[data-card="stroop"] { bottom: var(--foot); max-height: calc(100dvh - var(--topbar-h) - var(--foot) - 44px); }
+  #explain-panel[data-card="stroop"]:has(.cue-answer,.cue-response) { bottom: max(var(--foot), calc(50dvh - 230px)); }
+  #welcome .welcome-choice { padding-block: clamp(6px,1.25vh,13px); }
+}
+@media (max-width:760px) {
+  #welcome .welcome-choice { padding-block: 5px; }
+  #explain-panel[data-card="stroop"] { max-height: 49dvh; }
+  #explain-panel[data-card="stroop"] .explain-head { margin: 0 0 4px; }
+  #explain-panel[data-card="stroop"] #explain-title { margin-bottom: 8px; font-size: clamp(25px,7vw,34px); }
+  #explain-panel[data-card="stroop"] .cue-stage p { line-height: 1.38; margin-block: 6px; }
+  .cue-progress { margin-bottom: 9px; }
+  .cue-stimulus { font-size: clamp(42px,12.5vw,64px); padding: 13px 0; margin-bottom: 10px; }
+  .cue-stimulus.cue-small { padding-block: 7px; margin-bottom: 9px; font-size: 26px; }
+  .cue-stage .cue-pair { padding-block: 5px; }
+  .cue-stage .cue-answer { justify-content: center; }
+  .cue-nav, #explain-panel .cue-detail { margin-top: 8px; }
+  .cue-scale, .cue-labels { margin: 8px 0; }
+}
+@media (pointer: coarse) {
+  .cue-answer kbd { display: none; }
+  .cue-stage .cue-answer { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.reduced-motion) .cue-pair { animation: ui-rise .25s ease-out; }
+}
+.cue-stage .cue-task-back {
+  position: absolute; top: 3px; right: 54px; padding: 0 5px;
+  color: var(--ink-2); background: none; border-color: transparent;
+}
+.cue-stage .cue-task-back:hover { color: var(--peach); }
+@media (max-width:760px) {
+  #explain-panel[data-card="stroop"]:has([data-cue-page="retest"]) { max-height: 53dvh; }
+  #app[data-mode="pathways"] #explain-panel:has(#pw-cue) { max-height: 42dvh; }
+}
+.cue-report { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cue-report th, .cue-report td { padding: 9px 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.cue-report thead { color: var(--peach); }
+.cue-report tbody th { color: var(--ink-2); font-weight: 500; }
+/* Portrait stacks keep the card below the specimen, including the two prompts.
+   Shorter screens leave the details scrollable below the main action. */
+@media (min-width:761px) and (max-aspect-ratio:9/10) {
+  #app.panel-collapsed:not(.ask-on) #explain-panel[data-card="stroop"] { bottom: var(--foot); max-height: 49dvh; }
+}
+@media (max-width:760px) and (max-height:780px) {
+  #app:not(.ask-on) #explain-panel[data-card="stroop"] { max-height: 56dvh; }
+}
+@media (max-width:760px) and (max-height:660px), (max-height:560px) {
+  #explain-panel[data-card="stroop"] .explain-head { margin: 0; }
+  #explain-panel[data-card="stroop"] #explain-title { font-size: 24px; margin-bottom: 6px; }
+  #explain-panel[data-card="stroop"] .cue-stage p { font-size: 13px; margin: 4px 0; line-height: 1.32; }
+  .cue-stage .cue-pair { padding: 3px 5px; }
+  .cue-stage .cue-pair .cue-stimulus { padding-block: 4px; font-size: 24px; }
+  .cue-progress { margin-bottom: 6px; }
+  .cue-scale { margin: 5px 0; }
+  .cue-labels { margin: 5px 0; font-size: 12px; }
+  .cue-nav { margin-top: 5px; }
+  .cue-stage .text-btn { font-size: 13px; padding-block: 5px; }
+  .cue-stimulus { font-size: 39px; padding-block: 9px; }
+  .cue-stimulus.cue-small { font-size: 22px; padding-block: 4px; margin-bottom: 4px; }
+}
+@media (max-width:499px) and (max-height:660px) {
+  #app:not(.ask-on) #explain-panel[data-card="stroop"]:has([data-cue-page="retest"]) { max-height: 62dvh; }
+}
+@media (min-width:500px) and (max-height:560px) {
+  #app.panel-collapsed:not(.ask-on) #explain-panel[data-card="stroop"] {
+    width: 44vw; bottom: var(--foot); max-height: calc(100dvh - var(--foot) - var(--topbar-h) - 19px);
+  }
+  #explain-panel[data-card="stroop"] .explain-head { min-height: 28px; }
+  #explain-panel[data-card="stroop"] .explain-close { height: 28px; }
+  #explain-panel[data-card="stroop"] #explain-title { font-size: 23px; }
+  .cue-stage .text-btn { min-height: 34px; }
+  .cue-response { min-height: 76px; }
+  .cue-progress { display: none; }
+  #app #explain-panel:has([data-cue-page="retest"]) .explain-head { position: absolute; right: 8px; top: 4px; }
+  #app #explain-panel:has([data-cue-page="retest"]) .explain-kicker { display: none; }
+  #app #explain-panel:has([data-cue-page="retest"]) #explain-title { margin-right: 42px; }
+  .cue-stage[data-cue-page="retest"] .cue-pair { padding-block: 0; }
+  .cue-labels { margin-top: 4px; }
+  .cue-stage .cue-answer { justify-content: center; }
+}

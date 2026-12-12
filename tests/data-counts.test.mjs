@@ -24,3 +24,12 @@ test('region ids are unique and required fields exist', () => {
     for (const k of ['name', 'group', 'one_liner', 'functions', 'lesion_effects', 'approx_location']) assert.ok(r[k], `${r.id} missing ${k}`);
   }
 });
+
+test('glossary covers the Plasticity mode terms', () => {
+  assert.ok(GLOSSARY.length >= 50, `glossary has ${GLOSSARY.length}`);
+  const terms = new Set(GLOSSARY.map((g) => g.term));
+  for (const t of ['Long-term depression (LTD)', 'Hebbian learning', 'Synaptic weight', 'Dendritic spine', 'Synaptic vesicle',
+    'Synaptic cleft', 'AMPA receptor', 'NMDA receptor', 'Three-factor learning rule', 'Error-driven learning', 'Memory replay']) {
+    assert.ok(terms.has(t), `missing glossary term ${t}`);
+  }
+});

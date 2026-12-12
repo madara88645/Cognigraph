@@ -1,37 +1,36 @@
 # Jules — CogniGraph
 
-**Read before any task:** [AGENTS.md](../AGENTS.md).
+**Read before any task:** [AGENTS.md](../AGENTS.md) and [CONTRACTS.md](../CONTRACTS.md).
 
 ## What `.jules/` is
 
 | File | Role |
 |------|------|
 | `instructions.md` | **Authoritative** rules for Jules |
-| `bolt.md` | Performance learnings (SNN, simulation, API latency) |
-| `palette.md` | Frontend accessibility / UX (`frontend/js/`, static HTML) |
+| `bolt.md` | Performance learnings |
+| `palette.md` | Accessibility / UX learnings |
 | `sentinel.md` | Security learnings (API keys, input validation) |
 
-This folder was added so Jules has the same guardrails as other desktop projects. Journal files start minimal — append only after a **verified** fix in this repo.
+Journal files are append-only history. Entries dated before 2026-09 describe the retired v1 backend (now in `legacy/`) and do not apply to v2 code.
 
-## Architecture
+## Architecture (v2)
 
-- **Single Python app:** FastAPI in `backend/`, static ES modules in `frontend/js/` (no bundler).
-- **Dev server:** `python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
-- **Tests:** `pytest` (no OpenRouter key required for unit tests).
-- **LLM:** `/simulate` needs `OPENROUTER_API_KEY` or client `X-OpenRouter-Api-Key` (BYOK). Demo mode uses `OPENROUTER_DEMO_MODEL`.
+- **Fully client-side, no backend.** ES modules in `src/` are concatenated by `python3 build.py` into one file, `dist/index.html`, which is committed and served statically by Vercel.
+- **Tests:** `node --test 'tests/*.test.mjs'` (no network, no key).
+- **LLM:** optional. The user's own OpenRouter key is stored in browser localStorage and sent only to OpenRouter; without it Scenario uses a local keyword heuristic.
 
 ## Hard rules
 
-1. Use **`python3`**, not `python`, on PATH-sensitive environments.
-2. **Brian2:** NumPy codegen only — do not require a C compiler for SNN paths.
-3. **Simulation latency:** ~15–20s per `/simulate` is expected (LLM + SNN) — do not “optimize” by removing safety checks or user-visible error handling.
-4. **Secrets:** Never commit or log API keys; respect header vs server env split documented in AGENTS.md.
-5. **Scope:** Edit only files required for the current task; no cross-repo copy-paste from NeurIQ/VibeGraph journals.
+1. Follow CONTRACTS.md: one shared scope after build (unique prefixed top-level names), no top-level side effects outside `src/main.js`, CDN allowlist only, no new dependencies.
+2. **Rebuild and commit `dist/index.html`** with every `src/` change; CI fails on a stale bundle.
+3. **Honesty stays:** evidence tiers, "not evidence" badges, the educational-not-medical disclaimer, and visible fallback when the LLM path fails.
+4. **Secrets:** never log, persist elsewhere or send the OpenRouter key anywhere but the OpenRouter request.
+5. **Scope:** edit only files required for the task; do not touch `legacy/`.
 
 ## Verification
 
-- `pytest`
-- Manual smoke: start uvicorn, open `http://localhost:8000` if UI changed
+- `python3 build.py && node --test 'tests/*.test.mjs'`
+- If the UI changed: `python3 -m http.server 8765 --directory dist`, open `http://localhost:8765`, check every mode for console errors and a 390px-wide layout.
 
 ## Appending learnings
 

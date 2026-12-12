@@ -9,6 +9,8 @@
 // Schematic pathways (motor_skill_learning, sleep_consolidation) have no rules either — their numbers
 // are an animation order, so scaling them would be scaling nothing.
 
+import { i18nK } from '../lib/i18n.js';
+
 /** Slider defaults in main.js — the point at which every rule's factor is exactly 1. */
 export const MOD_BASELINE = {
   dopamine: 0.25,
@@ -29,7 +31,17 @@ export const MOD_SPAN = 0.5;
 /** How far from baseline a level must sit before the card calls it high or low. */
 const MOD_WORD_EPS = 0.08;
 
-export const MOD_BADGE_LABEL = { ok: 'Well supported', mid: 'Simplified', low: 'Estimated' };
+export const MOD_BADGE_LABEL = { ok: i18nK('Well supported'), mid: i18nK('Simplified'), low: i18nK('Estimated') };
+
+/**
+ * The words the Pathways timing line uses for a modulator and its level ("noradrenaline high"), marked
+ * for translation; read them through i18nTK where they are shown. The rules keep their English ids.
+ */
+export const MOD_WORDS = {
+  dopamine: i18nK('dopamine'), acetylcholine: i18nK('acetylcholine'), noradrenaline: i18nK('noradrenaline'),
+  serotonin: i18nK('serotonin'), gaba: i18nK('gaba'), cortisol: i18nK('cortisol'),
+  high: i18nK('high'), low: i18nK('low'), typical: i18nK('typical'),
+};
 
 /**
  * {pathway_id, step_index, modulator, direction, strength, badge, why}

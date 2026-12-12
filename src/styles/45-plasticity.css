@@ -1,0 +1,221 @@
+/* Plasticity mode: ONE story card (bottom centre; a bottom sheet on phones), a "← Stories" link, plain
+   tags pinned to the brain, labels for the synapse close-up, and the "Details for the curious" side
+   panel. While this mode is on, the Explain panel is not used: the card is the one place to read.
+   Accent is --accent-plasticity (the warm UI accent) via #app[data-mode="plasticity"]. */
+
+#app.plas-on #explain-panel { display: none; }
+/* the "ask about this record" box has nothing to point at here; it would be a second thing to read */
+#app.plas-on #ask-panel { display: none; }
+#app.plas-story #view-controls { display: none; }
+#app.plas-story #disclaimer { bottom: 21px; }
+
+/* ---- the story card ---- */
+.plas-card {
+  position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 16;
+  width: min(560px, calc(100vw - 24px)); max-height: min(52vh, 460px);
+  display: flex; flex-direction: column; padding: 16px 20px 14px; border-radius: var(--radius);
+  background: var(--glass); animation: plas-card-in .45s ease-out both;
+}
+#app.plas-on:not(.panel-collapsed) .plas-card {
+  left: calc(50% + (var(--panel-w) + 12px) / 2); width: min(560px, calc(100vw - var(--panel-w) - 48px));
+}
+@keyframes plas-card-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.plas-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 2px; }
+.plas-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.plas-step { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
+.plas-fixed { flex: none; font-size: 10.5px; }
+.plas-title { font-family: var(--display); font-weight: 400; font-size: 29px; line-height: 1.06; letter-spacing: -.035em; margin: 2px 0 8px; color: var(--ink); text-wrap: balance; }
+.plas-hero { font-size: 28px; margin: 4px 0 14px; }
+.plas-takeaway { font-size: 24px; }
+.plas-kicker { color: var(--accent); font: 650 11px/1.4 var(--font); letter-spacing: .15em; text-transform: uppercase; margin: 0; }
+.plas-hook { color: var(--ink-3); font-style: italic; font-size: 13.5px; margin: 0 0 2px; }
+.plas-plain { color: var(--ink); font-size: 15.5px; line-height: 1.5; margin: 0 0 10px; max-width: 60ch; }
+.plas-small { color: var(--ink-3); font-size: 12px; line-height: 1.45; margin: 6px 0 0; }
+.plas-note { border-left: 2px solid var(--accent); padding: 6px 10px; margin: 0 0 10px; color: var(--ink-2); background: rgba(255,255,255,0.03); border-radius: 0 2px 2px 0; font-size: 13px; }
+.plas-refusal { border-left-color: var(--danger-ink, #ff8a96); }
+.plas-why { color: var(--ink-2); font-size: 13px; margin: 6px 0 0; }
+
+/* what changed: name, plain mechanism words, a before -> after bar (no numbers on the card) */
+.plas-changes { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
+.plas-chg-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--ink-2); }
+.plas-chg-name { color: var(--ink); font-weight: 500; }
+.plas-chg-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.plas-meter { position: relative; flex: 1; height: 8px; border-radius: 2px; background: rgba(255,255,255,0.06); overflow: hidden; }
+.plas-meter-was, .plas-meter-now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; }
+.plas-meter-now { background: var(--accent); transition: width 2.2s cubic-bezier(.45,0,.55,1); }
+/* where the connection started: a faint fill and a small line, drawn over the bar */
+.plas-meter-was { z-index: 1; background: rgba(255,255,255,0.10); border-right: 2px solid rgba(255,255,255,0.75); }
+.plas-chg-up .plas-meter-was { background: transparent; }
+.plas-chg-down .plas-meter-now { background: #7f8cc0; }
+.plas-chg-none .plas-meter-now { background: #6b7390; }
+.plas-chg-dir { flex: none; width: 82px; font-size: 12px; color: var(--ink-3); opacity: 0; transition: opacity .6s ease .8s; }
+.plas-learned .plas-chg-dir, .plas-card-end .plas-chg-dir { opacity: 1; }
+.plas-chg-up .plas-chg-dir { color: #ffd9a0; }
+.plas-chg-down .plas-chg-dir { color: #b8c0dc; }
+.plas-pill { display: inline-block; font: 500 11px var(--font); padding: 1px 8px; border-radius: 2px; border: 1px solid rgba(238,185,164,.4); color: #f7d39a; background: rgba(238,185,164,.07); white-space: nowrap; }
+.plas-pill-down { color: #c3cae3; border-color: rgba(120,132,170,.55); background: rgba(86,96,126,.12); }
+.plas-pill-none { color: var(--ink-3); border-color: var(--line); background: transparent; }
+
+/* buttons */
+.plas-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); flex: none; }
+.plas-foot .plas-next { margin-left: auto; }
+.plas-foot-end { flex-wrap: wrap; }
+.plas-foot-links { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; margin-left: auto; }
+.plas-btn { min-height: 36px; padding: 7px 16px; font-size: 13px; }
+.plas-btn[disabled] { opacity: .54; cursor: default; }
+.plas-next { min-width: 96px; }
+.plas-nudge { animation: plas-nudge 2.4s ease-in-out infinite; }
+@keyframes plas-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(238,185,164,0); } 50% { box-shadow: 0 0 0 6px rgba(238,185,164,.22); } }
+.plas-quiet { background: transparent; border: 0; color: var(--ink-2); font: 500 13px var(--font); padding: 6px 2px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.plas-quiet:hover { color: var(--ink); }
+.plas-foot .plas-quiet { padding: 6px 4px; }
+.plas-zoomrow { margin: 10px 0 2px; }
+.plas-short { display: none; }
+/* compact row (end card): name | bar | direction on one line */
+.plas-chg-compact { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.plas-chg-compact .plas-chg-row { display: contents; }
+.plas-chg-compact .plas-chg-dir { width: 74px; }
+.plas-zoom { border-color: rgba(238,185,164,.45); }
+
+/* "More" fold */
+.plas-more { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.plas-more > summary { cursor: pointer; color: var(--ink-3); font-size: 12.5px; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.plas-more > summary::-webkit-details-marker { display: none; }
+.plas-more > summary::after { content: '▾'; font-size: 11px; transition: transform .2s; }
+.plas-more[open] > summary::after { transform: rotate(180deg); }
+.plas-more p { margin: 6px 0; line-height: 1.5; }
+.plas-more-h { color: var(--ink-3); font-size: 11px !important; letter-spacing: .06em; text-transform: uppercase; margin-top: 10px !important; }
+.plas-words { margin: 4px 0; padding-left: 18px; }
+.plas-words li { margin-bottom: 2px; }
+.plas-auto { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; color: var(--ink-2); cursor: pointer; }
+.plas-ev { margin: 10px 0 0; }
+
+/* start screen: two big story choices, a quiet "write your own" */
+.plas-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plas-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-radius: var(--radius-sm, 2px);
+  border: 1px solid rgba(238,185,164,.4); background: rgba(238,185,164,.07); color: var(--ink); cursor: pointer; text-align: left;
+  font: 500 15px var(--font); transition: background .2s, border-color .2s;
+}
+.plas-choice:hover, .plas-choice:focus-visible { background: rgba(238,185,164,.14); border-color: var(--accent); }
+.plas-choice-s { color: var(--ink-3); font-size: 12.5px; font-weight: 400; }
+.plas-own-toggle { margin-top: 12px; }
+.plas-own { margin-top: 8px; }
+.plas-own-row { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ← Stories, and next to it the Brain | Diagram switch (46-plasticity-diagram.css), in one row */
+.plas-row { position: absolute; top: calc(var(--topbar-h) + 24px); left: 12px; z-index: 16; display: flex; align-items: center; gap: 8px; }
+#app.plas-on:not(.panel-collapsed) .plas-row { left: calc(var(--panel-w) + 24px); }
+.plas-home { min-height: 36px; }
+.plas-home[hidden] { display: none; }
+#app.plas-on:not(.panel-collapsed) .plas-home { display: none; }
+
+/* ---- plain tags pinned to the brain ---- */
+#plas-tags { position: absolute; inset: 0; pointer-events: none; z-index: 13; transition: opacity .4s; }
+#plas-tags.off { opacity: 0; }
+.plas-tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 22px; height: 24px; padding: 0 9px;
+  border-radius: 2px; background: rgba(15,16,21,0.72); border: 1px solid rgba(238,185,164,0.35); color: var(--ink);
+  will-change: transform; transition: opacity .4s;
+}
+.plas-tag-dim { opacity: .45; }
+.plas-tag-link { font-weight: 600; font-size: 11.5px; }
+.plas-tag-up { color: #ffd9a0; border-color: rgba(255,210,122,.55); }
+.plas-tag-down { color: #c3cae3; border-color: rgba(120,132,170,.6); }
+.plas-tag-none { color: var(--ink-3); border-color: var(--line); }
+
+/* ---- close-up labels (one or two at a time) and reduced-motion fade ---- */
+#plas-labels { position: absolute; inset: 0; pointer-events: none; z-index: 13; opacity: 0; transition: opacity .35s; }
+#plas-labels.on { opacity: 1; }
+.plas-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12.5px; color: var(--ink);
+  padding: 2px 9px; border-radius: 2px; background: rgba(15,16,21,0.78); border: 1px solid rgba(238,185,164,0.45);
+  margin: -11px 0 0 0; will-change: transform; opacity: 0; transition: opacity .6s;
+}
+.plas-label.on { opacity: 1; }
+.plas-label-r { margin-left: 14px; }
+.plas-label-r::before, .plas-label-l::after { content: ''; position: absolute; top: 50%; width: 12px; height: 1px; background: rgba(238,185,164,0.55); }
+.plas-label-r::before { right: 100%; }
+.plas-label-l { translate: calc(-100% - 14px) 0; }
+.plas-label-l::after { left: 100%; }
+#plas-fade { position: absolute; inset: 0; z-index: 12; background: #090909; opacity: 0; pointer-events: none; transition: opacity .25s linear; }
+#plas-fade.on { opacity: 1; }
+
+/* ---- details panel ---- */
+.plas-panel-foot { margin-top: 16px; font-size: 12px; }
+.plas-chart { display: block; width: 100%; height: 96px; border-radius: 2px; background: rgba(0,0,0,0.28); }
+.plas-chart-note { font-size: 11.5px !important; margin: 4px 0 8px; }
+.plas-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.plas-table th { text-align: left; color: var(--ink-3); font-weight: 500; font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+.plas-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.plas-table td .muted { font-size: 11px; }
+.plas-table .badge { font-size: 10px; padding: 0 5px; }
+#side-panel-body .slider-row .label .badge { margin-left: 4px; font-size: 10.5px; padding: 0 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plas-card, .plas-nudge { animation: none; }
+  .plas-meter-now { transition: width .3s linear; }
+  .plas-chg-dir, .plas-label, #plas-tags, .plas-tag { transition: none; }
+}
+
+/* phones: the card is a bottom sheet (at most 38% of the height); Back / Next stay in reach */
+@media (max-width: 760px) {
+  #app.plas-on #view-controls { display: none; }
+  .plas-card, #app.plas-on:not(.panel-collapsed) .plas-card {
+    left: 0; right: 0; bottom: 0; width: auto; transform: none; max-height: 38vh; max-height: 38dvh;
+    padding: 12px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-radius: 2px 2px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
+  }
+  @keyframes plas-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .plas-title { font-size: 18px; }
+  .plas-hero { font-size: 17px; margin-bottom: 10px; }
+  .plas-plain { font-size: 14.5px; margin-bottom: 8px; }
+  .plas-choice { padding: 10px 12px; font-size: 14px; }
+  .plas-foot { margin-top: 8px; padding-top: 8px; }
+  .plas-btn { min-height: 44px; }
+  .plas-next { min-width: 110px; }
+  .plas-chg-dir { width: 74px; }
+  .plas-long { display: none; }
+  .plas-short { display: inline; }
+  .plas-foot { gap: 6px; }
+  /* the end card is what there is to read at the end: give it more of the screen than a page gets */
+  .plas-card.plas-card-end, #app.plas-on:not(.panel-collapsed) .plas-card.plas-card-end { max-height: 58vh; max-height: 58dvh; }
+  .plas-foot-end .plas-btn:not(.plas-quiet) { min-height: 40px; padding: 6px 14px; }
+  .plas-foot-links { margin-left: 0; width: 100%; }
+  .plas-tag { font-size: 11px; height: 22px; line-height: 20px; padding: 0 7px; }
+  #app.plas-on:not(.panel-collapsed) .plas-row { left: 12px; }
+  .plas-home { min-height: 40px; padding: 6px 12px; }
+  .plas-label { font-size: 11.5px; }
+}
+
+/* end card: "▲ stronger overall" on one line (after the compact and phone widths, which it overrides) */
+.plas-card-end .plas-chg .plas-chg-dir { width: auto; min-width: 74px; white-space: nowrap; }
+.plas-card-end .plas-chg-compact { grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr) auto; }
+
+
+/* The story picker is a reading column. Once a story is open its fixed
+   lower stage is measured by both the diagram and the brain camera. */
+#app.plas-on:not(.plas-story) .plas-card {
+  border: none; background: transparent; box-shadow: none;
+}
+#app.plas-on:not(.plas-story) .plas-hero {
+  font: 350 clamp(30px, 2.7vw, 47px)/1.08 var(--display); letter-spacing: -.04em; margin-bottom: 24px;
+}
+#app.plas-on:not(.plas-story) .plas-choice {
+  color: var(--ink); background: transparent; border: 1px solid var(--line-2);
+  justify-content: center; gap: 5px; padding: 12px;
+}
+#app.plas-on:not(.plas-story) .plas-choice:is(:hover,:focus-visible) { background: #eeb9a410; border-color: var(--peach); }
+@media (min-width: 761px) {
+  #app.plas-on:not(.plas-story) .plas-card {
+    left: var(--edge); bottom: var(--hero-y); width: var(--explain-w); max-height: calc(100dvh - var(--topbar-h) - var(--hero-y) - 36px);
+    transform: none; padding: 4px; animation: none;
+  }
+  #app.plas-on:not(.plas-story) #side-panel { left: auto; right: var(--edge); }
+  #app.plas-on:not(.plas-story) #side-panel.collapsed { transform: translateX(calc(100% + var(--edge))); }
+}
+@media (max-width: 760px) {
+  #app.plas-on:not(.plas-story) .plas-hero { font-size: clamp(23px, 6.3vw, 32px); margin-bottom: 14px; }
+  #app.plas-on:not(.plas-story) .plas-card { padding: 10px; }
+  .plas-title { font-size: 22px; }
+}

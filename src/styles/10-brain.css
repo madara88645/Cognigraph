@@ -4,7 +4,7 @@
 #stage:active { cursor: grabbing; }
 
 /* the hover chip sits over a busy 3D image, so give it a little more contrast */
-#hover-label { background: rgba(8, 9, 13, 0.92); letter-spacing: 0.01em; }
+#hover-label { width: max-content; max-width: 45vw; background: rgba(15, 16, 21, 0.96); letter-spacing: 0.01em; }
 
 /* context loss is the one failure the user can act on — make it look like a warning */
 #webgl-lost { border-color: rgba(255, 107, 122, 0.45); color: var(--ink); max-width: 320px; text-align: center; }
@@ -13,3 +13,132 @@
 /* the cortex slider is the main way to see through the shell: give it room to read */
 #view-controls label span { letter-spacing: 0.02em; }
 #view-controls input[type=range] { width: 96px; }
+
+/* Atlas data credit (CC BY 4.0), created by brain/scene.js over the canvas. It sits in the gap
+   between the top bar and the panels so it is visible in every mode and at every width; it
+   opens to the full citation. */
+.brain-credit { position: absolute; top: calc(var(--topbar-h) + 22px); right: var(--edge); z-index: 16; max-width: min(460px, calc(100vw - 36px));
+  font-size: 11.5px; line-height: 1.4; color: var(--ink-3); text-align: right; }
+.brain-credit summary { cursor: pointer; list-style: none; opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brain-credit summary::-webkit-details-marker { display: none; }
+.brain-credit summary::after { content: " ⓘ"; }
+.brain-credit summary:hover, .brain-credit[open] summary { opacity: 1; color: var(--ink-2, var(--ink)); }
+.brain-credit-body { margin-top: 6px; padding: 10px 12px; text-align: left; border-radius: 2px; background: rgba(15, 16, 21, 0.98);
+  border: 1px solid var(--line); color: var(--ink-2, var(--ink)); user-select: text; position: relative; z-index: 40; }
+.brain-credit-body p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.brain-credit-body p:last-child { margin-bottom: 0; color: var(--ink-3); }
+/* Phones: the credit line sits in the gap right under the top bar and stops short of the view
+   button at the top right. */
+@media (max-width: 760px) {
+  .brain-credit { top: calc(var(--topbar-h) + 9px); right: 62px; max-width: calc(100vw - 76px); font-size: 10.5px; }
+  .brain-credit[open] { right: 12px; max-width: calc(100vw - 24px); z-index: 41; }
+}
+
+/* shown only if the brain mesh takes more than a moment to arrive (the UI starts after it) */
+.brain-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; color: var(--ink-3);
+  font-size: 13px; letter-spacing: 0.02em; animation: brain-loading-pulse 1.4s ease-in-out infinite; }
+@keyframes brain-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* The chosen part's name on the brain (src/ui/region-tag.js): an 8 px dot on the part's top edge, a
+   hairline 22 px stem, the everyday name on a dark chip with an amber underline. Positioned by custom properties
+   (--rt-x/--rt-y: the dot's centre; --rt-lx/--rt-ly: the name's top-left), all in viewport px. It fades
+   out while the camera moves and back in once it is still. */
+.region-tag { position: fixed; inset: 0; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; }
+.region-tag.on { opacity: 1; transition-duration: .22s; }
+.region-tag .rt-dot { position: absolute; left: var(--rt-x); top: var(--rt-y); width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box;
+  border-radius: 50%; background: var(--peach); border: 1px solid #0e100f; box-shadow: 0 0 0 1px rgba(236, 230, 218, 0.25); }
+.region-tag .rt-stem { position: absolute; left: var(--rt-x); top: calc(var(--rt-y) - 26px); width: 1px; height: 22px; margin-left: -0.5px;
+  background: #ece6da; box-shadow: 0 0 2px rgba(8, 9, 9, 0.8); }
+.region-tag.below .rt-stem { top: calc(var(--rt-y) + 4px); }
+/* the name: a dark chip, compact type, a warm underline */
+.region-tag .rt-name { position: absolute; left: var(--rt-lx); top: var(--rt-ly); white-space: nowrap; color: #ece6da;
+  font: 600 13px/1.3 var(--font); letter-spacing: -.01em;
+  background: #101116f2; border-radius: 2px; border-bottom: 1px solid var(--accent); padding: 6px 11px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+#app.reduced-motion .region-tag { transition: none; }
+@media (prefers-reduced-motion: reduce) { .region-tag { transition: none; } }
+
+/* The orbit rail reserves real space in the projection. */
+#stage-tools {
+  position: absolute; z-index: 14; right: calc(var(--edge) - 5px); top: 50%;
+  transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+#stage-tools .icon-btn { width: 42px; height: 42px; }
+#stage-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+#stage-scale { text-align: center; color: var(--ink-3); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+#stage-minus { margin-bottom: 18px; }
+#stage-reset { position: relative; }
+#stage-reset::before { content: ""; position: absolute; top: -12px; width: 19px; height: 1px; background: var(--line); }
+#stage-orbit[aria-pressed=true] { color: var(--peach); background: #eeb9a410; }
+
+/* The section controls follow the centre of the free projection, including
+   under a stacked portrait layout. A running lesson owns its own camera. */
+#brain-layers {
+  display: none; position: absolute; z-index: 14; left: 50%; bottom: var(--foot);
+  transform: translateX(-50%); gap: 3px; padding: 3px;
+  background: #0c0d11e8; border: 1px solid #ffffff24; border-radius: 6px;
+}
+#app:is(.welcome-on, [data-mode="atlas"], [data-mode="pathways"]:has(#pw-start)) #brain-layers { display: flex; }
+#brain-layers button {
+  border: 0; background: transparent; border-radius: 3px; padding: 0 17px;
+  height: 39px; cursor: pointer; display: inline-flex; align-items: center; gap: 9px;
+  color: var(--ink-2); white-space: nowrap; font: 600 13px/1 var(--font);
+}
+#brain-layers svg {
+  width: 23px; height: 23px; stroke: currentColor; fill: none;
+  stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
+}
+#brain-layers button:hover { background: #ffffff0d; color: white; }
+#brain-layers button[aria-pressed="true"] { color: var(--peach); background: #eeb9a41c; }
+@media (prefers-reduced-motion: no-preference) {
+  #brain-layers button { transition: color .18s, background-color .18s; }
+}
+@media (max-width: 1080px) {
+  #brain-layers button { padding-inline: 12px; font-size: 12.5px; gap: 6px; }
+  #brain-layers svg { width: 20px; height: 20px; }
+}
+@media (max-width: 760px) {
+  #app:not(.panel-collapsed) #brain-layers { display: none; }
+  #brain-layers { padding: 2px; gap: 2px; }
+  #brain-layers button { padding-inline: 10px; height: 36px; }
+}
+@media (max-width: 370px), (max-height: 540px), (min-width: 761px) and (max-width: 930px) {
+  #brain-layers button { height: 34px; padding-inline: 10px; }
+  #brain-layers svg { display: none; }
+}
+@media (max-height: 510px) {
+  #app #stage-tools { gap: 0; }
+  #app #stage-tools .icon-btn { height: 34px; }
+}
+#stage-restore {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px;
+  font-size: 13px; color: var(--ink-2); background: #090a0dcc; z-index: 18;
+}
+#app.stage-only > :not(#stage, #stage-restore, #webgl-lost) { visibility: hidden; pointer-events: none; }
+#stage-fit[aria-pressed=false] svg:last-child, #stage-fit[aria-pressed=true] svg:first-child { display: none; }
+#app:not(.panel-collapsed) #stage-tools, #app.plas-story #stage-tools, #app[data-mode="neurons"] #stage-tools { display: none; }
+@media (min-width: 1100px) {
+  #app:not(.plas-story) .brain-credit:not([open]) { top: auto; bottom: calc(var(--foot) / 2 - 8px); }
+  #app:not(.plas-story) .brain-credit[open] { top: auto; bottom: calc(var(--foot) / 2 - 8px); display: flex; flex-direction: column-reverse; }
+  #app:not(.plas-story) .brain-credit[open] .brain-credit-body { margin: 0 0 12px; }
+  #app:not(.plas-story) #disclaimer { left: 22%; right: 22%; }
+}
+.brain-credit[open] { z-index: 27; }
+.brain-credit-body { max-height: 62dvh; overflow-y: auto; }
+@media (min-width: 761px) and (max-height: 495px) {
+  #stage-tools { gap: 1px; }
+  #stage-tools .icon-btn { width: 38px; height: 38px; }
+  #stage-tools #stage-plus, #stage-tools #stage-minus, #stage-scale, #stage-reset::before { display: none; }
+  #app.panel-collapsed #timeline { right: calc(var(--edge) + 44px); }
+}
+@media (max-width: 760px) {
+  #stage-tools { top: calc(var(--topbar-h) + 13px); right: 54px; transform: none; flex-direction: row; gap: 0; }
+  #stage-tools .icon-btn, .view-btn { width: 36px; height: 36px; }
+  #stage-tools svg { width: 18px; height: 18px; }
+  #stage-tools #stage-plus, #stage-tools #stage-minus, #stage-scale, #stage-reset::before { display: none; }
+  #app:not(.plas-story) .brain-credit:not([open]) {
+    left: var(--edge); right: auto; top: calc(var(--topbar-h) + 23px); text-align: left; max-width: calc(100vw - 220px);
+  }
+  #app:not(.plas-story) .brain-credit[open] { top: calc(var(--topbar-h) + 23px); text-align: left; }
+  #app #view-controls { top: calc(var(--topbar-h) + 13px); right: 15px; }
+}

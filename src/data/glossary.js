@@ -160,5 +160,49 @@ export const GLOSSARY = [
   {
     "term": "HPA axis (stress axis)",
     "plain_definition": "The hypothalamus-pituitary-adrenal chain that releases stress hormones like cortisol in response to threat."
+  },
+  {
+    "term": "Long-term depression (LTD)",
+    "plain_definition": "A lasting weakening of a synapse, usually after weak or badly timed use. It prunes connections that are not helping."
+  },
+  {
+    "term": "Hebbian learning",
+    "plain_definition": "\"Cells that fire together wire together\": a connection strengthens when the sending cell helps make the receiving cell fire."
+  },
+  {
+    "term": "Synaptic weight",
+    "plain_definition": "A single number for how strongly one neuron (or route) affects the next. In this app it runs from about 0 to 1."
+  },
+  {
+    "term": "Dendritic spine",
+    "plain_definition": "A tiny bump on a dendrite where most excitatory synapses sit. Spines grow and gain receptors when a synapse is strengthened."
+  },
+  {
+    "term": "Synaptic vesicle",
+    "plain_definition": "A small bubble inside the sending terminal filled with neurotransmitter, released into the gap when a spike arrives."
+  },
+  {
+    "term": "Synaptic cleft",
+    "plain_definition": "The roughly 20-nanometre gap between the sending terminal and the receiving cell that neurotransmitter must cross."
+  },
+  {
+    "term": "AMPA receptor",
+    "plain_definition": "A glutamate receptor that opens a fast channel on the receiving cell. Adding more of them makes a synapse stronger."
+  },
+  {
+    "term": "NMDA receptor",
+    "plain_definition": "A glutamate receptor that opens only when the receiving cell is already active, letting calcium in: a coincidence detector for learning."
+  },
+  {
+    "term": "Three-factor learning rule",
+    "plain_definition": "Learning that needs pre- and post-synaptic activity plus a third signal, such as dopamine, arriving soon after for the change to stick."
+  },
+  {
+    "term": "Error-driven learning",
+    "plain_definition": "Learning in which an error signal (for example from climbing fibres in the cerebellum) adjusts the connections that caused a mistake."
+  },
+  {
+    "term": "Memory replay",
+    "plain_definition": "The hippocampus re-running recent experiences during sleep or rest, which helps the cortex slowly store them."
   }
 ];

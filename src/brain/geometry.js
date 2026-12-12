@@ -18,8 +18,8 @@ import { CORTICAL_IDS, CORTICAL_PATCHES, regionIdForDirection } from './parcella
 /* ------------------------------------------------------------------ shape constants */
 
 export const BRAIN = {
-  detail: 46,       // three's icosahedron detail is LINEAR: 20*(detail+1)^2 = 44180 tris.
-                    // Both hemispheres ~88k; the whole scene stays under the 120k budget.
+  detail: 48,       // three's icosahedron detail is LINEAR: 20*(detail+1)^2 = 48020 tris.
+                    // Both hemispheres ~96k; the whole scene stays under the 120k budget.
                     // Density is here to make the smoothing pass work, not to add detail.
   sx: 0.78,         // half-width  (medio-lateral)
   sy: 0.74,         // half-height (inferior-superior)
@@ -35,7 +35,7 @@ export const BRAIN = {
   // is indistinguishable from noise. Measured (tools: scratch fold-tune) at these numbers
   // the field crosses zero about 7 times front-to-back and 7 times top-to-bottom, which is
   // the fold count a good lateral illustration shows.
-  foldFreq: 1.55,      // low: one groove roughly every 0.30 world units
+  foldFreq: 2.30,      // one groove roughly every 0.20 world units (1.55 gave a smooth blob)
   foldOctaves: 2,
   warpFreq: 0.90,      // the position is displaced by a SECOND, even lower-frequency field
   warpAmp: 0.55,       // before it is sampled — that is what makes the folds meander
@@ -43,15 +43,15 @@ export const BRAIN = {
   foldAnisoZ: 0.70,    // grooves come out running front-to-back like the real gyri.
                        // 0.55 stretched them so hard that on the frontal lobe — where they
                        // point at the camera — they foreshortened into a blank dome.
-  foldBand: 0.34,      // |field| < this = groove. ~0.134 world units wide ≈ 6.0% of length
-  sulcusDepth: 0.026,  // crown-to-floor, ≈ 3.0% of meanRadius
-  sylvianDepth: 0.046, // the two named fissures are carved deeper (≈ 5% / 4%) because they
-  centralDepth: 0.036, // are landmarks, not texture
+  foldBand: 0.25,      // |field| < this = groove. ~0.07 world units wide ≈ 3% of length
+  sulcusDepth: 0.046,  // crown-to-floor, ≈ 5.2% of meanRadius: deep enough to cast real relief
+  sylvianDepth: 0.066, // the two named fissures are carved deeper (≈ 7.5% / 6.1%) because they
+  centralDepth: 0.054, // are landmarks, not texture
 
   // --- smoothing -----------------------------------------------------------------
   smoothPasses: 2,     // uniform Laplacian on positions, after displacement
-  smoothLambda: 0.55,  // enough to kill icosahedral faceting, too little to erase a 0.134-
-                       // wide groove (measured attenuation at that wavelength: ~8%)
+  smoothLambda: 0.55,  // enough to kill icosahedral faceting; the narrower grooves lose more
+                       // depth to it, which the deeper sulcusDepth above makes up for
   aoSmoothPasses: 3,   // the baked occlusion attribute needs MORE relaxation than the
                        // positions: it is not smoothed by the shading the way a normal is
   seed: 20260905,
@@ -105,6 +105,14 @@ export const REGION_COLORS = {
 /** Base colour of a region in the 3D scene (hex number). Used by the Atlas list dots too. */
 export function regionColor(id) {
   return Object.prototype.hasOwnProperty.call(REGION_COLORS, id) ? REGION_COLORS[id] : 0x8892b0;
+}
+
+// What a part looks like at rest in the 3D view: the thirteen cortical patches (and the cerebellum)
+// keep their colour; the deep structures rest as one quiet neutral (scene.js shades each a step
+// lighter or darker) and take the mode's accent only when selected. The Atlas list dot follows it.
+export const DEEP_REST_COLOR = 0x938f9d;
+export function regionRestColor(id) {
+  return CORTICAL_IDS.includes(id) || id === 'cerebellum' ? regionColor(id) : DEEP_REST_COLOR;
 }
 
 /* ---------------------------------------------------- discrete structure declarations */
@@ -286,6 +294,64 @@ function brainSmoothPositions(geo, passes, lambda) {
   pos.needsUpdate = true;
 }
 
+/**
+ * Bake two per-vertex attributes from the mesh itself (works on any indexed mesh, so the
+ * Stage 2 atlas mesh can reuse it):
+ *   depth: how far the vertex sticks OUT of a heavily relaxed copy of the surface, along its
+ *          normal — a sulcal-depth proxy. 1 = gyral crown, 0 = sulcal floor.
+ *   curv:  umbrella Laplacian . normal — a mean-curvature proxy. 1 = convex ridge, 0 = crease.
+ * Both are normalised between the 3rd and 97th percentile, so one outlier cannot flatten them.
+ */
+function brainBakeCurvature(geo, passes = 40) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+  const idx = geo.getIndex().array;
+  const n = P.length / 3;
+  const deg = new Uint32Array(n);
+  for (let t = 0; t < idx.length; t++) deg[idx[t]] += 2;
+  // CSR adjacency (duplicates from the two triangles sharing an edge are harmless weights)
+  const start = new Uint32Array(n + 1);
+  for (let i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
+  const adj = new Uint32Array(start[n]);
+  const fill = start.slice(0, n);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    adj[fill[a]++] = b; adj[fill[a]++] = c;
+    adj[fill[b]++] = a; adj[fill[b]++] = c;
+    adj[fill[c]++] = a; adj[fill[c]++] = b;
+  }
+  const lap = (src, out) => {
+    for (let i = 0; i < n; i++) {
+      let x = 0, y = 0, z = 0;
+      const e = start[i + 1];
+      for (let k = start[i]; k < e; k++) { const j = adj[k]; x += src[3 * j]; y += src[3 * j + 1]; z += src[3 * j + 2]; }
+      const inv = 1 / Math.max(1, e - start[i]);
+      out[3 * i] = x * inv; out[3 * i + 1] = y * inv; out[3 * i + 2] = z * inv;
+    }
+    return out;
+  };
+  const along = (A, B, out) => {
+    for (let i = 0; i < n; i++) {
+      out[i] = (A[3 * i] - B[3 * i]) * N[3 * i] + (A[3 * i + 1] - B[3 * i + 1]) * N[3 * i + 1] + (A[3 * i + 2] - B[3 * i + 2]) * N[3 * i + 2];
+    }
+    return out;
+  };
+  const ring = lap(P, new Float32Array(P.length));
+  const curv = along(P, ring, new Float32Array(n));
+  brainSmoothScalar(geo, curv, 2, 0.6);   // a 1-ring Laplacian is noisy at the vertex scale
+  let S = Float32Array.from(P), T = new Float32Array(P.length);
+  for (let k = 0; k < passes; k++) { lap(S, T); const tmp = S; S = T; T = tmp; }
+  const depth = along(P, S, new Float32Array(n));
+  const norm = (arr) => {
+    const sorted = Float32Array.from(arr).sort();
+    const lo = sorted[Math.floor(n * 0.03)], hi = sorted[Math.floor(n * 0.97)];
+    const span = hi - lo || 1;
+    for (let i = 0; i < n; i++) arr[i] = brainClamp((arr[i] - lo) / span, 0, 1);
+    return arr;
+  };
+  geo.setAttribute('depth', new THREE.BufferAttribute(norm(depth), 1));
+  geo.setAttribute('curv', new THREE.BufferAttribute(norm(curv), 1));
+}
+
 /* ---------------------------------------------------------------- cerebral hemisphere */
 
 /**
@@ -390,11 +456,11 @@ function brainBuildHemisphere(side) {
     // Two named fissures, carved explicitly and deeper: they are what makes a lateral view
     // read as a brain rather than as a folded potato. Their bands are wide because the
     // smoothing pass below eats narrow creases first.
-    const sylv = brainGroove(dy + 0.15 + 0.333 * dz, 0.0, 0.23)
+    const sylv = brainGroove(dy + 0.15 + 0.333 * dz, 0.0, 0.13)
       * brainSmoothstep(0.18, 0.62, lat)
       * (1 - brainSmoothstep(0.42, 0.85, -dz))
       * (1 - brainSmoothstep(0.60, 0.95, dz));
-    const central = brainGroove(dz - (-0.12 + 0.35 * (1 - dy)), 0.0, 0.16)
+    const central = brainGroove(dz - (-0.12 + 0.35 * (1 - dy)), 0.0, 0.09)
       * brainSmoothstep(-0.30, 0.05, dy)
       * brainSmoothstep(-0.05, 0.25, dx);
     // 0.42 keeps the mean radius where pass 1 put it: crowns bulge a little, floors sink.
@@ -411,6 +477,9 @@ function brainBuildHemisphere(side) {
   brainSmoothScalar(geo, sulcusAttr, BRAIN.aoSmoothPasses, 0.65);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
+  // Sulcal depth and curvature measured on the FINAL surface (see brainBakeCurvature), so
+  // the shading lines up with the folds exactly instead of with the field that carved them.
+  brainBakeCurvature(geo);
 
   // --- pass 3: per-vertex parcellation, tint, highlight and lesion attributes ---
   const regionIdAttr = new Float32Array(n);
@@ -560,15 +629,15 @@ function brainPartGeometry(part) {
  */
 export const STRUCTURE_REST_EMISSIVE = 0.04;
 
-function brainStructureMaterial(hex) {
+export function brainStructureMaterial(hex) {
   const c = new THREE.Color(hex);
   return new THREE.MeshStandardMaterial({
     color: c.clone(),
     emissive: c.clone(),
     emissiveIntensity: STRUCTURE_REST_EMISSIVE,
-    roughness: 0.55,
+    roughness: 0.45,
     metalness: 0.0,
-    transparent: false,   // opaque so they survive the high-quality transmission capture
+    transparent: false,   // opaque, always: lesions are drawn as grey + hatching, not as a fade
     opacity: 1,
   });
 }
@@ -584,35 +653,21 @@ export function buildBrain() {
   group.name = 'brain';
 
   // --- cortex shell -------------------------------------------------------------
-  // Cool blue-grey, semi-matte with a whisper of clearcoat. Rounds 1-2 used a warm pale
-  // grey with a warm sheen; against this dark blue UI that reads as beige wax, and the
-  // sheen put a highlight on every single fold, which is half of what made the surface
-  // look crumpled. A desaturated cool surface belongs to the page and lets the coloured
-  // structures underneath be the only saturated thing in the frame.
-  const cortexMaterial = new THREE.MeshPhysicalMaterial({
-    // 0x949cbb, a shade darker than round 5's 0x9ea6c2. The baked occlusion lifts the gyral
-    // crowns above the base colour, and at the old value the crowns clipped: the fold
-    // pattern turned into bright white worms instead of lit relief.
-    color: 0x9aa2c0,         // blue-grey
-    roughness: 0.58,
+  // An OPAQUE, matte specimen surface. Rounds 1-6 drew it at 63% opacity with depth writes
+  // off, and a translucent shell over a dark page is the single biggest reason the brain
+  // read as a blurred blob: every fold was half background. Now it is a solid surface with
+  // the fold pattern baked in as shading (scene.js), and the "see inside" look is a separate
+  // fresnel glass style the shader cross-fades to (scene.js switches `transparent` on then).
+  // Cool, desaturated blue-grey: against this dark blue UI a warm shell reads as beige wax.
+  const cortexMaterial = new THREE.MeshStandardMaterial({
+    color: 0xa7acbd,         // pale blue-grey; the baked shade lifts crowns to ~#b9bdcc
+    roughness: 0.62,         // matte tissue, no clearcoat: a sheen puts a highlight on every fold
     metalness: 0.0,
-    transparent: true,
-    opacity: 0.55,           // start value only; createScene() calls setCortexOpacity(0.63),
-                             // which is what the #cortex-opacity slider defaults to
-    // depthWrite OFF: the shell is a single translucent skin, and writing depth from a
-    // translucent surface hides the deep structures behind whichever fold got drawn first.
-    // Safe here only because of FrontSide below — the far wall is culled, so there is just
-    // one layer to blend, except in the deepest fissures.
-    depthWrite: false,
-    // FRONT faces only. Double-sided, the far wall of the shell blended over the near one
-    // in whatever order the triangles happened to be in, and the interference between two
-    // folded surfaces is exactly the "crumpled paper" look. One skin, structures behind it.
-    side: THREE.FrontSide,
+    transparent: false,
+    opacity: 1,
+    depthWrite: true,
+    side: THREE.FrontSide,   // front faces only: the glass style needs exactly one skin
     forceSinglePass: true,
-    // 0.12/0.62, down from 0.20/0.50: at the higher value the key light left one big glossy
-    // blob over the parietal crown and the shell read as wet plastic.
-    clearcoat: 0.12,         // a subtle sheen along the gyral crowns, not a wet look
-    clearcoatRoughness: 0.62,
   });
 
   const hemispheres = [];
@@ -621,7 +676,7 @@ export function buildBrain() {
     const mesh = new THREE.Mesh(built.geometry, cortexMaterial);
     mesh.name = 'hemisphere-' + side;
     mesh.userData.side = side;
-    mesh.renderOrder = 2;    // the shell is the LAST thing drawn, over everything it veils
+    mesh.renderOrder = 2;    // after the deep structures: as glass it is blended over them
     // The hemisphere is authored with +x lateral, and +x is the subject's LEFT (see the
     // header): so it is the RIGHT hemisphere that gets mirrored. Getting this backwards
     // put Broca and Wernicke on the anatomical right in rounds 1-2.
@@ -651,15 +706,15 @@ export function buildBrain() {
   brainstem.position.set(0, -0.20, -0.04);
   brainstem.rotation.x = 0.22;
   const stemMesh = new THREE.Mesh(brainBuildBrainstem(), new THREE.MeshStandardMaterial({
-    // Opacity 0.36, not 0.62: the brainstem is context, not content (it is not a REGIONS id
-    // and it is not pickable), and at 0.62 it read as a big pale wedge sitting between the
-    // viewer and the thalamus.
-    color: 0x99a1b8, emissive: 0x1e2230, emissiveIntensity: 0.12,
-    roughness: 0.72, metalness: 0.0, transparent: true, opacity: 0.36, depthWrite: false,
-    side: THREE.DoubleSide, forceSinglePass: true,
+    // Opaque and matte, a shade darker than the cortex: the brainstem is context, not content
+    // (it is not a REGIONS id and it is not pickable). Opaque because a transparent object
+    // drawn after the glass shell's depth pre-pass would be cut away wherever the shell is
+    // in front of it; the nuclei inside it (VTA, SN, LC, raphe) show through their own
+    // see-through pass when they are selected.
+    color: 0x7f8597, emissive: 0x1e2230, emissiveIntensity: 0.10,
+    roughness: 0.78, metalness: 0.0,
   }));
   stemMesh.name = 'brainstem';
-  stemMesh.renderOrder = 1;   // transparent, but under the shell
   brainstem.add(stemMesh);
   group.add(brainstem);
 

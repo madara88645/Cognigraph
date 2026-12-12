@@ -15,33 +15,53 @@ import { askScenarioRecord } from '../llm/ask.js';
 import { askSetContext, askMount, askRefresh } from '../ui/ask.js';
 import { classifyWithOpenRouter, llmStoredKey, llmSetStoredKey, llmStoredModel, llmSetStoredModel, llmMaskKey, LLM_MODELS } from '../llm/openrouter.js';
 import { PathwaysMode, pwPlayExternal, pwStopExternal } from './pathways.js';
+import { PLX_PLAIN_NAMES } from '../data/plasticity-examples.js';
 import { nsApplyModulators, nsSetHypothesis } from './neurons-ui.js';
-import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel } from '../ui/panels.js';
+import { rtagRemove } from '../ui/region-tag.js';
+import { explain, setSidePanel, registerDrawerTab, openDrawer, toast, showTimeline, hoverLabel, uiPanelDone, uiPanelHintHtml, setPanelCollapsed, uiNarrow } from '../ui/panels.js';
+import { i18nT, i18nTK, i18nK, i18nN, i18nDec, i18nList, i18nLang, i18nSettingsHtml } from '../lib/i18n.js';
+import { i18nRegionName, i18nPlainName } from '../lib/i18n-data.js';
 
-const SC_ACCENT = 0xf28b74;
+const SC_ACCENT = 0xf2a93b;
 const SC_TIMEOUT_MS = 20000;
 const SC_MAX_INPUT = 1200;
 const SC_SETTINGS_TAB = 'scenario-settings';
-const SC_SETTINGS_LABEL = 'Settings';   // the drawer has 8 tabs; a two-word label wraps them to 3 rows
+const SC_SETTINGS_LABEL = 'Settings';   // shared by Scenario, Plasticity and Ask; opened as its own drawer view
 const SC_MAX_STEPS = 6;                 // mirrors LLM_MAX_STEPS in openrouter.js, for the copy only
 
 /** The six preset moments the first CogniGraph shipped with, brought back as one-click examples. */
 const SC_PRESETS = [
-  { id: 'exam', emoji: '🎓', label: 'Academic Exam Stress', text: 'Struggling to remember answers during a high-stakes final exam under extreme time pressure.' },
-  { id: 'focus', emoji: '💻', label: 'Deep Focus Study Session', text: 'Engrossed in writing a complex software algorithm, completely in the zone and ignoring distractions.' },
-  { id: 'creative', emoji: '🎨', label: 'Creative Brainstorming', text: 'Generating a flood of novel ideas for a new sci-fi story, jumping from concept to concept.' },
-  { id: 'speaking', emoji: '🎤', label: 'Public Speaking Anxiety', text: 'Stepping onto a stage in front of a thousand people, feeling a sudden surge of stage fright.' },
-  { id: 'gaming', emoji: '🎮', label: 'Competitive Gaming Focus', text: 'Playing a fast-paced multiplayer match, tracking multiple opponents and making split-second tactical decisions.' },
-  { id: 'campfire', emoji: '🔥', label: 'Social Campfire', text: 'Engaging in warm, relaxed storytelling with close friends around a campfire.' },
+  { id: 'exam', emoji: '🎓', label: i18nK('Academic Exam Stress'), text: i18nK('Struggling to remember answers during a high-stakes final exam under extreme time pressure.') },
+  { id: 'focus', emoji: '💻', label: i18nK('Deep Focus Study Session'), text: i18nK('Engrossed in writing a complex software algorithm, completely in the zone and ignoring distractions.') },
+  { id: 'creative', emoji: '🎨', label: i18nK('Creative Brainstorming'), text: i18nK('Generating a flood of novel ideas for a new sci-fi story, jumping from concept to concept.') },
+  { id: 'speaking', emoji: '🎤', label: i18nK('Public Speaking Anxiety'), text: i18nK('Stepping onto a stage in front of a thousand people, feeling a sudden surge of stage fright.') },
+  { id: 'gaming', emoji: '🎮', label: i18nK('Competitive Gaming Focus'), text: i18nK('Playing a fast-paced multiplayer match, tracking multiple opponents and making split-second tactical decisions.') },
+  { id: 'campfire', emoji: '🔥', label: i18nK('Social Campfire'), text: i18nK('Engaging in warm, relaxed storytelling with close friends around a campfire.') },
 ];
 
+/** Chips shown before "More examples". */
+const SC_CHIPS_VISIBLE = 3;
+
+/**
+ * Text that describes practice over time rather than one moment. Scenario still runs it; a hint
+ * points at Plasticity, which is the mode that shows connections changing.
+ */
+export const SC_LEARNING_HINT_RE = /\b(learn(?:ing|ed|s)?|practi[cs](?:e|ed|es|ing)|stud(?:y|ying|ied)|train(?:ing|ed)?|every day|each day|daily|weeks?|months?|habits?|getting better|improv(?:e|ing))\b/i;
+/** The same for Turkish: stems with a left word edge only, because Turkish adds its endings on the right. */
+export const SC_LEARNING_HINT_RE_TR = /(^|[^\p{L}])(öğren|çalış|pratik|alıştırma|antrenman|idman|her gün|günlük|haftalar|haftadır|aylar|aydır|alışkanlık|gelişiyor|ilerliyor)/iu;
+
+/** Does this text describe practice over time? Turkish readers may type either language. */
+export function scLearningHint(text) {
+  const t = String(text || '');
+  return SC_LEARNING_HINT_RE.test(t) || (i18nLang() === 'tr' && SC_LEARNING_HINT_RE_TR.test(t));
+}
+
 const SC_MOD_LABELS = {
-  dopamine: 'Dopamine', acetylcholine: 'Acetylcholine', noradrenaline: 'Noradrenaline',
-  serotonin: 'Serotonin', gaba: 'GABA tone', cortisol: 'Cortisol / stress',
+  dopamine: i18nK('Dopamine'), acetylcholine: i18nK('Acetylcholine'), noradrenaline: i18nK('Noradrenaline'),
+  serotonin: i18nK('Serotonin'), gaba: i18nK('GABA tone'), cortisol: i18nK('Cortisol / stress'),
 };
 
-const SC_CAVEATS = 'Assembled for one typed sentence, not measured. Treat the order as a sketch and any '
-  + 'millisecond value as borrowed from lab group averages.';
+const SC_CAVEATS = i18nK('Assembled for one typed sentence, not measured. Treat the order as a sketch and any millisecond value as borrowed from lab group averages.');
 
 const sc = {
   app: null,
@@ -79,19 +99,20 @@ function scOffAll() {
 
 function scRegionName(id) {
   const r = REGIONS.find((x) => x.id === id);
-  return r ? r.name : id;
+  return r ? i18nRegionName(r) : id;
 }
 
 function scShortName(id) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r) return id;
-  const paren = r.name.match(/\(([^()]{1,12})\)\s*$/);
+  const name = i18nRegionName(r);
+  const paren = name.match(/\(([^()]{1,12})\)\s*$/);
   if (paren) return paren[1];
-  return r.name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
+  return name.replace(/\s*\([^()]*\)\s*$/, '').replace(/ Cortex$/, '');
 }
 
 /** True when the page is running inside a sandbox we already know blocks outbound fetch. */
-function scSandboxed() {
+export function scSandboxed() {
   try {
     if (typeof location === 'undefined' || !location) return false;
     const h = String(location.hostname || '');
@@ -102,30 +123,30 @@ function scSandboxed() {
 /* ---------- side panel ---------- */
 
 function scRenderPanel() {
-  const chips = SC_PRESETS.map((p) => `
-    <button class="sc-chip" type="button" data-preset="${scEsc(p.id)}" title="${scEsc(p.text)}">
-      <span class="sc-chip-emoji" aria-hidden="true">${p.emoji}</span>${scEsc(p.label)}
-    </button>`).join('');
+  const chip = (p) => `
+    <button class="sc-chip" type="button" data-preset="${scEsc(p.id)}" title="${scEsc(i18nTK(p.text))}">
+      <span class="sc-chip-emoji" aria-hidden="true">${p.emoji}</span>${scEsc(i18nTK(p.label))}
+    </button>`;
+  const first = SC_PRESETS.slice(0, SC_CHIPS_VISIBLE).map(chip).join('');
+  const rest = SC_PRESETS.slice(SC_CHIPS_VISIBLE).map(chip).join('');
 
   const body = setSidePanel(`
-    <div class="panel-title">Scenario</div>
-    <div class="panel-sub">Describe a moment. The brain replays a plausible version of it.</div>
+    <div class="panel-title">${i18nT('Scenario: a moment')}</div>
     <textarea id="sc-input" class="search sc-input" rows="3" maxlength="${SC_MAX_INPUT}"
-      placeholder="e.g. I walked into the exam hall and my mind went blank."></textarea>
+      aria-label="${i18nT('Describe a moment')}"
+      placeholder="${i18nT('e.g. I walked into the exam and my mind went blank.')}"></textarea>
     <div class="sc-runrow">
-      <button class="text-btn primary" id="sc-run" type="button">Run</button>
+      <button class="text-btn primary" id="sc-run" type="button">${i18nT('Run')}</button>
       <span class="sc-hint mono">⌘/Ctrl + ↵</span>
     </div>
+    <div class="sc-learn-hint" id="sc-learn-hint" hidden>${i18nT(`This sounds like learning over time. Plasticity shows how
+      connections change with practice.`)} <a href="#" id="sc-hint-go">${i18nT('Try Plasticity →')}</a></div>
     <div class="sc-status" id="sc-status"></div>
 
-    <h3>Examples</h3>
-    <div class="sc-chips">${chips}</div>
-
-    <h3>Language model</h3>
-    <div class="sc-settings-row">
-      <button class="text-btn" id="sc-settings" type="button">Settings</button>
-      <span class="muted" id="sc-keystate"></span>
-    </div>`);
+    <h3>${i18nT('Examples')}</h3>
+    <div class="sc-chips">${first}</div>
+    <details class="sc-more-ex"><summary>${i18nT('More examples')}</summary><div class="sc-chips">${rest}</div></details>
+    <p class="cross-link">${i18nT('Practice over days, not one moment?')} <a href="#" id="sc-to-learning">${i18nT('Try Plasticity →')}</a></p>`);
 
   const input = scEl('sc-input');
   if (input) {
@@ -137,66 +158,84 @@ function scRenderPanel() {
       }
       e.stopPropagation();   // 1-4 and space belong to the textarea while it has focus
     });
+    scOn(input, 'input', () => scPaintLearningHint(input.value));
   }
   scOn(scEl('sc-run'), 'click', () => scRun(scEl('sc-input') ? scEl('sc-input').value : ''));
-  scOn(scEl('sc-settings'), 'click', () => scOpenSettings());
+  const toLearning = (e) => { e.preventDefault(); scSendToLearning(); };
+  scOn(scEl('sc-to-learning'), 'click', toLearning);
+  scOn(scEl('sc-hint-go'), 'click', toLearning);
+  scOn(scEl('sc-status'), 'click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.sc-connect')) { e.preventDefault(); scOpenSettings(); }
+  });
   body.querySelectorAll('.sc-chip').forEach((el) => {
     scOn(el, 'click', () => {
       const p = SC_PRESETS.find((x) => x.id === el.dataset.preset);
       if (!p) return;
+      const text = i18nTK(p.text);
       const box = scEl('sc-input');
-      if (box) box.value = p.text;
-      sc.lastText = p.text;
-      scRun(p.text);
+      if (box) box.value = text;
+      sc.lastText = text;
+      scPaintLearningHint(text);
+      scRun(text);
     });
   });
 
   scPaintStatus();
+  scPaintLearningHint(sc.lastText);
+}
+
+/** Show the "this sounds like learning" hint under Run. It never blocks a run. */
+function scPaintLearningHint(text) {
+  const el = scEl('sc-learn-hint');
+  if (el) el.hidden = !scLearningHint(text);
+}
+
+/** Go to Plasticity, carrying whatever is typed into its "write your own" box when there is one. */
+function scSendToLearning() {
+  const box = scEl('sc-input');
+  const t = box ? box.value.trim() : '';
+  if (typeof window !== 'undefined' && window.switchMode) window.switchMode('plasticity');
+  if (t && typeof plasPrefill === 'function') plasPrefill(t);
 }
 
 /** The one line under the Run button that always says which engine produced (or will produce) a result. */
 function scPaintStatus() {
   const el = scEl('sc-status');
-  const keyEl = scEl('sc-keystate');
   const key = llmStoredKey();
   const model = llmStoredModel();
-  if (keyEl) keyEl.textContent = key ? 'key ' + llmMaskKey(key) : 'no key stored';
   if (!el) return;
 
   const st = sc.status || { kind: key ? 'ready-llm' : 'ready-local' };
   const model_ = st.model || model;
+  const connect = `<a href="#" class="sc-connect">${i18nT('Connect AI')}</a>`;
   if (st.kind === 'running') {
     el.className = 'sc-status sc-running';
-    el.innerHTML = `<span class="sc-spinner" aria-hidden="true"></span>Asking <span class="mono">${scEsc(model_)}</span>… <span class="muted">up to 20 s</span>`;
+    el.innerHTML = `<span class="sc-spinner" aria-hidden="true"></span>${i18nT('Asking <span class="mono">{model}</span>… <span class="muted">up to 20 s</span>', { model: scEsc(model_) })}`;
     return;
   }
   if (st.kind === 'llm') {
     el.className = 'sc-status sc-ok';
-    el.innerHTML = `<span class="sc-dot"></span>OpenRouter · <span class="mono">${scEsc(model_)}</span>`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('AI')} · <span class="mono">${scEsc(model_)}</span>`;
     return;
   }
   if (st.kind === 'fallback') {
     el.className = 'sc-status sc-warn';
-    el.innerHTML = `<span class="sc-dot"></span>Local heuristic — the LLM call did not go through. <span class="muted">${scEsc(st.reason || '')}</span>`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('Built-in rules — the AI call did not go through.')} <span class="muted">${scEsc(st.reason || '')}</span>`;
     return;
   }
   if (st.kind === 'not-run') {
     el.className = 'sc-status sc-warn';
-    el.innerHTML = `<span class="sc-dot"></span>Not run. <span class="muted">Nothing was sent anywhere.</span>`;
-    return;
-  }
-  if (st.kind === 'local') {
-    el.className = 'sc-status';
-    el.innerHTML = `<span class="sc-dot"></span>Local heuristic · no key needed`;
+    el.innerHTML = `<span class="sc-dot"></span>${i18nT('Not run.')} <span class="muted">${i18nT('Nothing was sent anywhere.')}</span>`;
     return;
   }
   if (st.kind === 'ready-llm') {
     el.className = 'sc-status';
-    el.innerHTML = `<span class="sc-dot"></span>Ready · OpenRouter · <span class="mono">${scEsc(model_)}</span>`;
+    el.innerHTML = `<span class="sc-dot sc-dot-on"></span>${i18nT('AI')} · <span class="mono">${scEsc(model_)}</span> <span class="muted">${i18nT('writes a fresh sequence')}</span>`;
     return;
   }
+  // 'local' and 'ready-local': the keyword rules, which need nothing
   el.className = 'sc-status';
-  el.innerHTML = `<span class="sc-dot"></span>Local heuristic. <span class="muted">An OpenRouter key in Settings unlocks the LLM path.</span>`;
+  el.innerHTML = `<span class="sc-dot"></span>${i18nT('Built-in rules (no AI)')} · ${connect}`;
 }
 
 function scSetStatus(kind, extra) {
@@ -208,18 +247,22 @@ function scSetStatus(kind, extra) {
 
 /** One closed disclosure, so the detail is reachable without being on screen by default. */
 function scFold(summary, inner) {
-  return `<details class="sc-fold"><summary>${scEsc(summary)}</summary>${inner}</details>`;
+  return `<details class="more"><summary>${scEsc(summary)}</summary>${inner}</details>`;
 }
 
-function scBars(profile) {
+function scBars(profile, notGiven = []) {
   return `<div class="sc-bars">` + LLM_MODULATORS.map((k) => {
     const v = typeof profile[k] === 'number' ? profile[k] : LLM_BASELINE[k];
     const base = LLM_BASELINE[k];
     const above = v >= base;
-    return `<div class="sc-bar${above ? '' : ' sc-bar-down'}">
-      <span class="sc-bar-name">${scEsc(SC_MOD_LABELS[k] || k)}</span>
-      <span class="sc-bar-track"><i style="width:${Math.round(v * 100)}%"></i><b style="left:${Math.round(base * 100)}%"></b></span>
-      <span class="sc-bar-val mono">${v.toFixed(2)}</span>
+    // a level the AI did not give has no bar and no figure: only the tick for the usual level stays
+    const assumed = notGiven.indexOf(k) >= 0;
+    const fill = assumed ? '' : `<i style="width:${Math.round(v * 100)}%"></i>`;
+    const val = assumed ? `<span aria-hidden="true">—</span><span class="sr-only">${i18nT('not given')}</span>` : i18nN(v, 2);
+    return `<div class="sc-bar${above ? '' : ' sc-bar-down'}${assumed ? ' sc-bar-assumed' : ''}">
+      <span class="sc-bar-name">${scEsc(i18nTK(SC_MOD_LABELS[k]) || k)}</span>
+      <span class="sc-bar-track">${fill}<b style="left:${Math.round(base * 100)}%"></b></span>
+      <span class="sc-bar-val mono">${val}</span>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -240,17 +283,25 @@ function scFirstSentence(text) {
 function scBrokenHtml(s) {
   const ids = Array.isArray(s.broken_ids) ? s.broken_ids : [];
   if (!s.broken || !ids.length) return '';
-  const names = ids.map(scShortName).join(' and ');
-  const verb = ids.length === 1 ? 'is' : 'are';
-  return `<span class="sc-step-broken">Broken: ${scEsc(names)} ${verb} lesioned in Atlas</span>`;
+  // English keeps its plain 'a and b and c'; Turkish lists with commas and 've'
+  const names = scEsc(i18nLang() === 'tr' ? i18nList(ids.map(scPlainName)) : ids.map(scPlainName).join(' and '));
+  const line = ids.length === 1 ? i18nT('Broken: {names} is switched off in Atlas', { names })
+    : i18nT('Broken: {names} are switched off in Atlas', { names });
+  return `<span class="sc-step-broken">${line}</span>`;
 }
+
+/** Everyday region name first ("Memory hub"), the same words Pathways and Plasticity use. */
+function scPlainName(id) { return (typeof PLX_PLAIN_NAMES !== 'undefined' && PLX_PLAIN_NAMES[id] && i18nPlainName(id, PLX_PLAIN_NAMES[id])) || scShortName(id); }
 
 function scStepsHtml(result) {
   return `<ol class="sc-steps" id="sc-steps">` + result.steps.map((s, i) => {
-    const names = s.region_ids.map(scShortName).join(' + ');
-    const ms = (typeof s.approx_ms === 'number') ? '~' + s.approx_ms + ' ms' : 'order only';
-    const what = scFirstSentence(s.what_happens);
-    const full = [s.what_happens, s.why_it_matters].filter(Boolean).join('\n\n');
+    const names = s.region_ids.map(scPlainName).join(' + ');
+    // seconds, the unit Pathways uses on its cards; the exact milliseconds stay in Pathways' "More"
+    const ms = (typeof s.approx_ms === 'number')
+      ? i18nT('~{s} s', { s: i18nDec(parseFloat((s.approx_ms / 1000).toFixed(s.approx_ms < 1000 ? 2 : 1))) })
+      : i18nT('order only');
+    const what = s.plain || scFirstSentence(s.what_happens);
+    const full = [s.region_ids.map(scShortName).join(' + '), s.what_happens, s.why_it_matters].filter(Boolean).join('\n\n');
     return `<li data-i="${i}"${i === 0 ? ' class="active"' : ''}${s.broken ? ' data-broken="1"' : ''} title="${scEsc(full)}" role="button" tabindex="0">
       <span class="sc-step-head">
         <span class="sc-step-n mono">${i + 1}</span>
@@ -268,9 +319,12 @@ function scLesionNoteHtml(result) {
   const ids = Array.isArray(result.lesioned) ? result.lesioned : [];
   if (!ids.length) return '';
   const n = result.steps.filter((s) => s.broken).length;
-  return `<div class="note sc-lesion-note">${n === 1 ? 'One step runs' : n + ' steps run'} through
-    ${scEsc(ids.map(scShortName).join(', '))}, which ${ids.length === 1 ? 'is' : 'are'} lesioned in Atlas.
-    The steps are kept and marked; the neuromodulator profile is not adjusted, because nothing here models that.</div>`;
+  const names = scEsc(ids.map(scPlainName).join(', '));
+  const lead = n === 1 ? i18nT(`One step goes through
+    {names}, switched off in Atlas.`, { names }) : i18nT(`{n} steps go through
+    {names}, switched off in Atlas.`, { n, names });
+  return `<div class="note sc-lesion-note">${lead} ${i18nT(`Those steps stay in the list, marked
+    as broken. The brain-chemistry line is not adjusted, because nothing here models that.`)}</div>`;
 }
 
 /**
@@ -292,13 +346,59 @@ function scStopReplay() {
 function scDroppedHtml(d) {
   if (!d) return '';
   const parts = [];
-  if (d.region_ids) parts.push('removed ' + d.region_ids + ' unrecognised region id' + (d.region_ids === 1 ? '' : 's'));
-  if (d.capped) parts.push('kept the first ' + SC_MAX_STEPS + ' steps');
-  if (d.malformed) parts.push('removed ' + d.malformed + ' malformed step' + (d.malformed === 1 ? '' : 's'));
+  if (d.region_ids) parts.push(d.region_ids === 1 ? i18nT('removed 1 unrecognised region id') : i18nT('removed {n} unrecognised region ids', { n: d.region_ids }));
+  if (d.capped) parts.push(i18nT('kept the first {n} steps', { n: SC_MAX_STEPS }));
+  if (d.malformed) parts.push(d.malformed === 1 ? i18nT('removed 1 malformed step') : i18nT('removed {n} malformed steps', { n: d.malformed }));
   if (!parts.length) return '';
-  const list = parts.length === 1 ? parts[0]
-    : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
-  return `<p class="muted">Hardening ${scEsc(list)} from the model's reply.</p>`;
+  const list = i18nList(parts);
+  return `<p class="muted">${i18nT('Hardening {list} from the model\'s reply.', { list: scEsc(list) })}</p>`;
+}
+
+/**
+ * Which numbers the AI's reply left out (the validator filled them in so the app has something to draw).
+ * Built-in results give all of theirs, so they come back empty.
+ */
+export function scNotGiven(result) {
+  const d = (result && result.defaulted) || {};
+  const mods = Array.isArray(d.neuromodulators) ? LLM_MODULATORS.filter((k) => d.neuromodulators.indexOf(k) >= 0) : [];
+  return { intensity: !!d.intensity, confidence: !!d.confidence, mods };
+}
+
+/** The small print under a result: who wrote it and its two numbers, or that a number was not given. */
+export function scMetaParts(result) {
+  const llm = result.source === 'llm';
+  const ng = scNotGiven(result);
+  const conf = typeof result.confidence === 'number' ? i18nN(result.confidence, 2) : '—';
+  const intensity = typeof result.intensity === 'number' ? i18nN(result.intensity, 2) : '—';
+  return [
+    llm ? i18nT('AI via OpenRouter') : i18nT('Built-in rules'),
+    result.model ? result.model : null,
+    ng.confidence ? i18nT('confidence not given') : i18nT('confidence {n}', { n: conf }),
+    ng.intensity ? i18nT('intensity not given') : i18nT('intensity {n}', { n: intensity }),
+  ].filter(Boolean);
+}
+
+/** One quiet line under the chemistry bars when some levels were not in the AI's reply. */
+export function scNotGivenLine(mods) {
+  if (!mods.length) return '';
+  if (mods.length >= LLM_MODULATORS.length) return i18nT('The AI gave no brain chemistry numbers. The ticks mark the usual level.');
+  return i18nT('A row without a bar means the AI gave no number for it.');
+}
+function scNotGivenHtml(mods) {
+  const line = scNotGivenLine(mods);
+  return line ? `<p class="muted sc-notgiven">${scEsc(line)}</p>` : '';
+}
+
+/**
+ * The levels the AI actually gave, for the hand-off to Neurons: a filled-in level must not move a slider
+ * or enter the prediction there. Built-in results give all six.
+ */
+export function scGivenProfile(result) {
+  const all = (result && result.neuromodulators) || {};
+  const missing = scNotGiven(result).mods;
+  const out = {};
+  for (const k of LLM_MODULATORS) if (typeof all[k] === 'number' && missing.indexOf(k) < 0) out[k] = all[k];
+  return out;
 }
 
 function scShowResult(result, note) {
@@ -306,53 +406,62 @@ function scShowResult(result, note) {
   sc.result = result;
   if (typeof note === 'string') sc.note = note;
   const llm = result.source === 'llm';
-  const conf = typeof result.confidence === 'number' ? result.confidence.toFixed(2) : '—';
-  const intensity = typeof result.intensity === 'number' ? result.intensity.toFixed(2) : '—';
-  const meta = [
-    llm ? 'OpenRouter' : 'Local heuristic',
-    result.model ? result.model : null,
-    'confidence ' + conf,
-    'intensity ' + intensity,
-  ].filter(Boolean).map(scEsc).join(' · ');
+  const notGiven = scNotGiven(result);
+  const meta = scMetaParts(result).map(scEsc).join(' · ');
   const dropped = scDroppedHtml(result.dropped);
   const screened = (result.screened && result.screened.flagged)
-    ? `<div class="note">The wording drifted toward diagnosis or advice. Read it as a story about
-       mechanisms only.</div>`
+    ? `<div class="note">${i18nT(`The wording drifted toward diagnosis or advice. Read it as a story about
+       mechanisms only.`)}</div>`
     : '';
+  // Without AI the rules reuse one of the eight built-in pathways. Say so in the title, so the result
+  // never passes for something written for this sentence.
+  const title = (!llm && result.pathway_id && result.title) ? i18nT('The closest moment we know: {title}', { title: result.title })
+    : (result.title || i18nT('Your scenario'));
 
   explain({
-    title: result.title || 'Your scenario',
-    badge: llm ? 'LLM-generated, not evidence' : 'Local heuristic, not evidence',
+    title,
+    badge: llm ? i18nT('Written by an AI, not evidence') : i18nT('Built-in rules, not evidence'),
     badgeClass: 'low',
     html: `
       ${sc.lastText ? `<p class="sc-quote">${scEsc(sc.lastText)}</p>` : ''}
-      <div class="sc-actions">
-        <button class="text-btn primary" id="sc-replay" type="button">Replay on the brain</button>
-        <button class="text-btn" id="sc-neurons" type="button">Send to Neurons</button>
-      </div>
       ${scLesionNoteHtml(result)}
       ${scStepsHtml(result)}
-      <h4 class="sc-h4">Neuromodulator profile</h4>
-      ${scBars(result.neuromodulators)}
-      <p class="muted sc-bar-legend">Past the tick = more in play than usual, not a dose.</p>
-      <details class="sc-fold">
-        <summary>Why these regions</summary>
-        <p class="sc-rationale">${scEsc(result.rationale || '(no rationale returned)')}</p>
+      <div class="explain-actions" id="sc-replay-row">
+        <button class="text-btn primary" id="sc-replay" type="button">${i18nT('Play it on the brain')}</button>
+      </div>
+      <p class="sc-chem">${scEsc(scChemLine(result.neuromodulators, notGiven.mods))}</p>
+      ${screened}
+      <div class="note">${llm
+        ? i18nT('An AI wrote this: a plausible story, not a reading of anyone\'s brain. Only the region names were checked.')
+        : i18nT('Keyword matching, not understanding: it picked the nearest of the eight built-in moments. With your own AI key (Settings) you get a sequence written for your sentence.')}</div>
+      <details class="more">
+        <summary>${i18nT('More: brain chemistry, reasoning, Neurons')}</summary>
+        <p class="more-h">${i18nT('Brain chemistry (neuromodulators)')}</p>
+        ${scBars(result.neuromodulators, notGiven.mods)}
+        <p class="muted sc-bar-legend">${i18nT('Past the tick = more in play than usual, not a dose.')}</p>
+        ${scNotGivenHtml(notGiven.mods)}
+        <p class="more-h">${i18nT('Why these regions')}</p>
+        <p class="sc-rationale">${scEsc(result.rationale || i18nT('(no rationale returned)'))}</p>
         ${sc.note ? `<p class="muted">${scEsc(sc.note)}</p>` : ''}
         ${dropped}
         <p class="muted sc-meta">${meta}</p>
-      </details>
-      ${screened}
-      <div class="note">${llm
-        ? 'A language model wrote this: a plausible narrative, not a reading of anyone\'s brain. Only the region ids were checked.'
-        : 'Keyword matching, not understanding: it notices words and picks the nearest built-in pathway.'}</div>`,
+        <p><button class="text-btn" id="sc-neurons" type="button">${i18nT('Send these chemicals to Neurons')}</button></p>
+      </details>`,
   });
 
   if (typeof askSetContext === 'function') {
-    askSetContext({ label: result.title || 'This scenario', records: [askScenarioRecord(result)].filter(Boolean) });
+    askSetContext({ label: result.title || i18nT('This scenario'), records: [askScenarioRecord(result)].filter(Boolean) });
   }
 
-  scOn(scEl('sc-replay'), 'click', scReplay);
+  // the row is re-drawn on every step, so its buttons are delegated
+  scOn(scEl('sc-replay-row'), 'click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'sc-replay') scReplay(false);
+    else if (b.id === 'sc-step-next') scStep(1);
+    else if (b.id === 'sc-step-back') scStep(-1);
+    else if (b.id === 'sc-autoplay') scReplay(true);
+  });
   scOn(scEl('sc-neurons'), 'click', scToNeurons);
   // Only the open step shows its sentence, so the list stays a list; clicking another one opens it.
   const list = scEl('sc-steps');
@@ -367,20 +476,52 @@ function scShowResult(result, note) {
   }
 }
 
+/** Everyday names for the six neuromodulators, used in the one-line chemistry summary. */
+const SC_MOD_PLAIN = {
+  dopamine: i18nK('reward signal'), acetylcholine: i18nK('focus signal'), noradrenaline: i18nK('alertness signal'),
+  serotonin: i18nK('mood signal'), gaba: i18nK('calming signal'), cortisol: i18nK('stress hormone'),
+};
+
+/**
+ * One plain line instead of six bars: the (at most two) chemicals that moved furthest from their resting
+ * level, and which way. The bars and the numbers stay under "More".
+ */
+export function scChemLine(profile, notGiven = []) {
+  // nothing to summarise when the AI gave no levels at all: "close to usual" would be this app's guess
+  if (notGiven.length >= LLM_MODULATORS.length) return i18nT('Brain chemistry: the AI gave no numbers.');
+  const partial = notGiven.length > 0;
+  const moved = LLM_MODULATORS.filter((k) => notGiven.indexOf(k) < 0).map((k) => {
+    const v = profile && typeof profile[k] === 'number' ? profile[k] : LLM_BASELINE[k];
+    return { k, d: v - LLM_BASELINE[k] };
+  }).filter((x) => Math.abs(x.d) >= 0.05).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 2);
+  if (!moved.length) {
+    return partial ? i18nT('Brain chemistry: the AI gave only some numbers, and those are close to usual.')
+      : i18nT('Brain chemistry: close to its usual level.');
+  }
+  const items = moved.map((x) => (x.d > 0
+    ? i18nT('{name} higher than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })
+    : i18nT('{name} lower than usual', { name: i18nTK(SC_MOD_PLAIN[x.k]) })));
+  return partial ? i18nT('Brain chemistry: {list}. The AI left some numbers out.', { list: items.join(', ') })
+    : i18nT('Brain chemistry: {list}.', { list: items.join(', ') });
+}
+
 function scIntro() {
   explain({
-    title: 'Turn a moment into a sequence',
-    badge: 'plausible narrative, not evidence',
+    title: i18nT('What happens in my brain in this moment?'),
+    badge: i18nT('a plausible story, not evidence'),
     badgeClass: 'low',
     html: `
-      <p>Type a moment on the left, or pick an example. You get an ordered list of regions and a
-      neuromodulator profile, replayed on the brain.</p>
-      ${scFold('Which engine runs', `
-        <p>With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the
-        eight built-in pathways and a small lexicon, and tells you which words it matched.</p>
-        <p>With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this
-        app cannot verify: unknown region ids, out-of-range numbers, missing fields.</p>`)}
-      <div class="note">Not evidence. One engine matches keywords, the other is a text model guessing.</div>`,
+      <p class="pw-lede">${i18nT(`Type a moment, or pick an example. You get the parts of the brain that join in, in
+      order, and can play them on the brain at your own pace.`)}</p>
+      <button class="text-btn primary" type="button" data-open-panel>${i18nT('Type a moment or pick an example')}</button>
+      ${uiPanelHintHtml('scenario')}
+      <div class="note">${i18nT(`Not evidence. Without an AI key, built-in rules pick the closest of eight textbook
+      moments; with your own key, an AI writes one for your words.`)}</div>
+      ${scFold(i18nT('How each engine works'), `
+        <p>${i18nT(`With no key it is a <strong>local keyword heuristic</strong>: it matches your words against the
+        eight built-in pathways and a small lexicon, and tells you which words it matched.`)}</p>
+        <p>${i18nT(`With your own OpenRouter key it asks a <strong>language model</strong>, then drops anything this
+        app cannot verify: unknown region ids, out-of-range numbers, missing fields.`)}</p>`)}`,
   });
 }
 
@@ -393,33 +534,71 @@ function scMarkStep(i) {
   });
 }
 
+/**
+ * While the replay is on the brain, the card's action row says where it is and moves only when the
+ * reader presses Next. Playing by itself is offered once the last step is reached.
+ */
+function scReplayRow(i, n) {
+  const row = scEl('sc-replay-row');
+  if (!row) return;
+  const last = i >= n - 1;
+  // the row is rebuilt, so a keyboard reader's focus is handed to the button that now does the same job
+  const had = typeof document !== 'undefined' && row.contains && document.activeElement && row.contains(document.activeElement)
+    ? document.activeElement.id : '';
+  row.innerHTML = `<span class="muted">${i18nT('Step {n} of {total}', { n: i + 1, total: n })}</span>
+    ${i > 0 ? `<button class="text-btn" id="sc-step-back" type="button">${i18nT('‹ Back')}</button>` : ''}
+    ${last
+    ? `<button class="text-btn" id="sc-autoplay" type="button">${i18nT('Watch it play by itself')}</button>`
+    : `<button class="text-btn primary" id="sc-step-next" type="button">${i18nT('Next ›')}</button>`}`;
+  if (had) {
+    const to = scEl(had) || scEl(last ? 'sc-autoplay' : 'sc-step-next');
+    if (to) { try { to.focus({ preventScroll: true }); } catch (err) { /* old browser */ } }
+  }
+  // on a phone the list can push the row below the card's edge: keep Next in view
+  if (uiNarrow() && typeof row.scrollIntoView === 'function') { try { row.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browser */ } }
+}
+
+/** Back / Next on the replay: the same route the arrow keys take into the borrowed Pathways engine. */
+function scStep(delta) {
+  if (!sc.replaying) return;
+  PathwaysMode.onKey({ key: delta > 0 ? 'ArrowRight' : 'ArrowLeft' }, sc.app);
+}
+
 /* ---------- actions ---------- */
 
-function scReplay() {
-  if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast('Nothing to replay yet.'); return; }
+/**
+ * Show the result on the brain. By default it opens on step 1, lit, and waits for Next; autoplay
+ * (offered on the last step as "Watch it play by itself") runs the same reading-paced clock as Pathways.
+ */
+function scReplay(autoplay) {
+  if (!sc.result || !sc.result.steps || !sc.result.steps.length) { toast(i18nT('Nothing to replay yet.')); return; }
+  const onStep = (i, step, p) => { scMarkStep(i); scReplayRow(i, p && p.steps ? p.steps.length : 1); };
   const played = pwPlayExternal({
     id: 'scenario-run',
     title: sc.result.title,
     scenario_sentence: sc.lastText,
     steps: sc.result.steps,
-    accuracy_caveats: SC_CAVEATS,
-  }, { app: sc.app, onStep: scMarkStep, color: SC_ACCENT });
-  if (!played) { toast('This result has no usable steps to replay.'); return; }
+    accuracy_caveats: i18nTK(SC_CAVEATS),
+  }, { app: sc.app, onStep, color: SC_ACCENT, autoplay: autoplay === true });
+  if (!played) { toast(i18nT('This result has no usable steps to replay.')); return; }
   sc.replaying = true;
-  toast(played.timeline === 'ms' ? 'Replaying with the latencies as given.' : 'Replaying — order only, no timings claimed.');
 }
 
 function scToNeurons() {
-  const profile = sc.result && sc.result.neuromodulators;
-  if (!profile) { toast('Run a scenario first.'); return; }
+  if (!(sc.result && sc.result.neuromodulators)) { toast(i18nT('Run a scenario first.')); return; }
+  // only the levels the AI gave are sent: a filled-in level is not a prediction to test
+  const profile = scGivenProfile(sc.result);
+  if (!Object.keys(profile).length) { toast(i18nT('Nothing to send: the AI gave no brain chemistry numbers.')); return; }
   const pill = document.querySelector('.mode-pill[data-mode="neurons"]');
-  if (!pill) { toast('Neurons mode is not available.'); return; }
+  if (!pill) { toast(i18nT('Neurons mode is not available.')); return; }
   pill.click();
+  // land on the sliders that are about to move (a hand-off, so the reader's own panel choice is not stored)
+  if (!uiNarrow()) setPanelCollapsed(false);
   setTimeout(() => {
-    if (!nsApplyModulators(profile)) { toast('Neurons mode was not ready for the profile.'); return; }
+    if (!nsApplyModulators(profile)) { toast(i18nT('Neurons mode was not ready for the profile.')); return; }
     // The prediction has to be stated before the network is watched, or it is not a prediction.
     if (typeof nsSetHypothesis === 'function') {
-      nsSetHypothesis({ title: sc.result.title || 'Your scenario', profile });
+      nsSetHypothesis({ title: sc.result.title || i18nT('Your scenario'), profile });
     }
   }, 0);
 }
@@ -437,26 +616,24 @@ function scAbort() {
  * was reported as a CSP problem — and the reader would go looking for the wrong fix.
  */
 function scFailureMessage(res) {
-  if (res && res.aborted) return 'The LLM request timed out after 20 seconds, so the local heuristic ran instead.';
+  if (res && res.aborted) return i18nT('The LLM request timed out after 20 seconds, so the local heuristic ran instead.');
   if (res && res.blocked) {
-    return 'The LLM path is blocked in this sandbox — open the hosted version or the local file. '
-      + 'The heuristic still works.';
+    return i18nT('The LLM path is blocked in this sandbox — open the hosted version or the local file. The heuristic still works.');
   }
-  const reason = (res && res.reason) ? res.reason : 'The LLM call failed for an unknown reason.';
-  return reason + ' The local heuristic ran instead.';
+  const reason = (res && res.reason) ? res.reason : i18nT('The LLM call failed for an unknown reason.');
+  return i18nT('{reason} The local heuristic ran instead.', { reason });
 }
 
 /* ---------- sensitive input ---------- */
 
-const SC_REFUSALS = {
+export const SC_REFUSALS = {
   crisis: {
-    title: 'This isn’t something to simulate',
-    body: 'This reads as being about your own wellbeing, and an educational simulation can’t help with '
-      + 'that. If you’re struggling, please reach out to someone you trust or a local helpline.',
+    title: i18nK('This isn’t something to simulate'),
+    body: i18nK('This reads as being about your own wellbeing, and an educational simulation can’t help with that. If you’re struggling, please reach out to someone you trust or a local helpline.'),
   },
   medical: {
-    title: 'This isn’t something to simulate',
-    body: 'CogniGraph does not diagnose or advise on health. Try describing an everyday moment instead.',
+    title: i18nK('This isn’t something to simulate'),
+    body: i18nK('CogniGraph does not diagnose or advise on health. Try describing an everyday moment instead.'),
   },
 };
 
@@ -472,15 +649,16 @@ function scRefuse(kind) {
   if (sc.app && sc.app.scene) sc.app.scene.clearHighlights();
   const copy = SC_REFUSALS[kind] || SC_REFUSALS.medical;
   explain({
-    title: copy.title,
-    html: `<p class="sc-refusal">${scEsc(copy.body)}</p>`,
+    title: i18nTK(copy.title),
+    html: `<p class="sc-refusal">${scEsc(i18nTK(copy.body))}</p>`,
   });
 }
 
 async function scRun(text) {
   const t = String(text == null ? '' : text).trim().slice(0, SC_MAX_INPUT);
-  if (!t) { toast('Describe a moment first.'); return; }
+  if (!t) { toast(i18nT('Describe a moment first.')); return; }
   sc.lastText = t;
+  uiPanelDone();
 
   // Before either engine, and before the key is read: some sentences should not be turned into an
   // animation at all. Both branches return, so nothing is sent anywhere.
@@ -495,7 +673,7 @@ async function scRun(text) {
 
   if (!key) {
     scSetStatus('local');
-    scShowResult(classifyLocal(t, { lesions }), 'Keyword heuristic — no key stored. Add one in Settings for the language model.');
+    scShowResult(classifyLocal(t, { lesions, lang: i18nLang() }), i18nT('Built-in keyword rules: no AI connected. Connect AI in Settings for a sequence written for your words.'));
     return;
   }
 
@@ -509,7 +687,7 @@ async function scRun(text) {
   try {
     res = await classifyWithOpenRouter(t, { key, model, lesions, signal: ctl ? ctl.signal : undefined });
   } catch (err) {
-    res = { ok: false, reason: 'Unexpected error while calling OpenRouter.' };
+    res = { ok: false, reason: i18nT('Unexpected error while calling OpenRouter.') };
   }
   if (sc.ctl !== ctl) return;          // superseded by a newer run, or the mode was left
   if (sc.timer) { clearTimeout(sc.timer); sc.timer = 0; }
@@ -517,16 +695,16 @@ async function scRun(text) {
 
   if (res && res.ok) {
     scSetStatus('llm', { model: res.model || model });
-    scShowResult(res, 'Written by ' + (res.model || model) + ' through OpenRouter, then filtered.');
+    scShowResult(res, i18nT('Written by {model} through OpenRouter, then filtered.', { model: res.model || model }));
     return;
   }
 
   const aborted = !!(res && res.aborted);
   const blocked = !aborted && (!!(res && res.blocked) || (scSandboxed() && res && !res.status));
   const message = scFailureMessage(blocked ? Object.assign({}, res, { blocked: true }) : res);
-  scSetStatus('fallback', { model, reason: (res && res.reason) ? res.reason : 'unknown error' });
-  scShowResult(classifyLocal(t, { lesions }), message);
-  toast('LLM call failed — showing the local heuristic.');
+  scSetStatus('fallback', { model, reason: (res && res.reason) ? res.reason : i18nT('unknown error') });
+  scShowResult(classifyLocal(t, { lesions, lang: i18nLang() }), message);
+  toast(i18nT('AI call failed — showing the built-in rules.'));
 }
 
 /* ---------- settings drawer tab ---------- */
@@ -534,38 +712,44 @@ async function scRun(text) {
 function scSettingsHtml() {
   const key = llmStoredKey();
   const model = llmStoredModel();
-  const options = LLM_MODELS.map((m) => `<option value="${scEsc(m.id)}"${m.id === model ? ' selected' : ''}>${scEsc(m.label)}</option>`).join('');
-  const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${scEsc(model)} (stored)</option>`;
-  return `
-    <h3>OpenRouter key</h3>
-    <p class="muted">Optional — without one, Scenario uses the built-in keyword heuristic.</p>
+  const options = LLM_MODELS.map((m) => `<option value="${scEsc(m.id)}"${m.id === model ? ' selected' : ''}>${scEsc(i18nTK(m.label))}</option>`).join('');
+  const custom = LLM_MODELS.some((m) => m.id === model) ? '' : `<option value="${scEsc(model)}" selected>${i18nT('{model} (stored)', { model: scEsc(model) })}</option>`;
+  // the language picker comes first: a reader who cannot read this page yet must find it at once
+  return `${typeof i18nSettingsHtml === 'function' ? i18nSettingsHtml() : ''}
+    <h3>${i18nT('AI connection <span class="muted">(optional)</span>')}</h3>
+    <p>${i18nT(`CogniGraph works without AI. With your own OpenRouter key, Scenario and Plasticity write a fresh
+      sequence for whatever you type, and Ask can answer questions about what is on screen.`)}</p>
     <label class="sc-field">
-      <span>API key</span>
+      <span>${i18nT('OpenRouter key')}</span>
       <input type="password" id="sc-key" class="search" autocomplete="off" spellcheck="false"
-        placeholder="${key ? scEsc(llmMaskKey(key)) + ' — type a new key to replace it' : 'sk-or-v1-…'}">
+        placeholder="${key ? i18nT('{mask} — type a new key to replace it', { mask: scEsc(llmMaskKey(key)) }) : 'sk-or-v1-…'}">
     </label>
     <div class="sc-field-actions">
-      <button class="text-btn primary" id="sc-key-save" type="button">Save key</button>
-      <button class="text-btn" id="sc-key-clear" type="button">Clear key</button>
-      <span class="muted" id="sc-key-status">${key ? 'Stored: ' + scEsc(llmMaskKey(key)) : 'No key stored.'}</span>
+      <button class="text-btn primary" id="sc-key-save" type="button">${i18nT('Save key')}</button>
+      <button class="text-btn" id="sc-key-clear" type="button">${i18nT('Clear key')}</button>
+      <span class="muted" id="sc-key-status">${key ? i18nT('AI on · {mask}', { mask: scEsc(llmMaskKey(key)) }) : i18nT('AI off: no key stored.')}</span>
     </div>
     <ul class="sc-facts muted">
-      <li>Stored only in this browser. No server of its own.</li>
-      <li>Sent only to openrouter.ai, once per Run.</li>
-      <li>Shared computer? Clear it when you are done.</li>
+      <li>${i18nT('Stored only in this browser (<code>cg.openrouter.key</code>). CogniGraph has no server.')}</li>
+      <li>${i18nT('Sent only to openrouter.ai, once per Run or question.')}</li>
+      <li>${i18nT('Shared computer? Clear it when you are done.')}</li>
     </ul>
+    <details class="more">
+      <summary>${i18nT('Model')}</summary>
+      <label class="sc-field">
+        <span>${i18nT('Model id')}</span>
+        <select id="sc-model">${custom}${options}</select>
+      </label>
+      <p class="muted">${i18nT('GPT-4o and GPT-4.1 selections, including the dated GPT-4o versions, are replaced with GPT-6 Luna ahead of their OpenRouter retirement on 14 January 2027. Other model choices are kept.')}</p>
+    </details>
 
-    <h3>Model</h3>
-    <label class="sc-field">
-      <span>Model id</span>
-      <select id="sc-model">${custom}${options}</select>
-    </label>
-    <p class="muted">GPT-4o and GPT-4.1 selections, including the dated GPT-4o versions, are replaced with GPT-6 Luna ahead of their OpenRouter retirement on 14 January 2027. Other model choices are kept.</p>
+    <h3>${i18nT('Display')}</h3>
+    <p class="muted">${i18nT(`Rendering quality, the see-through cortex and Reset view live behind the eye button
+      in the corner of the screen.`)}</p>
 
-    <h3>Ask about this</h3>
-    <p class="muted">${key
-      ? 'The Ask box is open at the bottom right. It answers only from the record you have selected, and cites it.'
-      : 'Locked without a key: the Ask box answers questions about the selected record, and needs the same key as above.'}</p>`;
+    <h3>${i18nT('Your data')}</h3>
+    <p class="muted">${i18nT('Quiz progress and your Stroop timing are stored in this browser only. Nothing is uploaded.')}</p>
+    <p><button class="text-btn" type="button" data-welcome-open>${i18nT('Show intro again')}</button></p>`;
 }
 
 /**
@@ -578,7 +762,7 @@ function scRegisterSettings() {
   try { if (typeof askMount === 'function') askMount(); } catch (err) { /* the panel is optional chrome */ }
 }
 
-function scOpenSettings() {
+export function scOpenSettings() {
   scRegisterSettings();
   openDrawer(SC_SETTINGS_TAB);
 }
@@ -596,30 +780,33 @@ function scWireSettingsOnce() {
     if (t.closest('#sc-key-save')) {
       const input = scEl('sc-key');
       const v = input ? String(input.value || '').trim() : '';
-      if (!v) { toast('Paste a key first, or press Clear key.'); return; }
+      if (!v) { toast(i18nT('Paste a key first, or press Clear key.')); return; }
       const ok = llmSetStoredKey(v);
       if (input) input.value = '';
-      toast(ok ? 'Key saved in this browser only.' : 'This browser refused to store the key.');
+      toast(ok ? i18nT('Key saved in this browser only.') : i18nT('This browser refused to store the key.'));
       scRegisterSettings();
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();   // the Ask box appears with the key
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));  // Plasticity repaints its panel
       return;
     }
     if (t.closest('#sc-key-clear')) {
       llmSetStoredKey('');
-      toast('Key cleared from this browser.');
+      toast(i18nT('Key cleared from this browser.'));
       scRegisterSettings();
       openDrawer(SC_SETTINGS_TAB);
       scPaintStatus();
       if (typeof askRefresh === 'function') askRefresh();
+      document.dispatchEvent(new CustomEvent('cg-llm-key'));
     }
   });
   document.addEventListener('change', (e) => {
     if (!e.target || e.target.id !== 'sc-model') return;
     llmSetStoredModel(e.target.value);
-    toast('Model set to ' + e.target.value + '.');
+    toast(i18nT('Model set to {model}.', { model: e.target.value }));
     scPaintStatus();
+    document.dispatchEvent(new CustomEvent('cg-llm-key'));
   });
 }
 
@@ -649,6 +836,7 @@ export const ScenarioMode = {
     showTimeline(false);
     hoverLabel(null);
     scOffAll();
+    rtagRemove();
     if (app && app.scene) app.scene.clearHighlights();
   },
 
@@ -656,9 +844,15 @@ export const ScenarioMode = {
     if (sc.replaying) PathwaysMode.update(dt, app);
   },
 
+  // while a result plays on the brain, its current step's part is named there, as in Pathways
+  lateUpdate(dt, app) {
+    if (sc.replaying && PathwaysMode.lateUpdate) PathwaysMode.lateUpdate(dt, app);
+    else rtagRemove();
+  },
+
   onPick(id, app, pos) {
     if (sc.replaying) { PathwaysMode.onPick(id, app, pos); return; }
-    if (id) toast(scRegionName(id) + ' — run a scenario to see it in a sequence.');
+    if (id) toast(i18nT('{name} — run a scenario to see it in a sequence.', { name: scRegionName(id) }));
   },
 
   onHover(id, app, pos) {
