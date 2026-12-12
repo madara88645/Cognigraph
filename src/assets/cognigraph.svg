@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#efb69a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .tile { display: none }
+    @media (max-width: 22px) {
+      .tile { display: inline }
+      .crown { display: none }
+      #hemisphere { stroke-width: 2.8 }
+    }
+  </style>
+  <rect class="tile" width="48" height="48" rx="10" fill="#0d0e12" stroke="none"/>
+  <g id="hemisphere">
+    <path d="M21.45 10V8.4C21.45 1.1 10.7 1.4 9.26 9.37C4.5 10.75 2.1 16.15 4.26 20.24C0 25.35 2.26 31.95 7.33 34.03C8.12 39.26 12.7 43.7 17.07 43.7C19.65 43.7 21.45 41.95 21.45 38.76V23.23C21.45 18.14 18.42 15.33 15.03 15.33C11.41 15.33 8.5 18.33 8.5 22.12C8.5 25.5 10.38 27.24 12.62 27.24C14.76 27.24 16.37 25.57 16.37 23.51C16.37 21.98 15.39 20.84 14.11 20.84"/>
+    <path d="M7.33 34.03C10.69 31.25 16.01 32.56 16.01 37.09"/>
+    <path class="crown" d="M9.26 9.37C11.03 8.82 13 8.96 14.69 9.96"/>
+  </g>
+  <use href="#hemisphere" transform="translate(48 0) scale(-1 1)"/>
+</svg>

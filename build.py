@@ -83,6 +83,13 @@ def style_source(path):
     return "\n".join(line.strip() for line in css.splitlines() if line.strip())
 
 
+def inline_brand(html):
+    """The header and browser tab share one SVG in both editions, including offline."""
+    mark = (SRC / "assets" / "cognigraph.svg").read_bytes()
+    uri = "data:image/svg+xml;base64," + base64.b64encode(mark).decode("ascii")
+    return html.replace("{{cognigraph-mark}}", uri)
+
+
 def main(out=OUT, *, compact=False, page="index.html"):
     # Each build has the same two files. Only the selected surface travels to the browser.
     model = COMPACT if compact else PORTRAIT
@@ -97,7 +104,7 @@ def main(out=OUT, *, compact=False, page="index.html"):
             if c not in imports:
                 imports.append(c)
         rel = f.relative_to(SRC)
-        chunks.append(f"// ===================== {rel} =====================\n{code}")
+        chunks.append(f"// ==== {rel} ====\n{code}")
     script = "\n".join(imports) + "\n\n" + "\n\n".join(chunks)
     # Start the brain mesh download at once, in parallel with three.js from the CDN, instead of
     # only when createScene asks for it (the scene waits for it before the UI starts).
@@ -106,6 +113,7 @@ def main(out=OUT, *, compact=False, page="index.html"):
             + "\n<script type=\"module\">\n" + script + "\n</script>\n")
     out.mkdir(exist_ok=True, parents=True)
     target = out / page
+    html = inline_brand(html)
     target.write_text(html, encoding="utf-8")
     print(f"wrote {target} ({len(html.encode('utf-8'))/1024:.1f} KB, {len(js_files())} js files)")
     write_mesh_asset(out / "brain-mesh.js", model)

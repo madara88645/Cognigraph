@@ -94,7 +94,7 @@ strong, b { font-weight: 600; }
 }
 #topbar.glass { background: transparent; border: 0; box-shadow: none; }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.brand-mark { width: 36px; height: 36px; flex: none; color: #f6e5db; }
+.brand-mark { width: 36px; height: 36px; flex: none; }
 .brand-name { font: 700 22px/1 var(--font); letter-spacing: -.048em; white-space: nowrap; }
 .brand-sub { color: var(--ink-3); font-size: var(--fs-xs); white-space: nowrap; border-left: 1px solid var(--line); padding-left: 15px; }
 #mode-switcher {

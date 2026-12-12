@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23131311'/%3E%3Cg fill='none' stroke='%23efb65c' stroke-width='2'%3E%3Cpath d='M14 27C3 28 1 12 8 8Q11 2 14 5V20Q8 21 9 14M18 27C29 28 31 12 24 8Q21 2 18 5V20Q24 21 23 14'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWZiNjlhIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICA8c3R5bGU+CiAgICAudGlsZSB7IGRpc3BsYXk6IG5vbmUgfQogICAgQG1lZGlhIChtYXgtd2lkdGg6IDIycHgpIHsKICAgICAgLnRpbGUgeyBkaXNwbGF5OiBpbmxpbmUgfQogICAgICAuY3Jvd24geyBkaXNwbGF5OiBub25lIH0KICAgICAgI2hlbWlzcGhlcmUgeyBzdHJva2Utd2lkdGg6IDIuOCB9CiAgICB9CiAgPC9zdHlsZT4KICA8cmVjdCBjbGFzcz0idGlsZSIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTAiIGZpbGw9IiMwZDBlMTIiIHN0cm9rZT0ibm9uZSIvPgogIDxnIGlkPSJoZW1pc3BoZXJlIj4KICAgIDxwYXRoIGQ9Ik0yMS40NSAxMFY4LjRDMjEuNDUgMS4xIDEwLjcgMS40IDkuMjYgOS4zN0M0LjUgMTAuNzUgMi4xIDE2LjE1IDQuMjYgMjAuMjRDMCAyNS4zNSAyLjI2IDMxLjk1IDcuMzMgMzQuMDNDOC4xMiAzOS4yNiAxMi43IDQzLjcgMTcuMDcgNDMuN0MxOS42NSA0My43IDIxLjQ1IDQxLjk1IDIxLjQ1IDM4Ljc2VjIzLjIzQzIxLjQ1IDE4LjE0IDE4LjQyIDE1LjMzIDE1LjAzIDE1LjMzQzExLjQxIDE1LjMzIDguNSAxOC4zMyA4LjUgMjIuMTJDOC41IDI1LjUgMTAuMzggMjcuMjQgMTIuNjIgMjcuMjRDMTQuNzYgMjcuMjQgMTYuMzcgMjUuNTcgMTYuMzcgMjMuNTFDMTYuMzcgMjEuOTggMTUuMzkgMjAuODQgMTQuMTEgMjAuODQiLz4KICAgIDxwYXRoIGQ9Ik03LjMzIDM0LjAzQzEwLjY5IDMxLjI1IDE2LjAxIDMyLjU2IDE2LjAxIDM3LjA5Ii8+CiAgICA8cGF0aCBjbGFzcz0iY3Jvd24iIGQ9Ik05LjI2IDkuMzdDMTEuMDMgOC44MiAxMyA4Ljk2IDE0LjY5IDkuOTYiLz4KICA8L2c+CiAgPHVzZSBocmVmPSIjaGVtaXNwaGVyZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDggMCkgc2NhbGUoLTEgMSkiLz4KPC9zdmc+Cg==">
 <meta name="theme-color" content="#07080a">
 <title>CogniGraph</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -95,7 +95,7 @@ gap: 16px; z-index: 20;
 }
 #topbar.glass { background: transparent; border: 0; box-shadow: none; }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.brand-mark { width: 36px; height: 36px; flex: none; color: #f6e5db; }
+.brand-mark { width: 36px; height: 36px; flex: none; }
 .brand-name { font: 700 22px/1 var(--font); letter-spacing: -.048em; white-space: nowrap; }
 .brand-sub { color: var(--ink-3); font-size: var(--fs-xs); white-space: nowrap; border-left: 1px solid var(--line); padding-left: 15px; }
 #mode-switcher {
@@ -1946,7 +1946,7 @@ user-select: none; -webkit-user-select: none;
 </style>
 <div id="app" data-mode="pathways">
   <header id="topbar" class="glass">
-    <div class="brand"><svg class="brand-mark" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.94" stroke-linecap="round" stroke-linejoin="round"><path d="M8 32c-6-5-8-13-4-20C7 6 14 3 20 3c9 0 17 7 17 16 0 8-6 15-13 17M8 25C5 16 11 8 20 8c7 0 12 5 12 12 0 6-4 11-10 12-5 1-10-2-11-7-1.7-6 2-12 8-12 5 0 8 3.3 8 7.6 0 4-3 7-6.8 6.8-2.9 0-5.2-2.2-5.2-4.8 0-2.7 1.8-4.6 4.2-4.6 2 0 3.5 1.4 3.5 3.2M7.5 25q2.6 10 11 11.7"/></svg><span class="brand-name" lang="en">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
+    <div class="brand"><img class="brand-mark" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWZiNjlhIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICA8c3R5bGU+CiAgICAudGlsZSB7IGRpc3BsYXk6IG5vbmUgfQogICAgQG1lZGlhIChtYXgtd2lkdGg6IDIycHgpIHsKICAgICAgLnRpbGUgeyBkaXNwbGF5OiBpbmxpbmUgfQogICAgICAuY3Jvd24geyBkaXNwbGF5OiBub25lIH0KICAgICAgI2hlbWlzcGhlcmUgeyBzdHJva2Utd2lkdGg6IDIuOCB9CiAgICB9CiAgPC9zdHlsZT4KICA8cmVjdCBjbGFzcz0idGlsZSIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTAiIGZpbGw9IiMwZDBlMTIiIHN0cm9rZT0ibm9uZSIvPgogIDxnIGlkPSJoZW1pc3BoZXJlIj4KICAgIDxwYXRoIGQ9Ik0yMS40NSAxMFY4LjRDMjEuNDUgMS4xIDEwLjcgMS40IDkuMjYgOS4zN0M0LjUgMTAuNzUgMi4xIDE2LjE1IDQuMjYgMjAuMjRDMCAyNS4zNSAyLjI2IDMxLjk1IDcuMzMgMzQuMDNDOC4xMiAzOS4yNiAxMi43IDQzLjcgMTcuMDcgNDMuN0MxOS42NSA0My43IDIxLjQ1IDQxLjk1IDIxLjQ1IDM4Ljc2VjIzLjIzQzIxLjQ1IDE4LjE0IDE4LjQyIDE1LjMzIDE1LjAzIDE1LjMzQzExLjQxIDE1LjMzIDguNSAxOC4zMyA4LjUgMjIuMTJDOC41IDI1LjUgMTAuMzggMjcuMjQgMTIuNjIgMjcuMjRDMTQuNzYgMjcuMjQgMTYuMzcgMjUuNTcgMTYuMzcgMjMuNTFDMTYuMzcgMjEuOTggMTUuMzkgMjAuODQgMTQuMTEgMjAuODQiLz4KICAgIDxwYXRoIGQ9Ik03LjMzIDM0LjAzQzEwLjY5IDMxLjI1IDE2LjAxIDMyLjU2IDE2LjAxIDM3LjA5Ii8+CiAgICA8cGF0aCBjbGFzcz0iY3Jvd24iIGQ9Ik05LjI2IDkuMzdDMTEuMDMgOC44MiAxMyA4Ljk2IDE0LjY5IDkuOTYiLz4KICA8L2c+CiAgPHVzZSBocmVmPSIjaGVtaXNwaGVyZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDggMCkgc2NhbGUoLTEgMSkiLz4KPC9zdmc+Cg=="><span class="brand-name" lang="en">CogniGraph</span><span class="brand-sub">cognitive neuroscience, explained</span></div>
     <button id="mode-menu-btn" class="mode-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mode-switcher"><span id="mode-menu-label">Pathways</span><span class="mode-menu-caret" aria-hidden="true">▾</span></button>
     <nav id="mode-switcher" aria-label="Mode">
       <button class="mode-pill" type="button" data-mode="pathways" title="Watch an everyday moment, step by step (1)"><span class="pill-name">Pathways</span><small class="pill-desc">Watch an everyday moment, step by step</small></button>
@@ -2082,7 +2082,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
-// ===================== lib/i18n-data.js =====================
+// ==== lib/i18n-data.js ====
 
 /**
  * The overlay whitelist: for each data table, the only fields a Turkish table may replace.
@@ -2235,7 +2235,7 @@ function i18nPreset(key, p) {
 
 function i18nModelNote(en) { return i18nLang() === 'tr' && I18N_TRD_MODEL_NOTE ? I18N_TRD_MODEL_NOTE : en; }
 
-// ===================== lib/i18n-tr-atlas.js =====================
+// ==== lib/i18n-tr-atlas.js ====
 
 const I18N_TR_ATLAS = {
   // ---- list group headings
@@ -2375,7 +2375,7 @@ const I18N_TR_ATLAS = {
   // ==== end of the region-card block
 };
 
-// ===================== lib/i18n-tr-glossary.js =====================
+// ==== lib/i18n-tr-glossary.js ====
 
 const I18N_TR_GLOSSARY = {
   'No definition recorded for this term yet.': 'Bu terim için henüz bir tanım yok.',
@@ -2639,7 +2639,7 @@ const I18N_TRD_GLOSSARY = {
   },
 };
 
-// ===================== lib/i18n-tr-how.js =====================
+// ==== lib/i18n-tr-how.js ====
 
 const I18N_TR_HOW = {
   // ---- Neurons badges (neuroConfidenceBadge)
@@ -2820,7 +2820,7 @@ const I18N_TRD_PITFALLS = [
 const I18N_TRD_MODEL_NOTE =
   'Her tümleme alt adımı için dt = 0,5 ms; Izhikevich’in kendi önerdiği kararlılık yöntemi kullanılır: v² terimini dizginlemek için v her 1 ms’de iki kez yarım adımlarla (dt = 0,5), u ise tam 1 ms’de bir kez güncellenir (yanlış kanılar listesine bak). Varsayılan hız: 60 fps’de her animasyon karesi için 4 alt adım (= 2 ms sinirsel zaman); bu da varsayılan olarak gerçek saniye başına ~120 ms sinirsel zaman eder (biyolojik gerçek zamandan ~8 kat yavaş). Bu, 0,25x ile 8x arasında bir “hız” kaydırıcısı olarak sunulur; öğrenciler tek tek atımları görmek için yavaşlatabilir ya da yavaş olguların (uyum, patlama temposu, salınımın birikmesi) hızla gelişmesini görmek için hızlandırabilir.';
 
-// ===================== lib/i18n-tr-learn.js =====================
+// ==== lib/i18n-tr-learn.js ====
 
 const I18N_TR_LEARN = {
   // ---- Quiz: the side panel
@@ -2992,7 +2992,7 @@ const I18N_TR_LEARN = {
   'Timed Stroop test · keyboard': 'Süreli Stroop testi · Klavyeyle',
 };
 
-// ===================== lib/i18n-tr-neurons.js =====================
+// ==== lib/i18n-tr-neurons.js ====
 
 const I18N_TR_NEURONS = {
   // ---- the guide (neurons-guide.js)
@@ -3209,7 +3209,7 @@ const I18N_TR_NEURONS = {
   'Pause or resume the cells (Space)': 'Hücreleri duraklat ya da sürdür (Boşluk)',
 };
 
-// ===================== lib/i18n-tr-pathways.js =====================
+// ==== lib/i18n-tr-pathways.js ====
 
 const I18N_TR_PATHWAYS = {
   // ---- evidence badges (PW_TIER) and the timing badges (modulation.js)
@@ -3687,7 +3687,7 @@ const I18N_TRD_MODULATION = {
   'making_decision#2#gaba': 'Baskılayıcı etkinliği artırmak çalışma belleğini ve çatışma izlemeyi ağırlaştırır; ne kadar ağırlaştırdığını henüz kimse kesin olarak bilmiyor.',
 };
 
-// ===================== lib/i18n-tr-plasticity.js =====================
+// ==== lib/i18n-tr-plasticity.js ====
 
 const I18N_TR_PLASTICITY = {
   // Reader-paced prediction experiment
@@ -4151,7 +4151,7 @@ const I18N_TRD_ARCHETYPES = {
   },
 };
 
-// ===================== lib/i18n-tr-regions.js =====================
+// ==== lib/i18n-tr-regions.js ====
 
 /** Science names, by region id (the English is REGIONS[].name). */
 const I18N_TRD_REGION_NAMES = {
@@ -4634,7 +4634,7 @@ const I18N_TRD_REGIONS = {
   },
 };
 
-// ===================== lib/i18n-tr-scenario.js =====================
+// ==== lib/i18n-tr-scenario.js ====
 
 const I18N_TR_SCENARIO = {
   // ---- the six examples (each Turkish text lands on the same moment and chemical as its English)
@@ -4914,7 +4914,7 @@ const I18N_TR_SCENARIO = {
   'no specific keywords': 'belirgin bir sözcük yok',
 };
 
-// ===================== lib/i18n-tr-shell.js =====================
+// ==== lib/i18n-tr-shell.js ====
 const I18N_TR_SHELL = {
   'Brain layers': 'Beyin katmanları',
   'Surface': 'Yüzey',
@@ -5086,7 +5086,7 @@ const I18N_TR_SHELL = {
   'Could not start': 'Başlatılamadı',
 };
 
-// ===================== lib/i18n.js =====================
+// ==== lib/i18n.js ====
 
 /** The reader's own choice, 'en' | 'tr'. Written only by the Settings picker. */
 const I18N_KEY = 'cg.lang';
@@ -5272,7 +5272,7 @@ function i18nSettingsHtml() {
 `;
 }
 
-// ===================== lib/noise.js =====================
+// ==== lib/noise.js ====
 
 // 12 edge-midpoint gradients of a cube — the classic Gustavson simplex gradient set.
 const NS_GRAD3 = [
@@ -5375,7 +5375,7 @@ function fbm3(x, y, z, octaves = 4, lacunarity = 2, gain = 0.5, noise3) {
   return v < -1 ? -1 : (v > 1 ? 1 : v);
 }
 
-// ===================== data/glossary.js =====================
+// ==== data/glossary.js ====
 const GLOSSARY = [
   {
     "term": "Neuron",
@@ -5583,7 +5583,7 @@ const GLOSSARY = [
   }
 ];
 
-// ===================== data/howitworks.js =====================
+// ==== data/howitworks.js ====
 
 function howEsc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -5780,7 +5780,7 @@ function registerHowTabs() {
   for (const t of HOW_TABS) registerDrawerTab(t.id, i18nTK(t.label), t.html);
 }
 
-// ===================== data/modulation.js =====================
+// ==== data/modulation.js ====
 
 
 /** Slider defaults in main.js — the point at which every rule's factor is exactly 1. */
@@ -5959,7 +5959,7 @@ function modTiming(pathwayId, stepIndex, approxMs, modulators) {
   };
 }
 
-// ===================== data/neuro.js =====================
+// ==== data/neuro.js ====
 const NEURON_MODEL = {
   "model_choice": "Recommend the Izhikevich (2003) 2-variable model over LIF, AdEx, and Hodgkin-Huxley.\n\n- Hodgkin-Huxley: ruled out. 4 state variables with multiple exp()-based gating functions per neuron, needs dt ~0.01-0.025ms for stability. For N=100-300 neurons in plain JS at 60fps this is too many transcendental-function evaluations per frame, and far more parameters than needed for the pedagogical goal.\n- Plain LIF: too simple. Cannot natively produce bursting, chattering, or spike-frequency adaptation, so it can't show the \"zoo\" of cortical firing personalities (regular-spiking, fast-spiking, bursting, low-threshold-spiking) that makes exploring single-neuron dynamics interesting. Fine only as an optional \"beginner\" toggle before Izhikevich, not required.\n- AdEx (adaptive exponential IF): reasonable middle ground with more biophysically-named parameters (adaptation time constant, threshold slope factor), but less standardized/famous for teaching, slightly more expensive (exponential term), and no real added clarity over Izhikevich at this scope.\n- Izhikevich: 2 ODEs, ~5 flops/step, numerically cheap (trivially fits N=100-300 neurons at 60fps), and a single (a,b,c,d) parameter set reproduces essentially all known cortical/thalamic firing patterns (RS, FS, IB, CH, LTS, TC) -- exactly the \"one simple recipe, many personalities\" story that makes a good teaching demo. Izhikevich himself used this model for large-scale (tens of thousands of neurons) real-time cortex simulations, so it is proven for exactly this \"efficient population of spiking neurons in software\" use case. Main honesty caveat that must be stated in the UI: it is a phenomenological/fitted model, not conductance-based -- v and u do not correspond 1:1 to real ionic currents; they are abstractions tuned to reproduce the right spike patterns, not derived from channel biophysics.",
   "equations_plain": "Core equations (verified against Izhikevich 2003 \"Simple Model of Spiking Neurons,\" IEEE Trans. Neural Networks):\n\ndv/dt = 0.04v^2 + 5v + 140 - u + I\ndu/dt = a(bv - u)\nreset rule: if v >= 30 (mV) then v <- c and u <- u + d\n\nPlain-English meaning of every term:\n- v (membrane potential, mV): the neuron's voltage \"state.\" Rises with input, and when it crosses +30 mV that counts as a spike (all-or-none event, not a graded signal).\n- u (recovery variable): an abstract slow negative-feedback variable standing in for the combined effect of Na+ channel inactivation and slow K+ channel activation. It doesn't correspond to one real current; it's a fitted stand-in that produces the right shapes of behavior (adaptation, bursting, etc). Growing u pulls v back down and makes the neuron harder to fire again (\"neuron getting tired\").\n- I (input current): everything driving the neuron -- injected/experimental current, incoming synaptic current from other simulated neurons, plus injected background noise standing in for the thousands of real synaptic inputs not simulated individually.\n- The 0.04v^2 + 5v + 140 part: an empirically-fit quadratic (not derived from a channel model) chosen so the model's spike upstroke matches real cortical neuron behavior near threshold; it is why this model needs care in numerical integration (see pitfalls).\n- a (recovery time scale, 1/ms): how fast u chases changes in v. Small a (e.g. 0.02) = slow recovery = can produce bursting or after-spike adaptation across a train; larger a (e.g. 0.1) = fast recovery = fast-spiking, minimal adaptation.\n- b (sensitivity of u to sub-threshold v): controls how strongly small voltage wobbles below threshold recruit the recovery variable; larger b can produce low-threshold spiking / resonance-like behavior.\n- c (reset voltage after a spike, mV): how far down v snaps immediately after a spike (models the fast K+-driven afterhyperpolarization). More negative c = deeper reset.\n- d (after-spike jump added to u): the size of the \"tiredness\" bump added after each spike (models slower high-threshold Ca2+/K+ currents = spike-frequency adaptation). Larger d = each spike makes the next one harder = fewer spikes per burst, more adaptation.\n\nConfirmed standard (a,b,c,d) presets from Izhikevich (2003), useful as named \"neuron type\" presets in the UI rather than raw sliders by default:\n- Regular Spiking (RS, typical excitatory cortical pyramidal cell): a=0.02, b=0.2, c=-65, d=8\n- Intrinsically Bursting (IB): a=0.02, b=0.2, c=-55, d=4\n- Chattering (CH): a=0.02, b=0.2, c=-50, d=2\n- Fast Spiking (FS, typical inhibitory interneuron): a=0.1, b=0.2, c=-65, d=2\n- Low-Threshold Spiking (LTS): a=0.02, b=0.25, c=-65, d=2\n- Thalamo-Cortical (TC): a=0.02, b=0.25, c=-65, d=0.05",
@@ -6111,7 +6111,7 @@ const ACCURACY_PITFALLS = [
   "A named preset does not guarantee a firing pattern: the TC set only bursts from a hyperpolarised hold, so the injected current matters too."
 ];
 
-// ===================== data/pathways.js =====================
+// ==== data/pathways.js ====
 const PATHWAYS = [
   {
     "id": "recognize_face",
@@ -6695,7 +6695,7 @@ const PATHWAYS = [
   }
 ];
 
-// ===================== data/plasticity-examples.js =====================
+// ==== data/plasticity-examples.js ====
 
 const PLX_ARCHETYPES = [
   { id: 'name', chip: 'Learning a new name', sub: 'a fact', kind: 'fact',
@@ -6863,7 +6863,7 @@ function plxTemplate(id) {
   return c;
 }
 
-// ===================== data/regions.js =====================
+// ==== data/regions.js ====
 const REGIONS = [
   {
     "id": "v1",
@@ -7327,7 +7327,7 @@ const REGIONS = [
   }
 ];
 
-// ===================== llm/ask.js =====================
+// ==== llm/ask.js ====
 
 const ASK_MAX_QUESTION = 400;
 const ASK_MAX_ANSWER = 900;
@@ -7572,7 +7572,7 @@ async function askGrounded(question, context, opts = {}) {
   return out;
 }
 
-// ===================== llm/classify-local.js =====================
+// ==== llm/classify-local.js ====
 
 /** The six modulator keys, in the fixed order the UI and the sliders use. */
 const LLM_MODULATORS = ['dopamine', 'acetylcholine', 'noradrenaline', 'serotonin', 'gaba', 'cortisol'];
@@ -8176,7 +8176,7 @@ function llmRationale({ empty, usePathway, best, matched, dominant, cueWords, st
   });
 }
 
-// ===================== llm/openrouter.js =====================
+// ==== llm/openrouter.js ====
 
 const LLM_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const LLM_KEY_STORAGE = 'cg.openrouter.key';
@@ -8589,7 +8589,7 @@ async function classifyWithOpenRouter(text, opts = {}) {
   return result;
 }
 
-// ===================== llm/plasticity-llm.js =====================
+// ==== llm/plasticity-llm.js ====
 
 const PLL_MAX_PROMPT_CHARS = 600;
 const PLL_MAX_TOKENS = 1200;
@@ -9198,7 +9198,7 @@ async function pllStreamPlasticity(text, opts = {}) {
   return finish({ partial: !sawDone && !st.end });
 }
 
-// ===================== lab/stroop.js =====================
+// ==== lab/stroop.js ====
 
 const LAB_STROOP_KEY = 'cg.measure.stroop';
 const LAB_TRIALS = 24;          // scored trials: 12 congruent, 12 incongruent
@@ -9504,7 +9504,7 @@ function labCloseStroop() {
 
 function labIsOpen() { return lab.phase !== 'idle'; }
 
-// ===================== learn/leitner.js =====================
+// ==== learn/leitner.js ====
 
 const LT_STORAGE = 'cg.learn.v1';
 const LT_VERSION = 1;
@@ -9637,7 +9637,7 @@ function ltCounts(state, ids) {
   return out;
 }
 
-// ===================== learn/plasticity-graph.js =====================
+// ==== learn/plasticity-graph.js ====
 
 const PLG_COL_MAX = 340;   // px between columns, at most
 const PLG_ROW_MAX = 170;   // px between rows, at most
@@ -10101,7 +10101,7 @@ function plgWrap(text, maxW, measure) {
   return { lines, fits };
 }
 
-// ===================== learn/plasticity-model.js =====================
+// ==== learn/plasticity-model.js ====
 
 const PLM_DEFAULTS = Object.freeze({
   eta: 0.30,            // learning rate per round
@@ -10214,7 +10214,7 @@ function plmSimulate(scenario, ctx = {}) {
   }
 }
 
-// ===================== learn/plasticity-pace.js =====================
+// ==== learn/plasticity-pace.js ====
 
 /** Seconds. The default pace is the slow one: one change at a time, slow enough to watch happen. */
 const PLP_PACE = Object.freeze({
@@ -10284,7 +10284,7 @@ function plpPages(scen, sim) {
   return out;
 }
 
-// ===================== learn/prediction.js =====================
+// ==== learn/prediction.js ====
 const PREDICT_FOOD = [1, 1, 1, 1, 0, 0, 0, 0];
 // The second example recodes the same binary observation as finishing a song.
 // Change only the final three outcomes so the two histories agree through song 5.
@@ -10337,7 +10337,7 @@ function predictHistory({ guesses, speed, phase, skips }) {
   });
 }
 
-// ===================== learn/quiz.js =====================
+// ==== learn/quiz.js ====
 
 const LQ_OPTIONS = 4;
 const LQ_SEEN_STORAGE = 'cg.glossary.seen';
@@ -10656,7 +10656,7 @@ function lqSeenTermItems(store) {
   return out;
 }
 
-// ===================== learn/stroop-cues.js =====================
+// ==== learn/stroop-cues.js ====
 const CUE_TEST = { word: 'red', ink: 'blue' };
 
 const CUE_PRIMER = [
@@ -10728,7 +10728,7 @@ function cueAdvance(state, action) {
   return state;
 }
 
-// ===================== brain/anatomy.js =====================
+// ==== brain/anatomy.js ====
 // brain/anatomy.js — Colin27 or compact ICBM surface with Allen Human Reference Atlas 3D
 // 2020 and MASSP 2.0 teaching structures (see ASSETS-LICENSE.md), shipped as
 // dist/brain-mesh.js (a plain script that sets window.CG_BRAIN_MESH to base64; a script element
@@ -10961,7 +10961,7 @@ async function brainLoadAnatomy(renderer, opts = {}) {
   }
 }
 
-// ===================== brain/geometry.js =====================
+// ==== brain/geometry.js ====
 
 
 /* ------------------------------------------------------------------ shape constants */
@@ -11715,7 +11715,7 @@ function buildBrain() {
   };
 }
 
-// ===================== brain/meshcodec.js =====================
+// ==== brain/meshcodec.js ====
 
 const BMC_VERSION = 1;
 const BMC_MAGIC = 'CGBM';
@@ -12148,7 +12148,7 @@ function bmcCrispBorders(labels, indices, positions, nv, { limit = 0.04, iters =
   return { split, labels: split.labels, positions: pos, border };
 }
 
-// ===================== brain/parcellation.js =====================
+// ==== brain/parcellation.js ====
 
 function parcNorm(x, y, z) {
   const l = Math.hypot(x, y, z) || 1;
@@ -12214,7 +12214,7 @@ function regionIdForDirection(dir, side = 'right') {
   return best || lobeForDirection(d);
 }
 
-// ===================== brain/portrait.js =====================
+// ==== brain/portrait.js ====
 const cgClamp = (n, min, max) => Math.max(min, Math.min(n, max));
 
 function tourFit(points, yaw, pitch, aspect, fov) {
@@ -12257,7 +12257,7 @@ function portraitDpr(width, height, density, tier) {
   return Math.min(target, Math.max(1, areaLimit));
 }
 
-// ===================== brain/scene.js =====================
+// ==== brain/scene.js ====
 
 
 // Default pose: a lateral three-quarter of the LEFT hemisphere, 15 degrees above the
@@ -15016,7 +15016,7 @@ async function createScene(canvas, opts = {}) {
   return api;
 }
 
-// ===================== brain/studio.js =====================
+// ==== brain/studio.js ====
 function studioSurface(part, vessels = false) {
   const defines = '#define CG_' + part.toUpperCase() + '\n' + (vessels && part === 'cortex' ? '#define CG_DETAIL\n' : '');
   const shared = defines + `
@@ -15245,7 +15245,7 @@ function studioSurface(part, vessels = false) {
   return { vertexShader, fragmentShader };
 }
 
-// ===================== brain/tissue.js =====================
+// ==== brain/tissue.js ====
 
 function tissueTable(data, columns) {
   const width = 1024, height = Math.ceil(data.length / (width * columns));
@@ -15343,7 +15343,7 @@ function studioTextures(paths) {
   return result;
 }
 
-// ===================== brain/viewfit.js =====================
+// ==== brain/viewfit.js ====
 
 /**
  * How much of the canvas a framing designed for the whole canvas really needs, as a share of its width
@@ -15419,7 +15419,7 @@ function bvfFrameAdjust(box, free, m = BVF_FIT_MARGIN) {
   return { scale, dx, dy };
 }
 
-// ===================== ui/ask.js =====================
+// ==== ui/ask.js ====
 
 const ASK_TIMEOUT_MS = 20000;
 const ASK_UI_MAX_Q = 200;
@@ -15808,7 +15808,7 @@ function askMount(app) {
   askRefresh();
 }
 
-// ===================== ui/camera-tools.js =====================
+// ==== ui/camera-tools.js ====
 
 // Direct controls for the same orbit target that pointer and touch gestures use.
 function uiCameraTools(app) {
@@ -15894,7 +15894,7 @@ function uiCameraTools(app) {
   };
 }
 
-// ===================== ui/glossary.js =====================
+// ==== ui/glossary.js ====
 
 const GL_MAX_PER_TERM = 2;
 /** Terms opened in the popover, so Learn can put them at the front of the queue. Local, per browser. */
@@ -16138,7 +16138,7 @@ function initGlossary(app) {
   window.addEventListener('resize', glHide);
 }
 
-// ===================== ui/panels.js =====================
+// ==== ui/panels.js ====
 
 const $ = (id) => document.getElementById(id);
 const drawerTabs = []; // {id, label, html}
@@ -16717,7 +16717,7 @@ function uiTabs(host, sections, opts = {}) {
   return { select, get selected() { return cur; } };
 }
 
-// ===================== ui/region-tag.js =====================
+// ==== ui/region-tag.js ====
 
 /** Dot size, stem length and the gap between the stem and the name, in CSS px (match 10-brain.css). */
 const RTAG_DOT = 8;
@@ -16833,7 +16833,7 @@ function rtagUpdate(dt, app, id, name) {
   return rtagState;
 }
 
-// ===================== ui/welcome.js =====================
+// ==== ui/welcome.js ====
 
 const WELCOME_KEY = 'cg.welcome.v1';
 
@@ -16911,7 +16911,7 @@ function welcomeClose(restorePanel = true) {
   return true;
 }
 
-// ===================== modes/atlas.js =====================
+// ==== modes/atlas.js ====
 
 
 /* ------------------------------------------------------------------ grouping */
@@ -17762,7 +17762,7 @@ function atlasRegisterRenderingTab(anatomy, surface) {
   ].join(''));
 }
 
-// ===================== modes/learn.js =====================
+// ==== modes/learn.js ====
 
 const LR_ACCENT = 0xf2a93b;
 /** Fixed, so an item you missed comes back as the same question rather than a fresh roll of the dice. */
@@ -18137,7 +18137,7 @@ const LearnMode = {
   onKey() { return false; },   // 1-4 and Enter are handled in the capture phase, above
 };
 
-// ===================== modes/neurons-core.js =====================
+// ==== modes/neurons-core.js ====
 
 /** Default slider/parameter values. The neuromodulator sliders are all 0..1 (1 = strongest effect). */
 const NSIM_DEFAULTS = {
@@ -18470,7 +18470,7 @@ function runFor(net, params, ms) {
   };
 }
 
-// ===================== modes/neurons-guide.js =====================
+// ==== modes/neurons-guide.js ====
 
 /** Where the reader is: a guide step (1..NSG_COUNT) or 'all' once they chose All controls. */
 const NSG_LEVEL_KEY = 'cg.neurons.level';
@@ -18701,7 +18701,7 @@ function nsgCard(view, s) {
   };
 }
 
-// ===================== modes/neurons-plots.js =====================
+// ==== modes/neurons-plots.js ====
 function nsPlotWindow(width, now, span, previous) {
   const scale = width / span;
   const edge = Math.floor(now * scale);
@@ -18745,7 +18745,7 @@ function nsPlotPosition(x, y, w, h, vw, vh, top) {
   };
 }
 
-// ===================== modes/neurons-ui.js =====================
+// ==== modes/neurons-ui.js ====
 
 const NS_ACCENT = 0xf2a93b;
 const NS_COL_E = '#f5b74a';       // excitatory: amber (mode accent)
@@ -20387,7 +20387,7 @@ const NeuronsMode = {
   },
 };
 
-// ===================== modes/pathways-cues.js =====================
+// ==== modes/pathways-cues.js ====
 
 function pwCueColor(id) { return LAB_COLORS.find((c) => c.id === id); }
 function pwCueName(id) { return i18nTK(pwCueColor(id).word); }
@@ -20539,7 +20539,7 @@ function pwCuePage(state, lesions) {
   return pwCueModel(state);
 }
 
-// ===================== modes/pathways.js =====================
+// ==== modes/pathways.js ====
 
 const PW_ACCENT = 0xf2a93b;
 const PW_PULSE_S = 1.4;
@@ -21729,7 +21729,7 @@ const PathwaysMode = {
   },
 };
 
-// ===================== modes/plasticity-3d.js =====================
+// ==== modes/plasticity-3d.js ====
 
 const PLV_COL = {
   low: 0x6a7bb8, high: 0xeeb9a4, hot: 0xffd27a, down: 0x56607e, blocked: 0x3b4254,
@@ -23092,7 +23092,7 @@ function plvUpdateCloseup(dt) {
   }
 }
 
-// ===================== modes/plasticity-compare.js =====================
+// ==== modes/plasticity-compare.js ====
 
 function plcPercent(p) {
   const n = i18nN(100 * p);
@@ -23230,7 +23230,7 @@ function plcHtml(state) {
     ${plcDetails(r, music)}</div>`;
 }
 
-// ===================== modes/plasticity-diagram.js =====================
+// ==== modes/plasticity-diagram.js ====
 
 const PLD_HEX = { acc: 0xeeb9a4, slate: 0x9aa9e6, muted: 0x8a8ea6, off: 0x6a6e78, warm: 0xffc37a, cool: 0x7aa7ff };
 const PLD_WORD_COL = { up: '#ffd9a0', down: '#b9c6f0', none: '#a9b0c4', off: '#a9b0c4' };
@@ -24425,7 +24425,7 @@ function pldDrawThumb() {
   }
 }
 
-// ===================== modes/plasticity-stage.js =====================
+// ==== modes/plasticity-stage.js ====
 
 const PLS_C = Object.freeze({
   accent: 0xeeb9a4,     // the plasticity accent: the fibres
@@ -26068,7 +26068,7 @@ function plsComposer() {
   return c;
 }
 
-// ===================== modes/plasticity.js =====================
+// ==== modes/plasticity.js ====
 
 const PLAS_ACCENT = 0xf2a93b;
 const PLAS_ARC_IN = 0.3;          // s: the brain's links fading back in once a Diagram → Brain film has landed
@@ -27641,7 +27641,7 @@ const PlasticityMode = {
   },
 };
 
-// ===================== modes/scenario.js =====================
+// ==== modes/scenario.js ====
 
 const SC_ACCENT = 0xf2a93b;
 const SC_TIMEOUT_MS = 20000;
@@ -28470,7 +28470,7 @@ const ScenarioMode = {
   },
 };
 
-// ===================== main.js =====================
+// ==== main.js ====
 
 const app = {
   scene: null,

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from "node:path";
+import { tmpdir } from 'node:os';
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,6 +16,20 @@ test('build.py produces a single-file bundle with no local imports/exports left'
   assert.ok(!/^\s*export /m.test(html), 'export survived');
   assert.ok(!html.includes('<!doctype') && !html.includes('<html'), 'must be body-only for the Artifact wrapper');
   assert.ok(html.length < 16 * 1024 * 1024);
+});
+
+test('the app and tour embed the same brain mark in the header and browser tab', (t) => {
+  const out = mkdtempSync(path.join(tmpdir(), 'cognigraph-brand-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  execFileSync('python3', [path.join(root, 'demo/build_demo.py'), '--out', out]);
+  const mark = readFileSync(path.join(root, 'src/assets/cognigraph.svg'), 'base64');
+  const src = 'data:image/svg+xml;base64,' + mark;
+  for (const file of ['index.html', 'tour.html']) {
+    const html = readFileSync(path.join(out, file), 'utf8');
+    assert.equal(html.match(/<link rel="icon"[^>]*href="([^"]+)"/)?.[1], src, file);
+    assert.equal(html.match(/<img class="(?:brand-)?mark"[^>]*src="([^"]+)"/)?.[1], src, file);
+    assert.ok(!html.includes('{{cognigraph-mark}}'));
+  }
 });
 
 test('bundle parses and has no duplicate top-level declarations (single shared scope)', () => {

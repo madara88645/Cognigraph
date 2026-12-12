@@ -116,7 +116,7 @@ def build_tour(out, resources=None, single=None):
     if resources:
         modules, fonts = local_resources(resources, THREE)
     head = '<script type="importmap">' + json.dumps({"imports": modules}) + "</script>"
-    html = (HERE / "index.html").read_text(encoding="utf8")
+    html = app.inline_brand((HERE / "index.html").read_text(encoding="utf8"))
     html = html.replace("<!-- libraries -->", head + "\n" + fonts)
     html = html.replace("/* styles */", (HERE / "studio.css").read_text(encoding="utf8"))
     html = html.replace("/* tour */", "\n".join(imports) + "\n" + "\n\n".join(chunks))

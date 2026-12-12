@@ -5,16 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07090c">
   <title>CogniGraph · Beyin atlası</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23131311'/%3E%3Cg fill='none' stroke='%23efb65c' stroke-width='2'%3E%3Cpath d='M14 27C3 28 1 12 8 8Q11 2 14 5V20Q8 21 9 14M18 27C29 28 31 12 24 8Q21 2 18 5V20Q24 21 23 14'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="{{cognigraph-mark}}">
   <!-- libraries -->
   <style>/* styles */</style>
   <script src="brain-mesh.js"></script>
 </head>
 <body>
   <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="logo" viewBox="0 0 40 40">
-      <path d="M8 32c-6-5-8-13-4-20C7 6 14 3 20 3c9 0 17 7 17 16 0 8-6 15-13 17M8 25C5 16 11 8 20 8c7 0 12 5 12 12 0 6-4 11-10 12-5 1-10-2-11-7-1.7-6 2-12 8-12 5 0 8 3.3 8 7.6 0 4-3 7-6.8 6.8-2.9 0-5.2-2.2-5.2-4.8 0-2.7 1.8-4.6 4.2-4.6 2 0 3.5 1.4 3.5 3.2M7.5 25q2.6 10 11 11.7"/>
-    </symbol>
     <symbol id="compass" viewBox="0 0 24 24"><path d="M12 2 21 7.2v9.6L12 22l-9-5.2V7.2ZM12 12l9-4.8m-9 4.8L3 7.2m9 4.8v10"/><path fill="currentColor" opacity=".52" d="M3 7.2 12 12v10l-9-5.2Z"/></symbol>
     <symbol id="drag" viewBox="0 0 24 24"><path d="M5 8q1-4 7-4t7 4M5 16q1 4 7 4t7-4M1 12h22M5 9l-4 3 4 3m14-6 4 3-4 3"/></symbol>
     <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5m0-9v.4"/></symbol>
@@ -42,7 +39,7 @@
   </svg>
 
   <header class="mast">
-    <div class="lockup" aria-label="CogniGraph"><svg class="mark"><use href="#logo"/></svg><span>CogniGraph</span></div>
+    <div class="lockup" aria-label="CogniGraph"><img class="mark" alt="" src="{{cognigraph-mark}}"><span>CogniGraph</span></div>
     <nav class="layers" aria-label="Model katmanı">
       <button data-layer="surface" aria-pressed="true">Yüzey</button>
       <button data-layer="cut" aria-pressed="false">Kesit</button>

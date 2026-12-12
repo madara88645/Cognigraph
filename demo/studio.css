@@ -64,7 +64,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .lockup { gap: 11px; }
 .lockup span { font-size: 22px; font-weight: 680; letter-spacing: -.048em; }
-.mark { width: 36px; height: 36px; stroke-width: 1.94; color: #f6e5db; }
+.mark { width: 36px; height: 36px; flex: none; }
 .layers { gap: clamp(25px, 3vw, 64px); justify-self: center; }
 .layers button {
   color: #a8a9b0; position: relative; font-size: 15px; font-weight: 550;
